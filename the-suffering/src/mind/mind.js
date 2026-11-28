@@ -557,7 +557,11 @@ export class Mind {
         if (!who) return;
         const said = clear >= 1 ? s.text : garble(s.text, clear);
         text = `${who} said: "${said}"`; sal = src && src.isPlayer ? 0.7 : 0.25;
-        if (src && src.isPlayer && w.d < 14) {
+        if (h.bot) {
+          // a bot is a player: what it makes of it is for its own brain (botbrain.js), not a stock answer
+          sal = src && (src.isPlayer || src.bot || src.botTag || (src.puppet && src.remote && src.remote.peer)) ? 0.7 : 0.25;
+          h.brain?.heard?.(src, said, w.d);
+        } else if (src && src.isPlayer && w.d < 14) {
           // the stranger is talking; if it could be to me, answer
           const facing = Math.abs(wrapAngle(Math.atan2(h.x - src.x, h.z - src.z) - this.game.camYaw)) < 0.9;
           if (w.d < 5 || facing) this.ask('reply', 86, { text: said, clear, d: w.d }, rand(0.5, 1.1));

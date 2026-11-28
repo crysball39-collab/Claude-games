@@ -23,7 +23,7 @@
 import { Car, WheelSet, WHEEL_R, WHEELBASE, TRACK, carDecal, ARMY_KINDS } from './car.js';
 import { Boxes } from '../render/boxes.js';
 import { Body, Island } from '../physics/world.js';
-import { ROAD_W, LANE, KERB, ROADS, groundHeight } from './city.js';
+import { ROAD_W, LANE, KERB, ROADS, BASE, inBase, groundHeight } from './city.js';
 import { CAR_PAINT } from './models.js';
 import { ST } from '../human/human.js';
 import { P, PART_COUNT } from '../human/rig.js';
@@ -270,9 +270,12 @@ export class Traffic {
   _fit(h) { return !!h && !h.removed && h.h.alive && h.h.conscious && !h.cuffed && h.tased <= 0; }
 
   /** The player (or anyone) takes a car: whoever is driving it is pulled out first. */
+  /** Nobody gets into it: locked, or a tank with its crew shut in it (an empty one anybody can take). */
+  shut(car) { return car.locked || (car.kind === 'tank' && car.seats.some((o) => o && !o.isPlayer && !o.bot && o.h.alive && o.h.conscious)); }
+
   enter(h, car) {
     const g = this.game;
-    if (!car || !car.drivable || h.car || car.locked) return false;
+    if (!car || !car.drivable || h.car || this.shut(car)) return false;
     // one of the host's cars: it is ours to drive from now (and goes back to them when we leave it)
     if (car.mirror && !(g.mp?.shared?.takeCar(car))) return false;
     const d = car.seats[0];
@@ -617,7 +620,8 @@ export class Traffic {
     const tx = fresh || !P.lastSeen ? you.x : P.lastSeen.x, tz = fresh || !P.lastSeen ? you.z : P.lastSeen.z;
     a.routeT -= dt;
     if (!a.route || a.routeT <= 0 || Math.hypot(tx - a.rx, tz - a.rz) > 10) {
-      a.route = this._streetRoute(car.x, car.z, car.yaw, tx, tz, Math.abs(fwd), car.hl > 2.5);
+      // (a long vehicle goes round the block rather than turn in the street; a tank turns on the spot)
+      a.route = this._streetRoute(car.x, car.z, car.yaw, tx, tz, Math.abs(fwd), car.hl > 2.5 && car.kind !== 'tank');
       a.wp = 0; a.routeT = 3; a.rx = tx; a.rz = tz;
     }
     const R = a.route;
@@ -688,6 +692,104 @@ export class Traffic {
   }
 
   /**
+   * Somebody who is not one of the city's drivers (a bot) taking a car somewhere: along the streets to the point of
+   * them nearest where they are going, in and out of the army base by its gate, and the last of the way straight
+   * there if nothing is in the way. Driven the way the police drive (down the middle, round whatever is stopped in
+   * the road), without their sirens and without you to chase.
+   */
+  _toGoal(car, d, dt) {
+    const g = this.game, a = car.ai, G = a.goal;
+    a.t += dt;
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    const fwd = car.vx * fx + car.vz * fz;
+    car.hand = 0; car.siren = false;
+    const halt = () => { car.gas = 0; car.steerIn = 0; if (Math.abs(fwd) > 0.6) { car.brake = fwd > 0 ? 1 : 0; car.gas = fwd < 0 ? 1 : 0; } else { car.brake = 0; car.hand = 1; } };
+    if (a.state === 'arrived') { halt(); return; }
+    if (a.state === 'back') {
+      car.gas = 0; car.brake = 0.85; car.steerIn = a.steer;
+      if (a.t > 1.3) { a.state = 'pursue'; a.t = 0; a.stuck = 0; a.route = null; }
+      return;
+    }
+    a.routeT = (a.routeT || 0) - dt;
+    if (!a.route || a.routeT <= 0 || Math.hypot(G.x - a.rx, G.z - a.rz) > 6) {
+      a.route = this._goalRoute(car, G.x, G.z, Math.abs(fwd));
+      a.wp = 0; a.routeT = 5; a.rx = G.x; a.rz = G.z;
+    }
+    const R = a.route, end = R[R.length - 1];
+    const toGoal = Math.hypot(G.x - car.x, G.z - car.z), toEnd = Math.hypot(end.x - car.x, end.z - car.z);
+    if (toGoal < 4 + car.hl || toEnd < 3.5) { a.state = 'arrived'; a.t = 0; halt(); return; }
+    while (a.wp < R.length - 1 && Math.hypot(R[a.wp].x - car.x, R[a.wp].z - car.z) < (R[a.wp].j ? 5.5 : 3)) a.wp++;
+    const w = R[a.wp], nx = R[Math.min(R.length - 1, a.wp + 1)];
+    const wd = Math.hypot(w.x - car.x, w.z - car.z);
+    let ax = w.x, az = w.z, slow = Infinity, block = null;
+    for (const o of this.cars) {
+      if (o === car) continue;
+      const ex = o.x - car.x, ez = o.z - car.z;
+      if (ex * ex + ez * ez > 900) continue;
+      const along = ex * fx + ez * fz, side = ex * -fz + ez * fx;
+      if (along < 2.5 || along > 9 + Math.max(0, fwd) * 0.9 || Math.abs(side) > 1.7) continue;
+      const v = Math.max(0, (along - 5.2) * 0.9 + Math.max(0, o.vx * fx + o.vz * fz));
+      if (v < slow) { slow = v; block = { o, side }; }
+    }
+    if (block && Math.hypot(block.o.vx, block.o.vz) < 1 && fwd < 2.5) a.blockT = (a.blockT || 0) + dt; else a.blockT = 0;
+    if (a.blockT > 1.5 && !a.around) { a.around = { t: 2.6, dir: block.side > 0 ? -1 : 1 }; a.blockT = 0; }
+    if (a.around) {
+      a.around.t -= dt;
+      if (a.around.t <= 0) a.around = null;
+      else { ax += -fz * a.around.dir * 3.2 + fx * 4; az += fx * a.around.dir * 3.2 + fz * 4; slow = Infinity; }
+    }
+    const ang = wrapAngle(Math.atan2(ax - car.x, az - car.z) - car.yaw);
+    car.steerIn = clamp(-ang * 2.6, -1, 1);
+    let want = car.army ? (UNIT_SPEED[car.kind] || 14) : 17, cap = Infinity;
+    if (w.j && nx !== w) {
+      const ix = w.x - car.x, iz = w.z - car.z, ox = nx.x - w.x, oz = nx.z - w.z;
+      const c = (ix * ox + iz * oz) / ((Math.hypot(ix, iz) || 1) * (Math.hypot(ox, oz) || 1));
+      if (c < 0.7) cap = Math.min(cap, Math.sqrt(36 + 2 * 6.5 * Math.max(0, wd - 6.5)));
+    }
+    if (Math.abs(ang) > 1.2) cap = Math.min(cap, 5);
+    if (w.slow) cap = Math.min(cap, 7);
+    cap = Math.min(cap, slow);
+    if (w.j && wd < 12) cap = Math.min(cap, 11);
+    const close = Math.min(toGoal, toEnd);
+    if (close < 30) want = Math.min(want, 4 + close * 0.45);
+    a.slowT = Math.abs(fwd) < 2.5 ? (a.slowT || 0) + dt : Math.max(0, (a.slowT || 0) - dt * 2);
+    if (a.slowT > 10) { a.state = 'arrived'; a.t = 0; a.bail = true; halt(); return; }
+    want = Math.min(want, cap);
+    for (const h of g.humans) {
+      if (h.removed || h.car || h === d || h.state !== ST.ANIM) continue;
+      const ex = h.x - car.x, ez = h.z - car.z, along = ex * fx + ez * fz, side = ex * -fz + ez * fx;
+      if (along > 2 && along < 3 + fwd * 0.6 && Math.abs(side) < 1.3) want = Math.min(want, Math.max(0, along - 3.5));
+    }
+    car.gas = fwd < want ? (Math.abs(ang) > 1.0 ? 0.55 : 1) : 0;
+    car.brake = fwd > want + 0.4 ? clamp01((fwd - want) / 2) : 0;
+    if (fwd < 0.6 && car.gas > 0) a.stuck += dt; else a.stuck = Math.max(0, a.stuck - dt * 2);
+    if (a.stuck > 1.6) { a.state = 'back'; a.t = 0; a.steer = -Math.sign(car.steerIn || 1); }
+  }
+
+  /** The way for _toGoal: out of the base by the gate if it starts there, along the streets, in by the gate if it ends there, and the rest straight. */
+  _goalRoute(car, tx, tz, speed) {
+    const W = this.game.world, E = ROADS[ROADS.length - 1], out = [], big = car.hl > 2.5 && car.kind !== 'tank';
+    let sx = car.x, sz = car.z, syaw = car.yaw;
+    const fromBase = inBase(car.x, car.z, -1), toBase = inBase(tx, tz, -1);
+    const lane = { x: BASE.x0 + 12, z: 0, slow: true }, gateIn = { x: BASE.x0 + 2.5, z: 0, slow: true }, gateOut = { x: E, z: 0, j: true };
+    if (fromBase && toBase) { if (car.z < -34) out.push({ x: car.x, z: -29, slow: true }); out.push({ x: tx, z: tz }); return out; }
+    if (fromBase) {
+      if (car.z < -34) out.push({ x: car.x, z: -29, slow: true });
+      out.push(lane, gateIn, gateOut);
+      sx = E; sz = 0; syaw = -Math.PI / 2;
+    }
+    const street = this._streetRoute(sx, sz, syaw, toBase ? E : tx, toBase ? 0 : tz, fromBase ? 0 : speed, big);
+    for (const p of street) out.push(p);
+    if (toBase) { out.push(gateOut, gateIn, lane, { x: tx, z: tz }); return out; }
+    // the last of the way, off the street: straight there, if a car could get there that way
+    const last = out[out.length - 1] || { x: sx, z: sz };
+    const dx = tx - last.x, dz = tz - last.z, dl = Math.hypot(dx, dz);
+    if (dl > 2 && dl < 60 && W.rayWorld(last.x, KERB + 0.9, last.z, dx / dl, 0, dz / dl, dl) < 0) out.push({ x: tx, z: tz });
+    if (!out.length) out.push({ x: tx, z: tz });
+    return out;
+  }
+
+  /**
    * The way along the streets from one point to another: the junctions to go through, then the point of the street
    * nearest where they are going, then (if that is not on a street) nothing further. Each point is { x, z, j } (j: a
    * junction, where the way may turn).
@@ -705,8 +807,9 @@ export class Traffic {
       }
       // the junctions either side of it along the street
       const k = (v) => { let n = 0; while (n < ROADS.length - 2 && v > ROADS[n + 1]) n++; return n; };
-      if (best.axis === 'z') { const a = k(best.z); best.ends = [a * 4 + best.i, (a + 1) * 4 + best.i]; }
-      else { const a = k(best.x); best.ends = [best.j * 4 + a, best.j * 4 + a + 1]; }
+      const NR = ROADS.length;
+      if (best.axis === 'z') { const a = k(best.z); best.ends = [a * NR + best.i, (a + 1) * NR + best.i]; }
+      else { const a = k(best.x); best.ends = [best.j * NR + a, best.j * NR + a + 1]; }
       return best;
     };
     const A = onStreet(x, z), B = onStreet(tx, tz);
@@ -837,6 +940,9 @@ export class Traffic {
     const latMax = grip * (car.hand ? 1.3 : 1.08);
     if (Math.abs(wT * vf) > latMax) wT = Math.sign(wT) * latMax / Math.max(0.5, Math.abs(vf));
     if (car.hand && Math.abs(vf) > 4) wT *= 1.7;
+    // a tank turns on its tracks (one driving forward, the other back): on the spot when it is stopped, more and more
+    // like a car the faster it goes
+    if (car.kind === 'tank' && !car.wreck) { const k = clamp01(1 - Math.abs(vf) / 6); wT = wT * (1 - k) - car.steerIn * 0.9 * k; }
     car.w += (wT - car.w) * Math.min(1, h * (car.hand ? 4 : 11));
     // sideways: the tyres scrub it off, up to what they can hold; with the back wheels locked, not much
     const lat = (car.hand ? grip * 0.3 : grip * 1.4) * h;
@@ -871,6 +977,7 @@ export class Traffic {
   _drive(car, dt) {
     const g = this.game, d = car.seats[0];
     if (d && d.isPlayer) { /* the pedals are the player's: set by the game from the controls */ }
+    else if (d && d.bot) { if (this._fit(d) && car.ai && car.ai.goal) this._toGoal(car, d, dt); else { car.gas = 0; car.steerIn = 0; car.brake = 1; } }
     else if (d && this._fit(d) && car.unit && car.ai && (car.ai.state === 'pursue' || car.ai.state === 'arrived' || car.ai.state === 'back')) this._pursue(car, d, dt);
     else if (d && this._fit(d)) this._ai(car, d, dt);
     else { car.gas = 0; car.steerIn = 0; car.brake = 0; if (Math.hypot(car.vx, car.vz) < 0.2 && !d) car.hand = 1; }
@@ -1743,7 +1850,7 @@ export class Traffic {
     let best = null, bd = 1.7;
     if (p && !p.car && p.state === ST.ANIM && !p.cuffed) {
       for (const c of this.cars) {
-        if (!c.drivable || c.locked) continue;
+        if (!c.drivable || this.shut(c)) continue;
         if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 > 16) continue;
         // either front door: from the passenger side you climb across
         const sp = c.seatAt[0];

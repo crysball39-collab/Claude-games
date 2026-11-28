@@ -69,7 +69,7 @@ export class Response {
   /** Units on the go: patrol cars and vans still running, helicopters still flying. */
   units(kind) {
     const T = this.g.traffic, A = this.g.air;
-    if (kind === 'heli' || kind === 'attack') return A ? A.list.filter((x) => !x.down && x.state !== 'leave' && (x.kind === 'attack') === (kind === 'attack')).length : 0;
+    if (kind === 'heli' || kind === 'attack') return A ? A.list.filter((x) => x.sent && !x.down && x.state !== 'leave' && (x.kind === 'attack') === (kind === 'attack')).length : 0;
     return T ? T.cars.filter((c) => c.unit === kind && c.drivable && c.seats.some((h) => h && h.officer)).length : 0;
   }
 
@@ -128,7 +128,7 @@ export class Response {
       }
     }
     // the helicopters stay while it is a helicopter's business, and go home when it is not
-    if (g.air) for (const hl of g.air.list) if (!hl.down && hl.state !== 'leave' && (n < 3 || (hl.kind === 'attack' && n < 6) || (hl.kind === 'gunner' && this.units('heli') > (C && C.helis || 0)))) hl.leave();
+    if (g.air) for (const hl of g.air.list) if (hl.sent && !hl.down && hl.state !== 'leave' && (n < 3 || (hl.kind === 'attack' && n < 6) || (hl.kind === 'gunner' && this.units('heli') > (C && C.helis || 0)))) hl.leave();
     this._home(dt);
   }
 
@@ -224,7 +224,7 @@ export class Response {
   _heli(want = null) {
     const g = this.g, A = g.air;
     if (!A) return null;
-    const other = A.list.find((x) => !x.down && x.state !== 'leave' && x.kind !== 'attack');
+    const other = A.list.find((x) => x.sent && !x.down && x.state !== 'leave' && x.kind !== 'attack');
     const kind = want || (other ? (other.kind === 'gunner' ? 'drop' : 'gunner') : chance(0.5) ? 'gunner' : 'drop');
     const hl = A.spawn(kind);
     if (!hl) return null;

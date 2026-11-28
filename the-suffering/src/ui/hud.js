@@ -9,7 +9,9 @@ import { CLIPS } from '../human/anim.js';
 import { MODELS } from '../mind/voices.js';
 import { LINE_COUNT } from '../mind/lines.js';
 import { KERB, groundHeight } from '../world/city.js';
-import { $, $$, el, store, clamp, rand, IS_TOUCH } from '../core/util.js';
+import { MAX_BOTS } from '../mind/bots.js';
+import { BOT_MODEL_NAME } from '../mind/botminds.js';
+import { $, $$, el, put, keyed, store, clamp, rand, IS_TOUCH } from '../core/util.js';
 
 export class UI {
   constructor(game, deps) {
@@ -44,6 +46,10 @@ export class UI {
     inp.bind($('#btn-right'), 'steerR');
     inp.bind($('#btn-horn'), 'horn');
     inp.bind($('#btn-exit'), 'use');
+    inp.bind($('#btn-vfire'), 'attack');
+    inp.bind($('#btn-valt'), 'alt');
+    inp.bind($('#btn-up'), 'jump');
+    inp.bind($('#btn-down'), 'crouch');
     inp.bind($('#btn-attack'), 'attack', {
       onDown: () => { if (w.def.melee && !g.player.cuffed) { this._hints(true); } if (g.doctor) this._pickCentre(); },
       onUp: () => this._hints(false),
@@ -52,6 +58,8 @@ export class UI {
     });
     const tap = (id, fn) => { const b = $(id); b.addEventListener('pointerdown', (e) => e.stopPropagation()); b.addEventListener('click', (e) => { e.preventDefault(); this.sound.unlock(); fn(e); b.blur(); }); };
     tap('#btn-menu', () => this.toggleSandbox());
+    tap('#botwarn-yes', () => this._spawnBot());
+    tap('#botwarn-no', () => this.botWarn(false));
     tap('#btn-abilities', () => this.toggleAbilities());
     inp.bind($('#btn-power'), 'power');
     tap('#btn-doctor', () => this.toggleDoctor());
@@ -99,7 +107,7 @@ export class UI {
     inp.onCycle = (d) => w.cycle(d);
     inp.onKey = (k) => {
       if (!this.playing) return;
-      if (k === 'pause') { if (g.paused) this.resume(); else if (!$('#sandbox').hidden) this.toggleSandbox(false); else if (!$('#abilities').hidden) this.toggleAbilities(false); else if (!$('#players').hidden) this.mpui?.toggleList(false); else if (!$('#admin').hidden) this.adminui?.toggle(false); else if (g.doctor) this.toggleDoctor(false); else this.pause('main'); }
+      if (k === 'pause') { if (!$('#botwarn').hidden) this.botWarn(false); else if (g.paused) this.resume(); else if (!$('#sandbox').hidden) this.toggleSandbox(false); else if (!$('#abilities').hidden) this.toggleAbilities(false); else if (!$('#players').hidden) this.mpui?.toggleList(false); else if (!$('#admin').hidden) this.adminui?.toggle(false); else if (g.doctor) this.toggleDoctor(false); else this.pause('main'); }
       else if (g.paused) return;
       else if (k === 'menu') this.toggleSandbox();
       else if (k === 'abilities') this.toggleAbilities();
@@ -131,7 +139,8 @@ export class UI {
     bindSet('#set-tod', 'tod', 'text');
     bindSet('#set-cheat-hp', 'cheatHp', 'check', () => this.toast(s.cheatHp ? 'Infinite HP on' : 'Infinite HP off'));
     bindSet('#set-cheat-cops', 'cheatCops', 'check', () => { if (s.cheatCops) g.police?.clear('ignored'); this.toast(s.cheatCops ? 'The police will ignore you' : 'The police are back to normal'); });
-    bindSet('#set-key', 'aiKey', 'text', () => { this.voices.reset(); this.g.mp?.minds.reset(); this._aiStatus(); });
+    bindSet('#set-key', 'aiKey', 'text', () => { this.voices.reset(); this.g.bots?.minds.reset(); this._aiStatus(); this._botList(); });
+    bindSet('#set-botai', 'botAi', 'check', () => { this.g.bots?.minds.reset(); this._botList(); });
     bindSet('#set-model', 'aiModel', 'text', () => this._aiStatus());
     bindSet('#set-live', 'aiLive', 'check', () => this._aiStatus());
     bindSet('#set-pace', 'aiPace', 'text'); bindSet('#set-tts', 'tts', 'check');
@@ -150,7 +159,7 @@ export class UI {
     $('#set-people').value = s.people; $('#set-cars').value = s.cars; $('#set-cheat-hp').checked = !!s.cheatHp;
     $('#set-tod').value = s.tod || 'day';
     $('#set-key').value = s.aiKey || ''; $('#set-model').value = this.voices.model; $('#set-live').checked = s.aiLive !== false;
-    $('#set-pace').value = String(s.aiPace || 4); $('#set-tts').checked = !!s.tts;
+    $('#set-pace').value = String(s.aiPace || 4); $('#set-tts').checked = !!s.tts; $('#set-botai').checked = s.botAi !== false;
   }
 
   _aiStatus() {
@@ -271,6 +280,67 @@ export class UI {
       lose.addEventListener('click', () => { P.forget(); this.toast('The power has left you.'); });
       row.appendChild(lose); box.appendChild(row);
     }
+    // bots: other players in the city, played by Claude
+    const B = g.bots;
+    if (!B) return;
+    box.appendChild(el('h3', '', 'Bots'));
+    const sb = el('button', 'item ability spawnbot');
+    sb.id = 'btn-spawnbot';
+    sb.appendChild(el('i', 'ic ab-bot'));
+    sb.appendChild(el('b', '', 'Spawn Bot'));
+    sb.appendChild(el('small', '', `Another player in the city, played by ${BOT_MODEL_NAME} at medium effort: it moves, sees, hears, chats, uses items and vehicles, and plays with you and the other bots. Up to ${MAX_BOTS}.`));
+    sb.addEventListener('click', () => {
+      this.sound.unlock();
+      if (B.locked) { this.toast('On a server, only the host brings bots in.'); return; }
+      if (B.count >= MAX_BOTS) { this.toast(`${MAX_BOTS} bots at most: remove one first.`); return; }
+      this.botWarn(true);
+    });
+    const grid = el('div', 'grid one'); grid.appendChild(sb); box.appendChild(grid);
+    const st = el('p', 'status'); st.id = 'bot-status'; box.appendChild(st);
+    const list = el('div', 'botlist'); list.id = 'bot-list'; box.appendChild(list);
+    this._botList();
+  }
+
+  /** The bots in the abilities menu: each one's name, playstyle, score and what it is doing, and REMOVE. */
+  _botList() {
+    const B = this.g.bots, list = $('#bot-list'), st = $('#bot-status'), sb = $('#btn-spawnbot');
+    if (!B || !list) return;
+    const s = B.minds.status();
+    put(st, s.text); st.className = 'status' + (s.tone ? ' ' + s.tone : '');
+    if (sb) sb.classList.toggle('off', B.locked || B.count >= MAX_BOTS);
+    const rows = B.list.length ? B.list : [null];
+    keyed(list, rows, (b) => (b ? b.id : 'none'), (b) => {
+      if (!b) return el('p', 'note', B.locked ? 'On a server, only the host brings bots in.' : 'No bots yet.');
+      const row = el('div', 'botrow');
+      const info = el('div', 'bi'); info.appendChild(el('b')); info.appendChild(el('small'));
+      const rm = el('button', 'chip', 'REMOVE');
+      rm.addEventListener('click', () => { this.sound.unlock(); if (B.remove(b)) this.toast(`${b.name} removed`); this._botList(); });
+      row.appendChild(info); row.appendChild(rm);
+      return row;
+    }, (row, b) => {
+      if (!b) return;
+      const h = b.h, m = h && h.mind;
+      const doing = !h || h.removed ? 'respawning' : !h.h.alive ? 'dead (back in a moment)' : !h.h.conscious ? 'out cold' : (m && m.doing) || 'playing';
+      put(row.firstChild.firstChild, b.name);
+      put(row.firstChild.lastChild, `${b.persona.id} · ${b.kills} kills · ${b.deaths} deaths · ${doing}`);
+    });
+  }
+
+  /** The warning before a bot is spawned: SPAWN brings one in, CANCEL (or Escape) does not. */
+  botWarn(on) {
+    const w = $('#botwarn');
+    if (!w) return;
+    w.hidden = !on;
+    if (on) { this.input.exitLock(); $('#botwarn-yes').focus(); }
+  }
+  _spawnBot() {
+    const B = this.g.bots;
+    this.botWarn(false);
+    if (!B) return;
+    const b = B.spawn();
+    if (b.error) { this.toast(b.error); return; }
+    this.toast(`${b.name} joined: a ${b.persona.id} bot`);
+    this._botList();
   }
   /** Something about the abilities changed: what is chosen, what is had, a form put on or off. */
   abilitiesChanged() {
@@ -366,6 +436,18 @@ export class UI {
       g.traffic.spawnParked(kind, x, z, g.camYaw + Math.PI / 2);
       g.minds.witness({ kind: 'spawn', what: what === 'van' ? 'a van' : what === 'car' ? 'a car' : 'a police car', x, y: 1, z });
       this.toast((what === 'van' ? 'Van' : what === 'car' ? 'Car' : 'Police car') + ' - walk up to the driver\'s door and DRIVE');
+    } else if (what === 'armytruck' || what === 'gunjeep' || what === 'tank') {
+      // the army's: across the way you are looking, further off (they are bigger), nobody in them
+      const [x, z] = g.spotAhead(what === 'tank' ? 8 : 7, 0.05);
+      g.traffic.spawnParked(what, x, z, g.camYaw + Math.PI / 2);
+      const name = what === 'tank' ? 'Tank' : what === 'gunjeep' ? 'Gun jeep' : 'Army truck';
+      g.minds.witness({ kind: 'spawn', what: what === 'tank' ? 'a tank' : what === 'gunjeep' ? 'an army jeep' : 'an army truck', x, y: 1, z });
+      this.toast(name + ' - walk up to the driver\'s door and DRIVE' + (what === 'armytruck' ? '' : '; its gun goes where you look'));
+    } else if (what === 'policeheli' || what === 'attackheli') {
+      const [x, z] = g.spotAhead(10, 0.05);
+      g.air.park(what === 'policeheli' ? 'gunner' : 'attack', x, z, g.camYaw + Math.PI / 2);
+      g.minds.witness({ kind: 'spawn', what: 'a helicopter', x, y: 1, z });
+      this.toast((what === 'policeheli' ? 'Police helicopter' : 'Attack helicopter') + ' - walk up to the cockpit and FLY');
     } else if (what === 'crate') {
       const [x, z] = g.spotAhead(2.6, 0.15);
       g.spawnCrate(x, groundHeight(x, z) + 1.3, z);
@@ -439,7 +521,7 @@ export class UI {
     const ab = $('#btn-abilities');
     ab.classList.toggle('locked', !admin);
     ab.title = admin ? '' : 'Abilities are only for the admin account';
-    if (!admin) { if (!$('#abilities').hidden) this.toggleAbilities(false); g.powers?.revert(true); }
+    if (!admin) { if (!$('#abilities').hidden) this.toggleAbilities(false); g.powers?.revert(true); this.botWarn(false); g.bots?.clear(); }
     $('#cheats').hidden = !admin; $('#cheats-locked').hidden = admin;
     this.cheatChanged();
     this.apply?.();
@@ -531,12 +613,13 @@ export class UI {
     a.classList.toggle('low', e.def.hold === 'bow' ? e.ammo <= 0 : e.ammo <= Math.ceil(e.def.mag * 0.2));
   }
   nearChanged() {
-    const n = this.weapons.near, c = this.weapons.nearCuffed, t = this.g.things && this.g.things.near, car = this.g.traffic && this.g.traffic.near;
-    $('#btn-use').hidden = !n && !c && !t && !car;
+    const n = this.weapons.near, c = this.weapons.nearCuffed, t = this.g.things && this.g.things.near, car = this.g.traffic && this.g.traffic.near, hl = this.g.air && this.g.air.near;
+    $('#btn-use').hidden = !n && !c && !t && !car && !hl;
     if (n) $('#use-label').textContent = n.def.wear ? 'PUT ON' : n.holder ? 'TAKE' : 'PICK UP';
     else if (c) $('#use-label').textContent = 'UNCUFF';
     else if (t) $('#use-label').textContent = this.g.things.label(t);
     else if (car) { const d = car.seats[0]; $('#use-label').textContent = !d ? 'DRIVE' : d.h.alive && d.h.conscious ? 'CARJACK' : 'PULL OUT'; }
+    else if (hl) $('#use-label').textContent = 'FLY';
   }
   /** Something has come within reach of the hands, or gone out of it, or been taken hold of. */
   grabChanged() {
@@ -550,8 +633,20 @@ export class UI {
   }
   /** Into a car, or out of one: the controls change over. */
   drivingChanged(on) {
+    const car = on ? this.g.player.car : null, heli = !!(car && car.heli), attack = heli && car.kind === 'attack';
+    const armed = !!(car && car.turretCfg && car.seats[0] === this.g.player) || attack;
     $('#hud').classList.toggle('driving', !!on);
+    $('#hud').classList.toggle('armed', armed);
+    $('#hud').classList.toggle('flying', heli);
     $('#drive').hidden = !on;
+    // what there is to press: a gun's buttons; a helicopter's up and down (and no handbrake or horn on one)
+    $('#btn-vfire').hidden = !armed;
+    $('#btn-valt').hidden = !(attack || (car && car.kind === 'tank'));
+    $('#btn-valt').firstElementChild.textContent = attack ? 'MISSILES' : 'MG';
+    $('#btn-up').hidden = $('#btn-down').hidden = !heli;
+    $('#btn-hand').hidden = $('#btn-horn').hidden = heli;
+    $('#vgun').hidden = !(car && car.kind === 'tank') && !attack;
+    this._vehicle = car;
     this.input.reset();
     this.nearChanged();
   }
@@ -575,6 +670,7 @@ export class UI {
     if (this.hitT > 0 && (this.hitT -= dt) <= 0) $('#crosshair').classList.remove('hit');
     this.doctor.update(dt);
     this.mpui?.update(dt);
+    if ((this.botT = (this.botT || 0) + dt) > 1) { this.botT = 0; if (!$('#abilities').hidden) this._botList(); }
     this.adminui?.update(dt);
     // a bow in the hands: its label follows the draw
     { const e = this.weapons.equipped; if (e && e.def.hold === 'bow') this.ammoChanged(); }
@@ -594,11 +690,19 @@ export class UI {
       $('#v-stam').style.width = Math.round(p.h.stamina) + '%';
       $('#haze').style.opacity = p.h.alive && p.h.conscious ? clamp((88 - p.h.awareness) / 70, 0, 0.9).toFixed(2) : '0';
       $('#btn-crouch').classList.toggle('on', !!g.crouchHeld);
-      if (!!p.car !== $('#hud').classList.contains('driving')) this.drivingChanged(!!p.car);
+      if (!!p.car !== $('#hud').classList.contains('driving') || (p.car && p.car !== this._vehicle)) this.drivingChanged(!!p.car);
       if (p.car) {
         const car = p.car, sp = Math.round(Math.abs(car.speed) * 3.6);
         $('#speedo-v').textContent = sp;
-        $('#speedo-g').textContent = !car.drivable ? '!' : car.reversing ? 'R' : car.speed > 0.3 || car.gas > 0 ? 'D' : 'N';
+        // (in the air: how high, instead of the gear)
+        $('#speedo-g').textContent = car.heli ? Math.max(0, Math.round(car.y - groundHeight(car.x, car.z))) + ' M' : !car.drivable ? '!' : car.reversing ? 'R' : car.speed > 0.3 || car.gas > 0 ? 'D' : 'N';
+        // a tank's main gun, loading or loaded; an attack helicopter's missiles
+        const vg = $('#vgun');
+        if (!vg.hidden) {
+          const loading = car.heli ? (car.missT || 0) > 0 : (car.gunReload || 0) > 0;
+          vg.textContent = car.heli ? (loading ? 'MISSILES LOADING' : 'MISSILES READY') : loading ? 'GUN LOADING' : 'GUN READY';
+          vg.classList.toggle('loading', loading);
+        }
         const hp = $('#car-hp').firstElementChild;
         hp.style.width = Math.round(car.hp) + '%';
         hp.style.background = car.hp > 75 ? 'var(--ok)' : car.hp > 40 ? 'var(--warn)' : 'var(--bad)';

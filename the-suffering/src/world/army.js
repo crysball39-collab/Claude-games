@@ -11,6 +11,11 @@
    The attack helicopter's chin gun and its missiles go off from here too
    (Heli._attack says when).
 
+   You can work them yourself: at the wheel of a tank or a jeep, the turret
+   turns to wherever your crosshair is (the tank's slowly), FIRE fires the
+   main gun (a tank's shell, every few seconds; a jeep's machine gun, for as
+   long as it is held), and the second button the tank's machine gun.
+
    Shells and missiles fly: a shell fast and nearly flat; a missile slowly
    at first and then faster and faster, trailing smoke, steering for where
    it was sent. Either bursts on the first thing it meets (a wall, the
@@ -71,6 +76,9 @@ export class Army {
     car.recoil = Math.max(0, car.recoil - dt * 0.9);
     // the host's: turned by what they send
     if (car.mirror) return;
+    // somebody playing at the wheel (you, or a bot) works the gun themselves
+    const wheel = car.seats[0];
+    if (wheel && (wheel.isPlayer || wheel.bot) && !car.wreck) { this._worked(car, dt, wheel); return; }
     const crew = !car.wreck && car.fire < 0 ? this.crewOf(car) : null;
     // what it is after: you, while you are wanted (and only a unit sent after you)
     let seen = false, tx = 0, ty = 0, tz = 0;
@@ -103,6 +111,61 @@ export class Army {
     car.onT = err < 0.09 ? (car.onT || 0) + dt : 0;
     if (car.kind === 'tank') this._tankFire(car, dt, crew, err);
     else this._mgFire(car, dt, crew, err, C.muzzle);
+  }
+
+  /** Where the crosshair is, in the world: what the middle of the screen is on, past the vehicle you are in. */
+  aimPoint(car, out) {
+    const g = this.g, a = g.aim;
+    let far = 160;
+    const w = g.world.rayWorld(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far);
+    if (w >= 0) far = w;
+    if (g.traffic) for (const c of g.traffic.cars) {
+      if (c === car) continue;
+      const t = c.ray(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, _ch);
+      if (t >= 0 && t < far) far = t;
+    }
+    const ph = g.rayPeople(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, g.player, 0.05);
+    if (ph) far = ph.t;
+    out[0] = a.ox + a.dx * far; out[1] = a.oy + a.dy * far; out[2] = a.oz + a.dz * far;
+    return out;
+  }
+
+  /**
+   * A turret worked by whoever is at the wheel: it turns to their aim (`car.aimAt`, a point; for you, the crosshair),
+   * and fires what they ask (`car.fireMain`, `car.fireAlt`).
+   */
+  _worked(car, dt, who) {
+    const g = this.g, C = car.turretCfg;
+    if (car.gunReload == null) car.gunReload = 0;
+    car.gunReload -= dt;
+    const aim = who.isPlayer ? this.aimPoint(car, car._aim || (car._aim = [0, 0, 0])) : car.aimAt;
+    if (aim) {
+      car.turretPoint(0, 0, 0, _a, true);
+      car.dirToLocal(aim[0] - _a[0], aim[1] - _a[1], aim[2] - _a[2], _b);
+      const yawT = Math.atan2(_b[0], _b[2]), pitchT = clamp(Math.atan2(_b[1], Math.hypot(_b[0], _b[2])), C.pitch[0], C.pitch[1]);
+      const ey = wrapAngle(yawT - car.tYaw), ep = pitchT - car.tPitch;
+      // (a little quicker for somebody working it by hand than for the crews; a tank's is still slow)
+      const k = car.kind === 'tank' ? 1.5 : 1.2;
+      car.tYaw = wrapAngle(car.tYaw + clamp(ey, -C.yawRate * k * dt, C.yawRate * k * dt));
+      car.tPitch += clamp(ep, -C.pitchRate * k * dt, C.pitchRate * k * dt);
+      if (car.kind === 'tank' && Math.abs(ey) > 0.01) g.audio?.loop('traverse' + car.id, 'buzz', car.x, car.y + 2, car.z, 0.5);
+    }
+    car.shotT = (car.shotT || 0) - dt;
+    if (car.kind === 'tank') {
+      if (car.fireMain && car.gunReload <= 0) {
+        car.gunReload = 4;
+        car.turretPoint(C.muzzle[0], C.muzzle[1], C.muzzle[2], _a, true); car.gunDir(_b);
+        this.cannon(who, car, _a[0], _a[1], _a[2], _b[0], _b[1], _b[2]);
+      }
+      if (car.fireAlt && car.shotT <= 0) { car.shotT = 0.1; this._handFire(car, who, C.coax); }
+    } else if ((car.fireMain || car.fireAlt) && car.shotT <= 0) { car.shotT = 0.1; this._handFire(car, who, C.muzzle); }
+  }
+
+  /** One round from a mounted gun worked by hand: where it points, a little spread. */
+  _handFire(car, who, muzzle) {
+    const s = 0.012;
+    car.turretPoint(muzzle[0], muzzle[1], muzzle[2], _a, true); car.gunDir(_b);
+    this.fire(who, _a[0], _a[1], _a[2], _b[0] + rand(-s, s), _b[1] + rand(-s, s), _b[2] + rand(-s, s), car);
   }
 
   /**

@@ -1,10 +1,19 @@
 /* =============================================================================
-   The city: three blocks by three, four streets each way.
+   The city: five blocks by five, six streets each way, and the army's base
+   beyond the eastern edge.
 
    Everything is on a grid, so "is this point on a road" is arithmetic, and
    the two graphs the inhabitants need - pavements for people, lanes for cars -
    fall straight out of the layout. The middle block is a park, which is where
-   you start. One corner block is a car park with a few crates in it.
+   you start; the police station is across the road south of it; one block
+   is a car park with a few crates in it. The old city is the middle three
+   blocks by three; a ring of newer streets runs round it.
+
+   The base is walled, with its gate on the outer street: a guard post and
+   sandbags at the gate, watchtowers at the corners, barracks, a
+   headquarters, a vehicle shed with the trucks, jeeps and tanks lined up in
+   front of it, and two helipads, one with the army's attack helicopter and
+   one with a police helicopter. All of it can be taken and driven or flown.
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry } from '../core/util.js';
@@ -16,25 +25,32 @@ import {
   addLamp, addTree, addBench, addBin, addHydrant, propMaterial, glowMaterial, CAR_PAINT,
 } from './models.js';
 
-export const ROADS = [-54, -18, 18, 54];
+export const ROADS = [-90, -54, -18, 18, 54, 90];
+/** Blocks each way (between the streets). */
+export const NB = ROADS.length - 1;
 export const ROAD_W = 9;
 export const SIDEWALK = 2.8;
 export const KERB = 0.14;
 export const LANE = 2.15;
-export const EDGE = 54 + ROAD_W / 2;       // outer edge of the outer streets
-export const LIMIT = EDGE + SIDEWALK;      // where the surrounding buildings start
+export const EDGE = ROADS[ROADS.length - 1] + ROAD_W / 2;   // outer edge of the outer streets
+export const LIMIT = EDGE + SIDEWALK;                       // where the surrounding buildings start
+/** The army base, beyond the outer street on the east: inside its walls, and the half width of its gate (on the street side). */
+export const BASE = { x0: LIMIT, x1: LIMIT + 64, z0: -48, z1: 48, gate: 6 };
+/** As far as anybody can go: the city, and the base. */
+export const BOUND = { x0: -LIMIT, x1: BASE.x1, z0: -LIMIT, z1: LIMIT };
+const RA = ROADS.filter((r) => r > 0);
 
 /** Height of the ground: zero on a street, a kerb's worth everywhere else. */
 export function groundHeight(x, z) {
   const ax = x < 0 ? -x : x, az = z < 0 ? -z : z;
   if (ax > EDGE || az > EDGE) return KERB;
-  const dx = ax - 18, dX = ax - 54;
-  if ((dx < 4.5 && dx > -4.5) || (dX < 4.5 && dX > -4.5)) return 0;
-  const dz = az - 18, dZ = az - 54;
-  if ((dz < 4.5 && dz > -4.5) || (dZ < 4.5 && dZ > -4.5)) return 0;
+  for (let i = 0; i < RA.length; i++) { const d = ax - RA[i]; if (d < 4.5 && d > -4.5) return 0; }
+  for (let i = 0; i < RA.length; i++) { const d = az - RA[i]; if (d < 4.5 && d > -4.5) return 0; }
   return KERB;
 }
 export const onRoad = (x, z) => groundHeight(x, z) === 0;
+/** Inside the base's walls? */
+export const inBase = (x, z, r = 0) => x > BASE.x0 + r && x < BASE.x1 - r && z > BASE.z0 + r && z < BASE.z1 - r;
 
 export class City {
   constructor(scene, world, { shadows = true } = {}) {
@@ -46,6 +62,8 @@ export class City {
     this.buildings = [];
     this.parked = [];
     this.crateSpots = [];
+    this.helipads = [];
+    this.itemSpots = [];
     this.spawn = { x: 0, z: -7.2, yaw: 0 };
     this.shadows = shadows;
 
@@ -59,6 +77,7 @@ export class City {
     this._ground();
     this._blocks();
     this._surround();
+    this._base();
     this._streetFurniture();
     this._markings();
     this._finishMeshes();
@@ -85,7 +104,7 @@ export class City {
 
   _ground() {
     const asphalt = asphaltTexture(); asphalt.repeat.set(60, 60);
-    const g = new THREE.PlaneGeometry(360, 360).rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(440, 440).rotateX(-Math.PI / 2);
     this._mesh(g, new THREE.MeshLambertMaterial({ map: asphalt }), 0, 0, 0, false);
     this.pavement = new THREE.MeshLambertMaterial({ map: pavementTexture() });
     const grass = grassTexture(); grass.repeat.set(7, 7);
@@ -94,7 +113,7 @@ export class City {
     // the windows lit from inside are an emissive map, dark by day and glowing after dark
     for (let i = 0; i < FACADE_COUNT; i++) { const t = facadeTexture(i); this.facades.push(new THREE.MeshLambertMaterial({ map: t, emissiveMap: t.userData.lit, emissive: 0x000000 })); }
     this.roofs = [0x3a3c40, 0x4a4640, 0x2f3236, 0x55504a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(320, 16, 12), new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, fog: false, depthWrite: false }));
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 16, 12), new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, fog: false, depthWrite: false }));
     sky.renderOrder = -10;
     this.sky = sky;
     this.scene.add(sky);
@@ -112,10 +131,12 @@ export class City {
     this.blocks = [];
     const patterns = ['quad', 'single', 'splitX', 'plaza', 'splitZ', 'quad', 'splitX'];
     let pi = 0;
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+    // (the old city, three by three, is the middle of it: its park, its car park and its police station where they were)
+    const MID = (NB - 1) / 2;
+    for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) {
       const x0 = ROADS[i] + ROAD_W / 2, x1 = ROADS[i + 1] - ROAD_W / 2;
       const z0 = ROADS[j] + ROAD_W / 2, z1 = ROADS[j + 1] - ROAD_W / 2;
-      const kind = i === 1 && j === 1 ? 'park' : i === 2 && j === 0 ? 'lot' : i === 1 && j === 2 ? 'police' : 'buildings';
+      const kind = i === MID && j === MID ? 'park' : i === MID + 1 && j === MID - 1 ? 'lot' : i === MID && j === MID + 1 ? 'police' : 'buildings';
       const b = { i, j, x0, x1, z0, z1, kind };
       this.blocks.push(b);
       this._slab(x0, z0, x1, z1);
@@ -340,7 +361,8 @@ export class City {
         const b0 = side > 0 ? LIMIT : -(LIMIT + D), b1 = side > 0 ? LIMIT + D : -LIMIT;
         const st = (r() * FACADE_COUNT) | 0;
         if (horizontal) this._building(a0, b0, a1, b1, h, st);
-        else if (a1 > -LIMIT && a0 < LIMIT) this._building(b0, Math.max(a0, -LIMIT), b1, Math.min(a1, LIMIT), h, st);
+        // (on the east side, not where the base is: its walls run along there instead)
+        else if (a1 > -LIMIT && a0 < LIMIT && !(side > 0 && a1 > BASE.z0 - 3 && a0 < BASE.z1 + 3)) this._building(b0, Math.max(a0, -LIMIT), b1, Math.min(a1, LIMIT), h, st);
         p += w;
       }
     };
@@ -348,16 +370,132 @@ export class City {
     // the pavement between the outer streets and those buildings
     this._slab(-LIMIT, EDGE, LIMIT, LIMIT); this._slab(-LIMIT, -LIMIT, LIMIT, -EDGE);
     this._slab(EDGE, -EDGE, LIMIT, EDGE); this._slab(-LIMIT, -EDGE, -EDGE, EDGE);
+    // and beyond the base, open ground
+    const field = new THREE.PlaneGeometry(220 - (LIMIT + D), 440).rotateX(-Math.PI / 2);
+    this._mesh(field, this.grass, (LIMIT + D + 220) / 2, 0.01, 0, false);
+  }
+
+  /* --------------------------------- the base ------------------------------ */
+
+  /**
+   * The army's base, east of the city past its outer street: walled, the gate facing the street. Inside: a guard
+   * post and sandbags by the gate, a watchtower in each corner, two barracks along the north wall, the headquarters
+   * at the far end with a flag in front of it, a vehicle shed along the south wall with two tanks and two trucks in
+   * it and two jeeps in front, two helipads on the parade ground, and a table of guns and armour by the headquarters.
+   */
+  _base() {
+    const B = BASE, P = this.props, M = this.marks;
+    const CONC = 0x8f918a, OLIVE = 0x5a6146, OLIVE_D = 0x474d37, ROOF = 0x3d4232, SAND = 0xa89a72, DARK = 0x24261f, GLASS = 0x2b3a44, WOOD = 0x5a4a35;
+    const T = 0.5, H = 2.8;
+    this.lamps = this.lamps || [];
+    // the ground: concrete, a darker lane in from the gate
+    this._slab(B.x0, B.z0 - T, B.x1 + T, B.z1 + T);
+    M.flat(B.x0 + 16, KERB + 0.02, 0, 32, 10, 0x55575a);
+    for (let x = B.x0 + 2; x < B.x0 + 31; x += 4) M.flat(x, KERB + 0.025, 0, 2, 0.16, 0xd8d8d2);
+    // the walls, the gate in the side facing the street
+    const box = (x0, y0, z0, x1, y1, z1, hex, kind = 'wall', opaque = true) => {
+      P.box((x0 + x1) / 2, KERB + (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, hex);
+      if (kind) this._solid(x0, 0, z0, x1, KERB + y1, z1, kind, opaque);
+    };
+    box(B.x0, 0, B.z0 - T, B.x1 + T, H, B.z0, CONC);
+    box(B.x0, 0, B.z1, B.x1 + T, H, B.z1 + T, CONC);
+    box(B.x1, 0, B.z0 - T, B.x1 + T, H, B.z1 + T, CONC);
+    box(B.x0, 0, B.z0 - T, B.x0 + T, H, -B.gate, CONC);
+    box(B.x0, 0, B.gate, B.x0 + T, H, B.z1 + T, CONC);
+    // the coping along the top of them, and a stripe
+    for (const [x0, z0, x1, z1] of [[B.x0, B.z0 - T, B.x1 + T, B.z0], [B.x0, B.z1, B.x1 + T, B.z1 + T], [B.x1, B.z0 - T, B.x1 + T, B.z1 + T], [B.x0, B.z0 - T, B.x0 + T, -B.gate], [B.x0, B.gate, B.x0 + T, B.z1 + T]]) {
+      P.box((x0 + x1) / 2, KERB + H + 0.06, (z0 + z1) / 2, x1 - x0 + 0.12, 0.12, z1 - z0 + 0.12, 0x6f716b);
+      P.box((x0 + x1) / 2, KERB + 1.2, (z0 + z1) / 2, x1 - x0 + 0.02, 0.3, z1 - z0 + 0.02, OLIVE_D);
+    }
+    // the gate: two posts, the barrier raised; the guard post; sandbags either side of the way in
+    for (const s of [-1, 1]) box(B.x0 - 0.1, 0, s * B.gate - 0.35, B.x0 + 0.6, 3.2, s * B.gate + 0.35, DARK);
+    for (let k = 0; k < 6; k++) P.box(B.x0 + 0.25, KERB + 1.2 + k * 0.8 + 0.4, -B.gate + 0.5, 0.12, 0.8, 0.12, k % 2 ? 0xe8e4da : 0xb3262a);
+    const bx = B.x0 + 3.2, bz = -B.gate - 3.4;
+    box(bx - 1.3, 0, bz - 1.3, bx + 1.3, 2.6, bz + 1.3, OLIVE, 'building');
+    P.box(bx, KERB + 1.75, bz, 2.64, 0.75, 2.64, GLASS);
+    P.box(bx, KERB + 2.72, bz, 3.1, 0.22, 3.1, ROOF);
+    P.box(bx + 1.32, KERB + 1.05, bz + 0.6, 0.06, 2.0, 0.9, 0x3a2e22);
+    for (const s of [-1, 1]) box(B.x0 + 6.5, 0, s * (B.gate + 1.1) - 0.4, B.x0 + 10, 0.9, s * (B.gate + 1.1) + 0.4, SAND, 'sandbag', false);
+    // a watchtower in each corner: legs, a platform with a parapet, a roof
+    const tower = (x, z) => {
+      for (const ox of [-1.1, 1.1]) for (const oz of [-1.1, 1.1]) box(x + ox - 0.1, 0, z + oz - 0.1, x + ox + 0.1, 5, z + oz + 0.1, DARK, 'post', false);
+      P.box(x, KERB + 5.1, z, 3, 0.2, 3, OLIVE_D);
+      for (const [ox, oz, w, d] of [[0, -1.45, 3, 0.1], [0, 1.45, 3, 0.1], [-1.45, 0, 0.1, 3], [1.45, 0, 0.1, 3]]) P.box(x + ox, KERB + 5.7, z + oz, w, 1.0, d, OLIVE);
+      for (const ox of [-1.4, 1.4]) for (const oz of [-1.4, 1.4]) P.box(x + ox, KERB + 6.8, z + oz, 0.1, 1.2, 0.1, DARK);
+      P.box(x, KERB + 7.5, z, 3.5, 0.22, 3.5, ROOF);
+      this.buildings.push({ x0: x - 1.8, z0: z - 1.8, x1: x + 1.8, z1: z + 1.8, h: 7.6 });
+    };
+    tower(B.x0 + 2.6, B.z0 + 2.6); tower(B.x1 - 2.6, B.z0 + 2.6); tower(B.x0 + 2.6, B.z1 - 2.6); tower(B.x1 - 2.6, B.z1 - 2.6);
+    // barracks along the north wall: long and low, doors and windows on the side facing in
+    const barracks = (x0, z0, x1, z1) => {
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = 3.6;
+      box(x0, 0, z0, x1, h, z1, OLIVE, 'building');
+      P.box(cx, KERB + h + 0.15, cz, x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6, ROOF);
+      P.box(cx, KERB + h + 0.45, cz, x1 - x0 + 0.2, 0.3, (z1 - z0) * 0.5, ROOF);
+      for (let x = x0 + 2; x < x1 - 1; x += 3) P.box(x, KERB + 2.1, z0 - 0.03, 1.3, 0.9, 0.06, GLASS);
+      for (let x = x0 + 4.5; x < x1 - 2; x += 9) { P.box(x, KERB + 1.05, z0 - 0.04, 1.1, 2.1, 0.08, 0x3a2e22); P.box(x, KERB + 2.35, z0 - 0.6, 1.8, 0.1, 1.2, ROOF); }
+      this.buildings.push({ x0, z0, x1, z1, h: h + 0.6 });
+    };
+    barracks(B.x0 + 7, 33, B.x0 + 30, 44.5); barracks(B.x0 + 34, 33, B.x0 + 57, 44.5);
+    // the headquarters at the far end, two storeys, its door toward the gate, a flag in front
+    this._building(B.x1 - 15, -9, B.x1 - 2.5, 9, 7.6, 2);
+    P.box(B.x1 - 15.05, KERB + 1.15, 0, 0.1, 2.3, 1.6, 0x1c1410);
+    P.box(B.x1 - 15.5, KERB + 2.75, 0, 1.0, 0.12, 3.0, OLIVE_D);
+    box(B.x1 - 20.06, 0, 11.94, B.x1 - 19.94, 8.5, 12.06, 0xd0d0cc, 'post', false);
+    P.box(B.x1 - 19.1, KERB + 7.8, 12, 1.8, 1.1, 0.04, 0x3d5a32);
+    P.box(B.x1 - 19.1, KERB + 7.8, 12.03, 0.7, 0.42, 0.02, 0xd8c45a);
+    // the vehicle shed along the south wall: a roof on posts, open at the front, closed at the ends
+    const sx0 = B.x0 + 6, sx1 = B.x0 + 46, sz0 = B.z0, sz1 = -35.5;
+    P.box((sx0 + sx1) / 2, KERB + 5.25, (sz0 + sz1) / 2, sx1 - sx0 + 0.6, 0.3, sz1 - sz0 + 0.6, ROOF);
+    // (the posts between the bays, on the lines, not in the middle of them)
+    for (let x = sx0 + 4; x < sx1; x += 8) box(x - 0.15, 0, sz1 - 0.15, x + 0.15, 5.1, sz1 + 0.15, DARK, 'post', false);
+    box(sx0 - 0.25, 0, sz0, sx0 + 0.25, 5.1, sz1, OLIVE, 'building'); box(sx1 - 0.25, 0, sz0, sx1 + 0.25, 5.1, sz1, OLIVE, 'building');
+    this.buildings.push({ x0: sx0, z0: sz0, x1: sx1, z1: sz1, h: 5.4 });
+    for (let x = sx0 + 4; x < sx1; x += 8) M.flat(x, KERB + 0.025, (sz0 + sz1) / 2 + 1, 0.12, 9, 0xd8d8d2);
+    // what is kept in it, and in front: tanks, trucks, jeeps (real ones, which anybody can take)
+    this.parked.push({ x: sx0 + 8, z: -41.5, yaw: 0, kind: 'tank', paint: 0x545b3e }, { x: sx0 + 16, z: -41.5, yaw: 0, kind: 'tank', paint: 0x545b3e });
+    this.parked.push({ x: sx0 + 24, z: -41.5, yaw: 0, kind: 'armytruck', paint: 0x4b5136 }, { x: sx0 + 32, z: -41.5, yaw: 0, kind: 'armytruck', paint: 0x4b5136 });
+    this.parked.push({ x: sx1 + 6, z: -30, yaw: 0, kind: 'gunjeep', paint: 0x4f5638 }, { x: sx1 + 10, z: -30, yaw: 0, kind: 'gunjeep', paint: 0x4f5638 });
+    // the helipads on the parade ground: a dark square, a yellow ring, an H; the army's helicopter on one, a police one on the other
+    const pad = (x, z, kind) => {
+      M.flat(x, KERB + 0.02, z, 14, 14, 0x45484b);
+      for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; M.flat(x + Math.cos(a) * 5.6, KERB + 0.025, z + Math.sin(a) * 5.6, 1.5, 0.3, 0xd8b23a, -a - Math.PI / 2); }
+      M.flat(x - 1.3, KERB + 0.03, z, 0.5, 4.2, 0xe8e8e2); M.flat(x + 1.3, KERB + 0.03, z, 0.5, 4.2, 0xe8e8e2); M.flat(x, KERB + 0.03, z, 2.6, 0.5, 0xe8e8e2);
+      this.helipads.push({ x, z, yaw: -Math.PI / 2, kind });
+    };
+    pad(B.x0 + 20, 16, 'attack'); pad(B.x0 + 42, 16, 'gunner');
+    // the armoury's table by the headquarters: rifles and armour laid out ready
+    const tx = B.x1 - 22, tz = -5;
+    box(tx - 0.6, 0, tz - 2.6, tx + 0.6, 0.9, tz + 2.6, WOOD, 'bench', false);
+    for (const [type, dz] of [['m4a1', -2.0], ['ar15', -1.2], ['glock', -0.5], ['vestM', 0.3], ['helmetM', 1.0], ['armsM', 1.6], ['legsM', 2.1]]) this.itemSpots.push({ type, x: tx, y: KERB + 1.1, z: tz + dz });
+    this.crateSpots.push([sx1 + 3, -40], [sx1 + 4.1, -40.2], [sx1 + 3.5, -40.1, 1], [sx1 + 3.2, -43]);
+    // floodlights over the parade ground and the shed
+    for (const [x, z, yaw] of [[B.x0 + 31, 24, 0], [B.x0 + 31, -26, Math.PI], [B.x1 - 8, 22, -Math.PI / 2]]) {
+      addLamp(P, this.glow, x, KERB, z, yaw);
+      this._solid(x - 0.1, 0, z - 0.1, x + 0.1, 5.4, z + 0.1, 'lamp');
+      this.lamps.push([x + Math.sin(yaw) * 1.35, z + Math.cos(yaw) * 1.35]);
+    }
+    // where its guards stand: either side of the gate, at the headquarters door, by the helipads
+    this.base = {
+      x0: B.x0, x1: B.x1, z0: B.z0, z1: B.z1,
+      gate: { x: B.x0 + 4, z: 0 },
+      posts: [
+        { x: B.x0 + 2.2, z: -B.gate - 0.9, yaw: -Math.PI / 2, kind: 'spot' },
+        { x: B.x0 + 2.2, z: B.gate + 0.9, yaw: -Math.PI / 2, kind: 'spot' },
+        { x: B.x1 - 17, z: 2.2, yaw: -Math.PI / 2, kind: 'spot' },
+        { x: B.x0 + 31, z: 9, yaw: -Math.PI / 2, kind: 'spot' },
+      ],
+    };
   }
 
   /* ---------------------------- lamps and so on --------------------------- */
 
   _streetFurniture() {
     const r = this.rng;
-    this.lamps = [];
+    this.lamps = this.lamps || [];
     for (const c of ROADS) {
       let k = 0;
-      for (let t = -45; t <= 45; t += 18) {
+      for (let t = ROADS[0] + 9; t <= ROADS[ROADS.length - 1] - 9; t += 18) {
         if (ROADS.some((q) => Math.abs(t - q) < 7)) continue;
         const side = (k++ % 2) ? 1 : -1;
         const off = c + side * (ROAD_W / 2 + 0.45);
@@ -382,7 +520,7 @@ export class City {
   _markings() {
     const m = this.marks, y = 0.014, white = 0xcfcfc8, yellow = 0xc9a227;
     for (const c of ROADS) {
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < NB; k++) {
         const a = ROADS[k] + ROAD_W / 2 + 3.4, b = ROADS[k + 1] - ROAD_W / 2 - 3.4;
         // centre line, dashed
         for (let t = a + 1; t < b - 1; t += 3.2) {
@@ -422,19 +560,19 @@ export class City {
       const len = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z);
       nodes[a].links.push({ to: b, len, cross }); nodes[b].links.push({ to: a, len, cross });
     };
-    const id = (i, j, c) => (j * 3 + i) * 4 + c;
+    const id = (i, j, c) => (j * NB + i) * 4 + c;
     const inset = SIDEWALK / 2;
     for (const b of this.blocks) {
       const x0 = b.x0 + inset, x1 = b.x1 - inset, z0 = b.z0 + inset, z1 = b.z1 - inset;
       add(x0, z0); add(x1, z0); add(x1, z1); add(x0, z1);       // SW, SE, NE, NW
     }
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < NB; j++) for (let i = 0; i < NB; i++) {
       for (let c = 0; c < 4; c++) link(id(i, j, c), id(i, j, (c + 1) % 4));
-      if (i < 2) {
+      if (i < NB - 1) {
         link(id(i, j, 1), id(i + 1, j, 0), { axis: 'x', at: ROADS[i + 1] });
         link(id(i, j, 2), id(i + 1, j, 3), { axis: 'x', at: ROADS[i + 1] });
       }
-      if (j < 2) {
+      if (j < NB - 1) {
         link(id(i, j, 3), id(i, j + 1, 0), { axis: 'z', at: ROADS[j + 1] });
         link(id(i, j, 2), id(i, j + 1, 1), { axis: 'z', at: ROADS[j + 1] });
       }
@@ -445,18 +583,26 @@ export class City {
     const c2 = add(2.6, 0), c3 = add(0, -2.6), c4 = add(-2.6, 0);
     link(centre, c2); link(c2, c3); link(c3, c4); link(c4, centre);
     link(north, centre); link(east, c2); link(south, c3); link(west, c4);
-    const pk = (c) => id(1, 1, c);
+    const pk = (c) => id((NB - 1) / 2, (NB - 1) / 2, c);
     link(south, pk(0)); link(south, pk(1)); link(east, pk(1)); link(east, pk(2));
     link(north, pk(2)); link(north, pk(3)); link(west, pk(3)); link(west, pk(0));
+    // over the outer street on the east and in at the base's gate, and the ways about the base
+    const R = (NB - 1) / 2, gOut = add(EDGE + SIDEWALK / 2, 0), gIn = add(BASE.x0 + 4, 0);
+    link(id(NB - 1, R, 1), gOut, { axis: 'x', at: ROADS[ROADS.length - 1] }); link(id(NB - 1, R, 2), gOut, { axis: 'x', at: ROADS[ROADS.length - 1] });
+    link(gOut, gIn);
+    const bm = add(126, 0), bn = add(126, 22), bs = add(126, -16), be = add(144, 0);
+    link(gIn, bm); link(bm, bn); link(bm, bs); link(bm, be); link(gIn, bn); link(gIn, bs);
+    this.baseNodes = [gIn, bm, bn, bs, be];
     this.nodes = nodes;
 
-    // streets: sixteen junctions, each joined to its neighbours
+    // streets: a junction where every two streets cross, each joined to its neighbours
     this.junctions = [];
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const NR = ROADS.length;
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NR; i++) {
       const out = [];
-      if (i > 0) out.push(j * 4 + i - 1); if (i < 3) out.push(j * 4 + i + 1);
-      if (j > 0) out.push((j - 1) * 4 + i); if (j < 3) out.push((j + 1) * 4 + i);
-      this.junctions.push({ id: j * 4 + i, x: ROADS[i], z: ROADS[j], out, holder: null });
+      if (i > 0) out.push(j * NR + i - 1); if (i < NR - 1) out.push(j * NR + i + 1);
+      if (j > 0) out.push((j - 1) * NR + i); if (j < NR - 1) out.push((j + 1) * NR + i);
+      this.junctions.push({ id: j * NR + i, x: ROADS[i], z: ROADS[j], out, holder: null });
     }
   }
 
@@ -502,11 +648,11 @@ export class City {
     return { x: x0, z: z0 + (z1 - z0) * t };
   }
 
-  /** Is a circle of this radius clear of everything fixed? */
+  /** Is a circle of this radius clear of everything fixed (and inside the city, or the base)? */
   isClear(x, z, r = 0.4) {
     const list = this.world.queryStatics(x - r, z - r, x + r, z + r, []);
     for (const s of list) if (s.maxy > 0.3 && x + r > s.minx && x - r < s.maxx && z + r > s.minz && z - r < s.maxz) return false;
-    return Math.abs(x) < LIMIT - 0.5 && Math.abs(z) < LIMIT - 0.5;
+    return (Math.abs(x) < LIMIT - 0.5 && Math.abs(z) < LIMIT - 0.5) || inBase(x, z, 0.5) || (x > EDGE && x < BASE.x0 + 1 && Math.abs(z) < BASE.gate);
   }
 }
 

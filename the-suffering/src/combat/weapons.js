@@ -488,6 +488,7 @@ export class Weapons {
       if (this.nearCuffed && !p.cuffed) { this.uncuff(this.nearCuffed, null); g.ui?.toast('Cuffs off'); return true; }
       if (g.things && g.things.near && !p.cuffed) return g.things.use();
       if (g.traffic && g.traffic.near && !p.cuffed) return g.traffic.enter(p, g.traffic.near);
+      if (g.air && g.air.near && !p.cuffed) return g.air.board(p, g.air.near);
       return false;
     }
     if (item.holder === p || p.cuffed) return false;
@@ -523,6 +524,26 @@ export class Weapons {
     this._sync();
     g.audio?.play('pickup', 0.5);
     g.ui?.toast(item.def.name + (item.def.gun ? ` - ${item.ammo} rounds` : '') + (from ? ', taken from ' + (from.look.first || 'them') : ''));
+    return true;
+  }
+
+  /** Somebody who is not you (a bot) picks something up: into their pockets, or on to them if it is worn. */
+  takeFor(h, item) {
+    const g = this.game;
+    if (!item || !item.body || item.holder || h.cuffed || h.isPlayer || item.mirror) return false;
+    if (item.def.wear) {
+      const slot = item.def.wear, kind = item.def.armour || 'light', on = this._worn(h, slot);
+      if (on) { const id = on.def.item, x = item.body.px, y = item.body.py + 0.1, z = item.body.pz; this._takeOff(h, slot); this.remove(item); this.spawn(id, x, y, z); } else this.remove(item);
+      this._putOn(h, slot, kind);
+      g.audio?.at('pickup', h.x, h.y + 1, h.z, 0.5);
+      return true;
+    }
+    const kit = h.kit || (h.kit = []);
+    if (kit.length >= 4 || !h.h.armOk(-1)) return false;
+    this._offGround(item);
+    item.holder = h;
+    kit.push(item);
+    g.audio?.at('pickup', h.x, h.y + 1, h.z, 0.5);
     return true;
   }
 
@@ -1583,6 +1604,33 @@ export class Weapons {
       this._flameT = 0.5;
       g.minds?.noise(m[0], m[1], m[2], d.loud, 'flame', p);
       g.minds?.witness({ kind: 'shot', actor: p, weapon: d.id, x: m[0], y: m[1], z: m[2] });
+    }
+    return true;
+  }
+
+  /**
+   * Somebody other than the player (a bot) works a flamethrower or a frost thrower at a point, one frame of it, as
+   * _flame and _frost do for you. Returns true if it is spraying.
+   */
+  npcSpray(h, aim, dt) {
+    const g = this.game, e = h.weapon;
+    if (!e || !(e.def.flame || e.def.frost) || h.reload || h.swap || h.cuffed || h.cuffing || h.state !== ST.ANIM || !h.h.armOk(-1)) return false;
+    if (e.ammo <= 0) { this.reloadFor(h); return false; }
+    const d = e.def, flame = !!d.flame;
+    e.burnT = (e.burnT || 0) + dt;
+    while (e.burnT >= d.gap && e.ammo > 0) { e.burnT -= d.gap; e.ammo--; }
+    const m = e.muzzleWorld || [h.x, h.y + 1.3, h.z];
+    let dx = aim[0] - m[0], dy = aim[1] - m[1], dz = aim[2] - m[2];
+    const l = Math.hypot(dx, dy, dz) || 1;
+    dx /= l; dy = dy / l + (flame ? 0.05 : 0.02); dz /= l;
+    (flame ? g.fire : g.frost)?.spray(h, m[0] + dx * 0.05, m[1] + dy * 0.05, m[2] + dz * 0.05, dx, dy, dz, dt);
+    g.audio?.loop((flame ? 'flame' : 'frost') + h.id, flame ? 'flame' : 'frost', m[0], m[1], m[2], 1);
+    h.anim.recoil = Math.max(h.anim.recoil || 0, flame ? 0.15 : 0.1);
+    e.noiseT = (e.noiseT || 0) - dt;
+    if (e.noiseT <= 0) {
+      e.noiseT = 0.5;
+      g.minds?.noise(m[0], m[1], m[2], d.loud, flame ? 'flame' : 'hiss', h);
+      g.minds?.witness({ kind: 'shot', actor: h, weapon: d.id, x: m[0], y: m[1], z: m[2] });
     }
     return true;
   }

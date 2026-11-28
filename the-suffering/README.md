@@ -1,9 +1,9 @@
 # The Suffering
 
 A 3D physics sandbox in a small city, made for a phone held sideways and playable on a
-desktop too. You are dropped in a park in the middle of nine city blocks. Cars drive the
-streets, people walk the pavements with minds of their own, and what happens next is up
-to you.
+desktop too. You are dropped in a park in the middle of twenty-five city blocks, with an
+army base on the edge of town. Cars drive the streets, people walk the pavements with
+minds of their own, and what happens next is up to you.
 
 Everything is drawn and synthesised in code when the page loads: there are no image,
 model or sound files. The only library is three.js, shared with the other game in this
@@ -50,6 +50,10 @@ npm start            # python3 -m http.server 8080, from the repository root
 | Drive | GAS and BRAKE pedals; BRAKE held at a standstill reverses | W / up, S / down |
 | Steer | the left and right arrows | A / D, left / right |
 | Handbrake / horn / out | HANDBRAKE, HORN, EXIT | Space, H, E |
+| A tank's or a jeep's guns | FIRE, MG | left click or F, right click or Q |
+| Get into a helicopter | FLY at its door | E |
+| Fly | UP / DOWN to climb and come down, the left stick to fly and turn | Space / C, WASD |
+| An attack helicopter's guns | FIRE, MISSILES | left click or F, right click or Q |
 
 ## What is in it
 
@@ -227,6 +231,31 @@ looks at the damage, and either drives back into the traffic or gets out; someon
 running for their life may get into an empty car and drive it away. Drivers who are shot
 or knocked out stay slumped in their seats, and can be pulled out. Wreckage is cleared
 from *Clean up -> Cars*. After dark, headlights light the road.
+
+**The city and the army base.** The city is five blocks by five: the park in the middle,
+the police station beside it, the car park, streets of shops and flats. East of it, past
+the last street, a walled army base, its gate in the wall facing the city with a barrier,
+a guard booth and sandbags either side. Inside: watchtowers in the corners, two barracks,
+a two-storey headquarters with a flag in front, a vehicle shed along one wall with two
+tanks and two army trucks in it and two gun jeeps beside it, a parade ground with two
+helipads (an attack helicopter on one, a police helicopter on the other), floodlights,
+and an armoury table by the headquarters with an M4A1, an AR-15, a Glock and medium
+armour laid out on it. Soldiers stand guard at the gate, the headquarters and the pads.
+
+**Tanks, jeeps and helicopters.** The army's vehicles are yours to take, like any car
+(all but a tank with its crew shut in it). Trucks and jeeps drive like cars; a tank turns
+on the spot. In a tank the turret turns
+(slowly) to wherever the crosshair is: FIRE is the main gun, a shell that
+bursts where it lands and then four seconds to load (GUN LOADING, GUN READY), and MG is
+the machine gun beside it. In a jeep you work its machine gun from the wheel the same
+way. A helicopter standing on the ground has FLY at its door. The rotors run up first;
+then UP and DOWN climb and come down, the stick flies it forward and back and turns it,
+and it banks and leans as it goes; its height shows where the gear would. In the attack
+helicopter FIRE is the gun under the chin, which turns to where you look, and MISSILES
+sends a pair from the pods, one from each side, then three seconds to load. The police
+helicopter has no guns of its own. Fly into a building fast and it comes down; land
+hard and it is hurt. EXIT on the ground gets you out beside the door; get out in the air
+and you fall, and so does it. On a server only the host flies the helicopters.
 
 **The taser.** Two barbed probes on wires, good for seven metres, two cartridges before
 a reload. Whoever they land in has every muscle contract at once: they go over stiff as
@@ -512,9 +541,9 @@ shared with.
   what that player was being shown becomes their city: its people are real people, its
   things are loose, its cars are parked where they were.
 - **Not shared, for now:** ropes and wires, fire and ice on the ground, blood on the
-  ground, limbs that have come off, and the police's interest in anybody but the host: on
-  a server the police answer to the host's city (the admin can still set your wanted
-  level).
+  ground, limbs that have come off, flying the host's helicopters (only the host flies
+  them), and the police's interest in anybody but the host: on a server the police answer
+  to the host's city (the admin can still set your wanted level).
 - **Not here:** a copy of the game opened on its own has no room to play through, so it is
   single player.
 
@@ -627,7 +656,7 @@ node tools/overlap.mjs   # how far body parts get inside each other, scenario by
 | `src/mind/` | senses, memory and emotion; behaviour; scripted lines; speech; the Claude connection; the police (`police.js`) and who they send after you (`response.js`) |
 | `src/net/` | accounts (`accounts.js`); multiplayer over the claude.ai room (`multiplayer.js`: the server list, hosting and joining, other players' stand-ins, hits sent to their owners); the host's city, shared (`shared.js`: rosters, intros and states in the host's presence, stand-ins for its people, things, cars and helicopters, and what the others do to them); a body's pose in a few hundred characters, or half that (`pose.js`) |
 | `src/combat/` | weapons and ballistics; arrows and bolts (`arrows.js`); frost and ice (`frost.js`); blood, wounds and dismemberment |
-| `src/world/` | the city, its pavement network; cars (`car.js`: the model, glass, dents, damage) and everything with wheels (`traffic.js`: driving, police pursuit, collisions, crashes, explosions); police helicopters (`heli.js`) |
+| `src/world/` | the city, its pavement network and the army base; cars (`car.js`: the model, glass, dents, damage, turrets) and everything with wheels (`traffic.js`: driving, police and army pursuit, collisions, crashes, explosions); helicopters (`heli.js`: police and army, flown by their crews or by you); the army's guns, shells and missiles (`army.js`) |
 | `src/render/` | instanced boxes, decal batches, procedural textures |
 | `src/ui/` | the HUD, the sandbox menu, doctor mode, signing in (`authui.js`), the multiplayer screens (`mpui.js`) |
 | `tools/` | tests, the browser harness, the swing solver, the build |

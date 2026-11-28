@@ -12,6 +12,7 @@ import { Police } from './mind/police.js';
 import { Brain, populate } from './mind/brain.js';
 import { Voices } from './mind/voices.js';
 import { Speech } from './mind/speech.js';
+import { Bots } from './mind/bots.js';
 import { Accounts } from './net/accounts.js';
 import { Multiplayer } from './net/multiplayer.js';
 import { Doctor } from './ui/doctor.js';
@@ -25,7 +26,7 @@ import { $, store, IS_TOUCH, clamp } from './core/util.js';
 
 const DEFAULTS = {
   quality: IS_TOUCH ? 'medium' : 'high', shadows: !IS_TOUCH, gore: true, sens: 110, fov: 64, invert: false, volumePct: 70,
-  people: IS_TOUCH ? 10 : 13, cars: 6, aiKey: '', aiModel: 'claude-opus-5-5', aiLive: true, aiPace: 4, tts: false, cheatHp: false, cheatCops: false, tod: 'day',
+  people: IS_TOUCH ? 12 : 16, cars: IS_TOUCH ? 7 : 9, aiKey: '', aiModel: 'claude-opus-5-5', aiLive: true, aiPace: 4, botAi: true, tts: false, cheatHp: false, cheatCops: false, tod: 'day',
 };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 const save = () => store.set('settings', settings);
@@ -58,6 +59,7 @@ async function boot() {
   game.traffic = new Traffic(game, settings.cars);
   game.weapons = new Weapons(game);
   game.speech = new Speech(game, voices);
+  game.bots = new Bots(game, voices, settings);
   const doctor = new Doctor(game);
 
   const apply = () => {
@@ -96,6 +98,7 @@ async function boot() {
     minds.witness({ kind: 'death', victim: h, actor: h.lastAttacker, x: c.px, y: c.py + 0.2, z: c.pz });
     game.police?.killed(h);
     game.mp?.onDeath(h);
+    game.bots?.onDeath(h);
   };
   game.onDismember = (h, part, burst) => {
     const b = h.bodies[part];
@@ -115,7 +118,7 @@ async function boot() {
     minds.noise(h.x, h.y + 1.2, h.z, 64, 'vomit', h);
     if (h.mind) h.mind.ask('afterVomit', 40, null, 1.6);
   };
-  game.onHit = (h, info, rep) => { if (h.isPlayer) game.shake = Math.max(game.shake, 0.5 + rep.pain * 0.02); game.mp?.onHit(h, info, rep); };
+  game.onHit = (h, info, rep) => { if (h.isPlayer) game.shake = Math.max(game.shake, 0.5 + rep.pain * 0.02); game.mp?.onHit(h, info, rep); game.bots?.onHit(h, info); };
 
   await stage('Filling the streets', 70);
   input.attach({ viewport: $('#viewport'), stickZone: $('#stick-zone'), stickBase: $('#stick-base'), stickKnob: $('#stick-knob') });
@@ -125,6 +128,9 @@ async function boot() {
   }
 
   game.staffStation(true);
+  game.staffBase(true);
+  game.armBase();
+  game.air.pads();
 
   await stage('Almost there', 90);
   try { game.renderer.compile(game.scene, game.camera); } catch { /* it will compile as it goes */ }
@@ -144,7 +150,7 @@ async function boot() {
       if (popT > 1.3) { popT = 0; if (!game.mirror) populate(game, settings.people); }
       // a post left empty is filled again, in time
       copT += dt;
-      if (copT > 40) { copT = 0; if (!game.mirror) game.staffStation(false); }
+      if (copT > 40) { copT = 0; if (!game.mirror) { game.staffStation(false); game.staffBase(false); } }
       // running feet are heard, and so is the nearest engine
       const p = game.player;
       if (p.state === ST.ANIM && p.speed > 3.2 && p.grounded) {

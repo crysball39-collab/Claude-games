@@ -18,6 +18,8 @@ import { $, el, clamp, rand } from '../core/util.js';
 
 const _s = [0, 0, 0], _v = [0, 0, 0];
 const SCREAMS = new Set(['hitCut', 'hitShot', 'hitStab', 'lostLimb', 'boneBreak', 'tased']);
+/** What a bot cries out without thinking about it. */
+const PAIN = new Set(['lostLimb', 'boneBreak', 'shotThrough', 'tased', 'onFire']);
 /** What an officer says where a member of the public would say something else; null is nothing at all. */
 const COP = {
   greet: 'copGreet', greetBack: 'copGreet', replyGreet: 'copGreet', playerNear: 'copGreet', sawSpawn: 'copIdle', idle: 'copIdle', bored: 'copIdle',
@@ -138,6 +140,7 @@ export class Speech {
     const m = human.mind;
     if (m) { m.said = text; m.saidAt = now; m.saidAi = !!o.ai; m.speakCool = dur + rand(0.8, 2.6); }
     this.last = { human, text, ai: !!o.ai, t: now };
+    g.bots?.heardSay(human, text);
 
     const hd = human.bodies[P.HEAD];
     g.audio?.voice(human, o.scream ? 'scream' : o.shout ? 'shout' : 'talk', text, hd.px, hd.py, hd.pz);
@@ -206,6 +209,12 @@ export class Speech {
       let best = null;
       for (const w of m.want) if (w.at <= now && (!best || w.pri > best.pri)) best = w;
       if (!best) continue;
+      // a bot's words are its own (botminds.js): only its cries of pain come from here
+      if (h.bot) {
+        m.want.splice(m.want.indexOf(best), 1);
+        if (PAIN.has(best.kind) || best.kind.startsWith('hit')) this._scripted(m, best);
+        continue;
+      }
       const reflex = best.pri >= 90, asked = best.kind === 'reply';
       if (m.speakCool > 0 && !reflex && !asked) continue;
       if (reflex && now - m.saidAt < 0.8) continue;

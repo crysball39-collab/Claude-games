@@ -225,19 +225,18 @@ export class MPUI {
     }
     this.listT += dt;
     if (this.isOpen && this.listT > 1) { this.listT = 0; this._servers(); }
+    // (name tags over the bots whether or not this is a server)
+    if (mp.on || (this.g.bots && this.g.bots.list.length) || this.tags.size) this._tags(dt);
     if (!mp.on) return;
-    this._tags(dt);
     this.slow += dt;
     if (this.slow > 0.5) { this.slow = 0; this._chip(); if (!$('#players').hidden) this._list(); }
   }
 
-  /** A name over every other player: over their car, if they are driving; not through walls. */
+  /** A name over every other player (and every bot): over their car, if they are driving; not through walls. */
   _tags(dt) {
-    const g = this.g, box = $('#tags'), cam = g.camera.position;
+    const g = this.g, box = $('#tags'), cam = g.camera.position, B = g.bots;
     const live = new Set();
-    for (const r of this.mp.remotes.values()) {
-      const h = r.h;
-      if (!h || h.removed || !h.h.alive) continue;
+    const tag = (h, label, host, car, pct, bot) => {
       live.add(h);
       let t = this.tags.get(h);
       if (!t) {
@@ -249,25 +248,32 @@ export class MPUI {
         t = { el: e, n, fill, seen: true, occT: 0 };
         this.tags.set(h, t);
       }
-      const label = r.name + (r.admin ? ' ★' : '');
       if (t.n.textContent !== label) t.n.textContent = label;
-      t.el.classList.toggle('host', r.peer === this.mp.hostPeer);
-      const hd = h.bodies[P.HEAD], car = r.car;
-      const x = car ? car.x : hd.px, y = car ? car.y + 2.1 : hd.py + 0.36 * h.scale, z = car ? car.z : hd.pz;
+      t.el.classList.toggle('host', host);
+      t.el.classList.toggle('bot', bot);
+      const hd = h.bodies[P.HEAD];
+      const x = car ? car.x : hd.px, y = car ? car.y + (car.heli ? 3.2 : 2.1) : hd.py + 0.36 * h.scale, z = car ? car.z : hd.pz;
       const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
       g.toScreen(x, y, z, _s);
       if ((t.occT -= dt) <= 0) { t.occT = 0.25; t.seen = d < 6 || g.world.lineClear(cam.x, cam.y, cam.z, x, y, z); }
       const on = t.seen && _s[2] < 1 && _s[2] > -1 && d < 60 && _s[0] > -60 && _s[0] < g.width + 60 && _s[1] > -30 && _s[1] < g.height + 30;
       t.el.style.display = on ? '' : 'none';
-      if (!on) continue;
+      if (!on) return;
       const k = clamp(1.15 - d / 70, 0.62, 1);
       t.el.style.transform = `translate(${_s[0].toFixed(1)}px, ${_s[1].toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(3)})`;
       t.el.style.opacity = String(clamp((62 - d) / 14, 0.25, 1).toFixed(2));
-      const pct = h.remoteHp ?? 100;
       t.fill.style.width = Math.round(pct) + '%';
       t.fill.style.background = pct > 66 ? 'var(--ok)' : pct > 33 ? 'var(--warn)' : 'var(--bad)';
       t.el.classList.toggle('out', !h.h.conscious);
+    };
+    for (const r of this.mp.remotes.values()) {
+      const h = r.h;
+      if (!h || h.removed || !h.h.alive) continue;
+      tag(h, r.name + (r.admin ? ' ★' : ''), r.peer === this.mp.hostPeer, r.car, h.remoteHp ?? 100, false);
     }
+    // the bots: yours, and on somebody else's server theirs
+    if (B) for (const b of B.list) { const h = b.h; if (h && !h.removed && h.h.alive) tag(h, b.name, false, h.car, h.h.condition.pct, true); }
+    for (const h of g.humans) if (h.botTag && !h.removed && h.h.alive && !h.hidden) tag(h, h.botTag, false, h.car, h.remoteHp ?? 100, true);
     for (const [h, t] of this.tags) if (!live.has(h)) { t.el.remove(); this.tags.delete(h); }
   }
 }

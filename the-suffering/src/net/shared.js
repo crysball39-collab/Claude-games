@@ -221,6 +221,7 @@ export class Shared {
   /** Everything of this city's own, gone: its people, its things, its cars and helicopters. */
   _empty() {
     const g = this.g;
+    g.bots?.clear();
     for (const h of g.humans.slice()) if (!h.isPlayer && !h.puppet) g.removeHuman(h);
     for (const o of g.props.slice()) g.removeProp(o);
     if (g.traffic) for (const c of g.traffic.cars.slice()) if (!c.seats.includes(g.player)) g.traffic.remove(c);
@@ -319,7 +320,7 @@ export class Shared {
   _intro(e) {
     const o = e.o, i = b36(e.id);
     switch (e.ty) {
-      case 'h': return { y: 'h', i, L: packLook(o.look), f: (o.officer ? 1 : 0) | (o.swat ? 2 : 0) | (o.pilot ? 4 : 0) | (o.soldier ? 8 : 0) };
+      case 'h': return { y: 'h', i, L: packLook(o.look), f: (o.officer ? 1 : 0) | (o.swat ? 2 : 0) | (o.pilot ? 4 : 0) | (o.soldier ? 8 : 0) | (o.bot ? 16 : 0) };
       case 'c': { const x = { y: 'c', i, k: o.kind, p: o.paint }; if (o.nonce) x.n = o.nonce; return x; }
       case 'a': return { y: 'a', i, k: o.kind };
       default: {
@@ -529,6 +530,7 @@ export class Shared {
     h.puppet = true; h.h.god = true;
     h.remote = { npc: G.id, ghost: G, name: L.name || '' };
     h.ghostOf = (e.f | 0);
+    if (h.ghostOf & 16) h.botTag = clean(L.name || 'bot', 24);   // one of the host's bots: a player, with a name over its head
     h.hidden = true;               // till they are first put where they are
     g.humans.push(h);
     G.kitKey = null; G.arKey = null; G.gone = 0; G.ts = 0;
@@ -1023,7 +1025,17 @@ export class Shared {
     const g = this.g, kind = e[1];
     if (this.mode !== 'mirror') return false;
     switch (kind) {
-      case 'ns': { const h = this.person(unb36(e[2])), text = clean(e[3], 140); if (h && text) g.speech?.say(h, text, { shout: e[4] === 1 }); return true; }
+      case 'ns': {
+        const h = this.person(unb36(e[2])), text = clean(e[3], 140);
+        if (h && text) { g.speech?.say(h, text, { shout: e[4] === 1 }); if (h.botTag) this.mp._feed('chat', h.botTag, '', text, { bot: true }); }
+        return true;
+      }
+      // the host's bots: who joined, left, killed or died
+      case 'bf': {
+        const k = e[2] === 'kill' ? 'kill' : 'sys';
+        this.mp._feed(k, clean(e[3], 40), clean(e[4], 24), clean(e[5], 24), {});
+        return true;
+      }
       case 'ng': {
         const h = this.person(unb36(e[2])), t = word(e[3]), m = vec(e[4], 1e4), d = vec(e[5], 1.01);
         if (h && t && m && d && WEAPONS[t] && WEAPONS[t].gun) g.weapons?.ghostShot(h, t, m, d);
@@ -1090,7 +1102,8 @@ export class Shared {
       if (!o) continue;
       if (G.ty === 'h') {
         if (o.removed) continue;
-        if (o.h.alive && !o.car) {
+        // (the old host's bots were theirs, and went with them)
+        if (o.h.alive && !o.car && !(o.ghostOf & 16)) {
           const h = g.spawnHuman(o.x, o.z, o.yaw, o.look);
           if (h) {
             h.officer = !!(o.ghostOf & 1); h.swat = !!(o.ghostOf & 2); h.soldier = !!(o.ghostOf & 8);

@@ -26,6 +26,17 @@
    whose pilot has been shot. Where it comes down it blows up, and whoever is
    still in it is thrown out. Anyone shot on the rope falls.
 
+   They can be flown. One stands on each of the army base's helipads, its
+   rotors still: get in at the cockpit (FLY), and you have the controls:
+   the rotors run up, and it lifts (UP, or SPACE) and comes down (DOWN, or
+   C), noses forward or back (the stick, or W and S) and turns (A and D).
+   It lands on the ground or on a roof; flown into a building it is hurt,
+   badly if it was going fast; get out on the ground and it stands there
+   for the next one; jump out in the air and it falls. The army's attack
+   helicopter's chin gun turns to wherever you look and fires as long as
+   FIRE is held, and MISSILES fires a pair at the crosshair (then they
+   load again). A police helicopter carries no guns of its own.
+
    At six stars the army sends its own, a third kind:
 
      attack   narrow and olive, a gunner in front and the pilot above and
@@ -39,7 +50,7 @@
 import * as THREE from 'three';
 import { Merger } from '../render/merge.js';
 import { signTexture } from '../render/textures.js';
-import { KERB, ROADS, groundHeight } from './city.js';
+import { KERB, ROADS, BOUND, groundHeight } from './city.js';
 import { P, PELVIS_HEIGHT } from '../human/rig.js';
 import { ST } from '../human/human.js';
 import { clamp, clamp01, lerp, rand, chance, pick, damp, wrapAngle, TAU } from '../core/util.js';
@@ -216,6 +227,9 @@ export class Heli {
     this.spin = 0; this.spinRate = 36; this.tailSpin = 0;
     this.chinYaw = 0; this.chinPitch = 0;
     this.boxes = kind === 'attack' ? ATTACK_BOXES : BOXES;
+    // a pilot's controls, when somebody is flying it themselves: forward, turn, lift (each -1 to 1), fire, alt
+    this.ctl = { fwd: 0, turn: 0, lift: 0, fire: false, alt: false };
+    this.landed = false;
     this._build();
     this.place();
   }
@@ -386,6 +400,18 @@ export class Heli {
     // one in the host's city, shown here: it goes where they send it, and only its rotors are its own
     if (this.mirror) { this.place(); if (!this.down) this._effects(dt); return; }
     if (this.down) { this._wrecked(dt); return; }
+    // standing on a pad, or somewhere it was left: nothing happens to it but what is done to it
+    if (this.state === 'parked') {
+      this.spinRate = Math.max(0, this.spinRate - dt * 9);
+      if (this.hp <= 0) { this._impact(this.y); return; }
+      this.place(); this._effects(dt);
+      return;
+    }
+    // flown by a player (you, or a bot): their controls
+    if (this.state === 'player') {
+      if (this.hp <= 0 || !this.pilotOk) { this.state = 'crash'; this.stateT = 0; this.air.stats.downed++; g.audio?.at('whump', this.x, this.y, this.z, 1); }
+      else { this._player(dt); this.place(); this._effects(dt); return; }
+    }
     // the pilot shot, or the tail gone: it comes down
     if (this.state !== 'crash' && (this.hp <= 0 || !this.pilotOk)) { this.state = 'crash'; this.stateT = 0; this.air.stats.downed++; g.audio?.at('whump', this.x, this.y, this.z, 1); }
     const S = this.state;
@@ -435,6 +461,103 @@ export class Heli {
     // the inside door toward the middle: going round one way the left side faces in, the other way the right
     const tangent = Math.atan2(Math.cos(this.theta) * this.circle, -Math.sin(this.theta) * this.circle);
     this._fly(dt, tx, this._workAlt(you.x, you.z), tz, tangent, 16);
+  }
+
+  /* --------------------------- flown by a player -------------------------- */
+
+  /** What is under it: the ground, or the roof of a building it is over (and not below the top of). */
+  _floor(x, z) {
+    let f = groundHeight(x, z);
+    for (const b of this.g.city.buildings) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && this.y > KERB + b.h - 0.7) f = Math.max(f, KERB + b.h);
+    return f;
+  }
+
+  /** Would it be inside a building's walls (below its roof) at this point? */
+  _inBuilding(x, y, z) {
+    const r = 1.3;
+    for (const b of this.g.city.buildings) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && y < KERB + b.h - 0.4 && this.y < KERB + b.h - 0.4) return b;
+    return null;
+  }
+
+  /**
+   * In a player's hands: the rotors run up first; then UP and DOWN take it up and down, forward and back tilt it
+   * and it goes the way its nose points, turning turns it. It settles on whatever is under it, and hits what it is
+   * flown into: a knock at a walk, damage at speed, and fast enough, it is down.
+   */
+  _player(dt) {
+    const g = this.g, C = this.ctl;
+    this.spinRate = Math.min(36, this.spinRate + dt * 13);
+    const ready = this.spinRate > 33;
+    const floor = this._floor(this.x, this.z), up = this.y - floor, flying = up > 0.35;
+    // up and down (on the ground it does not sink, and it cannot lift until the rotors are up to speed)
+    let vyT = ready ? clamp(C.lift || 0, -1, 1) * CLIMB : 0;
+    if (!ready && up > 0.05) vyT = -3;
+    if (up <= 0.03 && vyT < 0) vyT = 0;
+    if (this.y > 118 && vyT > 0) vyT = 0;
+    this.vy += clamp((vyT - this.vy) * 2.6, -9, 9) * dt;
+    // turning, in the air (on the ground it only creeps round)
+    const turn = ready ? clamp(C.turn || 0, -1, 1) * (flying ? 1.15 : 0.45) : 0;
+    this.w = damp(this.w || 0, -turn, 4, dt);
+    this.yaw += this.w * dt;
+    // forward and back where its nose points; what it carries sideways dies away
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const f = clamp(C.fwd || 0, -1, 1), want = flying ? (f > 0 ? f * MAX_SPEED : f * BACK * 2) : 0;
+    const vf = this.vx * fx + this.vz * fz, vs = this.vx * fz - this.vz * fx;
+    const af = clamp((want - vf) * 1.3, -ACCEL, ACCEL);
+    const vf1 = vf + af * dt, vs1 = vs * Math.max(0, 1 - dt * 2.4);
+    this.vx = fx * vf1 + fz * vs1; this.vz = fz * vf1 - fx * vs1;
+    let nx = this.x + this.vx * dt, ny = this.y + this.vy * dt, nz = this.z + this.vz * dt;
+    // into a building
+    const hit = this._inBuilding(nx, ny, nz);
+    if (hit) {
+      const sp = Math.hypot(this.vx, this.vy, this.vz);
+      if (sp > 2.5) { this.hurt(sp * 5, this.seats[0], this.x, this.y + 1, this.z); g.audio?.at('crash', this.x, this.y + 1, this.z, clamp01(sp / 14)); g.shake = Math.max(g.shake, clamp01(sp / 12)); }
+      if (sp > 15) { this.state = 'crash'; this.stateT = 0; this.w = 2; }
+      this.vx *= -0.2; this.vz *= -0.2;
+      nx = this.x; nz = this.z;
+    }
+    // on to whatever is under it: a hard landing hurts it
+    const fl = this._floor(nx, nz);
+    if (ny < fl) {
+      if (this.vy < -6.5) { this.hurt((-this.vy - 6.5) * 10, this.seats[0], nx, fl, nz); g.audio?.at('crash', nx, fl, nz, 0.6); }
+      ny = fl; this.vy = Math.max(0, this.vy); this.vx *= 0.85; this.vz *= 0.85;
+    }
+    this.x = clamp(nx, BOUND.x0 - 30, BOUND.x1 + 30); this.y = ny; this.z = clamp(nz, BOUND.z0 - 30, BOUND.z1 + 30);
+    this.speed = Math.hypot(this.vx, this.vz);
+    // leaning into it: the nose down to go forward, over into a turn
+    this.pitch = damp(this.pitch, flying ? clamp(vf1 * 0.012 + af * 0.03, -0.3, 0.3) : 0, 3, dt);
+    this.roll = damp(this.roll, flying ? clamp(this.w * 0.28, -0.35, 0.35) : 0, 3, dt);
+    this.landed = up < 0.1 && this.speed < 2.5;
+    // the attack helicopter's guns, where its pilot looks
+    if (this.kind === 'attack') this._pilotGuns(dt);
+  }
+
+  /** The chin gun to where the pilot looks (as far round as it goes), FIRE for it, MISSILES for a pair at the crosshair. */
+  _pilotGuns(dt) {
+    const g = this.g, A = g.army, C = this.ctl, who = this.seats[0];
+    if (!A || !who) return;
+    const aim = who.isPlayer ? A.aimPoint(null, this._aim || (this._aim = [0, 0, 0])) : this.aimAt;
+    this.toWorld(CHIN.at[0], CHIN.at[1], CHIN.at[2], _a);
+    if (aim) {
+      this._dirLocal(aim[0] - _a[0], aim[1] - _a[1], aim[2] - _a[2], _b);
+      const yawT = clamp(Math.atan2(_b[0], _b[2]), -CHIN.yaw, CHIN.yaw), pitchT = clamp(Math.atan2(_b[1], Math.hypot(_b[0], _b[2])), CHIN.pitch[0], CHIN.pitch[1]);
+      this.chinYaw = approach(this.chinYaw, yawT, 4 * dt);
+      this.chinPitch += clamp(pitchT - this.chinPitch, -3 * dt, 3 * dt);
+    }
+    this.shotT = (this.shotT || 0) - dt; this.missT = (this.missT || 0) - dt;
+    if (C.fire && this.shotT <= 0) {
+      this.shotT = 0.08;
+      const cp = Math.cos(this.chinPitch), sp = Math.sin(this.chinPitch), s = 0.012;
+      this._dirWorld(Math.sin(this.chinYaw) * cp, sp, Math.cos(this.chinYaw) * cp, _b);
+      A.fire(who, _a[0] + _b[0] * CHIN.len, _a[1] + _b[1] * CHIN.len, _a[2] + _b[2] * CHIN.len, _b[0] + rand(-s, s), _b[1] + rand(-s, s), _b[2] + rand(-s, s));
+    }
+    if (C.alt && this.missT <= 0 && aim) {
+      this.missT = 3;
+      for (const side of [1, -1]) {
+        this.toWorld(side * 1.25, 0.78, 0.7, _b);
+        A.missile(who, this, _b[0], _b[1], _b[2], aim[0] - _b[0], aim[1] - _b[1], aim[2] - _b[2], [aim[0], aim[1], aim[2]]);
+      }
+    }
   }
 
   /**
@@ -546,7 +669,7 @@ export class Heli {
       let x, z;
       if (k < 36) {
         // along the middle of the streets
-        const r = ROADS[(Math.random() * ROADS.length) | 0], v = rand(-54, 54);
+        const r = ROADS[(Math.random() * ROADS.length) | 0], v = rand(ROADS[0], ROADS[ROADS.length - 1]);
         if (k % 2) { x = r; z = v; } else { x = v; z = r; }
       } else { x = rand(-12, 12); z = rand(-12, 12); }
       const d = Math.hypot(x - px, z - pz);
@@ -743,7 +866,7 @@ export class Heli {
     const on = Math.floor(this.t * 1.6) % 2 === 0 && (this.t * 1.6) % 1 < 0.25;
     this.beacon.material.color.setHex(on ? 0xff3a3a : 0x3a0808);
     // the noise of it
-    g.audio?.loop('rotor' + this.id, 'rotor', this.x, this.y + 2, this.z, this.state === 'crash' ? 3.2 : 4.5);
+    if (this.spinRate > 2) g.audio?.loop('rotor' + this.id, 'rotor', this.x, this.y + 2, this.z, (this.state === 'crash' ? 3.2 : 4.5) * Math.min(1, this.spinRate / 30));
     // close to the ground, the downwash raises the dust
     const gy = groundHeight(this.x, this.z), up = this.y - gy;
     if (up < 18 && chance(dt * 14 * (1 - up / 18))) {
@@ -855,6 +978,7 @@ export class Air {
       if (kind === 'gunner') { const r = (h.kit || []).find((it) => it.def.rifle); if (r && g.weapons) g.weapons.draw(h, r); }
     }
     this.stats.sent++;
+    hl.sent = true;
     return hl;
   }
 
@@ -881,16 +1005,98 @@ export class Air {
     if (!hl.down) this.stats.left++;
   }
 
-  clear() { for (const hl of this.list.slice()) this.remove(hl); }
+  /** Every helicopter gone (and the ones that belong on the base's pads back on them). */
+  clear() { for (const hl of this.list.slice()) this.remove(hl); this.pads(); }
+
+  /** A helicopter standing on each of the base's helipads that has none (not in somebody else's city). */
+  pads() {
+    const g = this.g;
+    if (g.mirror || !g.city.helipads) return 0;
+    let made = 0;
+    for (const pad of g.city.helipads) {
+      if (this.list.some((hl) => hl.home === pad && !hl.removed && !hl.down)) continue;
+      const hl = new Heli(this, pad.kind, pad.x, KERB, pad.z, pad.yaw);
+      hl.state = 'parked'; hl.spinRate = 0; hl.spin = 0.4; hl.home = pad;
+      hl.place();
+      this.list.push(hl);
+      made++;
+    }
+    return made;
+  }
+
+  /** One for the sandbox: standing in front of you, rotors still, nobody in it. */
+  park(kind, x, z, yaw) {
+    const hl = new Heli(this, kind, x, groundHeight(x, z), z, yaw);
+    hl.state = 'parked'; hl.spinRate = 0; hl.spawned = true;
+    hl.place();
+    this.list.push(hl);
+    return hl;
+  }
+
+  /** The one standing (or hovering, if nobody is at its controls) close enough to the player to get in, or null. */
+  nearFor(h, r = 2.8) {
+    let best = null, bd = r;
+    if (!h || h.car || h.state !== ST.ANIM || h.cuffed) return null;
+    for (const hl of this.list) {
+      if (hl.down || hl.removed || hl.seats[0] || (hl.state !== 'parked' && hl.state !== 'player')) continue;
+      if (hl.y - groundHeight(hl.x, hl.z) > 1.2) continue;
+      for (const side of [1, -1]) {
+        hl.toWorld(side * 1.6, 0, hl.kind === 'attack' ? 1.5 : 1.1, _a);
+        const d = Math.hypot(_a[0] - h.x, _a[2] - h.z);
+        if (d < bd) { bd = d; best = hl; }
+      }
+    }
+    return best;
+  }
+
+  /** Into its pilot's seat, and the controls are theirs. */
+  board(h, hl) {
+    const g = this.g;
+    if (!hl || hl.down || hl.seats[0] || h.car) return false;
+    if (hl.mirror) { if (h.isPlayer) g.ui?.toast('On a server, only the host flies the helicopters.', 3); return false; }
+    // anybody still aboard the back of it gets out first
+    for (let i = 1; i < hl.seats.length; i++) if (hl.seats[i]) this.getOut(hl.seats[i]);
+    hl.seats[0] = h;
+    h.enterCar(hl, 0, false);
+    hl.state = 'player'; hl.stateT = 0; hl.sent = false;
+    hl.ctl = { fwd: 0, turn: 0, lift: 0, fire: false, alt: false };
+    g.audio?.at('door', hl.x, hl.y + 1, hl.z, 0.7);
+    if (h.isPlayer) g.ui?.toast(hl.kind === 'attack' ? 'FLYING. UP / DOWN to climb and come down, the stick to fly and turn; FIRE the chin gun, MISSILES a pair; EXIT on the ground.' : 'FLYING. UP / DOWN to climb and come down, the stick to fly and turn; EXIT on the ground.', 5);
+    return true;
+  }
+
+  /** Out of it: beside the door on the ground; in the air, they fall, and so does it if they were flying it. */
+  getOut(h) {
+    const g = this.g, hl = h.car;
+    if (!hl || !hl.heli) return false;
+    const i = hl.seats.indexOf(h);
+    if (i < 0) return false;
+    const low = hl.y - hl._floor(hl.x, hl.z) < 0.7 && hl.speed < 4;
+    if (!low) {
+      hl.release(h, true);
+      if (i === 0 && hl.state === 'player') { hl.state = 'crash'; hl.stateT = 0; }
+      return true;
+    }
+    hl.seats[i] = null;
+    const side = (hl.seatAt[i][0] >= 0 ? 1 : -1) || 1;
+    hl.toWorld(side * 2.0, 0, hl.seatAt[i][2], _a);
+    h.leaveCar(_a[0], _a[2], hl.yaw + side * Math.PI / 2, hl, false);
+    if (i === 0 && hl.state === 'player') { hl.state = 'parked'; hl.vx = hl.vz = hl.vy = 0; hl.speed = 0; }
+    g.audio?.at('door', hl.x, hl.y + 1, hl.z, 0.7);
+    return true;
+  }
 
   update(dt) {
     const g = this.g, p = g.player, P = g.police;
     for (const hl of this.list.slice()) hl.update(dt);
-    // whoever is up there sees you, unless a building is between
+    // one you could get into, close by
+    const near = p ? this.nearFor(p) : null;
+    if (near !== this.near) { this.near = near; g.ui?.nearChanged(); }
+    // whoever the police sent up there sees you, unless a building is between (not one you or a bot are flying)
     if (!P || !p || !P.wanted) return;
     const c = p.bodies[P0];
     for (const hl of this.list) {
-      if (hl.down || hl.state === 'crash') continue;
+      if (hl.down || hl.state === 'crash' || !hl.sent) continue;
       hl.seen += dt;
       hl.lookT = (hl.lookT || 0) - dt;
       if (hl.lookT > 0) continue;

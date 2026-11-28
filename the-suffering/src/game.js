@@ -118,7 +118,7 @@ export class Game {
     this.doctor = null;                 // set when doctor mode is on
     this.selected = null;
     this.paused = false;
-    this.maxPeople = 34;
+    this.maxPeople = 38;
     this.stats = { fps: 60, ms: 0 };
     // aiming a gun (a bow, a crossbow): AIM toggles it, the right mouse button (or Q) holds it; aimK eases in and out
     this.aiming = false; this.aimToggle = false; this.aimK = 0; this.downFireT = -9;
@@ -167,7 +167,7 @@ export class Game {
     while (this.humans.length >= this.maxPeople) {
       let worst = null, score = -Infinity;
       for (const h of this.humans) {
-        if (h.isPlayer || h === this.selected || h.puppet) continue;
+        if (h.isPlayer || h === this.selected || h.puppet || h.bot) continue;
         const d = Math.hypot(h.x - this.player.x, h.z - this.player.z);
         const s = (h.h.alive ? 0 : 500 + h.deadFor) + d - (h.h.alive && h.officer ? 300 : 0) - (h.car && h.h.alive ? 600 : 0);
         if (s > score) { score = s; worst = h; }
@@ -237,6 +237,37 @@ export class Game {
     return made;
   }
 
+  /** Mans the base: a soldier at each guard post that has nobody (all of them at the start; one at a time later, not under your nose). */
+  staffBase(all = false) {
+    const B = this.city.base;
+    if (!B || !this.spawnSoldier) return 0;
+    let made = 0;
+    for (const post of B.posts) {
+      if (this.humans.some((h) => h.soldier && h.h.alive && h.brain && h.brain.post === post)) continue;
+      if (!all && Math.hypot(post.x - this.player.x, post.z - this.player.z) < 30) continue;
+      const h = this.spawnSoldier(post.x, post.z, post.yaw, post);
+      h.guard = true;
+      made++;
+      if (!all) break;
+    }
+    return made;
+  }
+
+  /** The guns and the armour laid out on the base's table, where they are not already. */
+  armBase() {
+    const W = this.weapons;
+    if (!W || this.mirror) return 0;
+    let made = 0;
+    for (const s of this.city.itemSpots) {
+      if (W.items.some((it) => it.type === s.type && it.body && Math.hypot(it.body.px - s.x, it.body.pz - s.z) < 1.2)) continue;
+      // put down still, across the table, not thrown on it
+      const it = W._make(s.type);
+      W._toGround(it, s.x, s.y, s.z, Math.PI / 2, null);
+      it.home = s; made++;
+    }
+    return made;
+  }
+
   removeHuman(h) {
     if (h.isPlayer) return;
     h.remove();
@@ -269,6 +300,9 @@ export class Game {
     for (const c of this.city.crateSpots) this.spawnCrate(c[0], KERB + 0.41 + (c[2] ? 0.82 : 0), c[1]);
     if (this.traffic) { this.traffic.clearCars(); this.traffic.setCount(this.traffic.want); }
     this.staffStation(true);
+    this.staffBase(true);
+    this.armBase();
+    this.air?.pads();
   }
 
   removeProp(p) {
@@ -307,6 +341,7 @@ export class Game {
 
     this._control(dt);
     this.minds?.update(dt);
+    this.bots?.update(dt);
     this.mp?.update(raw);
     this.police?.update(dt);
     this.traffic?.update(dt);
@@ -427,6 +462,10 @@ export class Game {
   _drive(dt, lx, ly) {
     const inp = this.input, p = this.player, car = p.car, it = p.intent;
     it.mx = 0; it.mz = 0; it.jump = false; it.crouch = false; this.crouchHeld = false;
+    if (car.heli) { this._pilot(dt); return; }
+    // an armed one: its gun goes where you look; FIRE fires it, and the second button a tank's machine gun
+    const armed = !!car.turretCfg && car.seats[0] === p;
+    car.fireMain = armed && !!inp.down.attack; car.fireAlt = armed && !!inp.down.alt;
     const mx = inp.move.x, my = inp.move.y;
     car.gas = inp.down.gas ? 1 : Math.max(0, my);
     car.brake = inp.down.brake ? 1 : Math.max(0, -my);
@@ -434,14 +473,27 @@ export class Game {
     car.hand = inp.down.hand || inp.down.jump ? 1 : 0;
     if ((inp.pressed.horn || inp.pressed.holster) && this.traffic) { this.traffic._honk(car); if (car.kind === 'police') car.siren = !car.siren; }
     if (inp.pressed.use && this.traffic) { this.traffic.exit(p); inp.pressed.use = false; return; }
-    // the view swings round behind the car again when it is not being looked about with
+    // the view swings round behind the car again when it is not being looked about with (not when it is what you aim)
     if (Math.abs(lx) + Math.abs(ly) > 1e-5) this.lookIdle = 0; else this.lookIdle = (this.lookIdle || 0) + dt;
     const sp = Math.hypot(car.vx, car.vz);
-    if (this.lookIdle > 1.1 && (sp > 1.5 || this.lookIdle > 3)) {
+    if (!armed && this.lookIdle > 1.1 && (sp > 1.5 || this.lookIdle > 3)) {
       const want = car.reversing && sp > 1 ? car.yaw : car.yaw;
       this.camYaw = dampAngle(this.camYaw, want, 2.6, dt);
       if (!this.firstPerson) this.camPitch = damp(this.camPitch, -0.2, 2, dt);
     }
+    p.lookYaw = clamp(wrapAngle(this.camYaw - p.yaw), -1.2, 1.2);
+    p.lookPitch = clamp(this.camPitch, -0.5, 0.4);
+    p.aimPitch = 0;
+  }
+
+  /** At a helicopter's controls: the stick (and the pedals) fly it, UP and DOWN take it up and down, FIRE and MISSILES. */
+  _pilot(dt) {
+    const inp = this.input, p = this.player, hl = p.car, C = hl.ctl;
+    C.fwd = clamp(inp.move.y + (inp.down.gas ? 1 : 0) - (inp.down.brake ? 1 : 0), -1, 1);
+    C.turn = clamp(inp.move.x + (inp.down.steerR ? 1 : 0) - (inp.down.steerL ? 1 : 0), -1, 1);
+    C.lift = (inp.down.jump ? 1 : 0) - (inp.down.crouch ? 1 : 0);
+    C.fire = !!inp.down.attack; C.alt = !!inp.down.alt;
+    if (inp.pressed.use) { this.air.getOut(p); inp.pressed.use = false; return; }
     p.lookYaw = clamp(wrapAngle(this.camYaw - p.yaw), -1.2, 1.2);
     p.lookPitch = clamp(this.camPitch, -0.5, 0.4);
     p.aimPitch = 0;
@@ -463,10 +515,12 @@ export class Game {
     } else if (p.car) {
       // behind the car, over its roof, looking past it
       const car = p.car;
-      tx = car.x; ty = car.y + 1.5; tz = car.z;
+      // (higher over, and further back from, the big ones: a truck, a tank, a helicopter)
+      const big = car.heli ? 1.7 : car.kind === 'tank' ? 1.15 : car.kind === 'armytruck' ? 0.8 : 0;
+      tx = car.x; ty = car.y + 1.5 + big * 0.8; tz = car.z;
       const k = 1 - Math.exp(-dt * 12);
       this.pivot.x += (tx - this.pivot.x) * k; this.pivot.y += (ty - this.pivot.y) * k; this.pivot.z += (tz - this.pivot.z) * k;
-      let dist = 6.4 + Math.min(2.5, Math.abs(car.speed) * 0.05);
+      let dist = 6.4 + big * 3 + Math.min(2.5, Math.abs(car.speed) * 0.05);
       const hit = this.world.rayWorld(this.pivot.x, this.pivot.y, this.pivot.z, -dx, -dy, -dz, dist + 0.3);
       if (hit >= 0) dist = Math.max(1.2, hit - 0.3);
       this.camDistNow = damp(this.camDistNow ?? dist, dist, dist < (this.camDistNow ?? dist) ? 30 : 4, dt);
@@ -628,7 +682,8 @@ export class Game {
   cleanUp(what) {
     if (what === 'blood' || what === 'all') this.gore.clean();
     if (what === 'bodies' || what === 'all') {
-      for (const h of this.humans.slice()) if (!h.isPlayer && !h.puppet && (!h.h.alive || what === 'all')) this.removeHuman(h);
+      // (the bots are players: the dead ones' bodies go, the bots themselves stay)
+      for (const h of this.humans.slice()) if (!h.isPlayer && !h.puppet && !(h.bot && h.h.alive) && (!h.h.alive || what === 'all')) this.removeHuman(h);
       for (const h of this.humans) for (const pc of h.pieces.slice()) h.dropPiece(pc.island);
       this.pieces.length = 0;
     }

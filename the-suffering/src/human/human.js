@@ -21,7 +21,7 @@ import { Animator, CLIPS } from './anim.js';
 import { Health } from './health.js';
 import { VESTS, HELMETS, GUARDS, SLOTS, vestBoxes, helmetBoxes, guardBoxes, vestCover, helmetCover, guardCover, throughArmour } from './armour.js';
 import { Island, newGroup, GRAVITY, rayBody } from '../physics/world.js';
-import { groundHeight, LIMIT } from '../world/city.js';
+import { groundHeight, BOUND } from '../world/city.js';
 import { rgb } from '../render/boxes.js';
 import { restingFace, faceKey, FACE_COLS, FACE_ROWS } from '../render/textures.js';
 import { clamp, clamp01, lerp, damp, smooth, turnToward, wrapAngle, dampAngle, rand, chance } from '../core/util.js';
@@ -1488,8 +1488,7 @@ export class Human {
         }
       }
     }
-    const lim = LIMIT - R;
-    nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
+    nx = clamp(nx, BOUND.x0 + R, BOUND.x1 - R); nz = clamp(nz, BOUND.z0 + R, BOUND.z1 - R);
     _a[0] = nx; _a[1] = nz;
     return _a;
   }

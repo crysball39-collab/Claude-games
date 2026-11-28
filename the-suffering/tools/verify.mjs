@@ -29,6 +29,7 @@ await run(() => {
       const dead = document.querySelector('#dead');
       if (dead && !dead.hidden && g.ui) { dead.hidden = true; g.ui.deadT = 0; if (g.ui.input) g.ui.input.enabled = true; }
       g.police?.reset();
+      g.bots?.clear();
       T.clear();
       for (const o of g.props.slice()) g.removeProp(o);
       const p = g.player;
@@ -147,7 +148,7 @@ if (want('City')) {
     const cars0 = traffic.map((c) => [c.x, c.z]);
     const ppl = g.humans.filter((h) => !h.isPlayer && !h.car), p0 = ppl.map((h) => [h.x, h.z]);
     let onRoad = 0, jay = 0, samples = 0, carsOff = 0;
-    const R = [-54, -18, 18, 54];
+    const R = [-90, -54, -18, 18, 54, 90];
     const roadAt = (x, z) => R.some((r) => Math.abs(x - r) < 4.5 || Math.abs(z - r) < 4.5);
     // properly out in the carriageway (not just a foot over the kerb) and nowhere near a corner, where the crossings are
     const midBlock = (x, z) => (R.some((r) => Math.abs(x - r) < 3.9) && !R.some((r) => Math.abs(z - r) < 9)) || (R.some((r) => Math.abs(z - r) < 3.9) && !R.some((r) => Math.abs(x - r) < 9));
@@ -1886,7 +1887,7 @@ if (want('Cars')) {
     for (const [v, k] of [[4.2, 15], [8.3, 30], [13.9, 50], [25, 90]]) {
       const c = g.traffic.spawnParked('sedan', 0, 18, Math.PI / 2);
       c.mode = 'loose'; c.hand = 0;
-      const d0 = W.rayWorld(c.x, 0.8, c.z, 1, 0, 0, 80);
+      const d0 = W.rayWorld(c.x, 0.8, c.z, 1, 0, 0, 140);
       c.x += d0 - 6.5; c.vx = v; c.vz = 0; c.place(0);
       for (let i = 0; i < 150; i++) g.advance(1 / 60);
       const pos = c.shellMesh.geometry.attributes.position.array, base = c.base; let m = 0;
@@ -2553,7 +2554,7 @@ if (want('Pursuit')) {
     // 4. three stars: a helicopter. One with door gunners circles you and shoots from the door
     fresh(0, -7);
     let heli = null;
-    hold(3, 30, () => { heli = A.list[0]; return !!heli; });
+    hold(3, 30, () => { heli = A.list.find((x) => x.sent); return !!heli; });
     out.sent = { heli: !!heli, kind: heli && heli.kind, high: heli && heli.y > 50 };
     A.clear();
     // (from here the helicopters are put there by hand: nothing else is sent while they are watched)
@@ -2614,12 +2615,13 @@ if (want('Pursuit')) {
     out.five = { ...most, cars: R.stats.cars - s0.cars, vans: R.stats.vans - s0.vans, teams: R.stats.swat - s0.swat };
     // 7. and when it is over, they go home
     P.clear('test');
-    for (let i = 0; i < 900 && (A.list.some((x) => !x.down) || T.cars.some((c) => c.unit)); i++) {
+    // (the base's own helicopters, standing on its pads, are nobody's sent)
+    for (let i = 0; i < 900 && (A.list.some((x) => x.sent && !x.down) || T.cars.some((c) => c.unit)); i++) {
       g.advance(0.1);
       // (out of your sight, they are taken away: so go somewhere nothing is)
       if (i === 20) p.reset(-54, 54, 0);
     }
-    out.home = { helis: A.list.filter((x) => !x.down).length, units: T.cars.filter((c) => c.unit).length };
+    out.home = { helis: A.list.filter((x) => x.sent && !x.down).length, units: T.cars.filter((c) => c.unit).length };
     if (out.home.units) out.home.left = T.cars.filter((c) => c.unit).map((c) => ({ kind: c.unit, mode: c.mode, ai: c.ai && c.ai.state, wreck: c.wreck, d: Math.round(Math.hypot(c.x - p.x, c.z - p.z)), seen: R._inSight(c.x, 1.2, c.z), at: [Math.round(c.x), Math.round(c.z)], crew: c.seats.filter(Boolean).length }));
     p.h.god = false; p.knock = 1; P.reset(); A.clear();
     g.paused = true;
@@ -2686,10 +2688,10 @@ if (want('Army')) {
     // and when it drops back, the army goes home: the attack helicopters away, the trucks, jeeps and tank taken off once out of sight
     P.wanted = 5; P.heat = 50;
     for (let i = 0; i < 40; i++) { P.lastSeen = { x: p.x, z: p.z, t: g.time }; g.advance(0.1); }
-    out.five = { attack: A.list.filter((x) => x.kind === 'attack' && !x.down && x.state !== 'leave').length, room: g.maxPeople };
+    out.five = { attack: A.list.filter((x) => x.sent && x.kind === 'attack' && !x.down && x.state !== 'leave').length, room: g.maxPeople };
     P.clear('test');
-    for (let i = 0; i < 900 && (A.list.some((x) => !x.down) || T.cars.some((c) => c.unit)); i++) { g.advance(0.1); if (i === 20) p.reset(-54, 54, 0); }
-    out.home = { helis: A.list.filter((x) => !x.down).length, units: T.cars.filter((c) => c.unit).length };
+    for (let i = 0; i < 900 && (A.list.some((x) => x.sent && !x.down) || T.cars.some((c) => c.unit)); i++) { g.advance(0.1); if (i === 20) p.reset(-54, 54, 0); }
+    out.home = { helis: A.list.filter((x) => x.sent && !x.down).length, units: T.cars.filter((c) => c.unit).length };
     // (from here each is sent by hand: nothing else comes while it is watched)
     const respond = R.update;
     R.update = () => {};
@@ -3420,6 +3422,424 @@ if (want('Admin')) {
 }
 
 /* --------------------------------- multiplayer --------------------------------- */
+/* ------------------------------ the city and the base ------------------------------ */
+head('City and base');
+if (want('City and base')) {
+  const r = await run(() => {
+    V.stage();
+    const g = window.__game, c = g.city, T = g.traffic, W = g.weapons, A = g.air, B = c.base, Wd = g.world;
+    for (const h of g.humans.slice()) if (h.soldier) g.removeHuman(h);
+    g.staffBase(true); g.armBase(); A.pads();
+    g.advance(0.5);
+    const out = { blocks: c.blocks.length, junctions: c.junctions.length };
+    // the walls: a ray out through the west wall stops at it, one through the gate goes on into the street
+    out.wall = +Wd.rayWorld(B.x0 + 6, 1.2, 22, -1, 0, 0, 14).toFixed(2);
+    out.gate = Wd.rayWorld(B.x0 + 6, 1.2, 0, -1, 0, 0, 14);
+    out.east = +Wd.rayWorld(B.x1 - 6, 1.2, 22, 1, 0, 0, 14).toFixed(2);
+    const army = T.cars.filter((x) => x.home && x.army);
+    out.army = army.map((x) => x.kind).sort().join(',');
+    out.inside = army.every((x) => x.x > B.x0 && x.x < B.x1 && x.z > B.z0 && x.z < B.z1);
+    out.helis = A.list.map((h) => h.kind + ':' + h.state).sort().join(',');
+    out.onPads = A.list.length === 2 && A.list.every((h) => c.helipads.some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 1.5));
+    const guards = g.humans.filter((h) => h.guard && h.soldier && h.h.alive);
+    out.guards = guards.map((h) => [(h.kit || []).map((i) => i.type).sort().join('+'), h.vest && h.vest.kind, h.helmet && h.helmet.kind].join('/'));
+    out.armoury = W.items.filter((i) => i.home).map((i) => i.type).sort().join(',');
+    // the pavements lead in at the gate
+    const path = c.path(c.nearestNode(-18, -24), c.nearestNode(B.x0 + 20, 2));
+    const pts = path.map((i) => c.nodes[i]);
+    out.path = { n: pts.length, gate: pts.some((n) => n.x > B.x0 - 3 && n.x < B.x0 + 6 && Math.abs(n.z) < 3), end: pts.length ? [Math.round(pts[pts.length - 1].x), Math.round(pts[pts.length - 1].z)] : null };
+    g.paused = true;
+    return out;
+  });
+  check('the city is five blocks by five', r.blocks === 25 && r.junctions === 36, JSON.stringify({ blocks: r.blocks, junctions: r.junctions }));
+  check('east of it, an army base behind a wall, its gate in the wall facing the city', r.wall > 0 && r.wall < 8 && r.gate < 0 && r.east > 0 && r.east < 8, JSON.stringify({ wall: r.wall, gate: r.gate, east: r.east }));
+  check('two tanks and two army trucks in its shed, and two gun jeeps', r.army === 'armytruck,armytruck,gunjeep,gunjeep,tank,tank' && r.inside, r.army);
+  check('an attack helicopter and a police helicopter standing on its helipads', r.helis === 'attack:parked,gunner:parked' && r.onPads, r.helis);
+  check('soldiers on guard in it, in medium armour, with an AR-15 and a Glock', r.guards.length === 4 && r.guards.every((x) => x === 'ar15+glock/medium/medium'), r.guards.join(' '));
+  check('an armoury table with an M4A1, an AR-15, a Glock and medium armour laid out on it', r.armoury === 'ar15,armsM,glock,helmetM,legsM,m4a1,vestM', r.armoury);
+  check('the pavements lead in at the gate', r.path.n > 2 && r.path.gate, JSON.stringify(r.path));
+}
+
+/* ------------------------------ flying ------------------------------ */
+head('Flying');
+if (want('Flying')) {
+  const r = await run(() => {
+    V.stage();
+    const g = window.__game, p = g.player, A = g.air, M = g.army, I = g.input, $ = (s) => document.querySelector(s);
+    A.pads();
+    const hl = A.list.find((h) => h.kind === 'attack');
+    const d = [0, 0, 0]; hl.toWorld(1.7, 0, 1.5, d);
+    p.reset(d[0], d[2], hl.yaw - Math.PI / 2); g.camYaw = hl.yaw; g.advance(0.4);
+    const out = { near: A.near === hl, label: $('#use-label').textContent };
+    g.weapons.pickUp();
+    g.advance(0.4);
+    out.aboard = p.car === hl && hl.state === 'player';
+    out.ui = { fire: !$('#btn-vfire').hidden, alt: !$('#btn-valt').hidden && $('#btn-valt').textContent, up: !$('#btn-up').hidden && !$('#btn-down').hidden, flying: $('#hud').classList.contains('flying') };
+    // the rotors run up, then UP climbs
+    for (let i = 0; i < 60; i++) g.advance(0.05);
+    I.down.jump = true; for (let i = 0; i < 80; i++) g.advance(0.05); I.down.jump = false;
+    out.alt = Math.round(hl.y - hl._floor(hl.x, hl.z)); out.shown = $('#speedo-g').textContent;
+    // the stick: forward, and round
+    const x0 = hl.x, z0 = hl.z, yaw0 = hl.yaw;
+    I.move.y = 0.8; for (let i = 0; i < 50; i++) g.advance(0.05); I.move.y = 0;
+    out.flew = Math.round(Math.hypot(hl.x - x0, hl.z - z0)); out.speed = +hl.speed.toFixed(1);
+    I.move.x = 1; for (let i = 0; i < 30; i++) g.advance(0.05); I.move.x = 0;
+    out.turned = +Math.abs(((hl.yaw - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI).toFixed(2);
+    for (let i = 0; i < 40; i++) g.advance(0.05);
+    // its guns, at the ground ahead
+    g.camYaw = hl.yaw; g.camPitch = -0.45;
+    const s0 = { ...M.stats };
+    I.down.attack = true; for (let i = 0; i < 30; i++) g.advance(0.05); I.down.attack = false;
+    out.rounds = M.stats.rounds - s0.rounds;
+    I.down.alt = true; for (let i = 0; i < 30; i++) g.advance(0.05); I.down.alt = false;
+    out.missiles = M.stats.missiles - s0.missiles; out.vgun = $('#vgun').textContent;
+    for (let i = 0; i < 60; i++) g.advance(0.05);
+    out.ready = $('#vgun').textContent;
+    // DOWN, all the way, and out (over the parade ground, clear of the walls and the other pad)
+    const Bs = g.city.base; hl.x = Bs.x0 + 28; hl.z = -12; hl.vx = 0; hl.vz = 0;
+    I.down.crouch = true; for (let i = 0; i < 500 && !hl.landed; i++) g.advance(0.05); I.down.crouch = false;
+    g.advance(0.4);
+    out.landed = hl.landed;
+    window.T.press('use'); g.advance(0.1); window.T.release('use'); g.advance(0.5);
+    out.out = !p.car && hl.state === 'parked'; out.beside = +Math.hypot(p.x - hl.x, p.z - hl.z).toFixed(1); out.standing = window.T.state(p);
+    // the police helicopter: no guns of its own; out in the air and it falls, and so do you
+    const ph = A.list.find((h) => h.kind !== 'attack');
+    p.reset(ph.x + 4, ph.z + 2, 0); g.advance(0.2);
+    out.board2 = A.board(p, ph); g.advance(0.4);
+    out.ui2 = { fire: !$('#btn-vfire').hidden, alt: !$('#btn-valt').hidden, up: !$('#btn-up').hidden };
+    for (let i = 0; i < 60; i++) g.advance(0.05);
+    I.down.jump = true; for (let i = 0; i < 70; i++) g.advance(0.05); I.down.jump = false;
+    out.alt2 = Math.round(ph.y - ph._floor(ph.x, ph.z));
+    A.getOut(p); g.advance(0.2);
+    out.fell = { car: !!p.car, st: window.T.state(p), heli: ph.state };
+    for (let i = 0; i < 80; i++) g.advance(0.05);
+    if (p.h.alive) p.h.heal();
+    g.paused = true;
+    return out;
+  });
+  check('at a helicopter\'s door on the ground: FLY', r.near && r.label === 'FLY', JSON.stringify({ near: r.near, label: r.label }));
+  check('FLY puts you at the controls: UP and DOWN, FIRE and MISSILES in the attack helicopter', r.aboard && r.ui.fire && r.ui.alt === 'MISSILES' && r.ui.up && r.ui.flying, JSON.stringify(r.ui));
+  check('the rotors run up, then UP climbs; its height shows where the gear would', r.alt > 15 && /^\d+ M$/.test(r.shown), JSON.stringify({ alt: r.alt, shown: r.shown }));
+  check('the stick flies it forward, and turns it', r.flew > 8 && r.turned > 0.5, JSON.stringify({ flew: r.flew, speed: r.speed, turned: r.turned }));
+  check('FIRE is the chin gun; MISSILES a pair, then three seconds to load', r.rounds >= 8 && r.missiles === 2 && /LOADING/.test(r.vgun) && /READY/.test(r.ready), JSON.stringify({ rounds: r.rounds, missiles: r.missiles, vgun: r.vgun, ready: r.ready }));
+  check('DOWN brings it down, and EXIT gets you out beside it on the ground', r.landed && r.out && r.beside < 4 && r.standing === 'ANIM', JSON.stringify({ landed: r.landed, out: r.out, beside: r.beside, st: r.standing }));
+  check('the police helicopter flies the same, with no guns of its own', r.board2 && !r.ui2.fire && !r.ui2.alt && r.ui2.up && r.alt2 > 10, JSON.stringify({ board: r.board2, ui: r.ui2, alt: r.alt2 }));
+  check('out of it in the air: you fall, and so does it', !r.fell.car && r.fell.st === 'RAGDOLL' && r.fell.heli === 'crash', JSON.stringify(r.fell));
+}
+
+/* ------------------------------ a tank's guns, and a jeep's ------------------------------ */
+head('Tank guns');
+if (want('Tank guns')) {
+  const r = await run(() => {
+    V.stage();
+    const g = window.__game, p = g.player, T = g.traffic, M = g.army, I = g.input, $ = (s) => document.querySelector(s);
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const tk = T.spawnParked('tank', p.x + 7, p.z, Math.PI / 2);
+    g.advance(0.3);
+    const out = { in: T.enter(p, tk) };
+    g.advance(0.5);
+    out.ui = { fire: !$('#btn-vfire').hidden && $('#btn-vfire').textContent, alt: !$('#btn-valt').hidden && $('#btn-valt').textContent, cross: $('#hud').classList.contains('armed'), vgun: !$('#vgun').hidden && $('#vgun').textContent };
+    // the turret turns to where you look
+    g.camYaw = tk.yaw + 1.0; g.camPitch = -0.05;
+    for (let i = 0; i < 70; i++) g.advance(0.05);
+    out.turned = +wrap(tk.tYaw).toFixed(2);
+    g.camYaw = tk.yaw; g.camPitch = 0.02;
+    for (let i = 0; i < 70; i++) g.advance(0.05);
+    out.back = +wrap(tk.tYaw).toFixed(2);
+    // FIRE: one shell, then four seconds to load
+    const s0 = { ...M.stats };
+    I.down.attack = true; for (let i = 0; i < 6; i++) g.advance(0.05);
+    out.loading = $('#vgun').textContent;
+    for (let i = 0; i < 20; i++) g.advance(0.05);
+    I.down.attack = false;
+    out.shells = M.stats.shells - s0.shells;
+    for (let i = 0; i < 70; i++) g.advance(0.05);
+    out.ready = $('#vgun').textContent;
+    // MG: the machine gun beside it
+    I.down.alt = true; for (let i = 0; i < 20; i++) g.advance(0.05); I.down.alt = false;
+    out.coax = M.stats.rounds - s0.rounds;
+    // it turns on the spot
+    const x0 = tk.x, z0 = tk.z, y0 = tk.yaw;
+    I.move.x = 1; for (let i = 0; i < 40; i++) g.advance(0.05); I.move.x = 0;
+    for (let i = 0; i < 20; i++) g.advance(0.05);
+    out.pivot = { turned: +Math.abs(wrap(tk.yaw - y0)).toFixed(2), moved: +Math.hypot(tk.x - x0, tk.z - z0).toFixed(1) };
+    T.exit(p); g.advance(0.3);
+    // a jeep: its machine gun worked from the wheel
+    const jp = T.spawnParked('gunjeep', p.x - 7, p.z + 1, -Math.PI / 2);
+    g.advance(0.3);
+    out.in2 = T.enter(p, jp); g.advance(0.5);
+    out.ui2 = { fire: !$('#btn-vfire').hidden, alt: !$('#btn-valt').hidden && $('#btn-valt').textContent };
+    g.camYaw = jp.yaw; g.camPitch = 0.05;
+    for (let i = 0; i < 30; i++) g.advance(0.05);
+    const r0 = M.stats.rounds;
+    I.down.attack = true; for (let i = 0; i < 20; i++) g.advance(0.05); I.down.attack = false;
+    out.jeep = M.stats.rounds - r0;
+    T.exit(p); g.advance(0.3);
+    g.paused = true;
+    return out;
+  });
+  check('in a tank: FIRE and MG, and the crosshair', r.in && r.ui.fire === 'FIRE' && r.ui.alt === 'MG' && r.ui.cross && /GUN/.test(r.ui.vgun), JSON.stringify(r.ui));
+  check('the turret turns to where you look, and back', Math.abs(r.turned - 1.0) < 0.15 && Math.abs(r.back) < 0.15, JSON.stringify({ turned: r.turned, back: r.back }));
+  check('FIRE: a shell, and four seconds to load before the next', r.shells === 1 && /LOADING/.test(r.loading) && /READY/.test(r.ready), JSON.stringify({ shells: r.shells, loading: r.loading, ready: r.ready }));
+  check('MG: the machine gun beside the gun', r.coax >= 8, `${r.coax} rounds`);
+  check('a tank turns on the spot', r.pivot.turned > 0.6 && r.pivot.moved < 3, JSON.stringify(r.pivot));
+  check('in a gun jeep you work its machine gun from the wheel', r.in2 && r.ui2.fire && r.jeep >= 8, JSON.stringify({ ui: r.ui2, rounds: r.jeep }));
+}
+
+/* ------------------------------ bots ------------------------------ */
+head('Bots');
+if (want('Bots')) {
+  const WARN = 'Spawning this Bot, You accept that this Bot will Automatically be connected to Claude Haiku 5.5 Medium to Move, See, Hear, Use chat, Use Items and Vehicles, and Interact with you and other bots.';
+  await run(() => { V.stage(); const g = window.__game; g.player.reset(-54, -40, 0); g.camYaw = 0; g.camPitch = -0.08; g.advance(0.3); g.paused = true; });
+  await t.page.click('#btn-abilities');
+  const ui = await run(() => ({ card: !!document.querySelector('#btn-spawnbot'), name: document.querySelector('#btn-spawnbot b')?.textContent, status: document.querySelector('#bot-status')?.textContent }));
+  await t.page.click('#btn-spawnbot');
+  const warn = await run(() => ({ shown: !document.querySelector('#botwarn').hidden, text: document.querySelector('#botwarn-text').textContent, bots: window.__game.bots.count }));
+  await t.page.click('#botwarn-no');
+  const cancel = await run(() => ({ shown: !document.querySelector('#botwarn').hidden, bots: window.__game.bots.count }));
+  await t.page.click('#btn-spawnbot');
+  await t.page.click('#botwarn-yes');
+  const made = await run(() => {
+    const g = window.__game, B = g.bots, b = B.list[0];
+    g.paused = false; g.advance(1.2); g.paused = true;
+    return { bots: B.count, name: b && b.name, brain: b && b.brain.constructor.name, look: b && b.h.look.name, player: !!(b && b.h.look.longSleeve !== undefined && b.h.mind),
+      list: document.querySelector('#bot-list').textContent, tag: [...document.querySelectorAll('#tags .tag.bot')].map((e) => e.textContent), feed: [...document.querySelectorAll('#feed .fe')].map((e) => e.textContent) };
+  });
+  await run(() => window.__ts.ui.toggleAbilities(false));
+  check('ABILITIES has Spawn Bot, under Bots', ui.card && ui.name === 'Spawn Bot', JSON.stringify(ui));
+  check('it warns you before spawning, in those words', warn.shown && warn.text === WARN && warn.bots === 0, warn.text);
+  check('CANCEL spawns nothing', !cancel.shown && cancel.bots === 0);
+  check('SPAWN brings in a bot: a player with a gamertag over its head, in the bot list and the feed', made.bots === 1 && made.brain === 'BotBrain' && made.look === made.name && made.tag.includes(made.name) && made.list.includes(made.name) && made.feed.some((f) => f.includes(made.name + ' joined')), JSON.stringify(made));
+  // straight across the road, at a run: not along the pavement to the crossing
+  const cross = await run(() => {
+    const g = window.__game, b = g.bots.list[0], h = b.h;
+    g.paused = false;
+    if (h.car) g.traffic.exit(h);
+    h.reset(-60, -40, 0); g.advance(0.3);
+    b.thinkT = 999;
+    b.brain.setPlan({ action: 'move_to', x: -48, z: -31, run: true }, 'test');
+    const ax = h.x, az = h.z, L = Math.hypot(-48 - ax, -31 - az);
+    let off = 0, t = 0, top = 0;
+    for (let i = 0; i < 80 && b.brain.plan.action === 'move_to'; i++) {
+      b.thinkT = 999; g.advance(0.1); t += 0.1; top = Math.max(top, h.speed || 0);
+      const ux = (-48 - ax) / L, uz = (-31 - az) / L, ex = h.x - ax, ez = h.z - az;
+      off = Math.max(off, Math.abs(ex * uz - ez * ux));
+    }
+    g.paused = true;
+    return { done: b.brain.result, t: +t.toFixed(1), off: +off.toFixed(2), top: +top.toFixed(1), mode: b.brain.mode };
+  });
+  check('a bot runs where it is going, straight across the road, not along the pavements to a crossing', /got to/.test(cross.done) && cross.off < 1.2 && cross.t < 7 && cross.top > 3.5 && cross.mode === 'bot', JSON.stringify(cross));
+  // a gun and armour off the ground; draws and fights
+  const kit = await run(() => {
+    const g = window.__game, B = g.bots, b = B.list[0], h = b.h, W = g.weapons;
+    g.paused = false;
+    W.dropFrom(h, true);
+    h.reset(-54, -40, 0); g.advance(0.2);
+    const gun = W.spawn('m4a1', -52, 0.6, -37), vest = W.spawn('vestM', -56, 0.6, -36);
+    g.advance(0.6); gun.uid = B.nextUid(); vest.uid = B.nextUid();
+    b.brain.setPlan({ action: 'pick_up', target: 'w' + gun.uid }, 'test');
+    for (let i = 0; i < 80 && !(h.kit || []).includes(gun); i++) { b.thinkT = 999; g.advance(0.1); }
+    b.brain.setPlan({ action: 'pick_up', target: 'w' + vest.uid }, 'test');
+    for (let i = 0; i < 80 && !h.vest; i++) { b.thinkT = 999; g.advance(0.1); }
+    const d = window.T.dummy(1, 0); d.reset(-54, -26, Math.PI); g.advance(0.2);
+    b.brain.setPlan({ action: 'attack', target: 'p' + d.id }, 'test');
+    for (let i = 0; i < 100 && d.h.condition.pct > 60; i++) { b.thinkT = 999; g.advance(0.1); }
+    g.paused = true;
+    return { kit: (h.kit || []).map((i) => i.type), vest: h.vest && h.vest.kind, weapon: h.weapon && h.weapon.type, dummy: Math.round(d.h.condition.pct), wounds: d.h.wounds.length };
+  });
+  check('it picks up a gun, and puts on armour it finds', kit.kit.includes('m4a1') && kit.vest === 'medium', JSON.stringify(kit));
+  check('it draws it and shoots whoever it is after', kit.weapon === 'm4a1' && kit.dummy < 60 && kit.wounds >= 1, JSON.stringify(kit));
+  const flamer = await run(() => {
+    const g = window.__game, b = g.bots.list[0], h = b.h, W = g.weapons;
+    g.paused = false;
+    for (const o of g.humans.slice()) if (!o.isPlayer && !o.bot) g.removeHuman(o);
+    W.dropFrom(h, true); h.reset(-54, -40, 0); g.advance(0.2);
+    W.give(h, 'flamethrower', true); g.advance(1);
+    const d = window.T.dummy(1, 0); d.reset(-54, -30, Math.PI); g.advance(0.2);
+    const fuel = h.weapon ? h.weapon.ammo : 0;
+    b.brain.setPlan({ action: 'attack', target: 'p' + d.id }, 'test');
+    for (let i = 0; i < 50; i++) { b.thinkT = 999; g.advance(0.1); }
+    g.paused = true;
+    return { weapon: h.weapon && h.weapon.type, used: fuel - (h.weapon ? h.weapon.ammo : 0), burning: !!d.fire, burns: +(d.h.burnArea * 100).toFixed(1) };
+  });
+  check('and works a flamethrower like you do: up close, the flames on them', flamer.weapon === 'flamethrower' && flamer.used > 5 && flamer.burns > 1, JSON.stringify(flamer));
+  // a car, across the city
+  const car = await run(() => {
+    const g = window.__game, B = g.bots, b = B.list[0], h = b.h, T = g.traffic;
+    g.paused = false;
+    for (const o of g.humans.slice()) if (!o.isPlayer && !o.bot) g.removeHuman(o);
+    h.reset(-48, -36, 0); g.advance(0.2);
+    const c = T.spawnParked('sedan', -52, -30, 0); c.uid = B.nextUid(); g.advance(0.2);
+    b.brain.setPlan({ action: 'enter_vehicle', target: 'c' + c.uid }, 'test');
+    for (let i = 0; i < 80 && !h.car; i++) { b.thinkT = 999; g.advance(0.1); }
+    const inCar = h.car === c;
+    b.brain.setPlan({ action: 'drive_to', x: 54, z: 54 }, 'test');
+    for (let i = 0; i < 450 && b.brain.plan.action === 'drive_to'; i++) { b.thinkT = 999; g.advance(0.1); }
+    const left = Math.round(Math.hypot(54 - c.x, 54 - c.z));
+    b.brain.setPlan({ action: 'exit_vehicle' }, 'test');
+    for (let i = 0; i < 30 && h.car; i++) { b.thinkT = 999; g.advance(0.1); }
+    g.paused = true;
+    return { inCar, left, result: b.brain.result, out: !h.car };
+  });
+  check('it takes a car and drives it across the city, and gets out', car.inCar && car.left < 10 && car.out, JSON.stringify(car));
+  // a tank: its gun on whoever it is after
+  const tank = await run(() => {
+    const g = window.__game, B = g.bots, b = B.list[0], h = b.h, T = g.traffic, M = g.army;
+    g.paused = false;
+    const tk = T.spawnParked('tank', 54, -10, 0); tk.uid = B.nextUid();
+    h.reset(57.5, -10, 0); g.advance(0.3);
+    b.brain.setPlan({ action: 'enter_vehicle', target: 'c' + tk.uid }, 'test');
+    for (let i = 0; i < 80 && !h.car; i++) { b.thinkT = 999; g.advance(0.1); }
+    const inTank = h.car === tk;
+    const d = window.T.dummy(1, 0); d.reset(54, 24, Math.PI); g.advance(0.2);
+    const s0 = { ...M.stats };
+    b.brain.setPlan({ action: 'attack', target: 'p' + d.id }, 'test');
+    for (let i = 0; i < 160 && (d.h.alive && d.h.condition.pct > 30); i++) { b.thinkT = 999; g.advance(0.1); }
+    const res = { inTank, shells: M.stats.shells - s0.shells, rounds: M.stats.rounds - s0.rounds, dummy: Math.round(d.h.condition.pct) };
+    b.brain.setPlan({ action: 'exit_vehicle' }, 'test');
+    for (let i = 0; i < 30 && h.car; i++) { b.thinkT = 999; g.advance(0.1); }
+    T.remove(tk); g.removeHuman(d);
+    g.paused = true;
+    return res;
+  });
+  check('it takes a tank, turns the turret on whoever it is after, and fires', tank.inTank && tank.shells + tank.rounds >= 1 && tank.dummy <= 30, JSON.stringify(tank));
+  // the attack helicopter: up, across, down; its guns; out (landing first)
+  const fly = await run(() => {
+    const g = window.__game, B = g.bots, b = B.list[0], h = b.h, AIR = g.air, M = g.army;
+    g.paused = false;
+    AIR.pads();
+    const hl = AIR.list.find((x) => x.kind === 'attack'); hl.uid = B.nextUid();
+    h.reset(hl.x + 4, hl.z + 3, 0); g.advance(0.3);
+    b.brain.setPlan({ action: 'enter_vehicle', target: 'h' + hl.uid }, 'test');
+    for (let i = 0; i < 80 && !h.car; i++) { b.thinkT = 999; g.advance(0.1); }
+    const aboard = h.car === hl;
+    b.brain.setPlan({ action: 'drive_to', x: 40, z: -40 }, 'test');
+    let top = 0;
+    for (let i = 0; i < 700 && b.brain.plan.action === 'drive_to'; i++) { b.thinkT = 999; g.advance(0.1); top = Math.max(top, hl.y); }
+    const flew = { left: Math.round(Math.hypot(40 - hl.x, -40 - hl.z)), top: Math.round(top), landed: hl.landed, result: b.brain.result };
+    const d = window.T.dummy(1, 0); d.reset(hl.x + 34, hl.z + 24, 0); g.advance(0.2);
+    const s0 = { ...M.stats };
+    b.brain.setPlan({ action: 'attack', target: 'p' + d.id }, 'test');
+    for (let i = 0; i < 300 && d.h.alive && d.h.condition.pct > 30; i++) { b.thinkT = 999; g.advance(0.1); }
+    const guns = { rounds: M.stats.rounds - s0.rounds, missiles: M.stats.missiles - s0.missiles, dummy: Math.round(d.h.condition.pct), up: Math.round(hl.y - hl._floor(hl.x, hl.z)) };
+    b.brain.setPlan({ action: 'exit_vehicle' }, 'test');
+    for (let i = 0; i < 500 && h.car; i++) { b.thinkT = 999; g.advance(0.1); }
+    g.removeHuman(d);
+    g.paused = true;
+    return { aboard, flew, guns, out: !h.car, st: window.T.state(h), heli: hl.state };
+  });
+  check('it flies a helicopter: up, across the city, and down where it was going', fly.aboard && fly.flew.left < 10 && fly.flew.top > 20 && fly.flew.landed, JSON.stringify(fly.flew));
+  check('and fires the attack helicopter\'s guns on whoever it is after', fly.guns.rounds + fly.guns.missiles >= 1 && fly.guns.dummy <= 30, JSON.stringify(fly.guns));
+  check('getting out up there, it brings it down first', fly.out && fly.heli === 'parked' && fly.st === 'ANIM', JSON.stringify({ out: fly.out, st: fly.st, heli: fly.heli }));
+  // into the army base on foot, by the gate
+  const base = await run(() => {
+    const g = window.__game, b = g.bots.list[0], h = b.h, B = g.city.base;
+    g.paused = false;
+    h.reset(72, -18, 0); g.advance(0.2);
+    b.brain.setPlan({ action: 'move_to', x: B.x0 + 20, z: 24, run: true }, 'test');
+    for (let i = 0; i < 400 && b.brain.plan.action === 'move_to'; i++) { b.thinkT = 999; g.advance(0.1); }
+    g.paused = true;
+    return { result: b.brain.result, at: [Math.round(h.x), Math.round(h.z)], inside: h.x > B.x0 && h.z > B.z0 && h.z < B.z1 };
+  });
+  check('it runs into the army base, by the gate', /got to/.test(base.result) && base.inside, JSON.stringify(base));
+  // Claude decides: the page's Claude, stood in for
+  const ask = await run(async () => {
+    const g = window.__game, V2 = window.__ts.voices, B = g.bots, b = B.list[0], M = B.minds;
+    window.__calls = [];
+    window.__answer = { action: 'move_to', target: '', x: b.h.x + 6, z: b.h.z - 6, run: true, item: '', say: 'on my way lol' };
+    V2.sample = async (input, opts) => { window.__calls.push({ input, opts: { model: opts.model, effort: opts.effort, modelTier: opts.modelTier, cache: opts.cache } }); await new Promise((r) => setTimeout(r, 20)); return { text: JSON.stringify(window.__answer), truncated: false, modelApplied: opts.model, modelTierApplied: 'quick' }; };
+    V2.sampleDead = false; M.backoff = 0; M.error = ''; M.lastAsk = 0;
+    b.thinkT = 0; const c0 = b.claude;
+    g.paused = false;
+    for (let i = 0; i < 40 && b.claude === c0; i++) { g.advance(0.1); await new Promise((r) => setTimeout(r, 30)); }
+    g.advance(0.3);
+    g.paused = true;
+    const c = window.__calls[0] || {};
+    return { status: M.status().text, calls: window.__calls.length, opts: c.opts, told: !!c.input && c.input.includes('You are ' + b.name + ', a player') && /People you can see|Nobody in sight/.test(c.input) && c.input.includes('Your last action'),
+      plan: b.brain.plan.action, from: b.brain.plan.from, said: b.said && b.said.text,
+      bubble: g.speech.active.some((x) => x.human === b.h && x.text === 'on my way lol' && /ai/.test(x.el.className)), feed: [...document.querySelectorAll('#feed .fe')].some((e) => e.textContent === b.name + ': on my way lol') };
+  });
+  check('it is connected to Claude Haiku 5.5 at medium effort, and told what it can see, hear and feel', ask.calls >= 1 && ask.opts.model === 'claude-haiku-5-5' && ask.opts.effort === 'medium' && ask.opts.cache === false && ask.told && /Claude Haiku 5\.5, medium effort/.test(ask.status), JSON.stringify({ calls: ask.calls, opts: ask.opts, told: ask.told, status: ask.status }));
+  check('what Claude decides, it does, and what it says is said aloud and goes in the feed', ask.plan === 'move_to' && ask.from === 'claude' && ask.said === 'on my way lol' && ask.bubble && ask.feed, JSON.stringify(ask));
+  const talk = await run(async () => {
+    const g = window.__game, B = g.bots, b = B.list[0], p = g.player;
+    window.__answer = { action: 'follow', target: 'p' + p.id, x: 0, z: 0, run: true, item: '', say: 'ok following' };
+    b.thinkT = 40; B.minds.lastAsk = 0;
+    p.reset(b.h.x + 3, b.h.z, -Math.PI / 2); g.camYaw = -Math.PI / 2;
+    g.paused = false; g.advance(0.2);
+    const n0 = window.__calls.length;
+    g.speech.playerSay('hey, follow me');
+    for (let i = 0; i < 40 && b.brain.plan.action !== 'follow'; i++) { g.advance(0.1); await new Promise((r) => setTimeout(r, 30)); }
+    g.paused = true;
+    const last = window.__calls[window.__calls.length - 1] || {};
+    return { asked: window.__calls.length - n0, heard: !!last.input && last.input.includes('hey, follow me'), plan: b.brain.plan.action, you: b.brain.plan.target === p };
+  });
+  check('talk to it and it thinks again, your words in what Claude is told', talk.asked >= 1 && talk.heard && talk.plan === 'follow' && talk.you, JSON.stringify(talk));
+  const off = await run(async () => {
+    const g = window.__game, V2 = window.__ts.voices, B = g.bots, b = B.list[0], M = B.minds;
+    V2.sample = async () => { throw { code: 'rate_limited', message: 'slow down' }; };
+    b.thinkT = 0; M.lastAsk = 0;
+    g.paused = false;
+    for (let i = 0; i < 20; i++) { g.advance(0.1); await new Promise((r) => setTimeout(r, 20)); }
+    const rl = { back: Math.round((M.backoff - performance.now()) / 1000), ready: M.ready() };
+    M.backoff = 0; M.error = '';
+    V2.sample = async () => { throw { code: 'not_granted', message: 'no' }; };
+    b.thinkT = 0; M.lastAsk = 0;
+    for (let i = 0; i < 20; i++) { g.advance(0.1); await new Promise((r) => setTimeout(r, 20)); }
+    const ng = { dead: V2.sampleDead, usable: M.usable, status: M.status().text };
+    b.brain.plan.idle = true; b.brain.plan.from = ''; b.thinkT = 0;
+    const s0 = b.self;
+    for (let i = 0; i < 30; i++) g.advance(0.1);
+    g.paused = true;
+    V2.sample = null; V2.sampleDead = false; M.error = '';
+    return { rl, ng, self: b.self - s0 };
+  });
+  check('when Claude is busy it waits a while; when it is not allowed, the bot decides for itself', off.rl.back > 20 && !off.rl.ready && off.ng.dead && !off.ng.usable && /built in/.test(off.ng.status) && off.self >= 1, JSON.stringify(off));
+  // a Claude API key (the downloaded game): the request itself
+  const reqs = [];
+  await t.page.route('https://api.anthropic.com/**', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    reqs.push(body);
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: body.model, content: [{ type: 'text', text: JSON.stringify({ action: 'jump', target: '', x: 0, z: 0, run: false, item: '', say: 'boing' }) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 40 } }) });
+  });
+  const key = await run(async () => {
+    const g = window.__game, s = window.__ts.settings, B = g.bots, b = B.list[0], M = B.minds;
+    const was = { key: s.aiKey, live: s.aiLive };
+    s.aiKey = 'sk-ant-test-key'; s.aiLive = false; M.reset(); M.lastAsk = 0;
+    b.thinkT = 0; const c0 = b.claude;
+    g.paused = false;
+    for (let i = 0; i < 40 && b.claude === c0; i++) { g.advance(0.1); await new Promise((r) => setTimeout(r, 50)); }
+    g.paused = true;
+    const out = { status: M.status().text, via: M.via, said: b.said && b.said.text };
+    s.aiKey = was.key; s.aiLive = was.live; M.reset();
+    return out;
+  });
+  await t.page.unroute('https://api.anthropic.com/**');
+  const q = reqs[0] || {};
+  check('with a Claude API key: Claude Haiku 5.5 at medium effort through the API, the answer held to the shape of a decision', reqs.length >= 1 && q.model === 'claude-haiku-5-5' && q.output_config && q.output_config.effort === 'medium' && q.output_config.format && q.output_config.format.type === 'json_schema' && key.via === 'key' && key.said === 'boing', JSON.stringify({ n: reqs.length, model: q.model, oc: q.output_config && { effort: q.output_config.effort, format: q.output_config.format && q.output_config.format.type }, ...key }));
+  // dies, and is back
+  const death = await run(() => {
+    const g = window.__game, B = g.bots, b = B.list[0], h = b.h;
+    g.paused = false;
+    if (h.car) g.traffic.exit(h);
+    h.h._die('test');
+    for (let i = 0; i < 20; i++) g.advance(0.1);
+    const dead = !h.h.alive, feed = [...document.querySelectorAll('#feed .fe')].map((e) => e.textContent);
+    for (let i = 0; i < 90; i++) g.advance(0.1);
+    g.paused = true;
+    return { dead, deaths: b.deaths, back: !!b.h && b.h !== h && b.h.h.alive, corpse: !h.removed && !h.bot, feed: feed.some((f) => f.startsWith(b.name) && /died/.test(f)) };
+  });
+  check('it dies like anybody (in the feed), and is back a few seconds later in a new body', death.dead && death.deaths === 1 && death.back && death.corpse && death.feed, JSON.stringify(death));
+  // six at most; REMOVE
+  const many = await run(() => { const g = window.__game, B = g.bots; for (let i = 0; i < 6; i++) B.spawn(); g.paused = false; g.advance(0.5); g.paused = true; return { n: B.count, err: B.spawn().error || '' }; });
+  await t.page.click('#btn-abilities');
+  const before = await run(() => document.querySelectorAll('#bot-list .botrow').length);
+  await t.page.click('#bot-list .botrow button');
+  const after = await run(() => { const g = window.__game; g.paused = false; g.advance(0.3); g.paused = true; return { rows: document.querySelectorAll('#bot-list .botrow').length, n: g.bots.count, humans: g.humans.filter((h) => h.bot).length }; });
+  await run(() => { window.__ts.ui.toggleAbilities(false); window.__game.bots.clear(); });
+  check('six bots at most; REMOVE sends one away', many.n === 6 && /6 bots at most/.test(many.err) && before === 6 && after.rows === 5 && after.n === 5 && after.humans === 5, JSON.stringify({ many, before, after }));
+}
+
 head('Multiplayer');
 if (want('Multiplayer')) {
   // a copy of the game on its own: nothing to play through
@@ -3797,6 +4217,47 @@ if (want('Shared city')) {
   check('and its guns are seen firing there: machine-gun rounds, a shell in flight', armyB.rounds >= 3 && armyB.flying >= 1, JSON.stringify(armyB));
   await A.ev(() => { const g = window.__game, t = window.__t; g.traffic.remove(t.tank); g.removeHuman(t.sol); g.army.clear(); });
   await step(1);
+  // a bot of the host's: a player on everybody's screen
+  const botA = await A.ev(() => {
+    const g = window.__game, Bt = g.bots, rem = [...window.__ts.mp.remotes.values()][0].h;
+    const b = window.__bot = Bt.spawn({ persona: 'friendly' }); b.thinkT = 999;
+    b.h.reset(rem.x, rem.z - 5, 0);
+    g.weapons.dropFrom(b.h, true);
+    b.brain.setPlan({ action: 'wait', target: 'p' + rem.id }, 'test');
+    return { name: b.name };
+  });
+  await step(3);
+  const botB = await B.ev(() => { const g = window.__game; return { ghosts: g.humans.filter((h) => h.botTag).map((h) => h.botTag), tag: [...document.querySelectorAll('#tags .tag.bot')].map((e) => e.textContent), locked: g.bots.locked, spawn: g.bots.spawn().error || 'spawned', feed: [...document.querySelectorAll('#feed .fe')].map((e) => e.textContent) }; });
+  check('the host\'s bot is a player on everybody\'s screen: its name over it, and in the feed', botB.ghosts.includes(botA.name) && botB.tag.includes(botA.name) && botB.feed.includes(botA.name + ' joined'), JSON.stringify({ name: botA.name, ...botB }));
+  check('only the host brings bots in', botB.locked && /only the host/.test(botB.spawn), botB.spawn);
+  await A.ev(() => { window.__bot.thinkT = 999; window.__bot.brain.say('hey, wanna team up?'); });
+  await step(1.2);
+  const talkB = await B.ev((name) => ({ feed: [...document.querySelectorAll('#feed .fe')].map((e) => e.textContent).includes(name + ': hey, wanna team up?'), bubble: window.__game.speech.active.some((x) => x.text === 'hey, wanna team up?') }), botA.name);
+  await B.ev(() => { window.__game.speech.playerSay('sure, lets go'); });
+  let heardA = [];
+  for (let k = 0; k < 8 && !heardA.some((x) => /sure, lets go/.test(x)); k++) { await step(0.5); heardA = await A.ev(() => window.__game.bots.recentChat(window.__bot.h, 15).map((c) => c.who + ': ' + c.text)); }
+  check('what it says is heard by everyone, and it hears what the others say', talkB.feed && talkB.bubble && heardA.some((x) => /sure, lets go/.test(x)), JSON.stringify({ talkB, heardA }));
+  // it turns on the other player
+  await B.ev(() => { const p = window.__game.player; p.h.heal(); p.lastAttacker = null; });
+  await A.ev(() => { const b = window.__bot, rem = [...window.__ts.mp.remotes.values()][0].h; b.brain.setPlan({ action: 'attack', target: 'p' + rem.id }, 'test'); });
+  let hitB = { wounds: 0, by: null };
+  for (let k = 0; k < 8 && !(hitB.wounds >= 1 && hitB.by); k++) {
+    await A.ev(() => { window.__bot.thinkT = 999; });
+    await step(1);
+    hitB = await B.ev(() => { const p = window.__game.player; return { wounds: p.h.wounds.length, by: p.lastAttacker && p.lastAttacker.remote ? p.lastAttacker.remote.name : null }; });
+  }
+  await A.ev(() => { window.__bot.brain.setPlan({ action: 'wait' }, 'test'); });
+  check('it fights the other players too, and what it does lands on them, put down to it by name', hitB.wounds >= 1 && hitB.by === botA.name, JSON.stringify(hitB));
+  await A.ev(() => { window.__bot.h.h._die('test'); });
+  await step(1.5);
+  const diedB = await B.ev((name) => [...document.querySelectorAll('#feed .fe')].map((e) => e.textContent).some((f) => f.startsWith(name) && /died/.test(f)), botA.name);
+  check('and its death goes in everybody\'s feed', diedB);
+  await A.ev(() => { window.__game.bots.clear(); });
+  // the host's helicopters are the host's to fly
+  const flyB = await B.ev(() => { const g = window.__game, p = g.player, hl = g.air.list.find((h) => h.mirror); if (!hl) return { found: false }; p.h.heal(); const ok = g.air.board(p, hl); return { found: true, ok, inside: !!p.car, toast: document.querySelector('#toast').textContent }; });
+  check('on a server only the host flies the helicopters', flyB.found && !flyB.ok && !flyB.inside && /only the host flies/.test(flyB.toast), JSON.stringify(flyB));
+  await B.ev(() => { const g = window.__game, p = g.player; if (!p.h.alive) g.respawn(false); p.h.heal(); const dead = document.querySelector('#dead'); if (dead && !dead.hidden && g.ui) { dead.hidden = true; g.ui.deadT = 0; if (g.ui.input) g.ui.input.enabled = true; } });
+  await step(1);
   // A as the Hulk, with a rock overhead: B sees it all
   await A.ev(() => { const g = window.__game, P = g.powers; g.paused = false; P.use('hulk'); g.advance(0.6); for (const k in P.cool) P.cool[k] = 0; P.use('rock'); g.advance(1.2); g.paused = true; });
   await step(2.5);
@@ -3812,9 +4273,13 @@ if (want('Shared city')) {
   await step(3);
   const pre = await B.ev(() => { const g = window.__game, n = g.humans.find((h) => !h.isPlayer && !h.puppet && !h.vest && !h.car); n.brain = { update() {}, pause: 0, mode: 'wander' }; n.h.heal?.(); window.__v = n; return { id: n.id, x: n.x }; });
   await step(1.5);
-  const ph = await A.ev((id) => { const g = window.__game, P = g.powers, p = g.player, n = window.__ts.mp.shared.person(id); if (!n) return { found: false }; g.paused = false; P.use('hulk'); g.advance(0.6); p.reset(n.x - 1.6, n.z, Math.PI / 2); g.camYaw = Math.PI / 2; g.advance(0.3); for (const k in P.cool) P.cool[k] = 0; const ok = P.use('hulkPunch'); g.advance(1.2); g.paused = true; return { found: true, ok }; }, pre.id);
+  // (the Hulk first, beside them, and a moment for the host's game to see you there; then the punch, and as long as it
+  // takes the punch to reach the host's game, up to four seconds)
+  await A.ev((id) => { const g = window.__game, P = g.powers, p = g.player, n = window.__ts.mp.shared.person(id); if (!n) return; g.paused = false; P.use('hulk'); g.advance(0.6); p.reset(n.x - 1.6, n.z, Math.PI / 2); g.camYaw = Math.PI / 2; g.advance(0.3); g.paused = true; }, pre.id);
+  await step(1.2);
+  const ph = await A.ev((id) => { const g = window.__game, P = g.powers, p = g.player, n = window.__ts.mp.shared.person(id); if (!n) return { found: false }; g.paused = false; p.reset(n.x - 1.6, n.z, Math.PI / 2); g.camYaw = Math.PI / 2; g.advance(0.2); for (const k in P.cool) P.cool[k] = 0; const ok = P.use('hulkPunch'); g.advance(1.2); g.paused = true; return { found: true, ok }; }, pre.id);
   let top = 0;
-  for (let i = 0; i < 15; i++) { await step(0.1); top = Math.max(top, await B.ev(() => { const b = window.__v.bodies[0]; return Math.hypot(b.vx, b.vy, b.vz); })); }
+  for (let i = 0; i < 40 && top <= 8; i++) { await step(0.1); top = Math.max(top, await B.ev(() => { const b = window.__v.bodies[0]; return Math.hypot(b.vx, b.vy, b.vz); })); }
   const flew = await B.ev(() => { const n = window.__v; return { st: n.state, x: n.x }; });
   check('the Hulk punching somebody in another player’s city sends them flying there', ph.ok && flew.st === 2 && top > 8, JSON.stringify({ ph, top: +top.toFixed(1), moved: +(flew.x - pre.x).toFixed(1) }));
   const errs = [...A.logs, ...B.logs].filter((l) => !/401|Failed to load resource|willReadFrequently/.test(l));

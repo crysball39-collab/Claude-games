@@ -238,8 +238,8 @@ export class Car {
     // a turret: which way it points (from the nose) and how high its gun is laid; the gun's kick back when it fires
     this.turretCfg = TURRET[kind] || null;
     this.tYaw = 0; this.tPitch = 0; this.recoil = 0;
-    // nobody but its crew gets into a tank
-    this.locked = kind === 'tank';
+    // (nothing keeps anybody out of anything now: a tank too can be taken)
+    this.locked = false;
     this._build();
     // the physics body: kinematic while anyone (or nothing) is driving it, a free body once it is a wreck
     this.body = new Body({ hx: this.hw, hy: this.hy, hz: this.hl, mass: this.spec.mass, y: this.cy, shape: 1, kind: 'car', friction: 0.6, angDamp: 0.4 });

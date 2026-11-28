@@ -77,6 +77,12 @@
       <button id="btn-hand" class="db hand"><b>HAND<br />BRAKE</b></button>
       <button id="btn-horn" class="db small"><b>HORN</b></button>
       <button id="btn-exit" class="db small exit"><b>EXIT</b></button>
+      <!-- an armed vehicle's guns, and a helicopter's up and down -->
+      <button id="btn-vfire" class="db small vfire" hidden><b>FIRE</b></button>
+      <button id="btn-valt" class="db small valt" hidden><b>MG</b></button>
+      <button id="btn-up" class="db small lift" hidden><b>UP</b></button>
+      <button id="btn-down" class="db small lift" hidden><b>DOWN</b></button>
+      <div id="vgun" hidden></div>
     </div>
 
     <div id="tags" aria-hidden="true"></div>
@@ -145,6 +151,11 @@
         <button class="item" data-spawn="car"><i class="ic car"></i><b>Car</b><small>an empty saloon, keys in it: DRIVE it, crash it, shoot it</small></button>
         <button class="item" data-spawn="policecar"><i class="ic car police"></i><b>Police car</b><small>heavier and faster; HORN works the lights</small></button>
         <button class="item" data-spawn="van"><i class="ic car van"></i><b>Van</b><small>two tonnes and a bit; slow to stop</small></button>
+        <button class="item" data-spawn="armytruck"><i class="ic car army"></i><b>Army truck</b><small>a canvas back with benches for six</small></button>
+        <button class="item" data-spawn="gunjeep"><i class="ic car army"></i><b>Gun jeep</b><small>DRIVE it, and its machine gun fires where you look</small></button>
+        <button class="item" data-spawn="tank"><i class="ic tank"></i><b>Tank</b><small>the turret turns where you look: FIRE the gun, MG the machine gun</small></button>
+        <button class="item" data-spawn="policeheli"><i class="ic heli"></i><b>Police helicopter</b><small>FLY it: UP, DOWN, the stick to fly and turn</small></button>
+        <button class="item" data-spawn="attackheli"><i class="ic heli army"></i><b>Attack helicopter</b><small>FLY it; FIRE the chin gun, MISSILES a pair</small></button>
       </div>
       <h3>Gear</h3>
       <div class="grid">
@@ -264,6 +275,14 @@
     </div>
   </div>
 
+  <div id="botwarn" class="overlay" hidden>
+    <div class="card botcard" role="alertdialog" aria-modal="true" aria-labelledby="botwarn-title" aria-describedby="botwarn-text">
+      <h1 id="botwarn-title">SPAWN BOT</h1>
+      <p id="botwarn-text">Spawning this Bot, You accept that this Bot will Automatically be connected to Claude Haiku 5.5 Medium to Move, See, Hear, Use chat, Use Items and Vehicles, and Interact with you and other bots.</p>
+      <div class="pair"><button class="mb" id="botwarn-no">CANCEL</button><button class="mb primary" id="botwarn-yes">SPAWN</button></div>
+    </div>
+  </div>
+
   <div id="pause" class="overlay" hidden>
     <div class="card wide">
       <h1 id="pause-title">PAUSED</h1>
@@ -289,8 +308,8 @@
           <label class="set"><span>Field of view</span><input type="range" id="set-fov" min="50" max="90" value="64" /></label>
           <label class="set"><span>Invert look</span><input type="checkbox" id="set-invert" /></label>
           <label class="set"><span>Sound</span><input type="range" id="set-volume" min="0" max="100" value="70" /></label>
-          <label class="set"><span>People on the street</span><input type="range" id="set-people" min="0" max="20" value="12" /></label>
-          <label class="set"><span>Cars on the street</span><input type="range" id="set-cars" min="0" max="10" value="6" /></label>
+          <label class="set"><span>People on the street</span><input type="range" id="set-people" min="0" max="28" value="16" /></label>
+          <label class="set"><span>Cars on the street</span><input type="range" id="set-cars" min="0" max="14" value="9" /></label>
           <label class="set"><span>Time of day</span><select id="set-tod"><option value="day">Afternoon</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>
           <div id="cheats">
           <h3 class="sub">Cheats <span class="badge">ADMIN</span></h3>
@@ -309,6 +328,7 @@
           <label class="set"><span>People speak unprompted</span><input type="checkbox" id="set-live" checked /></label>
           <label class="set"><span>At most one request every</span><select id="set-pace"><option value="2">2 seconds</option><option value="4">4 seconds</option><option value="8">8 seconds</option><option value="15">15 seconds</option></select></label>
           <label class="set"><span>Read lines aloud</span><input type="checkbox" id="set-tts" /></label>
+          <label class="set"><span>Bots decide with Claude Haiku 5.5</span><input type="checkbox" id="set-botai" checked /></label>
           <div class="row"><button class="chip" id="ai-test">Test the connection</button></div>
           <p class="note" id="ai-note">With a key, each request is billed to it. The key is kept in this browser and sent only to the Claude API. Without one, people keep to their own lines.</p>
         </section>
@@ -320,11 +340,13 @@
             <p>SLOWMO (under PAUSE) slows the whole city down, you too; looking about stays quick. Again and it is back to normal. Not on a multiplayer server.</p>
             <p>AIM (with a gun, a bow or a crossbow in your hand) brings it up to your eye: the view closes in over your shoulder, the crosshair tightens and your shots go closer to it; you walk while you aim. AIM again lowers it. Knocked flat with a gun, AIM (or just fire) and you shoot from where you lie; you stay down while you hold it up. Anyone else with a gun does the same when they are knocked down in a fight.</p>
             <p>SPAWN opens the sandbox: humans, police officers, a S.W.A.T. team, crates, wooden and steel walls, steel beams, a light bulb, a floodlight, a generator, a car, a police car, a van, rope, wire, light, medium and S.W.A.T. vests and helmets, light and medium arm, leg and neck guards, handcuffs, a poison syringe, the M1911, the Glock-19, the AK-47, the M4A1, the AR-15, the musket, the arquebus, the blunderbuss, the bow, the crossbow, the flamethrower, the frost thrower, the taser, the knife, the machete, the sword and the crowbar. Walk up to a weapon and PICK UP, or to a vest or a helmet and PUT ON.</p>
-            <p>ABILITIES, beside SPAWN (the admin account only): choose one and POWER uses it. Tempest Kick sends a green slash flying from your kick. Eat the Cat-Cat Fruit, Model: Leopard, for six more: Finger Pistol, Leo's Flame (five fireballs at the nearest person), Swirling Kick (a ring of air that bursts into flame), Full Leopard (run into somebody to maul them), Leopard Leap and Hybrid Transform (claws; every attack bigger, stronger and faster). And, with nothing to eat first, Hulk Transform (6): half as big again, green and very hard to hurt, the shirt and shoes burst off; then Hulk Punch (7) sends whoever it lands on flying, Hulk Smash (8) breaks the ground and throws everybody near off their feet (hold it to leap at the nearest person and come down on them), and Rock Throw (9) pulls a rock out of the ground and holds it overhead, the same button throwing it where you aim (next to a car, or a wreck, it picks that up instead). A form is turned off with the same button.</p>
+            <p>ABILITIES, beside SPAWN (the admin account only): choose one and POWER uses it. Tempest Kick sends a green slash flying from your kick. Eat the Cat-Cat Fruit, Model: Leopard, for six more: Finger Pistol, Leo's Flame (five fireballs at the nearest person), Swirling Kick (a ring of air that bursts into flame), Full Leopard (run into somebody to maul them), Leopard Leap and Hybrid Transform (claws; every attack bigger, stronger and faster). And, with nothing to eat first, Hulk Transform (6): half as big again, green and very hard to hurt, the shirt and shoes burst off; then Hulk Punch (7) sends whoever it lands on flying, Hulk Smash (8) breaks the ground and throws everybody near off their feet (hold it to leap at the nearest person and come down on them), and Rock Throw (9) pulls a rock out of the ground and holds it overhead, the same button throwing it where you aim (next to a car, or a wreck, it picks that up instead). A form is turned off with the same button. Spawn Bot, under Bots, brings in another player, played by Claude Haiku 5.5 at medium effort (you are asked to accept that first): it runs where it is going, straight across the roads rather than along the pavements, picks up weapons and armour and puts them on, fights with fists, blades and guns, takes cars, trucks, jeeps and tanks and drives them, flies the helicopters and fires their guns, spawns things and talks; TALK to it and it answers. Opened from the downloaded file, it uses your Claude API key (Settings, VOICES) if there is one; with neither, the bot decides for itself. A name and a health bar over its head, its kills and deaths in the feed, back a few seconds after it dies; up to six, and REMOVE sends one away. On a server only the host brings bots in, and everyone sees them.</p>
             <p>GRAB takes hold of what is in front of you: a crate, a lamp, a loose beam, a severed limb, or somebody lying on the ground out cold or dead. Your arm reaches for it and your hand closes on it. Light things are carried (ATTACK throws them); heavy things and people are dragged as you walk, as slowly as their weight makes you. GRAB again lets go.</p>
             <p>The musket, the arquebus and the blunderbuss are black powder, one shot each: the priming flashes, then the charge goes off in a cloud of smoke. Sometimes it only flashes in the pan; fire again. RELOAD is the whole drill: powder and ball down the muzzle, the ramrod, the pan primed. The blunderbuss throws a spread of shot.</p>
             <p>Armour: a light vest covers the chest and the belly; a medium one the whole torso; a S.W.A.T. vest has plates front and back that stop rifle rounds. A medium helmet comes down over the ears; a S.W.A.T. helmet has a visor that stops a few pistol rounds before it is crazed. Arm, leg and neck guards, light and medium, stop pistol rounds and slashes where they cover (not the hands or the feet, and not a rifle round); tap their chips in the weapon bar to take them off.</p>
             <p>Cars: walk up to a front door and DRIVE (or CARJACK, if somebody is driving it). GAS and BRAKE are the pedals (hold BRAKE once stopped to reverse), the arrows steer, HANDBRAKE locks the back wheels, EXIT gets out. In a police car HORN also works the lights and the siren. Cars dent where they are hit, as hard as they were hit; a damaged engine smokes light grey, then grey, then dark grey; a finished one catches fire and explodes. Bullets go through the doors and the glass into whoever is inside. Anyone lying in the road is driven over.</p>
+            <p>The city is five blocks by five. East of it, past the last street, is the army base: a gate in its wall facing the city, watchtowers, barracks, the headquarters, a vehicle shed with two tanks and two army trucks, two gun jeeps, a helipad with an attack helicopter and another with a police helicopter, and an armoury table of rifles, a pistol and medium armour by the headquarters. Soldiers guard it.</p>
+            <p>Tanks, army trucks and gun jeeps can be taken and driven like cars (not a tank with its crew shut in it; a tank turns on the spot). In a tank the turret follows where you look: FIRE is the main gun (a shell, then four seconds to load; GUN READY shows when) and MG the machine gun beside it. In a jeep you work its machine gun from the wheel the same way. Helicopters: walk up to one on the ground and FLY. Once the rotors are up to speed, UP and DOWN climb and come down and the stick flies forward and back and turns; in the attack helicopter FIRE is the chin gun, which follows where you look, and MISSILES fires a pair, then three seconds to load. The police helicopter has no guns. Hit a building fast and it comes down. EXIT on the ground gets out; get out in the air and you fall, and so does it. On a server only the host can fly the helicopters.</p>
             <p>Walls and beams are built of small cubes and come apart a cube at a time: rounds go through wood (out of the far side in a bigger hole) and through steel only from a rifle; a machete chops wood; fire burns it. A piece no longer joined to anything falls.</p>
             <p>Rope: TIE one thing, then TIE TO another. Drag with it, hold somebody with it, hang things on it. A blade cuts it; the heavy attack unties it.</p>
             <p>Wire carries a generator's power. START the generator (walk up to it), then WIRE it, and WIRE TO a light. Lights pass power on to the next. Steel wired to a running generator is live, and so is anybody you clip a live wire to: they lock rigid and cannot let go until the power stops.</p>
@@ -347,6 +369,7 @@
             <h3>Keyboard and mouse</h3>
             <p>WASD move (Shift walks) &middot; mouse looks (click to capture) &middot; Space jump &middot; C crouch &middot; left click or F attack &middot; right click or Q (held) aims a gun, or the heavy attack with fists or a blade &middot; R reload &middot; E pick up &middot; G drop &middot; H holster or draw &middot; Z grab, drag or let go &middot; M abilities &middot; B use the chosen ability (or J K L U I O Y for each, 6-9 for the Hulk's) &middot; 1-5 weapons &middot; Tab sandbox &middot; X doctor &middot; T talk &middot; V view &middot; 0 slow motion &middot; N players (on a server) &middot; ` admin (the admin) &middot; Esc pause</p>
             <p>In a car: W or up is the gas &middot; S or down brakes, then reverses &middot; A / D or left / right steer &middot; Space handbrake &middot; H horn (and siren) &middot; E gets out</p>
+            <p>In a tank or a gun jeep: left click or F fires the main gun (a jeep's machine gun) &middot; right click or Q the machine gun. Flying: Space climbs &middot; C comes down &middot; W / S forward and back &middot; A / D turn &middot; left click or F the chin gun &middot; right click or Q missiles &middot; E gets out on the ground</p>
           </div>
         </section>
       </div>
