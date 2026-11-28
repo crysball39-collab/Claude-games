@@ -139,8 +139,13 @@ async function boot() {
   window.addEventListener('resize', () => { game.resize(); ui._layout(); });
   window.addEventListener('orientationchange', () => setTimeout(() => { game.resize(); ui._layout(); }, 200));
 
-  let last = performance.now(), popT = 0, stepT = 0, copT = 0;
+  let last = performance.now(), popT = 0, stepT = 0, copT = 0, faults = 0;
   function loop(now) {
+    // the next frame is asked for first: whatever goes wrong in this one, the game goes on to the next (and says so)
+    requestAnimationFrame(loop);
+    try { tick(now); } catch (err) { if (faults++ < 5) console.error(err); }
+  }
+  function tick(now) {
     const dt = clamp((now - last) / 1000, 0, 0.1);
     last = now;
     game.frame(dt);
@@ -160,12 +165,13 @@ async function boot() {
         stepT += dt;
         if (stepT > 0.5) { stepT = 0; sound.play('step', 0.18); }
       }
+      // (a helicopter has its rotors to be heard by, not an engine note)
       let near = 99, sp = 0;
-      if (p.car && p.car.drivable) { near = 0; sp = Math.abs(p.car.speed) + p.car.gas * 5; }
-      else for (const c of game.traffic.cars) { if (!c.drivable || !c.seats[0]) continue; const d = Math.hypot(c.x - game.camX, c.z - game.camZ); if (d < near) { near = d; sp = Math.abs(c.speed); } }
+      if (p.car && p.car.heli) near = 99;
+      else if (p.car && p.car.drivable) { near = 0; sp = Math.abs(p.car.speed || 0) + (p.car.gas || 0) * 5; }
+      else for (const c of game.traffic.cars) { if (!c.drivable || !c.seats[0]) continue; const d = Math.hypot(c.x - game.camX, c.z - game.camZ); if (d < near) { near = d; sp = Math.abs(c.speed || 0); } }
       sound.engine(near, sp);
     }
-    requestAnimationFrame(loop);
   }
 
   await stage('Ready', 100);

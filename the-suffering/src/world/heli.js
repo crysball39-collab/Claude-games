@@ -867,9 +867,9 @@ export class Heli {
     this.beacon.material.color.setHex(on ? 0xff3a3a : 0x3a0808);
     // the noise of it
     if (this.spinRate > 2) g.audio?.loop('rotor' + this.id, 'rotor', this.x, this.y + 2, this.z, (this.state === 'crash' ? 3.2 : 4.5) * Math.min(1, this.spinRate / 30));
-    // close to the ground, the downwash raises the dust
-    const gy = groundHeight(this.x, this.z), up = this.y - gy;
-    if (up < 18 && chance(dt * 14 * (1 - up / 18))) {
+    // close to the ground, the downwash raises the dust (as much as the rotors are turning: none from one standing still)
+    const gy = groundHeight(this.x, this.z), up = this.y - gy, wash = clamp01((this.spinRate - 6) / 34);
+    if (up < 18 && wash > 0 && chance(dt * 14 * (1 - up / 18) * wash)) {
       const a = rand(TAU), r = rand(1, 5);
       g.gore.puff('smoke', this.x + Math.cos(a) * r, gy + 0.3, this.z + Math.sin(a) * r, rand(1.0, 2.2), rand(0.8, 1.4), 0.72, 0.68, 0.6);
     }

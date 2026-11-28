@@ -2618,8 +2618,9 @@ if (want('Pursuit')) {
     // (the base's own helicopters, standing on its pads, are nobody's sent)
     for (let i = 0; i < 900 && (A.list.some((x) => x.sent && !x.down) || T.cars.some((c) => c.unit)); i++) {
       g.advance(0.1);
-      // (out of your sight, they are taken away: so go somewhere nothing is)
-      if (i === 20) p.reset(-54, 54, 0);
+      // (out of your sight, they are taken away: so go somewhere nothing is, in the city as big as it is now: between
+      // the army base's two barracks, behind its wall)
+      if (i === 20) p.reset(g.city.base.x0 + 32, 40, 0);
     }
     out.home = { helis: A.list.filter((x) => x.sent && !x.down).length, units: T.cars.filter((c) => c.unit).length };
     if (out.home.units) out.home.left = T.cars.filter((c) => c.unit).map((c) => ({ kind: c.unit, mode: c.mode, ai: c.ai && c.ai.state, wreck: c.wreck, d: Math.round(Math.hypot(c.x - p.x, c.z - p.z)), seen: R._inSight(c.x, 1.2, c.z), at: [Math.round(c.x), Math.round(c.z)], crew: c.seats.filter(Boolean).length }));
@@ -2690,8 +2691,9 @@ if (want('Army')) {
     for (let i = 0; i < 40; i++) { P.lastSeen = { x: p.x, z: p.z, t: g.time }; g.advance(0.1); }
     out.five = { attack: A.list.filter((x) => x.sent && x.kind === 'attack' && !x.down && x.state !== 'leave').length, room: g.maxPeople };
     P.clear('test');
-    for (let i = 0; i < 900 && (A.list.some((x) => x.sent && !x.down) || T.cars.some((c) => c.unit)); i++) { g.advance(0.1); if (i === 20) p.reset(-54, 54, 0); }
+    for (let i = 0; i < 900 && (A.list.some((x) => x.sent && !x.down) || T.cars.some((c) => c.unit)); i++) { g.advance(0.1); if (i === 20) p.reset(g.city.base.x0 + 32, 40, 0); }
     out.home = { helis: A.list.filter((x) => x.sent && !x.down).length, units: T.cars.filter((c) => c.unit).length };
+    if (out.home.units) out.home.left = T.cars.filter((c) => c.unit).map((c) => ({ kind: c.unit, mode: c.mode, ai: c.ai && c.ai.state, wreck: c.wreck, d: Math.round(Math.hypot(c.x - p.x, c.z - p.z)), seen: R._inSight(c.x, 1.2, c.z), at: [Math.round(c.x), Math.round(c.z)], crew: c.seats.filter(Boolean).length }));
     // (from here each is sent by hand: nothing else comes while it is watched)
     const respond = R.update;
     R.update = () => {};
@@ -3525,6 +3527,31 @@ if (want('Flying')) {
   check('DOWN brings it down, and EXIT gets you out beside it on the ground', r.landed && r.out && r.beside < 4 && r.standing === 'ANIM', JSON.stringify({ landed: r.landed, out: r.out, beside: r.beside, st: r.standing }));
   check('the police helicopter flies the same, with no guns of its own', r.board2 && !r.ui2.fire && !r.ui2.alt && r.ui2.up && r.alt2 > 10, JSON.stringify({ board: r.board2, ui: r.ui2, alt: r.alt2 }));
   check('out of it in the air: you fall, and so does it', !r.fell.car && r.fell.st === 'RAGDOLL' && r.fell.heli === 'crash', JSON.stringify(r.fell));
+  // in the game's own loop, not stepped by the test (whose pauses skip the loop's sounds): boarding goes on running
+  const live = await run(async () => {
+    V.stage();
+    const g = window.__game, A = g.air, p = g.player, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    A.pads();
+    const out = {};
+    for (const kind of ['attack', 'gunner']) {
+      const hl = A.list.find((h) => h.kind === kind && h.state === 'parked');
+      const d = [0, 0, 0]; hl.toWorld(1.7, 0, kind === 'attack' ? 1.5 : 1.1, d);
+      p.reset(d[0], d[2], hl.yaw - Math.PI / 2); g.camYaw = hl.yaw;
+      let frames = 0; const f = g.frame; g.frame = (dt) => { frames++; return f.call(g, dt); };
+      g.paused = false;
+      await wait(700);
+      g.weapons.pickUp();
+      const f0 = frames, t0 = g.time, s0 = performance.now();
+      // (however slowly this browser draws: the frames go on coming, where before the first one after it was the last)
+      while (frames - f0 < 4 && performance.now() - s0 < 8000) await wait(250);
+      out[kind] = { aboard: p.car === hl, frames: frames - f0, time: +(g.time - t0).toFixed(2), ms: Math.round(performance.now() - s0) };
+      A.getOut(p);
+      await wait(300);
+      g.paused = true; g.frame = f;
+    }
+    return out;
+  });
+  check('in the game\'s own loop, getting into a helicopter does not stop the game: the frames keep coming', ['attack', 'gunner'].every((k) => live[k].aboard && live[k].frames >= 4 && live[k].time > 0.05), JSON.stringify(live));
 }
 
 /* ------------------------------ a tank's guns, and a jeep's ------------------------------ */

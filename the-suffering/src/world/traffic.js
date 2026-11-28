@@ -239,7 +239,9 @@ export class Traffic {
     const sp = car.seatAt[i] || car.seatAt[0], side = sp[0] > 0 ? 1 : -1;
     const K = car.seatKind && car.seatKind[i], o = car.hw + 0.52, b = car.hl + 0.7;
     // out of the back of an army truck, over the tailgate; anybody else out of the side they sat on
-    const tries = K && K.back ? [[sp[0] * 0.5, -b], [sp[0] * 0.5 + side * 0.7, -b - 0.2], [sp[0] * 0.5 - side * 0.7, -b - 0.2], [sp[0] * 0.5, -b - 0.9], [side * o, -car.hl + 0.4], [side * (o + 0.7), -car.hl]]
+    // (further back, if those who got down first are still standing behind it, before ever round the side)
+    const tries = K && K.back ? [[sp[0] * 0.5, -b], [sp[0] * 0.5 + side * 0.7, -b - 0.2], [sp[0] * 0.5 - side * 0.7, -b - 0.2], [sp[0] * 0.5, -b - 0.9],
+      [sp[0] * 0.5 + side * 0.75, -b - 1.1], [sp[0] * 0.5 - side * 0.75, -b - 1.1], [sp[0] * 0.5, -b - 1.8], [sp[0] * 0.5 + side * 0.8, -b - 2.0], [side * o, -car.hl + 0.4], [side * (o + 0.7), -car.hl]]
       : [[side * o, sp[2] + 0.15], [side * o, sp[2] - 0.75], [side * o, sp[2] + 1.05], [side * (o + 0.7), sp[2]], [-side * o, sp[2] + 0.15], [-side * o, sp[2] - 0.75], [0, b + 0.1], [0, -b - 0.1]];
     for (const [lx, lz] of tries) {
       car.toWorld(lx, 0, lz, _a);
@@ -598,6 +600,9 @@ export class Traffic {
       return;
     }
     const stopAt = UNIT_STOP[car.unit] || 0;
+    const fights = car.unit === 'gunjeep' || car.unit === 'tank';
+    // (whether its gun has had you in sight a moment ago)
+    const sees = fights && !!car.lastAim && g.time - car.lastAim.t < 1.5;
     if (a.state === 'arrived') {
       halt();
       car.quiet = true;
@@ -605,7 +610,11 @@ export class Traffic {
       // soon as you are out of its reach)
       const dd = Math.hypot((p.car || p).x - car.x, (p.car || p).z - car.z);
       const far = stopAt && car.unit !== 'armytruck' ? stopAt + 14 : 45;
-      if (a.t > (far < 45 ? 2 : 6) && dd > far && car.seats[0] && !car.seats[0].isPlayer && P.lastSeen && g.time - P.lastSeen.t < 6) { a.state = 'pursue'; a.t = 0; car.quiet = false; a.route = null; }
+      const crewed = car.seats[0] && !car.seats[0].isPlayer;
+      if (a.t > (far < 45 ? 2 : 6) && dd > far && crewed && P.lastSeen && g.time - P.lastSeen.t < 6) { a.state = 'pursue'; a.t = 0; car.quiet = false; a.route = null; }
+      // a jeep or a tank that cannot see you from where it stopped (a building between) goes round to another side of
+      // wherever you are, and another, until its gun can
+      else if (fights && crewed && a.t > 3 && !(car.lastAim && g.time - car.lastAim.t < 4)) { a.state = 'pursue'; a.t = 0; car.quiet = false; a.route = null; a.flank = (a.flank || 0) + 1; }
       return;
     }
     if (a.state === 'back') {
@@ -617,7 +626,8 @@ export class Traffic {
     // where to: you, where they know you are
     const fresh = P.lastSeen && g.time - P.lastSeen.t < 4;
     const you = p.car || p;
-    const tx = fresh || !P.lastSeen ? you.x : P.lastSeen.x, tz = fresh || !P.lastSeen ? you.z : P.lastSeen.z;
+    let tx = fresh || !P.lastSeen ? you.x : P.lastSeen.x, tz = fresh || !P.lastSeen ? you.z : P.lastSeen.z;
+    if (a.flank) { const k = a.flank % 4; tx += [24, 0, -24, 0][k]; tz += [0, 24, 0, -24][k]; }
     a.routeT -= dt;
     if (!a.route || a.routeT <= 0 || Math.hypot(tx - a.rx, tz - a.rz) > 10) {
       // (a long vehicle goes round the block rather than turn in the street; a tank turns on the spot)
@@ -630,9 +640,10 @@ export class Traffic {
     const toEnd = Math.hypot(end.x - car.x, end.z - car.z);
     const youStopped = !p.car || Math.hypot(p.car.vx, p.car.vz) < 2.5;
     // (somewhere off the street, the nearest it can get on the street is as near as it gets)
-    // (a jeep or a tank stops where it can fight, whether or not you have stopped; a truck stops near enough to unload)
-    const fights = car.unit === 'gunjeep' || car.unit === 'tank';
-    if ((fresh && (youStopped || fights) && toYou < (stopAt || (p.car ? 10 : 13))) || (youStopped && toEnd < 6.5)) { a.state = 'arrived'; a.t = 0; halt(); return; }
+    // (a jeep or a tank stops where it can fight, whether or not you have stopped, though not short of you where it
+    // cannot see you once it has had to go looking; a truck stops near enough to unload)
+    const inReach = toYou < (stopAt || (p.car ? 10 : 13)) && (!fights || !a.flank || sees || toYou < 9);
+    if ((fresh && (youStopped || fights) && inReach) || (youStopped && toEnd < 6.5)) { a.state = 'arrived'; a.t = 0; halt(); return; }
     // the next point on the way, and the one after (to know whether it is a corner)
     while (a.wp < R.length - 1 && Math.hypot(R[a.wp].x - car.x, R[a.wp].z - car.z) < (R[a.wp].j ? 5.5 : 3)) a.wp++;
     const w = R[a.wp], nx = R[Math.min(R.length - 1, a.wp + 1)];

@@ -49,7 +49,7 @@ export class Sound {
   }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
   suspend(on) { if (this.ctx) { try { on ? this.ctx.suspend() : this.ctx.resume(); } catch { /* fine */ } } }
-  listen(x, y, z, yaw) { this.lx = x; this.ly = y; this.lz = z; this.yaw = yaw; if (this.ctx) this._tickLoops(); }
+  listen(x, y, z, yaw) { if (Number.isFinite(x + y + z + yaw)) { this.lx = x; this.ly = y; this.lz = z; this.yaw = yaw; } if (this.ctx) this._tickLoops(); }
 
   /* ------------------------------- primitives ----------------------------- */
 
@@ -206,7 +206,8 @@ export class Sound {
   at(name, x, y, z, vol = 1) {
     if (!this.ctx) return;
     const dx = x - this.lx, dy = y - this.ly, dz = z - this.lz, d = Math.hypot(dx, dy, dz);
-    if (d > 85) return;
+    // (somewhere that is not a number is nowhere to be heard from: the page's audio throws on it)
+    if (!(d <= 85) || !Number.isFinite(vol)) return;
     const gain = vol * 0.6 / (1 + Math.pow(d / 7, 1.7));
     if (gain < 0.004 || !this._allowed()) return;
     this.played++;
@@ -219,7 +220,7 @@ export class Sound {
   voice(human, kind, text, x, y, z) {
     if (!this.ctx) return;
     const dx = x - this.lx, dz = z - this.lz, d = Math.hypot(dx, y - this.ly, dz);
-    if (d > 60) return;
+    if (!(d <= 60)) return;
     const loud = kind === 'talk' ? 0.22 : kind === 'shout' ? 0.42 : 0.5;
     const gain = human.isPlayer ? loud * 0.5 : loud / (1 + Math.pow(d / 6, 1.7));
     if (gain < 0.004 || !this._allowed()) return;
@@ -264,6 +265,7 @@ export class Sound {
     if (!L) { L = this._loop(kind); if (!L) return; this.loops.set(key, L); }
     L.seen = performance.now();
     const dx = x - this.lx, dy = y - this.ly, dz = z - this.lz, d = Math.hypot(dx, dy, dz);
+    if (!Number.isFinite(d) || !Number.isFinite(vol)) return;
     const gain = d > 90 ? 0 : vol * 0.6 / (1 + Math.pow(d / 7, 1.7));
     const pan = d < 0.5 ? 0 : (dx * -Math.cos(this.yaw) + dz * Math.sin(this.yaw)) / d;
     const t = this.ctx.currentTime;
@@ -378,6 +380,9 @@ export class Sound {
   }
   engine(dist, speed) {
     if (!this.hum || !this.ctx) return;
+    // (a number that is not one is no sound at all, never an error: the page's audio will not take it)
+    if (!Number.isFinite(dist)) dist = 99;
+    if (!Number.isFinite(speed)) speed = 0;
     const t = this.ctx.currentTime;
     this.hum.g.gain.setTargetAtTime(clamp01(1 - dist / 30) * 0.09, t, 0.15);
     this.hum.o.frequency.setTargetAtTime(48 + speed * 7, t, 0.2);
