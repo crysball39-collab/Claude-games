@@ -9,7 +9,7 @@
      nav        a grid flow field that tells zombies the way to the player
    ========================================================================== */
 import * as THREE from 'three';
-import { tiledBox, MeshBucket } from './voxel.js';
+import { tiledBox, MeshBucket, blockLit } from './voxel.js';
 import { makeMapTextures } from './textures.js';
 import { rand, seeded } from './util.js';
 
@@ -18,7 +18,8 @@ const WALL_T = 1.2, WALL_H = 4.2;
 
 export function buildMilitaryMap(scene) {
   const T = makeMapTextures();
-  const lam = (map, extra = {}) => new THREE.MeshLambertMaterial({ map, ...extra });
+  // every solid surface of the map is lit block by block (see blockLit)
+  const lam = (map, extra = {}) => blockLit(new THREE.MeshLambertMaterial({ map, ...extra }));
   const M = {
     concrete: lam(T.concrete), concreteTop: lam(T.concreteTop), sandbag: lam(T.sandbag),
     crateAmmo: lam(T.crateAmmo), crateStar: lam(T.crateStar), crateTop: lam(T.crateTop),
@@ -44,7 +45,7 @@ export function buildMilitaryMap(scene) {
 
   /* --------------------------------- ground -------------------------------- */
 
-  T.grass.repeat.set(80, 80);
+  T.grass.repeat.set(40, 40);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), lam(T.grass));
   ground.rotation.x = -Math.PI / 2;
   ground.matrixAutoUpdate = false;
@@ -55,23 +56,24 @@ export function buildMilitaryMap(scene) {
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...extra,
   });
   T.road.repeat.set(2, 26);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(5, 52), decalMat(T.road));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(4, 52), decalMat(T.road));
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0.01, 4);
   root.add(road);
 
-  const pad = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), decalMat(T.helipad, { alphaTest: 0.5 }));
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), decalMat(T.helipad));
   pad.rotation.x = -Math.PI / 2;
   pad.position.set(0, 0.02, -2);
   root.add(pad);
 
-  T.dirt.repeat.set(3, 3);
-  for (const [x, z, s] of [[-22, 18, 6], [20, -20, 5], [-18, -20, 4], [22, 8, 4]]) {
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(s, s), decalMat(T.dirt));
-    d.rotation.x = -Math.PI / 2;
-    d.rotation.z = rand(0, Math.PI);
-    d.position.set(x, 0.012, z);
-    root.add(d);
+  for (const [x, z, w, d] of [[-22, 18, 6, 4], [20, -20, 4, 4], [-18, -20, 4, 2], [21, 8, 2, 4], [-24, -2, 2, 2]]) {
+    const tex = T.dirt.clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(w / 2, d / 2);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), decalMat(tex));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.012, z);
+    root.add(m);
   }
 
   /* ------------------------------ perimeter walls -------------------------- */
@@ -118,7 +120,7 @@ export function buildMilitaryMap(scene) {
     const tex = T.wire.clone();
     tex.needsUpdate = true;
     tex.repeat.set(len / 3.2, 1);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.8), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.8), lam(tex, { alphaTest: 0.5, side: THREE.DoubleSide }));
     m.position.set(x, WALL_H + 0.4, z);
     m.rotation.y = ry;
     root.add(m);
@@ -276,10 +278,10 @@ export function buildMilitaryMap(scene) {
 
   /* ---------------------------------- barrels ------------------------------ */
 
-  const barrelGeo = new THREE.CylinderGeometry(0.36, 0.36, 1.0, 10);
+  const barrelGeo = new THREE.BoxGeometry(0.72, 1.0, 0.72);
   const barrel = (x, z, red = false) => {
     const side = red ? 'barrelRed' : 'barrelGreen';
-    B.box(barrelGeo, x, 0.5, z, [side, 'barrelTop', 'barrelTop']);
+    B.box(barrelGeo, x, 0.5, z, SIDES(side, 'barrelTop', 'barrelTop'));
     solid(x - 0.36, x + 0.36, z - 0.36, z + 0.36, 1.0, 'barrel');
   };
   barrel(-22, -19); barrel(-21.2, -19.3); barrel(-21.7, -18.3, true);
@@ -373,7 +375,7 @@ export function buildMilitaryMap(scene) {
   const beams = [];
   const makeBeam = (from, to, radius) => {
     const len = from.distanceTo(to);
-    const g = new THREE.CylinderGeometry(0.25, radius, len, 14, 1, true);
+    const g = new THREE.CylinderGeometry(0.3, radius, len, 4, 1, true);
     g.translate(0, -len / 2, 0);
     const m = new THREE.Mesh(g, beamMat);
     m.position.copy(from);
@@ -389,9 +391,10 @@ export function buildMilitaryMap(scene) {
     blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -2,
   });
   for (const t of towers) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), poolMat);
+    // 16 m across, so each step of the square glow covers exactly one block
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), poolMat);
     p.rotation.x = -Math.PI / 2;
-    p.position.set(t.target.x, 0.03, t.target.z);
+    p.position.set(Math.round(t.target.x), 0.03, Math.round(t.target.z));
     root.add(p);
   }
   // the searchlight sweeps, so its beam and pool are rebuilt as it turns
@@ -399,7 +402,7 @@ export function buildMilitaryMap(scene) {
   searchBeamMat.opacity = 0.2;
   searchBeamMat.color.set(0xdfe9ff);
   const searchLen = 26;
-  const sg = new THREE.CylinderGeometry(0.2, 3.2, searchLen, 14, 1, true);
+  const sg = new THREE.CylinderGeometry(0.3, 3.2, searchLen, 4, 1, true);
   sg.translate(0, -searchLen / 2, 0);
   const searchBeam = new THREE.Mesh(sg, searchBeamMat);
   root.add(searchBeam);
@@ -429,6 +432,7 @@ export function buildMilitaryMap(scene) {
   let time = 0;
   function update(dt) {
     time += dt;
+    sky.clouds.position.x = (time * 1.4) % sky.cloudWidth;
     const ang = Math.sin(time * 0.23) * 1.1;
     const tx = Math.sin(ang) * 16, tz = -25 + Math.cos(ang) * 22;
     tmpB.set(tx, 0, tz);
@@ -461,20 +465,9 @@ export function buildMilitaryMap(scene) {
 
 function buildSky(T) {
   const group = new THREE.Group();
-  const geo = new THREE.SphereGeometry(220, 24, 14);
-  const pos = geo.attributes.position;
-  const colors = [];
-  const top = new THREE.Color(0x03060f), mid = new THREE.Color(0x0a1430), hor = new THREE.Color(0x1a2b52);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i) / 220;
-    if (y > 0.25) c.copy(mid).lerp(top, Math.min(1, (y - 0.25) / 0.6));
-    else c.copy(hor).lerp(mid, Math.max(0, y / 0.25));
-    colors.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const dome = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false,
+  // the sky fades from the horizon up in hard bands (see T.sky)
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(220, 16, 12), new THREE.MeshBasicMaterial({
+    map: T.sky, side: THREE.BackSide, fog: false, depthWrite: false,
   }));
   dome.renderOrder = -10;
   group.add(dome);
@@ -489,28 +482,51 @@ function buildSky(T) {
   const sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({
-    color: 0xdfe6ff, size: 2, sizeAttenuation: false, fog: false, depthWrite: false,
+    color: 0xdfe6ff, size: 3, sizeAttenuation: false, fog: false, depthWrite: false,
   }));
   stars.renderOrder = -9;
   group.add(stars);
 
+  // a square moon in a square halo
   const moonDir = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
-  const moon = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({
-    map: T.moon, transparent: true, alphaTest: 0.5, fog: false, depthWrite: false,
+  const moon = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshBasicMaterial({
+    map: T.moon, fog: false, depthWrite: false,
   }));
   moon.position.copy(moonDir).multiplyScalar(190);
   moon.lookAt(0, 0, 0);
   moon.renderOrder = -8;
   group.add(moon);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshBasicMaterial({
-    map: T.glow, color: 0x6f86c0, transparent: true, opacity: 0.45, fog: false, depthWrite: false,
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), new THREE.MeshBasicMaterial({
+    map: T.glow, color: 0x4f66a0, transparent: true, opacity: 0.5, fog: false, depthWrite: false,
     blending: THREE.AdditiveBlending,
   }));
   halo.position.copy(moonDir).multiplyScalar(195);
   halo.lookAt(0, 0, 0);
   halo.renderOrder = -9;
   group.add(halo);
-  return { group, moonDir };
+
+  // blocky night clouds: flat slabs drifting overhead. The field is built
+  // twice, side by side, so it can scroll forever without a seam.
+  const clouds = new THREE.Group();
+  const CW = 240;
+  const cloudBucket = new MeshBucket();
+  const crnd = seeded(91);
+  for (let i = 0; i < 26; i++) {
+    const w = 8 + Math.floor(crnd() * 4) * 4, d = 6 + Math.floor(crnd() * 3) * 4;
+    const x = -CW / 2 + crnd() * CW, z = -110 + crnd() * 220, y = 58 + Math.floor(crnd() * 3) * 4;
+    const g = new THREE.BoxGeometry(w, 3, d);
+    for (const off of [0, -CW]) cloudBucket.box(g, x + off, y, z, 'cloud');
+    if (crnd() < 0.6) {
+      const g2 = new THREE.BoxGeometry(w * 0.5, 3, d * 0.6);
+      for (const off of [0, -CW]) cloudBucket.box(g2, x + off + w * 0.3, y + 3, z, 'cloud');
+    }
+  }
+  cloudBucket.build({
+    cloud: new THREE.MeshBasicMaterial({ color: 0x27324f, transparent: true, opacity: 0.85, fog: false, depthWrite: false }),
+  }, clouds);
+  clouds.children.forEach((m) => { m.renderOrder = -7; });
+  group.add(clouds);
+  return { group, moonDir, clouds, cloudWidth: CW };
 }
 
 /* --------------------------------- ray tests -------------------------------- */

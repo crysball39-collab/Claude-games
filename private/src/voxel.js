@@ -100,6 +100,34 @@ export function atlasBox(atlas, part) {
   return g;
 }
 
+/* ------------------------------ block lighting ---------------------------- */
+
+const BLOCK_POSITION = 'vec3 geometryPosition = ( viewMatrix * vec4( floor( vBlockPos ) + 0.5, 1.0 ) ).xyz;';
+
+/**
+ * Makes a Lambert material light itself block by block: every point light is
+ * worked out once per 1 m block instead of per pixel, so a floodlight lands on
+ * the ground as a stepped square of lit blocks rather than a smooth circle.
+ */
+export function blockLit(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlockPos;')
+      .replace('#include <project_vertex>', [
+        '#include <project_vertex>',
+        'vec4 blkWorld = modelMatrix * vec4( transformed, 1.0 );',
+        'vec3 blkNormal = normalize( mat3( modelMatrix ) * objectNormal );',
+        'vBlockPos = blkWorld.xyz - blkNormal * 0.05;',
+      ].join('\n'));
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlockPos;')
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
+        .replace('vec3 geometryPosition = - vViewPosition;', BLOCK_POSITION));
+  };
+  material.customProgramCacheKey = () => 'block-lit';
+  return material;
+}
+
 /* ------------------------------ static merging ---------------------------- */
 
 const _v = new THREE.Vector3();

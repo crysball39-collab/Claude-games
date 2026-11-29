@@ -211,10 +211,11 @@ ICONS.back = sprite(12, 12, [(set) => {
   for (let x = 5; x < 12; x++) for (let y = 4; y < 8; y++) set(x, y, '#ffffff');
 }]);
 
-ICONS.crosshair = sprite(17, 17, [polar((x, y, r) => {
-  if (r > 5.6 && r < 7.6) return '#ffffff';
-  if ((x === 0 || y === 0) && r < 9 && (r > 2.5 && r < 4.6 || r > 7)) return '#ffffff';
-  if (r < 1) return '#ff5040';
+ICONS.crosshair = sprite(17, 17, [polar((x, y) => {
+  const m = Math.max(Math.abs(x), Math.abs(y));
+  if (m >= 6 && m <= 7 && Math.min(Math.abs(x), Math.abs(y)) > 1) return '#ffffff';
+  if ((x === 0 || y === 0) && m >= 3 && m <= 8) return '#ffffff';
+  if (m === 0) return '#ff5040';
   return null;
 })]);
 
@@ -234,19 +235,21 @@ ICONS.jump = sprite(14, 14, [(set) => {
   for (let y = 7; y < 14; y++) for (let x = 4; x < 10; x++) set(x, y, y > 10 ? '#d6dde6' : '#ffffff');
 }]);
 
-ICONS.scope = sprite(17, 17, [polar((x, y, r) => {
-  if (r > 6 && r < 8.1) return '#ffffff';
-  if ((x === 0 || y === 0) && r < 6) return r < 1.2 ? '#ff5040' : '#ffffff';
+ICONS.scope = sprite(17, 17, [polar((x, y) => {
+  const m = Math.max(Math.abs(x), Math.abs(y));
+  if (m >= 7 && m <= 8) return '#ffffff';
+  if ((x === 0 || y === 0) && m < 6) return m === 0 ? '#ff5040' : '#ffffff';
   return null;
 })]);
 
+ICONS.arrowUp = sprite(13, 8, [(set) => {
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 13; x++) {
+    if (Math.abs(x - 6) <= Math.floor(y * 0.85)) set(x, y, y < 4 ? '#ff5a40' : '#d2281c');
+  }
+}]);
+
 ICONS.lock = sprite(12, 14, [
-  (set) => {
-    for (let a = 0; a <= Math.PI; a += 0.05) {
-      for (const rr of [3.4, 4.4]) set(5.5 + Math.cos(a) * rr, 5 - Math.sin(a) * rr, '#c7d0da');
-    }
-  },
-  [1, 6, 10, 2, '#9aa3b0'], [2, 5, 1, 2, '#c7d0da'], [9, 5, 1, 2, '#c7d0da'],
+  [2, 0, 8, 2, '#c7d0da'], [2, 0, 2, 6, '#c7d0da'], [8, 0, 2, 6, '#c7d0da'], [4, 0, 4, 1, '#e3e7ee'],
   [0, 6, 12, 8, '#f0b400'], [0, 6, 12, 1, '#ffd84a'], [0, 13, 12, 1, '#b07800'],
   [5, 8, 2, 2, '#3a2a00'], [5, 10, 2, 2, '#3a2a00'],
 ]);
@@ -363,14 +366,12 @@ export function appIconSprite() {
         'GGGGGGGGGGGGGGGGg',
         'gggggggggggggggggg',
       ] },
-    // helmet
+    // a blocky army helmet: stacked slabs, each a little wider than the last
     (set) => {
-      for (let y = 5; y < 12; y++) for (let x = 4; x < 26; x++) {
-        const dx = (x - 14.5) / 10.5, dy = (y - 11.5) / 6.5;
-        if (dx * dx + dy * dy <= 1) set(x, y, y < 7 ? '#8a9a52' : y > 9 ? '#4a5729' : '#64733a');
-      }
+      const rows = [[9, 20, '#a3b468'], [7, 22, '#8a9a52'], [6, 23, '#7d8c48'], [5, 24, '#64733a'], [5, 24, '#5a6833'], [4, 25, '#4a5729']];
+      rows.forEach(([x0, x1, c], i) => { for (let x = x0; x <= x1; x++) set(x, 5 + i, c); });
       for (let x = 3; x < 27; x++) set(x, 11, '#3d4822');
-      set(12, 7, '#a3b468'); set(13, 7, '#a3b468'); set(18, 9, '#4a5729');
+      for (let x = 10; x <= 12; x++) set(x, 6, '#b8c87a');
     },
     // red crosshair in the corner
     (set) => {

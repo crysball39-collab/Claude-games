@@ -93,10 +93,17 @@ export class HUD {
     this.ammoEl.appendChild(this.reserveLabel.canvas);
 
     // overlays
-    this.vignette = el('div', 'hud-vignette', this.root);
-    this.slimeEl = el('div', 'hud-slime', this.root);
+    // damage and slime overlays are low-res canvases blown up, so they come out as big blocks
+    this.vignette = document.createElement('canvas');
+    this.vignette.className = 'hud-vignette';
+    this.root.appendChild(this.vignette);
+    this.slimeEl = document.createElement('canvas');
+    this.slimeEl.className = 'hud-slime';
+    this.root.appendChild(this.slimeEl);
     this.dirEl = el('div', 'hud-dir', this.root);
-    el('div', 'hud-dir-arrow', this.dirEl);
+    const arrow = spriteCanvas(ICONS.arrowUp, S + 1);
+    arrow.classList.add('hud-dir-arrow');
+    this.dirEl.appendChild(arrow);
     this.scopeCanvas = document.createElement('canvas');
     this.scopeCanvas.className = 'hud-scope';
     this.root.appendChild(this.scopeCanvas);
@@ -151,8 +158,9 @@ export class HUD {
   }
 
   resize() {
+    this._drawOverlays();
     const c = this.scopeCanvas;
-    const w = Math.max(80, Math.round(innerWidth / 4)), h = Math.max(60, Math.round(innerHeight / 4));
+    const w = Math.max(60, Math.round(innerWidth / 7)), h = Math.max(40, Math.round(innerHeight / 7));
     c.width = w; c.height = h;
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#000';
@@ -172,6 +180,40 @@ export class HUD {
     ctx.fillRect(Math.floor(cx) - 1, Math.floor(cy + r * 0.5), 3, Math.ceil(r * 0.5));
     ctx.fillStyle = '#ff3020';
     ctx.fillRect(Math.floor(cx), Math.floor(cy), 1, 1);
+  }
+
+  /** The red damage frame and the slime splats, in chunky square blocks. */
+  _drawOverlays() {
+    const cols = 40, rows = Math.max(12, Math.round(40 * innerHeight / innerWidth));
+    for (const c of [this.vignette, this.slimeEl]) { c.width = cols; c.height = rows; }
+    const v = this.vignette.getContext('2d');
+    v.clearRect(0, 0, cols, rows);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const e = Math.max(Math.abs(x + 0.5 - cols / 2) / (cols / 2), Math.abs(y + 0.5 - rows / 2) / (rows / 2));
+      const a = e > 0.9 ? 0.78 : e > 0.78 ? 0.5 : e > 0.64 ? 0.26 : e > 0.5 ? 0.1 : 0;
+      if (a) { v.fillStyle = `rgba(200,20,10,${a})`; v.fillRect(x, y, 1, 1); }
+    }
+    const g = this.slimeEl.getContext('2d');
+    g.clearRect(0, 0, cols, rows);
+    const splat = (cx, cy, r) => {
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        if (Math.max(Math.abs(x), Math.abs(y)) > r - (Math.abs(x) === r && Math.abs(y) === r ? 1 : 0)) continue;
+        g.fillStyle = (x + y) % 3 === 0 ? 'rgba(150,240,100,0.78)' : 'rgba(95,208,74,0.72)';
+        g.fillRect(cx + x, cy + y, 1, 1);
+      }
+      g.fillStyle = 'rgba(95,208,74,0.7)';
+      g.fillRect(cx - 1, cy + r + 1, 1, 2);
+      g.fillRect(cx + 1, cy + r + 1, 1, 1);
+    };
+    splat(6, Math.round(rows * 0.2), 3);
+    splat(cols - 8, Math.round(rows * 0.3), 4);
+    splat(10, rows - 6, 4);
+    splat(cols - 12, rows - 5, 2);
+    splat(Math.round(cols * 0.45), 3, 2);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const e = Math.max(Math.abs(x + 0.5 - cols / 2) / (cols / 2), Math.abs(y + 0.5 - rows / 2) / (rows / 2));
+      if (e > 0.88) { g.fillStyle = 'rgba(60,180,40,0.45)'; g.fillRect(x, y, 1, 1); }
+    }
   }
 
   /* ------------------------------- crosshair ------------------------------- */

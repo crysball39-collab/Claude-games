@@ -371,7 +371,7 @@ export class Effects {
     d.m.position.set(p.x + n.x * 0.01, p.y + n.y * 0.01, p.z + n.z * 0.01);
     _v.set(p.x + n.x, p.y + n.y, p.z + n.z);
     d.m.lookAt(_v);
-    d.m.rotateZ(Math.random() * Math.PI * 2);
+    d.m.rotateZ(Math.floor(Math.random() * 4) * Math.PI / 2);   // square splats stay square to the grid
     d.m.scale.set(size, size, 1);
     d.m.material.color.setHex(color);
     d.m.material.opacity = alpha;

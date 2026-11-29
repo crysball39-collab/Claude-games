@@ -518,6 +518,12 @@ export class Zombies {
     this.ambient = false;
     this.time = 0;
     this.globGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+    // every zombie casts a square, blocky shadow on the ground
+    this.shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    });
     this.globMat = new THREE.MeshBasicMaterial({ color: 0x7af05a });
   }
 
@@ -532,7 +538,23 @@ export class Zombies {
 
   _dispose(z) {
     this.scene.remove(z.rig.root);
+    this.scene.remove(z.shadow);
     z.mat.dispose();
+  }
+
+  _shadow(z) {
+    const s = z.shadow;
+    if (z.def.flying) {
+      const k = Math.max(0.35, 1 - z.y / 14);
+      s.position.set(z.x, 0.03, z.z);
+      s.scale.setScalar(0.75 * k);
+    } else {
+      const sink = !z.alive && z.deathT > 3.1 ? Math.max(0, 1 - (z.deathT - 3.1) / 1.4) : 1;
+      const lying = !z.alive && z.type !== 'slug' ? 1.35 : 1;
+      s.position.set(z.x, 0.03, z.z);
+      s.scale.set(z.def.radius * 2.3 * sink, 1, z.def.radius * 2.3 * lying * sink);
+    }
+    s.rotation.y = z.yaw;
   }
 
   spawn(type, x, z, mods = {}) {
@@ -572,6 +594,10 @@ export class Zombies {
     rig.root.position.set(x, zb.y, z);
     rig.root.rotation.y = zb.yaw;
     this.scene.add(rig.root);
+    zb.shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
+    zb.shadow.renderOrder = 1;
+    this.scene.add(zb.shadow);
+    this._shadow(zb);
     this.list.push(zb);
     return zb;
   }
@@ -593,6 +619,7 @@ export class Zombies {
       if (z.alive) this._think(z, dt, player);
       else this._dying(z, dt);
       this._timers(z, dt);
+      this._shadow(z);
     }
     this._separate(player);
     for (let i = this.list.length - 1; i >= 0; i--) {

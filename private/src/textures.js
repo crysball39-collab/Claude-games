@@ -61,46 +61,69 @@ const px = (ctx, x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); };
 export function makeMapTextures() {
   const T = {};
 
-  T.grass = canvasTexture(32, 32, (ctx) => {
-    const r = seeded(11);
-    paletteRect(ctx, 0, 0, 32, 32, ['#3f7a2e', '#4a8a34', '#4a8a34', '#55973a', '#3b722b'], r);
-    for (let i = 0; i < 70; i++) {
-      const x = Math.floor(r() * 32), y = Math.floor(r() * 32);
-      px(ctx, x, y, '#2f5e22'); px(ctx, x, (y + 1) % 32, '#2f5e22');
-      if (r() < 0.4) px(ctx, x, (y + 31) % 32, '#6fb04a');
+  // Every block is 1 m and 16 px. The ground, road and walls are painted block
+  // by block, each a slightly different shade with a faint seam, so the world
+  // reads as built from cubes.
+  const blocks = (ctx, n, r, paint) => {
+    for (let by = 0; by < n; by++) for (let bx = 0; bx < n; bx++) {
+      const tone = (r() - 0.5) * 0.14;
+      paint(bx * 16, by * 16, tone);
     }
-    for (let i = 0; i < 4; i++) px(ctx, Math.floor(r() * 32), Math.floor(r() * 32), r() < 0.5 ? '#e8e070' : '#d8d8f0');
+  };
+  const seam = (ctx, ox, oy, color) => {
+    for (let i = 0; i < 16; i++) { px(ctx, ox + i, oy, color); px(ctx, ox, oy + i, color); }
+  };
+
+  // 64 px = 4 x 4 grass blocks
+  T.grass = canvasTexture(64, 64, (ctx) => {
+    const r = seeded(11);
+    const pal = ['#3f7a2e', '#4a8a34', '#4a8a34', '#55973a', '#3b722b'];
+    blocks(ctx, 4, r, (ox, oy, tone) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(ctx, ox + x, oy + y, shade(pal[(r() * pal.length) | 0], tone));
+      for (let i = 0; i < 16; i++) {
+        const x = ox + ((r() * 16) | 0), y = oy + 1 + ((r() * 14) | 0);
+        px(ctx, x, y, shade('#2f5e22', tone)); px(ctx, x, y + 1, shade('#2f5e22', tone));
+        if (r() < 0.4) px(ctx, x, y - 1, shade('#6fb04a', tone));
+      }
+      seam(ctx, ox, oy, shade('#3b722b', tone - 0.12));
+      if (r() < 0.25) px(ctx, ox + 2 + ((r() * 12) | 0), oy + 2 + ((r() * 12) | 0), r() < 0.5 ? '#e8e070' : '#d8d8f0');
+    });
   });
 
+  // 32 px = 2 x 2 gravel blocks
   T.road = canvasTexture(32, 32, (ctx) => {
     const r = seeded(23);
-    paletteRect(ctx, 0, 0, 32, 32, ['#6e6656', '#655d4e', '#7a7262', '#5e5748'], r);
-    for (let i = 0; i < 26; i++) {
-      const x = Math.floor(r() * 31), y = Math.floor(r() * 31);
-      px(ctx, x, y, '#8d877a'); px(ctx, x + 1, y, '#504a3e');
-    }
+    const pal = ['#6e6656', '#655d4e', '#7a7262', '#5e5748'];
+    blocks(ctx, 2, r, (ox, oy, tone) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(ctx, ox + x, oy + y, shade(pal[(r() * pal.length) | 0], tone));
+      for (let i = 0; i < 6; i++) { const x = ox + 1 + ((r() * 13) | 0), y = oy + 1 + ((r() * 14) | 0); px(ctx, x, y, '#8d877a'); px(ctx, x + 1, y, '#504a3e'); }
+      seam(ctx, ox, oy, shade('#5e5748', tone - 0.15));
+    });
   });
 
   T.dirt = canvasTexture(32, 32, (ctx) => {
     const r = seeded(29);
-    paletteRect(ctx, 0, 0, 32, 32, ['#6b5236', '#5e472e', '#73593b', '#54402a'], r);
-    for (let i = 0; i < 18; i++) px(ctx, Math.floor(r() * 32), Math.floor(r() * 32), '#8a8070');
+    const pal = ['#6b5236', '#5e472e', '#73593b', '#54402a'];
+    blocks(ctx, 2, r, (ox, oy, tone) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(ctx, ox + x, oy + y, shade(pal[(r() * pal.length) | 0], tone));
+      for (let i = 0; i < 4; i++) px(ctx, ox + ((r() * 16) | 0), oy + ((r() * 16) | 0), '#8a8070');
+      seam(ctx, ox, oy, shade('#54402a', tone - 0.15));
+    });
   });
 
-  // 32 px covers a 2 m x 2 m panel of wall
+  // 32 px = a 2 m x 2 m patch of wall: four 1 m concrete blocks
   T.concrete = canvasTexture(32, 32, (ctx) => {
     const r = seeded(31);
-    noiseRect(ctx, 0, 0, 32, 32, '#8b8e93', 0.07, r);
-    for (let x = 0; x < 32; x++) { px(ctx, x, 0, '#686b70'); px(ctx, x, 16, '#6c6f74'); }
-    for (let y = 0; y < 32; y++) px(ctx, 0, y, '#64676c');
-    for (let i = 0; i < 3; i++) {
-      let x = 4 + Math.floor(r() * 24), y = 2 + Math.floor(r() * 12);
-      for (let k = 0; k < 7; k++) { px(ctx, x, y, '#5d6065'); x += r() < 0.5 ? 1 : 0; y += 1; }
-    }
-    for (let i = 0; i < 4; i++) {
-      const x = Math.floor(r() * 32);
-      for (let y = 1; y < 6 + r() * 8; y++) px(ctx, x, y, shade('#8b8e93', -0.18));
-    }
+    blocks(ctx, 2, r, (ox, oy, tone) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(ctx, ox + x, oy + y, shade('#8b8e93', tone + (r() - 0.5) * 0.12));
+      seam(ctx, ox, oy, '#62656a');
+      for (let i = 0; i < 15; i++) { px(ctx, ox + 1 + i, oy + 15, shade('#8b8e93', tone - 0.12)); px(ctx, ox + 15, oy + 1 + i, shade('#8b8e93', tone - 0.12)); }
+      for (let i = 1; i < 15; i++) px(ctx, ox + i, oy + 1, shade('#8b8e93', tone + 0.1));
+      if (r() < 0.6) {
+        let x = ox + 3 + ((r() * 9) | 0), y = oy + 2 + ((r() * 5) | 0);
+        for (let k = 0; k < 6; k++) { px(ctx, x, y, '#5d6065'); x += r() < 0.5 ? 1 : 0; y += 1; }
+      }
+    });
   });
 
   T.concreteTop = canvasTexture(16, 16, (ctx) => {
@@ -256,15 +279,14 @@ export function makeMapTextures() {
     drawText(ctx, '07', 64 - w / 2, 16, 3, '#e8e4d8');
   }, { repeat: false });
 
+  // barbed wire as square coils
   T.wire = canvasTexture(64, 16, (ctx) => {
     ctx.clearRect(0, 0, 64, 16);
     for (let i = 0; i < 8; i++) {
-      const cx = i * 8 + 4;
-      for (let a = 0; a < Math.PI * 2; a += 0.12) {
-        const x = Math.round(cx + Math.cos(a) * 5), y = Math.round(9 + Math.sin(a) * 5);
-        px(ctx, ((x % 64) + 64) % 64, y, '#9aa0a8');
-      }
-      px(ctx, cx, 3, '#c0c6cc'); px(ctx, cx + 4, 14, '#c0c6cc');
+      const x0 = i * 8, c = '#9aa0a8';
+      for (let k = 0; k < 9; k++) { px(ctx, (x0 + k) % 64, 4, c); px(ctx, (x0 + k) % 64, 13, c); }
+      for (let k = 4; k <= 13; k++) { px(ctx, x0, k, c); px(ctx, (x0 + 8) % 64, k, c); }
+      px(ctx, x0 + 4, 3, '#c0c6cc'); px(ctx, x0 + 4, 14, '#c0c6cc'); px(ctx, x0 + 2, 8, '#c0c6cc');
     }
   }, { mip: false });
 
@@ -277,18 +299,30 @@ export function makeMapTextures() {
   T.signZone = sign('ZONE 7', '#b8342a', '#f2efe6');
   T.signKeep = sign('KEEP OUT', '#e8c020', '#1d1d1d');
 
-  T.helipad = canvasTexture(128, 128, (ctx) => {
+  // the helipad: a 10 x 10 slab of concrete blocks, a white block border and
+  // a big yellow H laid out in whole blocks
+  T.helipad = canvasTexture(160, 160, (ctx) => {
     const r = seeded(107);
-    ctx.clearRect(0, 0, 128, 128);
-    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
-      const d = Math.hypot(x - 63.5, y - 63.5);
-      if (d > 63) continue;
-      let c = shade('#77797d', (r() - 0.5) * 0.1);
-      if (d > 50 && d < 56) c = '#e8e4d8';
-      px(ctx, x, y, c);
+    const H = [
+      'WWWWWWWWWW',
+      'W........W',
+      'W.Y....Y.W',
+      'W.Y....Y.W',
+      'W.YYYYYY.W',
+      'W.YYYYYY.W',
+      'W.Y....Y.W',
+      'W.Y....Y.W',
+      'W........W',
+      'WWWWWWWWWW',
+    ];
+    for (let by = 0; by < 10; by++) for (let bx = 0; bx < 10; bx++) {
+      const kind = H[by][bx];
+      const base = kind === 'W' ? '#e3dfd2' : kind === 'Y' ? '#e8c020' : '#77797d';
+      const tone = (r() - 0.5) * 0.1;
+      const ox = bx * 16, oy = by * 16;
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(ctx, ox + x, oy + y, shade(base, tone + (r() - 0.5) * 0.08));
+      seam(ctx, ox, oy, shade(base, tone - 0.22));
     }
-    ctx.fillStyle = '#e8c020';
-    ctx.fillRect(40, 34, 12, 60); ctx.fillRect(76, 34, 12, 60); ctx.fillRect(52, 58, 24, 12);
   }, { repeat: false });
 
   T.needles = canvasTexture(16, 16, (ctx) => {
@@ -299,49 +333,53 @@ export function makeMapTextures() {
     paletteRect(ctx, 0, 0, 8, 8, ['#3d2a1a', '#4a3320', '#33231a'], seeded(113));
   });
 
-  T.moon = canvasTexture(32, 32, (ctx) => {
-    ctx.clearRect(0, 0, 32, 32);
+  // a square, blocky moon
+  T.moon = canvasTexture(16, 16, (ctx) => {
     const r = seeded(127);
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-      const d = Math.hypot(x - 15.5, y - 15.5);
-      if (d > 13) continue;
-      px(ctx, x, y, d > 11.5 ? '#d8d6b8' : shade('#f2f0d6', (r() - 0.5) * 0.06));
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const edge = x === 0 || y === 0 || x === 15 || y === 15;
+      px(ctx, x, y, edge ? '#cfcca8' : shade('#f2f0d6', (r() - 0.5) * 0.06));
     }
-    for (const [cx, cy, rr] of [[11, 11, 3], [20, 17, 2.4], [13, 21, 1.8], [21, 9, 1.4]]) {
-      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
-        if (x * x + y * y <= rr * rr) px(ctx, cx + x, cy + y, '#cfccad');
-      }
+    for (const [x, y, w, h] of [[3, 3, 3, 3], [10, 8, 3, 2], [5, 11, 2, 2], [11, 3, 2, 2], [8, 6, 1, 1]]) {
+      ctx.fillStyle = '#d4d0ae'; ctx.fillRect(x, y, w, h);
     }
   }, { repeat: false, mip: false });
 
-  T.glow = canvasTexture(64, 64, (ctx) => {
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
-  }, { repeat: false, smooth: true });
+  // glows are squares too: rings of falling brightness, one step per ring
+  T.glow = canvasTexture(16, 16, (ctx) => {
+    ctx.clearRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+      const a = d < 2 ? 1 : d < 4 ? 0.55 : d < 6 ? 0.25 : 0.08;
+      px(ctx, x, y, `rgba(255,255,255,${a})`);
+    }
+  }, { repeat: false, mip: false });
 
-  T.beam = canvasTexture(16, 64, (ctx) => {
-    const g = ctx.createLinearGradient(0, 0, 0, 64);
-    g.addColorStop(0, 'rgba(255,255,255,0.55)');
-    g.addColorStop(0.5, 'rgba(255,255,255,0.18)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 16, 64);
-  }, { repeat: false, smooth: true });
+  // light beams fade along their length in hard steps
+  T.beam = canvasTexture(4, 16, (ctx) => {
+    ctx.clearRect(0, 0, 4, 16);
+    const steps = [0.55, 0.44, 0.34, 0.26, 0.19, 0.13, 0.08, 0.04];
+    for (let y = 0; y < 16; y++) { ctx.fillStyle = `rgba(255,255,255,${steps[y >> 1]})`; ctx.fillRect(0, y, 4, 1); }
+  }, { repeat: false, mip: false });
+
+  T.sky = canvasTexture(1, 32, (ctx) => {
+    // v = 1 (top of the dome) is row 0; the lower half of the dome is all horizon
+    const bands = ['#02040b', '#04081a', '#070d24', '#0a122e', '#0d1838', '#111e42', '#15254c', '#1a2b52'];
+    for (let y = 0; y < 32; y++) { ctx.fillStyle = bands[Math.min(7, y >> 1)]; ctx.fillRect(0, y, 1, 1); }
+  }, { repeat: false, mip: false });
 
   T.lamp = canvasTexture(8, 8, (ctx) => {
     ctx.fillStyle = '#fff6d0'; ctx.fillRect(0, 0, 8, 8);
     ctx.fillStyle = '#ffe9a0'; ctx.fillRect(1, 1, 6, 6);
   }, { mip: false });
 
-  T.decal = canvasTexture(16, 16, (ctx) => {
-    ctx.clearRect(0, 0, 16, 16);
-    const r = seeded(131);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const d = Math.hypot(x - 7.5, y - 7.5) + r() * 2.5;
-      if (d < 7) px(ctx, x, y, d < 4 ? 'rgba(255,255,255,1)' : 'rgba(255,255,255,0.75)');
-    }
+  // splats are chunky: a solid square middle with a few square bits around it
+  T.decal = canvasTexture(8, 8, (ctx) => {
+    ctx.clearRect(0, 0, 8, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(2, 2, 4, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (const [x, y] of [[1, 3], [6, 2], [3, 6], [5, 1], [0, 0], [7, 6], [2, 1], [6, 5]]) ctx.fillRect(x, y, 1, 1);
   }, { repeat: false, mip: false });
 
   T.noise = canvasTexture(16, 16, (ctx) => {

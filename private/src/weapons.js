@@ -175,8 +175,8 @@ function makeViewmodels(T) {
     const g = new THREE.Group();
     V(g, 0.09, 0.1, 0.42, '#3a3f47', 0, 0.03, -0.18);
     V(g, 0.092, 0.02, 0.1, '#ffd23f', 0, 0.06, -0.22);
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 10), mat('#c8382b'));
-    tank.rotation.x = Math.PI / 2; tank.position.set(0, -0.08, -0.2); g.add(tank);
+    V(g, 0.13, 0.13, 0.3, '#c8382b', 0, -0.08, -0.2);
+    V(g, 0.132, 0.03, 0.3, '#f2705f', 0, -0.03, -0.2);
     for (const z of [-0.29, -0.11]) V(g, 0.15, 0.15, 0.02, '#8e2219', 0, -0.08, z);
     V(g, 0.05, 0.05, 0.22, '#5b636e', 0, 0.04, -0.49);
     V(g, 0.075, 0.075, 0.045, '#22262c', 0, 0.04, -0.61);
