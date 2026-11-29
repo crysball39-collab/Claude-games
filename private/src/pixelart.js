@@ -1,0 +1,390 @@
+/* =============================================================================
+   Pixel art: the weapon icons, HUD icons, the logo and the app icon. Each
+   sprite is a small grid painted with rectangles, string rows or a function,
+   then given a dark outline automatically - the chunky outlined look of old
+   mobile game icons. Every sprite here is an original design.
+   ========================================================================== */
+import { forEachPixel, measure, GLYPH_H } from './pixelfont.js';
+
+const OUTLINE = '#14161a';
+
+/**
+ * Builds a sprite. `ops` entries are:
+ *   [x, y, w, h, color]           a filled rectangle
+ *   { rows: [...], pal: {...}, x, y }  string rows, one palette letter per pixel
+ *   (set) => { ... }              a function that calls set(x, y, color)
+ * The grid is padded by one pixel on every side so the outline always fits.
+ */
+export function sprite(w, h, ops, { outline = OUTLINE } = {}) {
+  const W = w + 2, H = h + 2;
+  const grid = new Array(W * H).fill(null);
+  const set = (x, y, c) => {
+    x = Math.round(x) + 1; y = Math.round(y) + 1;
+    if (x >= 0 && y >= 0 && x < W && y < H) grid[y * W + x] = c;
+  };
+  for (const op of ops) {
+    if (typeof op === 'function') op(set);
+    else if (Array.isArray(op)) {
+      const [x, y, rw, rh, c] = op;
+      for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) set(x + i, y + j, c);
+    } else if (op.rows) {
+      const ox = op.x || 0, oy = op.y || 0;
+      op.rows.forEach((row, j) => {
+        for (let i = 0; i < row.length; i++) {
+          const c = op.pal[row[i]];
+          if (c) set(ox + i, oy + j, c);
+        }
+      });
+    }
+  }
+  const px = grid.slice();
+  if (outline) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (grid[y * W + x]) continue;
+        const n = (dx, dy) => {
+          const xx = x + dx, yy = y + dy;
+          return xx >= 0 && yy >= 0 && xx < W && yy < H && grid[yy * W + xx];
+        };
+        if (n(1, 0) || n(-1, 0) || n(0, 1) || n(0, -1)) px[y * W + x] = outline;
+      }
+    }
+  }
+  return { w: W, h: H, px };
+}
+
+/** Paints a sprite onto a 2D context at a pixel scale. */
+export function paintSprite(ctx, spr, x, y, scale) {
+  for (let j = 0; j < spr.h; j++) {
+    for (let i = 0; i < spr.w; i++) {
+      const c = spr.px[j * spr.w + i];
+      if (!c) continue;
+      ctx.fillStyle = c;
+      ctx.fillRect(x + i * scale, y + j * scale, scale, scale);
+    }
+  }
+}
+
+/** A canvas showing one sprite, CSS-sized 1:1 with its pixels. */
+export function spriteCanvas(spr, scale = 3) {
+  const c = document.createElement('canvas');
+  c.width = spr.w * scale;
+  c.height = spr.h * scale;
+  paintSprite(c.getContext('2d'), spr, 0, 0, scale);
+  c.className = 'picon';
+  c.style.width = c.width + 'px';
+  c.style.height = c.height + 'px';
+  return c;
+}
+
+/* --------------------------------- palette -------------------------------- */
+
+const P = {
+  K: '#23272e', D: '#3a4049', M: '#59616d', L: '#8a94a3', W: '#e3e7ee',
+  S: '#c7d0da', Sd: '#8d98a6',
+  O: '#f08a24', Ol: '#ffb867', Od: '#b85f12',
+  R: '#d23a2c', Rl: '#f2705f', Rd: '#8e2219',
+  Y: '#ffd23f', C: '#3ff0ff', Cl: '#c4ffff', Cd: '#18a8c0',
+  G: '#5f7f3a', Gl: '#80a04e', Gd: '#3f5726',
+  B: '#4fa8ff',
+};
+
+/* ------------------------------ weapon icons ------------------------------ */
+
+export const ICONS = {};
+
+ICONS.smg = sprite(30, 14, [
+  [1, 5, 6, 1, P.D], [1, 8, 6, 1, P.D], [1, 5, 1, 4, P.D],      // folding stock
+  [7, 4, 13, 5, P.M], [7, 4, 13, 1, P.L], [7, 8, 13, 1, P.D],    // receiver
+  [20, 5, 6, 3, P.D], [20, 5, 6, 1, P.M], [26, 6, 2, 1, P.K],    // shroud + muzzle
+  [9, 3, 9, 1, P.K], [8, 2, 1, 1, P.K], [19, 2, 1, 2, P.K],      // rail + sights
+  [11, 6, 4, 1, P.O],                                            // accent
+  [9, 9, 3, 2, P.K], [8, 11, 3, 2, P.K],                         // grip
+  [15, 9, 3, 3, P.D], [16, 12, 3, 2, P.D], [15, 9, 1, 3, P.M],   // magazine
+  [13, 9, 1, 2, P.K],                                            // trigger
+]);
+
+ICONS.voxelgun = sprite(24, 16, [
+  [3, 4, 13, 5, P.W], [3, 8, 13, 1, P.Sd], [3, 4, 13, 1, '#ffffff'],
+  [4, 6, 10, 1, P.C],
+  [16, 3, 5, 6, P.L], [16, 3, 5, 1, P.W], [20, 5, 1, 2, P.K],    // muzzle cube
+  [6, 1, 4, 3, P.C], [6, 1, 2, 1, P.Cl], [6, 3, 4, 1, P.Cd],     // glowing core
+  [5, 9, 4, 3, P.Sd], [4, 12, 4, 2, P.Sd], [5, 10, 4, 1, P.M],   // grip
+  [9, 9, 4, 1, P.M], [12, 9, 1, 3, P.M], [10, 9, 1, 2, P.K],     // guard + trigger
+  [22, 1, 1, 1, P.C], [23, 6, 1, 1, P.C],                        // stray voxels
+]);
+
+ICONS.knife = sprite(26, 9, [
+  [11, 3, 11, 1, P.W], [11, 4, 13, 1, P.S], [11, 5, 14, 1, P.Sd],
+  [13, 3, 1, 1, P.Sd], [15, 3, 1, 1, P.Sd], [17, 3, 1, 1, P.Sd],
+  [9, 2, 2, 5, P.K],
+  [2, 3, 7, 3, P.D], [3, 3, 1, 3, P.K], [5, 3, 1, 3, P.K], [7, 3, 1, 3, P.K],
+  [1, 3, 1, 3, P.M],
+]);
+
+ICONS.flamethrower = sprite(32, 16, [
+  [2, 5, 4, 2, P.D],                                             // stock
+  [6, 4, 16, 4, P.D], [6, 4, 16, 1, P.M], [14, 5, 4, 1, P.Y],    // body + stripe
+  [12, 8, 10, 5, P.R], [12, 8, 10, 1, P.Rl], [12, 12, 10, 1, P.Rd],
+  [16, 8, 1, 5, P.Rd], [11, 9, 1, 3, P.M],                       // fuel tank
+  [7, 8, 3, 4, P.K],                                             // grip
+  [22, 5, 7, 2, P.M], [22, 5, 7, 1, P.L], [29, 4, 2, 4, P.K],    // nozzle
+  [31, 5, 1, 2, P.B],                                            // pilot light
+]);
+
+ICONS.sniper = sprite(40, 12, [
+  [1, 5, 9, 3, P.G], [1, 5, 9, 1, P.Gl], [1, 5, 1, 4, P.K], [4, 4, 5, 1, P.G],
+  [8, 8, 2, 2, P.G],
+  [10, 5, 12, 3, P.D], [10, 5, 12, 1, P.M],
+  [22, 6, 15, 1, P.K], [36, 5, 3, 3, P.K],
+  [13, 2, 9, 2, P.K], [11, 1, 2, 4, P.K], [22, 1, 3, 4, P.K], [24, 2, 1, 2, '#5fd0ff'],
+  [14, 4, 1, 1, P.K], [20, 4, 1, 1, P.K],
+  [18, 8, 1, 1, P.M], [18, 9, 2, 1, P.M],
+  [14, 8, 3, 2, P.K], [11, 8, 1, 2, P.K],
+]);
+
+ICONS.flaregun = sprite(24, 16, [
+  [4, 4, 12, 5, P.O], [4, 4, 12, 1, P.Ol], [4, 8, 12, 1, P.Od],
+  [16, 3, 6, 6, P.O], [16, 3, 6, 1, P.Ol], [16, 8, 6, 1, P.Od], [21, 4, 1, 4, P.K],
+  [15, 7, 1, 1, P.K],
+  [3, 2, 2, 3, P.K],
+  [5, 9, 4, 5, P.O], [5, 13, 4, 1, P.Od], [6, 10, 2, 1, P.Od], [6, 12, 2, 1, P.Od],
+  [9, 9, 3, 1, P.Od], [11, 9, 1, 3, P.Od], [10, 9, 1, 2, P.K],
+]);
+
+/* -------------------------------- HUD icons ------------------------------- */
+
+ICONS.heart = sprite(7, 7, [{
+  pal: { R: P.R, W: '#ffb3a8', d: P.Rd },
+  rows: ['.RR.RR.', 'RWRRRRR', 'RRRRRRR', 'RRRRRRd', '.RRRRd.', '..RRd..', '...d...'],
+}]);
+
+ICONS.skull = sprite(9, 9, [{
+  pal: { W: '#f1efe6', s: '#c9c4b3', K: '#1a1a1a' },
+  rows: ['..WWWWW..', '.WWWWWWW.', 'WWWWWWWWW', 'WKKWWWKKW', 'WKKWsWKKW',
+    'WWWWKWWWs', '.sWWWWWs.', '..WKWKW..', '..sWWWs..'],
+}]);
+
+ICONS.zombie = sprite(10, 10, [{
+  pal: { d: '#3d5a2c', G: '#79a35a', g: '#5d8443', K: '#1a1f14', R: '#ff3b30', W: '#e8e4cf', m: '#5a1414' },
+  rows: ['dddddddddd', 'dGGGGGGGGd', 'GGGGGGGGGg', 'GKKGGGGKKg', 'GKRGGGGRKg',
+    'GGGGggGGGg', 'GGGGGGGGGg', 'GmmmmmmmmG', 'GmWmWmWmmg', 'gggggggggg'],
+}]);
+
+ICONS.ammo = sprite(11, 9, [
+  ...[0, 4, 8].map((x) => (set) => {
+    for (let y = 2; y < 9; y++) set(x, y, '#c98b2a'); set(x + 1, 2, '#e8b04a');
+    for (let y = 3; y < 9; y++) set(x + 1, y, '#e8b04a'); set(x + 2, 2, '#c98b2a');
+    for (let y = 3; y < 9; y++) set(x + 2, y, '#a06a1a');
+    set(x + 1, 0, '#d6d9de'); set(x, 1, '#b8bcc4'); set(x + 1, 1, '#d6d9de'); set(x + 2, 1, '#9aa0aa');
+  }),
+]);
+
+function polar(fn) {
+  return (set) => {
+    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
+      const c = fn(x, y, Math.hypot(x, y), Math.atan2(y, x));
+      if (c) set(x + 8, y + 8, c);
+    }
+  };
+}
+
+ICONS.gear = sprite(17, 17, [polar((x, y, r, a) => {
+  const tooth = Math.cos(a * 8) > 0.35;
+  if (r < 2.6) return null;
+  if (r < 5.4) return y < -1 ? '#e3e7ee' : '#b8c0cc';
+  if (r < 7.4 && tooth) return y < 0 ? '#c7d0da' : '#8d98a6';
+  return null;
+})]);
+
+ICONS.play = sprite(12, 14, [(set) => {
+  for (let x = 0; x < 12; x++) {
+    const half = 7 - x * 0.58;
+    for (let y = 0; y < 14; y++) if (Math.abs(y - 6.5) <= half) set(x, y, y < 6 ? '#ffffff' : '#dfe6ee');
+  }
+}]);
+
+ICONS.pause = sprite(10, 12, [[0, 0, 3, 12, '#ffffff'], [6, 0, 3, 12, '#ffffff'], [0, 6, 3, 6, '#d6dde6'], [6, 6, 3, 6, '#d6dde6']]);
+
+ICONS.back = sprite(12, 12, [(set) => {
+  for (let x = 0; x < 6; x++) for (let y = 0; y < 12; y++) if (Math.abs(y - 5.5) <= x) set(x, y, '#ffffff');
+  for (let x = 5; x < 12; x++) for (let y = 4; y < 8; y++) set(x, y, '#ffffff');
+}]);
+
+ICONS.crosshair = sprite(17, 17, [polar((x, y, r) => {
+  if (r > 5.6 && r < 7.6) return '#ffffff';
+  if ((x === 0 || y === 0) && r < 9 && (r > 2.5 && r < 4.6 || r > 7)) return '#ffffff';
+  if (r < 1) return '#ff5040';
+  return null;
+})]);
+
+ICONS.reload = sprite(17, 17, [polar((x, y, r, a) => {
+  const deg = (a * 180 / Math.PI + 360) % 360;
+  if (r > 4.6 && r < 7.2 && deg > 40) return '#ffffff';
+  return null;
+}), (set) => {
+  // arrow head at the start of the ring (pointing clockwise)
+  const pts = [[13, 9], [14, 9], [15, 9], [16, 9], [12, 9], [14, 10], [15, 10], [13, 10], [14, 11]];
+  for (const [x, y] of pts) set(x, y, '#ffffff');
+  for (const [x, y] of [[11, 8], [12, 8], [13, 8], [14, 8], [15, 8], [16, 8], [17, 8]]) set(x, y, '#ffffff');
+}]);
+
+ICONS.jump = sprite(14, 14, [(set) => {
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 14; x++) if (Math.abs(x - 6.5) <= y) set(x, y, '#ffffff');
+  for (let y = 7; y < 14; y++) for (let x = 4; x < 10; x++) set(x, y, y > 10 ? '#d6dde6' : '#ffffff');
+}]);
+
+ICONS.scope = sprite(17, 17, [polar((x, y, r) => {
+  if (r > 6 && r < 8.1) return '#ffffff';
+  if ((x === 0 || y === 0) && r < 6) return r < 1.2 ? '#ff5040' : '#ffffff';
+  return null;
+})]);
+
+ICONS.lock = sprite(12, 14, [
+  (set) => {
+    for (let a = 0; a <= Math.PI; a += 0.05) {
+      for (const rr of [3.4, 4.4]) set(5.5 + Math.cos(a) * rr, 5 - Math.sin(a) * rr, '#c7d0da');
+    }
+  },
+  [1, 6, 10, 2, '#9aa3b0'], [2, 5, 1, 2, '#c7d0da'], [9, 5, 1, 2, '#c7d0da'],
+  [0, 6, 12, 8, '#f0b400'], [0, 6, 12, 1, '#ffd84a'], [0, 13, 12, 1, '#b07800'],
+  [5, 8, 2, 2, '#3a2a00'], [5, 10, 2, 2, '#3a2a00'],
+]);
+
+/* ---------------------------------- logo ---------------------------------- */
+
+/** Small value-noise for the camo pattern. */
+function camoNoise(seed) {
+  const h = (x, y) => {
+    let n = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const v = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  return (x, y) => v(x / 9, y / 9) * 0.65 + v(x / 4, y / 4) * 0.35;
+}
+
+/**
+ * The title: chunky letters filled with a pixel camouflage pattern, extruded
+ * downward, with a thick dark outline. Drawn on a grid of "sub pixels" (each
+ * font pixel is B x B of them), then blown up by `scale`.
+ */
+export function logoCanvas(text, scale = 3) {
+  const B = 4, DEPTH = 5, OUT = 2;
+  const pad = OUT + DEPTH + 2;
+  const W = measure(text) * B + pad * 2, H = GLYPH_H * B + pad * 2;
+  const face = new Uint8Array(W * H);
+  forEachPixel(text, 0, 0, (px, py) => {
+    for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
+      face[(pad - DEPTH + py * B + j) * W + (pad - DEPTH + px * B + i)] = 1;
+    }
+  });
+  const ext = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!face[y * W + x]) continue;
+    for (let k = 1; k <= DEPTH; k++) {
+      const xx = x + Math.round(k * 0.5), yy = y + k;
+      if (xx < W && yy < H) ext[yy * W + xx] = Math.max(ext[yy * W + xx], k);
+    }
+  }
+  const body = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (face[y * W + x] || ext[y * W + x]);
+  const camo = camoNoise(7), camo2 = camoNoise(19);
+  const CAMO = ['#3b4424', '#6f7d3c', '#a89a5e', '#7a5a36'];
+
+  const c = document.createElement('canvas');
+  c.width = W * scale;
+  c.height = H * scale;
+  const ctx = c.getContext('2d');
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let col = null;
+      if (face[y * W + x]) {
+        const n = camo(x, y), n2 = camo2(x + 40, y);
+        col = n > 0.62 ? CAMO[0] : n > 0.47 ? CAMO[1] : n2 > 0.55 ? CAMO[3] : CAMO[2];
+        if (!face[(y - 1) * W + x] || !face[y * W + x - 1]) col = '#d8cc8a';
+      } else if (ext[y * W + x]) {
+        col = ext[y * W + x] <= 2 ? '#2f3a1a' : '#1f2712';
+      } else {
+        for (let j = -OUT; j <= OUT && !col; j++) {
+          for (let i = -OUT; i <= OUT; i++) if (body(x + i, y + j)) { col = '#0c0e08'; break; }
+        }
+      }
+      if (col) { ctx.fillStyle = col; ctx.fillRect(x * scale, y * scale, scale, scale); }
+    }
+  }
+  c.className = 'plogo';
+  c.style.width = c.width + 'px';
+  c.style.height = c.height + 'px';
+  return c;
+}
+
+/* -------------------------------- app icon -------------------------------- */
+
+/** A 32x32 pixel icon: a helmeted zombie under the moon. Also the favicon. */
+export function appIconSprite() {
+  return sprite(30, 30, [
+    // night background with rounded corners
+    (set) => {
+      for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {
+        const cx = Math.min(x, 29 - x), cy = Math.min(y, 29 - y);
+        if (cx + cy < 3) continue;
+        const t = y / 29;
+        set(x, y, t < 0.33 ? '#22366b' : t < 0.66 ? '#182852' : '#101c3a');
+      }
+      for (const [x, y] of [[3, 4], [9, 2], [14, 5], [4, 12], [27, 14], [2, 20]]) set(x, y, '#cfd8ff');
+    },
+    // moon
+    (set) => {
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+        if (x * x + y * y <= 17) set(23 + x, 6 + y, (x + y > 2) ? '#d8d3a0' : '#f6f2cf');
+      }
+      set(21, 5, '#cfc993'); set(24, 8, '#cfc993');
+    },
+    // zombie face
+    { x: 6, y: 11, pal: { G: '#79a35a', g: '#5d8443', K: '#141a10', R: '#ff3b30', m: '#5a1414', W: '#ece6cc', s: '#2e3b22' },
+      rows: [
+        'GGGGGGGGGGGGGGGGg',
+        'GGGGGGGGGGGGGGGGg',
+        'GKKKGGGGGGGGKKKKg',
+        'GKKRGGGGGGGGKRKKg',
+        'GKKKGGGGGsGGKKKKg',
+        'GGGGGGGGGsGGGGGGg',
+        'GGGGGGGgggGGGGGGg',
+        'GGsGsGGGGGGGGGGGg',
+        'GGGsGGGGGGGGGGGGg',
+        'GGmmmmmmmmmmmmGGg',
+        'GGmWmWmmWmWmWmGGg',
+        'GGmmmmmmmmmmmmGGg',
+        'GGGGGGGGGGGGGGGGg',
+        'gggggggggggggggggg',
+      ] },
+    // helmet
+    (set) => {
+      for (let y = 5; y < 12; y++) for (let x = 4; x < 26; x++) {
+        const dx = (x - 14.5) / 10.5, dy = (y - 11.5) / 6.5;
+        if (dx * dx + dy * dy <= 1) set(x, y, y < 7 ? '#8a9a52' : y > 9 ? '#4a5729' : '#64733a');
+      }
+      for (let x = 3; x < 27; x++) set(x, 11, '#3d4822');
+      set(12, 7, '#a3b468'); set(13, 7, '#a3b468'); set(18, 9, '#4a5729');
+    },
+    // red crosshair in the corner
+    (set) => {
+      for (let a = 0; a < Math.PI * 2; a += 0.15) set(24 + Math.cos(a) * 3.2, 24 + Math.sin(a) * 3.2, '#ff4030');
+      for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) { set(24 + i, 24, '#ff4030'); set(24, 24 + i, '#ff4030'); }
+    },
+  ]);
+}
+
+export function appIconCanvas(size) {
+  const spr = appIconSprite();
+  const scale = Math.max(1, Math.floor(size / spr.w));
+  const c = document.createElement('canvas');
+  c.width = c.height = spr.w * scale;
+  paintSprite(c.getContext('2d'), spr, 0, 0, scale);
+  return c;
+}

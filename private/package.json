@@ -1,0 +1,14 @@
+{
+  "name": "private",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PRIVATE - a blocky first person zombie arena shooter for phones and desktops.",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

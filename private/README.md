@@ -1,0 +1,77 @@
+# PRIVATE
+
+A blocky, pixel-art, first-person zombie shooter that runs in a browser, on a
+phone (landscape, touch controls) or a computer (mouse and keyboard). No
+install and no network: every texture, model and sound is generated in code.
+
+## Playing it
+
+**`dist/Private.html` is the whole game in one file.** Download it and open it
+in a browser. On a phone: **Files → Downloads → tap `Private.html`**, then turn
+the phone sideways.
+
+The game opens on a **code lock**. Only a SHA-256 hash of the code is stored,
+never the code itself, so it can't be read out of the files. It keeps casual
+visitors out, but it is not real security: this repository is public, so the
+game's source can be read on GitHub.
+
+## Arena - Military map
+
+Survive waves of zombies inside a walled army base at night: green grass, grey
+concrete walls all round, watchtowers with floodlights, a hangar, tents, a
+truck, a parked tank, sandbag nests and crates you can jump onto. Each early
+wave brings in new zombie types, so you have met all eight by wave 5. After
+that the waves get bigger and tougher, with a Double Head Tank every fifth
+wave. Kills sometimes drop ammo boxes and med kits.
+
+| # | Gun | Slot | What it does |
+| - | --- | ---- | ------------ |
+| 1 | SMG | Primary | Fast automatic fire |
+| 2 | Voxelgun | Backup | Fires glowing cubes; never runs out of ammo |
+| 3 | Combat Knife | Melee | Quick slashes; you run faster with it out |
+| 4 | Flamethrower | Special | Short cone of fire that sets zombies alight |
+| 5 | Sniper | Sniper | Scope in; each shot goes through up to 3 zombies |
+| 6 | Flare Gun | Heavy | Lobs a flare that explodes and keeps burning |
+
+| Zombie | How it fights |
+| ------ | ------------- |
+| Normal | Shambles at you with its arms out |
+| Headless | Faster, flails wildly, no head to shoot |
+| Crawling | Drags itself along the ground |
+| Headless Crawling | A quicker crawler |
+| Slime Slug | Slow, glows, spits slime from range (slows you down) |
+| Spider | Very fast, pounces from a few metres away |
+| Black Pigeon | Circles overhead and dive-bombs you |
+| Double Head Tank | Huge and slow, slams the ground; its heads can be shot off |
+
+Every zombie flashes red when it is hit, and each type has its own death
+animation.
+
+## Controls
+
+| | Phone | Computer |
+| - | ----- | -------- |
+| Move | Left thumb stick | WASD / arrows |
+| Look | Drag on the right side | Mouse |
+| Fire | FIRE button (drag it to aim while firing) | Left click |
+| Jump | Arrow button | Space |
+| Reload | Circle-arrow button | R |
+| Scope (sniper) | Scope button | Right click (or F) |
+| Switch gun | Tap the weapon bar | 1-6, mouse wheel, Q for last |
+| Pause | Pause button | Esc |
+
+**Settings**: look speed, volume, graphics (low / medium / high), field of
+view, invert look, FPS counter.
+
+## Working on it
+
+```
+cd private
+npm install
+npm run build                            # -> ../dist/Private.html
+PRIVATE_CODE=<the code> npm test         # headless browser smoke test
+PRIVATE_CODE=<the code> MODE=file TOUCH=1 npm test   # the built file, as a phone
+```
+
+For the source version, serve the repository root over http (for example
+`python3 -m http.server`) and open `/private/index.html`.
