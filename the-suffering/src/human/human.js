@@ -237,8 +237,11 @@ export class Human {
   _reloadState() {
     const r = this.reload;
     if (!r) return null;
-    const o = this._rl || (this._rl = { kind: '', u: 0 });
+    const o = this._rl || (this._rl = { kind: '', u: 0, first: true, last: true });
     o.kind = r.kind; o.u = r.t / r.dur;
+    // shells fed into a tube one after another: whether this is the first of them, and whether another follows it
+    const tube = r.kind === 'tube';
+    o.first = !tube || !r.shells; o.last = !tube || r.item.ammo + (r.seated ? 0 : 1) >= r.item.def.mag;
     return o;
   }
 
@@ -584,8 +587,10 @@ export class Human {
     const s = this.scale, o = P.HAND_R * 4, q = this.quat;
     qrot(q[o], q[o + 1], q[o + 2], q[o + 3], 0.016 * s, -0.03 * s, 0.01, _ra);
     const gx = this.pos[P.HAND_R * 3] + _ra[0], gy = this.pos[P.HAND_R * 3 + 1] + _ra[1], gz = this.pos[P.HAND_R * 3 + 2] + _ra[2];
-    qrot(qx, qy, qz, qw, d.fore[0] - d.grip[0], d.fore[1] - d.grip[1], d.fore[2] - d.grip[2], _rb);
-    F.x = gx + _rb[0]; F.y = gy + _rb[1]; F.z = gz + _rb[2]; F.w = w;
+    // (on a pump, the hand goes back and forward with the forend)
+    const back = d.pump ? (it.slide || 0) * (d.slideTravel || 0) : 0;
+    qrot(qx, qy, qz, qw, d.fore[0] - d.grip[0], d.fore[1] - d.grip[1], d.fore[2] - d.grip[2] - back, _rb);
+    F.x = gx + _rb[0]; F.y = gy + _rb[1]; F.z = gz + _rb[2]; F.w = w; F.fast = !!(d.pump && it.slide > 0);
     this.reachT[0] = F;
   }
 
@@ -672,7 +677,8 @@ export class Human {
       if (goal > 0) {
         // drift back toward the pose the animation wanted, and correct from there
         for (let k = 0; k < 4; k++) d[k] *= 0.985;
-        for (let it = 0; it < 3; it++) {
+        // (a hand that has to keep up with something moving fast, a pump's forend, gets more turns at it)
+        for (let it = 0, n = T.fast ? 10 : 3; it < n; it++) {
           solveArm(side, s, ch, d, pos, quat);
           this.palmAt(side, _ra);
           const ex = T.x - _ra[0], ey = T.y - _ra[1], ez = T.z - _ra[2];
@@ -2005,7 +2011,8 @@ export class Human {
         bx.setOn(v.idx, b.px, b.py, b.pz, b.qx, b.qy, b.qz, b.qw, v.l[0], v.l[1], v.l[2], v.z[0], v.z[1], v.z[2]);
       }
     }
-    const hide = this.gone[P.HEAD] || (this.isPlayer && g.firstPerson && this.attached[P.HEAD]);
+    // (in first person, or looking through a scope, your own head is behind the lens)
+    const hide = this.gone[P.HEAD] || (this.isPlayer && (g.firstPerson || g.scoped) && this.attached[P.HEAD]);
     const hd = this.bodies[P.HEAD];
     // an animal's head (drawn by whatever gave them it): no hair, no face
     if (this.beast) { for (const h of this.hair) bx.hide(h.idx); if (this.faceQuad >= 0) g.faceQuads.hide(this.faceQuad); if (this.helmet) for (const v of this.helmet.boxes) (v.glass ? g.glass : bx).hide(v.idx); return; }
@@ -2019,7 +2026,7 @@ export class Human {
       if (hide || h.l[1] > lid) bx.hide(h.idx);
       else bx.setOn(h.idx, hd.px, hd.py, hd.pz, hd.qx, hd.qy, hd.qz, hd.qw, h.l[0], h.l[1], h.l[2], h.s[0], h.s[1], h.s[2]);
     }
-    if (this.isPlayer && g.firstPerson && this.attached[P.HEAD]) { bx.hide(this.inst[P.HEAD]); bx.hide(this.inst[P.NECK]); }
+    if (this.isPlayer && (g.firstPerson || g.scoped) && this.attached[P.HEAD]) { bx.hide(this.inst[P.HEAD]); bx.hide(this.inst[P.NECK]); }
     if (this.faceQuad >= 0) {
       if (hide) g.faceQuads.hide(this.faceQuad);
       else {
@@ -2214,7 +2221,7 @@ export class Human {
       mat = this.armourAt(part, _a, n0);
       piece = this._piece;
       if (mat) {
-        const was = type, r = throughArmour(mat, info.arrow ? 'arrow' : type, info.shot ? 'shot' : info.ball ? 'ball' : info.rifle ? 'rifle' : 'pistol', power, hp);
+        const was = type, r = throughArmour(mat, info.arrow ? 'arrow' : type, info.shot ? 'shot' : info.sniper ? 'sniper' : info.ball ? 'ball' : info.rifle ? 'rifle' : 'pistol', power, hp);
         type = r.type === 'arrow' ? 'stab' : r.type; power = r.power; hp = r.hp; stopped = r.stopped;
         if (part === P.HEAD) {
           this.helmet.hits++;

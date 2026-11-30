@@ -676,6 +676,8 @@ export class UI {
     { const e = this.weapons.equipped; if (e && e.def.hold === 'bow') this.ammoChanged(); }
     // slow motion: the button lit, and the picture tinted at the edges as far as the city has slowed
     if (g.slowK !== this._slowShown) { this._slowShown = g.slowK; $('#slowfx').style.opacity = g.slowK.toFixed(3); }
+    // looking through a scope: the scope's view over everything, and no crosshair of our own
+    if (!!g.scoped !== this._scoped) { this._scoped = !!g.scoped; $('#scope').hidden = !this._scoped; $('#hud').classList.toggle('scoped', this._scoped); }
     if (g.slowmo !== this._slowOn) this.slowmoChanged(true);
     // aimed or not: the button lit, the crosshair closed in
     if (!!g.aiming !== this._aimShown) { this._aimShown = !!g.aiming; $('#btn-aim').classList.toggle('on', this._aimShown); $('#crosshair').classList.toggle('aim', this._aimShown); }

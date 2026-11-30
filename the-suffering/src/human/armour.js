@@ -34,13 +34,13 @@ import { chance } from '../core/util.js';
  * stopped]. A blunt blow is never stopped, only softened.
  */
 export const PROTECT = {
-  soft2: { arrow: [0.4, 0.55, 0.5], pistol: [0.6, 1, 1], rifle: [0, 0.7, 0], ball: [0.85, 0.6, 0.4], shot: [0.25, 1, 1], cut: [0.3, 1, 1], stab: [0, 0.45, 0], blunt: [0, 0.8, 0] },
-  soft3: { arrow: [0.3, 0.45, 0.6], pistol: [0.42, 1, 1], rifle: [0, 0.55, 0], ball: [0.6, 0.8, 0.9], shot: [0.2, 1, 1], cut: [0.22, 1, 1], stab: [0.25, 0.3, 0.5], blunt: [0, 0.7, 0] },
-  plate: { arrow: [0.25, 1, 1], pistol: [0.3, 1, 1], rifle: [0.75, 1, 1], ball: [0.45, 1, 1], shot: [0.12, 1, 1], cut: [0.15, 1, 1], stab: [0.2, 1, 1], blunt: [0, 0.55, 0] },
-  shell: { arrow: [0.35, 0.6, 0.75], pistol: [0.8, 0.8, 0.6], rifle: [0, 0.9, 0], ball: [0, 0.85, 0], shot: [0.3, 0.7, 0.8], cut: [0.35, 1, 1], stab: [0, 0.5, 0], blunt: [0, 0.4, 0] },
-  ballistic: { arrow: [0.3, 0.5, 0.95], pistol: [0.62, 0.7, 0.95], rifle: [1.0, 0.75, 0.12], ball: [0.8, 0.75, 0.7], shot: [0.2, 1, 1], cut: [0.3, 1, 1], stab: [0, 0.3, 0], blunt: [0, 0.35, 0] },
-  heavy: { arrow: [0.3, 1, 1], pistol: [0.55, 1, 1], rifle: [1.05, 0.65, 0.35], ball: [0.65, 1, 0.95], shot: [0.2, 1, 1], cut: [0.25, 1, 1], stab: [0, 0.25, 0], blunt: [0, 0.3, 0] },
-  visor: { arrow: [0.3, 1, 0.9], pistol: [0.45, 0.85, 0.85], rifle: [0, 0.8, 0], ball: [0, 0.8, 0.3], shot: [0.25, 1, 0.95], cut: [0.2, 1, 1], stab: [0.2, 1, 1], blunt: [0, 0.35, 0] },
+  soft2: { sniper: [0, 0.85, 0], arrow: [0.4, 0.55, 0.5], pistol: [0.6, 1, 1], rifle: [0, 0.7, 0], ball: [0.85, 0.6, 0.4], shot: [0.25, 1, 1], cut: [0.3, 1, 1], stab: [0, 0.45, 0], blunt: [0, 0.8, 0] },
+  soft3: { sniper: [0, 0.75, 0], arrow: [0.3, 0.45, 0.6], pistol: [0.42, 1, 1], rifle: [0, 0.55, 0], ball: [0.6, 0.8, 0.9], shot: [0.2, 1, 1], cut: [0.22, 1, 1], stab: [0.25, 0.3, 0.5], blunt: [0, 0.7, 0] },
+  plate: { sniper: [0.9, 0.7, 0.6], arrow: [0.25, 1, 1], pistol: [0.3, 1, 1], rifle: [0.75, 1, 1], ball: [0.45, 1, 1], shot: [0.12, 1, 1], cut: [0.15, 1, 1], stab: [0.2, 1, 1], blunt: [0, 0.55, 0] },
+  shell: { sniper: [0, 0.92, 0], arrow: [0.35, 0.6, 0.75], pistol: [0.8, 0.8, 0.6], rifle: [0, 0.9, 0], ball: [0, 0.85, 0], shot: [0.3, 0.7, 0.8], cut: [0.35, 1, 1], stab: [0, 0.5, 0], blunt: [0, 0.4, 0] },
+  ballistic: { sniper: [1.1, 0.8, 0.05], arrow: [0.3, 0.5, 0.95], pistol: [0.62, 0.7, 0.95], rifle: [1.0, 0.75, 0.12], ball: [0.8, 0.75, 0.7], shot: [0.2, 1, 1], cut: [0.3, 1, 1], stab: [0, 0.3, 0], blunt: [0, 0.35, 0] },
+  heavy: { sniper: [1.2, 0.7, 0.15], arrow: [0.3, 1, 1], pistol: [0.55, 1, 1], rifle: [1.05, 0.65, 0.35], ball: [0.65, 1, 0.95], shot: [0.2, 1, 1], cut: [0.25, 1, 1], stab: [0, 0.25, 0], blunt: [0, 0.3, 0] },
+  visor: { sniper: [0, 0.9, 0], arrow: [0.3, 1, 0.9], pistol: [0.45, 0.85, 0.85], rifle: [0, 0.8, 0], ball: [0, 0.8, 0.3], shot: [0.25, 1, 0.95], cut: [0.2, 1, 1], stab: [0.2, 1, 1], blunt: [0, 0.35, 0] },
 };
 
 export const VESTS = {

@@ -27,6 +27,8 @@ const STEEL = 0xc3c8cc, DARK = 0x26282c, WOOD = 0x7a4a26, GRIP = 0x3a2a1c, VEST 
 const BLACK = 0x1c1d20, BLACK2 = 0x2a2c30, FDE = 0x8a7553;   // anodised black, the furniture, and flat dark earth
 const IRON = 0x3a3c40, WALNUT = 0x5e3a1e, OAK = 0x80542c, BRASS = 0xb08a3a, MATCH = 0x4a3a2a, EMBER = 0xff7a20;   // black powder: iron, walnut, oak, brass, slow match
 const POLY = 0x232427, SLIDE = 0x2e3034;                           // a polymer frame and a matte steel slide
+const GREEN = 0x4f5a3a, GREEN2 = 0x434d31, SCOPE = 0x131416, LENS = 0x2f5f8f;   // a sniper's green stock, its scope, the glass
+const BLUED = 0x1d1f23, RECV = 0x2c2f34, SHELL_RED = 0xb3302a;    // a shotgun's blued barrel, its receiver, a red shell
 const tilt = (a) => [Math.sin(a / 2), 0, 0, Math.cos(a / 2)];
 
 /** Box lists: x, y, z, width, height, length, colour, [rotation], [is blade], [is the magazine]. Barrel or blade toward +Z. */
@@ -94,6 +96,39 @@ export const WEAPONS = {
       [0, -0.02, -0.29, 0.042, 0.09, 0.25, FDE, tilt(0.06)], [0, 0.034, -0.12, 0.03, 0.012, 0.03, BLACK],
       [0, -0.076, -0.072, 0.03, 0.09, 0.04, FDE, tilt(0.35)], [0, -0.057, -0.005, 0.008, 0.012, 0.07, BLACK], [0, -0.105, 0.058, 0.026, 0.13, 0.062, MAG, tilt(-0.16), 0, 1]],
     slide: 9, magSize: [0.013, 0.085, 0.031],
+  },
+  /*
+   * a bolt-action sniper rifle: a heavy barrel, a green thumbhole stock, a six-power scope, ten rounds of 7.62 in a box;
+   * the bolt is worked after every shot. AIM looks through the scope. Its rounds go through soft armour and through
+   * people, and a S.W.A.T. plate stops one only some of the time
+   */
+  l16a1: {
+    id: 'l16a1', name: 'L16A1', tag: 'L16A1', label: 'FIRE', hold: 'rifle', gun: true, mag: 10, auto: false, gap: 0.25, power: 3.1, hp: 96, impulse: 46, spread: 0.022, kick: 0.085,
+    pierce: true, rifle: true, sniper: true, scope: 6, action: 'bolt', cycle: 0.95, slideTravel: 0.085,
+    reload: 3.2, loud: 172, mass: 6.8, half: [0.035, 0.09, 0.68], centre: 0.2, fore: [0, -0.03, 0.27], grip: [0, -0.075, -0.1], muzzle: [0, 0.015, 0.905], sound: 'sniper',
+    boxes: [[0, 0.012, 0, 0.04, 0.045, 0.26, BLACK], [0, -0.012, 0.28, 0.05, 0.05, 0.34, GREEN], [0, -0.035, -0.3, 0.045, 0.11, 0.3, GREEN, tilt(0.05)],
+      [0, -0.08, -0.1, 0.035, 0.08, 0.05, GREEN, tilt(0.35)], [0, -0.045, -0.46, 0.047, 0.125, 0.022, BLACK], [0, 0.03, -0.27, 0.038, 0.03, 0.15, GREEN2],
+      [0, 0.015, 0.62, 0.02, 0.02, 0.5, BLACK], [0, 0.015, 0.885, 0.028, 0.028, 0.05, BLACK],
+      [0, 0.085, 0, 0.034, 0.034, 0.34, SCOPE], [0, 0.085, 0.19, 0.05, 0.05, 0.07, SCOPE], [0, 0.085, -0.18, 0.044, 0.044, 0.06, SCOPE],
+      [0, 0.112, 0.01, 0.018, 0.022, 0.018, SCOPE], [0.022, 0.085, 0.01, 0.022, 0.018, 0.018, SCOPE], [0, 0.05, -0.07, 0.024, 0.03, 0.02, BLACK], [0, 0.05, 0.07, 0.024, 0.03, 0.02, BLACK],
+      [0, 0.085, 0.226, 0.04, 0.04, 0.003, LENS], [0, -0.05, -0.04, 0.008, 0.012, 0.06, BLACK], [0.015, -0.045, 0.33, 0.008, 0.008, 0.2, BLACK], [-0.015, -0.045, 0.33, 0.008, 0.008, 0.2, BLACK],
+      [0.034, 0.02, -0.055, 0.032, 0.012, 0.012, STEEL], [0, -0.062, 0.02, 0.03, 0.07, 0.08, MAG, null, 0, 1]],
+    slide: 19, magSize: [0.015, 0.035, 0.04],
+  },
+  /*
+   * a pump-action twelve-gauge: nine pellets of buckshot to a shell, in a cone; the forend pumped back and forward after
+   * every shot, the empty hull out of the side; six shells, loaded one at a time into the tube under the barrel
+   */
+  mossberg: {
+    id: 'mossberg', name: 'Mossberg 500', tag: 'Mossberg', label: 'FIRE', hold: 'rifle', reloadKind: 'tube', gun: true, mag: 6, auto: false, gap: 0.2,
+    power: 0.62, pellets: 9, pelletSpread: 0.035, hp: 15, impulse: 11, spread: 0.012, kick: 0.1, shot: true, action: 'pump', cycle: 0.5, slideTravel: 0.06, pump: true,
+    reload: 0.55, loud: 166, mass: 3.4, half: [0.03, 0.07, 0.52], centre: 0.12, fore: [0, -0.012, 0.07], grip: [0, -0.06, -0.08], muzzle: [0, 0.025, 0.63], sound: 'shotgun',
+    boxes: [[0, 0.01, -0.03, 0.042, 0.06, 0.16, RECV], [0, 0.025, 0.33, 0.022, 0.022, 0.58, BLUED], [0, -0.005, 0.27, 0.02, 0.02, 0.46, BLUED],
+      [0, -0.03, -0.24, 0.04, 0.085, 0.3, POLY, tilt(0.12)], [0, -0.04, -0.08, 0.035, 0.06, 0.08, POLY, tilt(0.3)], [0, -0.05, -0.395, 0.042, 0.1, 0.02, 0x101113],
+      [0, 0.04, 0.6, 0.004, 0.006, 0.004, 0xd8d8d0], [0, -0.03, -0.01, 0.008, 0.014, 0.05, RECV], [0, -0.005, 0.51, 0.026, 0.026, 0.02, BLUED],
+      [0.0215, 0.02, -0.02, 0.002, 0.018, 0.05, 0x0c0c0d], [0, 0.042, -0.08, 0.01, 0.006, 0.014, 0x8a8c90],
+      [0, -0.005, 0.1, 0.044, 0.044, 0.13, POLY], [0, -0.005, 0.1, 0.046, 0.012, 0.11, 0x18191b]],
+    slide: 11, magSize: [0.0105, 0.033, 0.0105],
   },
   /* ---- black powder: one shot, then a long drill with powder, ball and ramrod ---- */
   /* a flintlock musket: a .75 lead ball, soft and slow and heavy, that breaks what it hits; a flash in the pan, then the shot */
@@ -314,6 +349,8 @@ export const MOUNT = {
   blunderbuss: { part: P.CHEST, pos: [0.02, -0.03, -0.15], q: slantUp(0.58), reach: 'back', dur: 0.72, word: 'back' },
   sword: { part: P.PELVIS, pos: [0.2, 0.02, 0.0], q: [0.866, 0, 0, 0.5], reach: 'cross', dur: 0.6, word: 'scabbard' },        // on the left hip, point down and back
   crowbar: { part: P.PELVIS, pos: [-0.15, 0.02, -0.12], q: [H, 0, 0, H], reach: 'hip', dur: 0.48, word: 'belt' },              // hooked through the belt at the back
+  l16a1: { part: P.CHEST, pos: [0.02, -0.04, -0.16], q: slantUp(0.64), reach: 'back', dur: 0.85, word: 'back' },             // slung, the scope outward
+  mossberg: { part: P.CHEST, pos: [0.02, -0.03, -0.15], q: slantUp(0.6), reach: 'back', dur: 0.72, word: 'back' },
 };
 
 const _a = [0, 0, 0], _b = [0, 0, 0], _c = [0, 0, 0], _hit = [0, 0, 0, 0, 0, 0, 0], _n = [0, 0, 0];
@@ -1075,6 +1112,16 @@ export class Weapons {
     if (this.reloadFor(p)) this.game.ui?.toast('Reloading');
   }
 
+  /**
+   * A bolt worked, or a pump: back (the empty out of the side) and forward again (the next round in). `delay` gives the
+   * shot a moment first. Done as a short reload, so that nothing else happens with the gun meanwhile.
+   */
+  cycleFor(h, e = h.weapon, delay = 0) {
+    if (!e || !e.def.action || h.reload || h.swap || h.weapon !== e || h.state !== ST.ANIM || !h.h.armOk(-1) || h.cuffed) return false;
+    h.reload = { t: -delay, dur: e.def.cycle * (h.h.armOk(1) ? 1 : 1.6), item: e, kind: e.def.action, cycle: true, out: true, grab: true, seated: true, racked: false, ejected: false, magIdx: -1, rams: 0 };
+    return true;
+  }
+
   /** Anyone with a gun in their hand and a spare arm changes the magazine. */
   reloadFor(h) {
     const item = h.weapon;
@@ -1131,6 +1178,8 @@ export class Weapons {
     r.t += dt;
     const u = r.t / r.dur, hand = h.bodies[P.HAND_L];
     if (R.muzzle) { this._muzzleLoad(h, r, item, R, u, hand); return; }
+    if (R.cycle) { this._cycle(h, r, item, R, u); return; }
+    if (R.tube) { this._tube(h, r, item, R, u, hand); return; }
     if (R.nock) { this._nock(h, r, item, R, u); return; }
     if (R.span) { this._span(h, r, item, R, u); return; }
     if (!r.out && u >= R.magOut) {
@@ -1150,12 +1199,49 @@ export class Weapons {
     }
     // the slide comes back with the hand, and goes forward on its own
     item.slide = u > R.rackA && u < R.rackB ? (u - R.rackA) / (R.rackB - R.rackA) : 0;
-    if (!r.racked && u >= R.rackB) { r.racked = true; g.audio?.at('click', item.px, item.py, item.pz, 0.75); }
+    if (!r.racked && u >= R.rackB) { r.racked = true; item.cycled = true; g.audio?.at('click', item.px, item.py, item.pz, 0.75); }
     if (r.magIdx >= 0) {
       const sz = item.def.magSize, s = h.scale;
       g.boxes.setOn(r.magIdx, hand.px, hand.py, hand.pz, hand.qx, hand.qy, hand.qz, hand.qw, -0.026 * s, -0.03 * s, 0.02 * s, sz[0] * 2, sz[2] * 2, sz[1] * 2);
     }
     if (u >= 1) { h.reload = null; h.handFull = 0; item.slide = 0; }
+  }
+
+  /** A bolt or a pump, worked: the slide back and forward; at the back of the stroke the empty flies out of the port. */
+  _cycle(h, r, item, R, u) {
+    const g = this.game, d = item.def;
+    if (u < 0) return;
+    const f = clamp01((u - R.rackA) / (R.rackB - R.rackA));
+    item.slide = u > R.rackA && u < R.rackB ? (f < 0.5 ? f * 2 : (1 - f) * 2) : 0;
+    if (!r.started) { r.started = true; g.audio?.at(d.action === 'pump' ? 'pump' : 'bolt', item.px, item.py, item.pz, 0.85); }
+    if (!r.ejected && u >= (R.rackA + R.rackB) / 2) {
+      r.ejected = true;
+      const q = item.q, fx = 2 * (q[0] * q[2] + q[3] * q[1]), fz = 1 - 2 * (q[0] * q[0] + q[1] * q[1]), fl = Math.hypot(fx, fz) || 1;
+      this._casing(h, [item.px + fx / fl * 0.2, item.py + 0.04, item.pz + fz / fl * 0.2], fx / fl, fz / fl, d.shot ? 'shell' : 'long');
+    }
+    if (!r.racked && u >= R.rackB) { r.racked = true; item.cycled = true; }
+    if (u >= 1) { h.reload = null; item.slide = 0; item.cycled = true; }
+  }
+
+  /**
+   * Shells into a tube magazine, one at a time: a shell from the belt, thumbed into the loading port under the receiver;
+   * again, until the tube is full (or the trigger is pulled); then, if the chamber is empty, the pump.
+   */
+  _tube(h, r, item, R, u, hand) {
+    const g = this.game, bx = g.boxes, s = h.scale;
+    if (!r.grab && u >= R.grab) { r.grab = true; if (h.h.armOk(1)) { h.handFull = 1; r.magIdx = bx.alloc(); bx.colorHex(r.magIdx, SHELL_RED); } }
+    if (!r.seated && u >= R.magIn) {
+      r.seated = true; item.ammo = Math.min(item.def.mag, item.ammo + 1); h.handFull = 0;
+      if (r.magIdx >= 0) { bx.release(r.magIdx); r.magIdx = -1; }
+      g.audio?.at('shell', item.px, item.py, item.pz, 0.6);
+      if (h.isPlayer) g.ui?.ammoChanged();
+    }
+    if (r.magIdx >= 0) { const sz = item.def.magSize; bx.setOn(r.magIdx, hand.px, hand.py, hand.pz, hand.qx, hand.qy, hand.qz, hand.qw, -0.02 * s, -0.035 * s, 0.02 * s, sz[0] * 2, sz[2] * 2, sz[1] * 2); }
+    if (u >= 1) {
+      if (item.ammo < item.def.mag && h.weapon === item) { r.t = 0; r.grab = false; r.seated = false; r.shells = (r.shells || 0) + 1; return; }
+      h.reload = null; h.handFull = 0;
+      if (item.cycled === false) this.cycleFor(h, item, 0.05);
+    }
   }
 
   /**
@@ -1289,6 +1375,7 @@ export class Weapons {
       return this._taser(h, e, dx / l + rand(-sp, sp), dy / l + rand(-sp, sp), dz / l + rand(-sp, sp));
     }
     if (e.ammo <= 0) { g.audio?.at('click', h.x, h.y + 1.4, h.z, 0.5); e.cool = 0.4; this.reloadFor(h); return false; }
+    if (d.action && e.cycled === false) { this.cycleFor(h, e); return false; }
     e.ammo--; e.cool = d.gap * rand(2.2, 4.5);
     if (d.lock) this._pan(h, e);
     const m = e.muzzleWorld || [h.x, h.y + 1.4 * h.scale, h.z];
@@ -1305,7 +1392,8 @@ export class Weapons {
     h.anim.recoil = 1;
     this._muzzle(m, dx, dy, dz, d);
     g.mp?.npcGun?.(h, d.id, m, [dx, dy, dz]);
-    if (!d.lock) this._casing(h, m, dx, dz);
+    if (!d.lock && !d.action) this._casing(h, m, dx, dz);
+    if (d.action) { e.cycled = false; if (e.ammo > 0) this.cycleFor(h, e, 0.18); }
     g.audio?.at(d.sound, m[0], m[1], m[2], 1);
     g.minds?.noise(m[0], m[1], m[2], d.loud, 'gunshot', h);
     g.minds?.witness({ kind: 'shot', actor: h, weapon: d.id, x: m[0], y: m[1], z: m[2] });
@@ -1406,6 +1494,8 @@ export class Weapons {
     if (e && e.def.flame) return this._flame(p, e);
     if (e && e.def.frost) return this._frost(p, e);
     if (e && e.def.hold === 'bow') return this._draw(p, e);
+    // shells going in one at a time: the trigger stops the loading, if there is a shell in it to fire
+    if (e && p.reload && p.reload.kind === 'tube' && p.reload.item === e && e.ammo > 0) { this._cancelReload(p); if (e.cycled === false) { this.cycleFor(p, e); return false; } }
     if (!e || !e.def.gun || this.cool > 0 || p.reload || p.swap || p.weapon !== e || p.cuffed || p.cuffing) return false;
     if (!p.h.armOk(-1)) return false;
     if (e.def.taser) {
@@ -1425,6 +1515,8 @@ export class Weapons {
     }
     const d = e.def;
     if (e.ammo <= 0) { g.audio?.play('click', 0.6); this.cool = 0.25; this.reload(); return false; }
+    // a bolt or a pump that has not been worked since the last shot: the trigger works it
+    if (d.action && e.cycled === false) { this.cycleFor(p, e); return false; }
     if (d.lock) {
       // a flint strikes the frizzen (or the match dips into the pan): the priming flashes, and a moment later, the charge
       if (this.lockT) return false;
@@ -1535,7 +1627,7 @@ export class Weapons {
     let l = Math.hypot(dx, dy, dz) || 1;
     // something right in front of the barrel: shoot where the camera looks
     if (l < 0.7) { dx = a.dx; dy = a.dy; dz = a.dz; l = 1; }
-    const sp = d.spread * (1 + this.heat * 2.2) * (p.speed > 2 ? 1.8 : 1) * (p.crouching ? 0.6 : 1) * (g.aiming ? 0.5 : 1) * (p.state === ST.RAGDOLL ? 1.6 : 1);
+    const sp = d.spread * (1 + this.heat * 2.2) * (p.speed > 2 ? 1.8 : 1) * (p.crouching ? 0.6 : 1) * (g.aiming ? 0.5 : 1) * (p.state === ST.RAGDOLL ? 1.6 : 1) * (g.scoped ? 0.04 : 1);
     dx = dx / l + rand(-sp, sp); dy = dy / l + rand(-sp, sp); dz = dz / l + rand(-sp, sp);
     l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
     // a handful of shot goes out in a cone; anything else is one round
@@ -1551,7 +1643,8 @@ export class Weapons {
     g.camPitch += d.kick * rand(0.8, 1.2); g.camYaw += d.kick * rand(-0.45, 0.45);
     g.shake = Math.max(g.shake, d.lock ? 0.9 : d.auto ? 0.45 : 0.6);
     this._muzzle(m, dx, dy, dz, d);
-    if (!d.lock) this._casing(p, m, dx, dz);
+    if (!d.lock && !d.action) this._casing(p, m, dx, dz);
+    if (d.action) { e.cycled = false; if (e.ammo > 0) this.cycleFor(p, e, 0.16); }
     g.audio?.play(d.sound, 1);
     g.minds?.noise(m[0], m[1], m[2], d.loud, 'gunshot', p);
     g.minds?.witness({ kind: 'shot', actor: p, weapon: d.id, x: m[0], y: m[1], z: m[2] });
@@ -1712,7 +1805,7 @@ export class Weapons {
       const t = ph.human, limb = ph.part >= P.UARM_L;
       // another player's round, seen from here: it marks, it hurts nobody (whoever it hit has been told by its owner)
       if (shooter.puppet) { g.gore.burst(hx, hy, hz, -dx, 0.4, -dz, 6, 2); g.audio?.at('flesh', hx, hy, hz, 0.6); return; }
-      const rep = t.hit({ part: ph.part, type: 'bullet', power, point: [hx, hy, hz], dir: [dx, dy, dz], normal: ph.ln, impulse: d.impulse * power / d.power, through: ph.exit, hp: d.hp * power / d.power, attacker: shooter, weapon: d.id, rifle: !!d.rifle, ball: !!d.ball, shot: !!d.shot });
+      const rep = t.hit({ part: ph.part, type: 'bullet', power, point: [hx, hy, hz], dir: [dx, dy, dz], normal: ph.ln, impulse: d.impulse * power / d.power, through: ph.exit, hp: d.hp * power / d.power, attacker: shooter, weapon: d.id, rifle: !!d.rifle, ball: !!d.ball, shot: !!d.shot, sniper: !!d.sniper });
       g.audio?.at('flesh', hx, hy, hz, 0.8);
       if (depth === 0 && far < 1.5 && shooter.weapon && rep && !rep.stopped) g.gore.smear(shooter.weapon, far < 0.8 ? 2 : 1);
       g.minds?.witness({ kind: 'attack', actor: shooter, victim: t, weapon: d.id, part: ph.part, x: hx, y: hy, z: hz, rep });
@@ -1812,16 +1905,17 @@ export class Weapons {
     this._bullet(shooter, d, ox + dx * e, oy + dy * e, oz + dz * e, dx + rand(-0.025, 0.025), dy + rand(-0.025, 0.025), dz + rand(-0.025, 0.025), left, depth + 1);
   }
 
-  _casing(p, m, dx, dz) {
+  _casing(p, m, dx, dz, kind = '') {
     const g = this.game;
     this._trimCasings();
-    const b = new Body({ hx: 0.006, hy: 0.006, hz: 0.014, mass: 0.02, x: m[0] - dx * 0.2, y: m[1] + 0.02, z: m[2] - dz * 0.2, kind: 'casing', friction: 0.6, bounce: 0.3, inertiaFloor: 0.00002, angDamp: 0.4, collides: false });
+    const hz = kind === 'shell' ? 0.033 : kind === 'long' ? 0.026 : 0.014, hr = kind === 'shell' ? 0.0105 : 0.006, back = kind ? 0 : 0.2;
+    const b = new Body({ hx: hr, hy: hr, hz, mass: kind === 'shell' ? 0.035 : 0.02, x: m[0] - dx * back, y: m[1] + 0.02, z: m[2] - dz * back, kind: 'casing', friction: 0.6, bounce: 0.3, inertiaFloor: 0.00002, angDamp: 0.4, collides: false });
     // out to the right, up and a little back
     b.vx = -dz * rand(1.6, 2.4) + p.vx; b.vz = dx * rand(1.6, 2.4) + p.vz; b.vy = rand(2, 3);
     b.wx = rand(-30, 30); b.wz = rand(-30, 30);
     const island = new Island(null); island.add(b); g.world.addIsland(island);
-    const idx = g.boxes.alloc(); g.boxes.colorHex(idx, 0xc9a13c);
-    this.casings.push({ body: b, island, idx });
+    const idx = g.boxes.alloc(); g.boxes.colorHex(idx, kind === 'shell' ? SHELL_RED : 0xc9a13c);
+    this.casings.push({ body: b, island, idx, size: kind ? [hr * 2, hr * 2, hz * 2] : null });
   }
 
   /* ---------------------------------- frame ------------------------------- */
@@ -2007,7 +2101,8 @@ export class Weapons {
         } else if (d.gun && (h.state === ST.ANIM || (h.state === ST.RAGDOLL && h.downAim && h.downAim.up > 0.05))) {
           // a gun points where its owner is looking, whatever the wrist is doing (lying on the ground too)
           const yaw = h.isPlayer ? g.camYaw : h.aimYaw ?? h.yaw;
-          const rw = h.anim.reloadW, R = RELOAD[d.reloadKind || d.hold], low = h.isPlayer ? 0 : h.gunLow || 0;
+          // (whatever is being done with it: a magazine changed, a bolt or a pump worked, shells fed into a tube)
+          const rw = h.anim.reloadW, R = RELOAD[(h.reload && h.reload.item === it && h.reload.kind) || d.reloadKind || d.hold] || RELOAD.rifle, low = h.isPlayer ? 0 : h.gunLow || 0;
           const pitch = (h.isPlayer ? g.camPitch : h.aimPitch || 0) * (1 - rw) * (1 - low) + h.anim.recoil * 0.12 + R.tilt * rw - low * 0.9;
           const roll = R.roll * rw;
           const sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), sx = Math.sin(-pitch / 2), cx = Math.cos(-pitch / 2);
@@ -2046,6 +2141,8 @@ export class Weapons {
           it.q[0] = qx; it.q[1] = qy; it.q[2] = qz; it.q[3] = qw;
         }
       } else show = false;
+      // (your own gun, when you are looking through its scope, is behind the lens)
+      if (show && h === p && g.scoped && p.weapon === it) show = false;
       it.px = px; it.py = py; it.pz = pz;
       if (it.body) { it.q[0] = qx; it.q[1] = qy; it.q[2] = qz; it.q[3] = qw; }
       it.shown = show;
@@ -2053,7 +2150,7 @@ export class Weapons {
         const b = d.boxes[i];
         if (!show || (b[9] && it.magOut)) { bx.hide(it.inst[i]); continue; }
         // the slide, or the bolt handle, comes back when it is worked
-        const back = it.slide && i === d.slide ? it.slide * 0.034 : 0;
+        const back = it.slide && (i === d.slide || (d.pump && i === d.slide + 1)) ? it.slide * (d.slideTravel || 0.034) : 0;
         bx.setOn(it.inst[i], px, py, pz, qx, qy, qz, qw, b[0], b[1], b[2] - back, b[3], b[4], b[5], b[7] || null);
       }
       if (it.str || it.quiv) this._drawExtras(it, show, px, py, pz, qx, qy, qz, qw, h);

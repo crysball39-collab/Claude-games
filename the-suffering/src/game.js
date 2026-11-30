@@ -122,6 +122,8 @@ export class Game {
     this.stats = { fps: 60, ms: 0 };
     // aiming a gun (a bow, a crossbow): AIM toggles it, the right mouse button (or Q) holds it; aimK eases in and out
     this.aiming = false; this.aimToggle = false; this.aimK = 0; this.downFireT = -9;
+    // a scope, looked through while aiming a gun that has one: how far into it (scopeK), and whether you are (scoped)
+    this.scopeK = 0; this.scoped = false; this._zoom = 1; this._swX = 0; this._swY = 0;
     // slow motion (SLOWMO, or 0): the whole city at a fraction of its speed, eased in and out; slowK is how far in
     this.slowmo = false; this.slowK = 0; this.timeScale = 1; this.realDt = 1 / 60;
     // on somebody else's server this city shows theirs, and keeps nothing of its own but you
@@ -414,12 +416,12 @@ export class Game {
   _control(dt) {
     const inp = this.input, p = this.player, s = this.settings;
     let [lx, ly] = inp.takeLook();
-    // zoomed in to aim, the look is finer
-    const fine = 1 - 0.45 * this.aimK;
+    // zoomed in to aim, the look is finer; through a scope, finer still
+    const fine = (1 - 0.45 * this.aimK) / (1 + (this._zoom - 1) * this.scopeK * 0.85);
     lx *= fine; ly *= fine;
     this.camYaw = wrapAngle(this.camYaw - lx);
     this.camPitch = clamp(this.camPitch - ly, -1.2, 1.25);
-    if (p.car) { this.aiming = false; this.aimToggle = false; this.aimK = damp(this.aimK, 0, 12, this.realDt); p.downAim = null; this._drive(dt, lx, ly); return; }
+    if (p.car) { this.aiming = false; this.aimToggle = false; this.aimK = damp(this.aimK, 0, 12, this.realDt); this.scopeK = 0; this.scoped = false; p.downAim = null; this._drive(dt, lx, ly); return; }
     // aiming: anything that shoots, in the hand, and somebody able to hold it up (on their feet, or down on the ground)
     const e = p.weapon, ranged = !!(e && e.def.gun && p.weapon === this.weapons?.equipped);
     const awake = p.h.alive && p.h.conscious && !p.cuffed && p.tased <= 0 && !(p.dazeT > 0) && !p.frozen;
@@ -429,6 +431,17 @@ export class Game {
     this.aiming = ranged && awake && able && this.doctor == null && (inp.down.alt || this.aimToggle);
     this.aimK = damp(this.aimK, this.aiming ? 1 : 0, 12, this.realDt);
     p.pose.ads = this.aiming && p.state === ST.ANIM ? 1 : 0;
+    // a scope: looked through while aiming, on your feet with the gun up (not while a bolt is worked or a magazine changed)
+    const sc = this.aiming && e && e.def.scope && p.state === ST.ANIM && !p.reload && !p.swap ? e.def.scope : 0;
+    this.scopeK = damp(this.scopeK, sc ? 1 : 0, 14, this.realDt);
+    this.scoped = this.scopeK > 0.5;
+    if (sc) this._zoom = sc;
+    // and the reticle is never quite still: breathing and the heartbeat, more for tired or hurting arms, less crouched
+    if (this.scoped) {
+      const t = this.time, k = (p.crouching ? 0.45 : 1) * (1 + clamp01((60 - p.h.stamina) / 60) * 0.8 + clamp01(p.h.pain / 80) * 0.8) * (p.speed > 0.5 ? 2 : 1);
+      const sx = (Math.sin(t * 0.9) * 0.6 + Math.sin(t * 2.3 + 1) * 0.25) * 0.0035 * k, sy = (Math.sin(t * 1.25 + 2) * 0.6 + Math.sin(t * 3.1) * 0.2) * 0.0028 * k;
+      this.camYaw = wrapAngle(this.camYaw + sx - this._swX); this.camPitch = clamp(this.camPitch + sy - this._swY, -1.2, 1.25); this._swX = sx; this._swY = sy;
+    } else { this._swX = 0; this._swY = 0; }
     // down on the ground with a gun: aim it (AIM, or the trigger) and the arm comes up off the ground at the crosshair
     if (inp.down.attack || inp.pressed.attack) this.downFireT = this.time;
     const downed = p.state === ST.RAGDOLL && awake && !p.handled && ranged && e.def.hold !== 'bow' && p.h.armOk(-1);
@@ -550,8 +563,18 @@ export class Game {
       const gy = groundHeight(this.camPos.x, this.camPos.z) + 0.18;
       if (this.camPos.y < gy) this.camPos.y = gy;
     }
-    // zoomed in while aiming
-    const fov = (this.baseFov || cam.fov) / (1 + 0.5 * this.aimK);
+    // looking through a scope: from your eye, a little ahead of it (past the hands and the gun, which are not drawn)
+    if (this.scopeK > 0.01 && !p.car && p.attached[P.HEAD]) {
+      head.toWorld(0, 0.05 * p.scale, 0.06 * p.scale, _v);
+      let ahead = 0.75;
+      const hit = this.world.rayWorld(_v[0], _v[1], _v[2], dx, dy, dz, ahead + 0.12);
+      if (hit >= 0) ahead = Math.max(0, hit - 0.12);
+      const k = clamp01(this.scopeK * 1.6 - 0.3);
+      this.camPos.set(lerp(this.camPos.x, _v[0] + dx * ahead, k), lerp(this.camPos.y, _v[1] + dy * ahead, k), lerp(this.camPos.z, _v[2] + dz * ahead, k));
+    }
+    // zoomed in while aiming; through a scope, as far as its power
+    const sk = this.scopeK;
+    const fov = (this.baseFov || cam.fov) / ((1 + 0.5 * this.aimK) * (1 - sk) + this._zoom * sk);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const sh = this.shake * this.shake * 0.05;

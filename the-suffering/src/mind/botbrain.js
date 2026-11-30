@@ -242,7 +242,10 @@ export class BotBrain extends Brain {
   /** The best thing it has to fight with at this distance. */
   _best(d) {
     const kit = (this.h.kit || NOKIT).filter(FIGHTS);
-    const gun = kit.find((x) => x.def.gun && !x.def.taser && !x.def.flame && !x.def.frost) || null;
+    // (of its guns: the shotgun close in, the sniper rifle far off, anything else in between)
+    const guns = kit.filter((x) => x.def.gun && !x.def.taser && !x.def.flame && !x.def.frost);
+    const fit = (x) => (x.def.sniper ? (d > 30 ? 3 : 0) : x.def.pellets ? (d < 12 ? 3 : -1) : 1);
+    const gun = guns.sort((a, b) => fit(b) - fit(a))[0] || null;
     const spray = kit.find((x) => (x.def.flame || x.def.frost) && x.ammo > 0) || null;
     const blade = kit.find((x) => x.def.melee) || null;
     // close in, fire or frost first; further off, a gun

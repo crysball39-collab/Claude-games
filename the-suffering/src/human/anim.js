@@ -74,6 +74,24 @@ export const RELOAD = {
     cock: 0.48, grab: 0.58, magIn: 0.84, magOut: 9, rackA: 9, rackB: 9,
     left: [[0, LA.magR], [0.12, LA.magR], [0.42, LA.boltB], [0.52, LA.boltB], [0.6, LA.pouch], [0.68, LA.pouch], [0.84, LA.magR], [1, LA.magR]],
   },
+  /*
+   * A bolt worked after a shot: the left hand off the stock to the bolt, back and forward, and back to the stock; the
+   * gun kept up where it was pointing.
+   */
+  bolt: {
+    cycle: true, right: null, tilt: 0.06, roll: 0.12, rackA: 0.25, rackB: 0.75, magOut: 9, grab: 9, magIn: 9,
+    left: [[0, LA.magR], [0.2, LA.boltA], [0.42, LA.boltB], [0.62, LA.boltA], [0.8, LA.magR], [1, LA.magR]],
+  },
+  /* A pump: the forend back and forward, the left hand on it the whole way (it follows the forend: Human._fore). */
+  pump: { cycle: true, pump: true, right: null, left: null, tilt: 0, roll: 0, rackA: 0.08, rackB: 0.92, magOut: 9, grab: 9, magIn: 9 },
+  /*
+   * Shells one at a time into a tube magazine: the gun turned over a little, a shell from the belt, thumbed into the
+   * loading port under the receiver; again and again (the hands stay at it between shells).
+   */
+  tube: {
+    tube: true, right: RA_R, tilt: 0.35, roll: 0.75, grab: 0.4, magIn: 0.78, magOut: 9, rackA: 9, rackB: 9,
+    left: [[0, LA.magR], [0.12, LA.magR], [0.32, LA.pouch], [0.44, LA.pouch], [0.72, LA.magR], [0.82, LA.magR], [1, LA.magR]],
+  },
   muzzle: {
     muzzle: true, right: [0.32, 0.22, 0.42, 1.5], tilt: 1.3, roll: 0.1,
     grab: 0.12, bite: 0.22, pour: 0.32, rodOut: 0.38, rodIn: 0.76, magIn: 0.72, rams: [0.48, 0.58, 0.68], rackA: 0.86, rackB: 0.92, magOut: 9,
@@ -577,18 +595,24 @@ export class Animator {
     this.reloadW = 0;
     if (rl) {
       const R = RELOAD[rl.kind] || RELOAD.pistol, u = clamp01(rl.u);
-      const a = Math.min(smooth(u / 0.1), smooth((1 - u) / 0.14));
-      this.reloadW = a;
+      // (shell after shell into a tube, the hands stay at it between them: in at the first, out after the last)
+      const a = Math.min(rl.first === false ? 1 : smooth(u / 0.1), rl.last === false ? 1 : smooth((1 - u) / 0.14));
+      // (a pump is worked with the hand where it is, on the forend, and the gun stays where it points)
+      this.reloadW = R.pump ? 0 : a;
       const keys = R.left;
-      let i = 0;
-      while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
-      const A = keys[i], B = keys[i + 1], f = smooth((u - A[0]) / (B[0] - A[0]));
-      this._to(CH.shR, R.right[0], a); this._to(CH.shROut, R.right[1], a); this._to(CH.shRIn, R.right[2], a); this._to(CH.elR, R.right[3], a); this._to(CH.wrR, 0, a);
-      this._to(CH.shL, lerp(A[1][0], B[1][0], f), a); this._to(CH.shLOut, lerp(A[1][1], B[1][1], f), a);
-      this._to(CH.shLIn, lerp(A[1][2], B[1][2], f), a); this._to(CH.elL, lerp(A[1][3], B[1][3], f), a);
-      // eyes down on the work, and the twist of a shooting stance let go
-      ch[CH.headBend] += 0.3 * a; ch[CH.neckBend] += 0.12 * a;
-      ch[CH.spineTwist] *= 1 - 0.7 * a; ch[CH.neckTwist] *= 1 - 0.7 * a;
+      if (R.right) { this._to(CH.shR, R.right[0], a); this._to(CH.shROut, R.right[1], a); this._to(CH.shRIn, R.right[2], a); this._to(CH.elR, R.right[3], a); this._to(CH.wrR, 0, a); }
+      if (keys) {
+        let i = 0;
+        while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
+        const A = keys[i], B = keys[i + 1], f = smooth((u - A[0]) / (B[0] - A[0]));
+        this._to(CH.shL, lerp(A[1][0], B[1][0], f), a); this._to(CH.shLOut, lerp(A[1][1], B[1][1], f), a);
+        this._to(CH.shLIn, lerp(A[1][2], B[1][2], f), a); this._to(CH.elL, lerp(A[1][3], B[1][3], f), a);
+      }
+      // eyes down on the work, and the twist of a shooting stance let go (not for a bolt or a pump, worked on the aim)
+      if (!R.cycle) {
+        ch[CH.headBend] += 0.3 * a; ch[CH.neckBend] += 0.12 * a;
+        ch[CH.spineTwist] *= 1 - 0.7 * a; ch[CH.neckTwist] *= 1 - 0.7 * a;
+      }
     }
 
     /* ---- putting handcuffs on somebody: both hands out and down to their wrists ---- */

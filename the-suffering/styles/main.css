@@ -119,6 +119,19 @@ h1, h2, h3, p { margin: 0; }
 #crosshair.hit i { background: var(--blood); transform: scale(2); }
 /* aimed: the crosshair closes in */
 #crosshair.aim { transform: scale(0.62); opacity: 1; transition: transform 0.12s; }
+/* looking through a scope: a circle of glass in black, fine cross-hairs with thick posts toward the edge, and mil dots */
+#scope { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 38vmin, rgba(0, 0, 0, 0.7) 39.4vmin, #000 40.5vmin); }
+#scope::before, #scope::after { content: ""; position: absolute; left: 50%; top: 50%; background: rgba(6, 6, 6, 0.92); transform: translate(-50%, -50%); }
+#scope::before { width: 78vmin; height: 1.5px; }
+#scope::after { width: 1.5px; height: 78vmin; }
+#scope .post { position: absolute; background: #050505; }
+#scope .post.l, #scope .post.r { top: 50%; height: 5px; margin-top: -2.5px; width: 27vmin; }
+#scope .post.l { right: calc(50% + 12vmin); } #scope .post.r { left: calc(50% + 12vmin); }
+#scope .post.b { left: 50%; width: 5px; margin-left: -2.5px; height: 27vmin; top: calc(50% + 12vmin); }
+#scope .dots { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(6, 6, 6, 0.9) 0 1.7px, transparent 2.2px) center / 4vmin 4vmin; }
+#scope .dots.h { width: 24vmin; height: 4vmin; background-repeat: repeat-x; }
+#scope .dots.v { width: 4vmin; height: 24vmin; background-repeat: repeat-y; }
+#hud.scoped #crosshair { display: none; }
 #crosshair { transition: transform 0.12s; }
 
 #move-name {
@@ -288,6 +301,8 @@ h1, h2, h3, p { margin: 0; }
 .ic.ab-rock { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23a8a39a'%3E%3Cpath d='M2 18l2-8 6-5 7 1 4 6-1 7-4 2H5z'/%3E%3C/svg%3E"); }
 .ic.ab-fruit { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23b678e0'%3E%3Cpath d='M12 6a8 8 0 100 16 8 8 0 100-16zm-4 6c2-2 6-2 8 0M7 16c3-2 7-2 10 0M12 6c0-2 1-3 3-4l1 1c-2 1-2 2-2 3z'/%3E%3C/svg%3E"); }
 .ic.musket { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9e3d7'%3E%3Cpath d='M1 8.5h14l1 .5h7v2.5l-5 1.6-2 3.4h-2.4l1.2-3.6-1.6-.9H1z'/%3E%3C/svg%3E"); }
+.ic.sniper { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9e3d7'%3E%3Cpath d='M7 6h8v2H7zM9 8h2v1H9zM1 10h11l1-1h10v2h-9l-1 1h-2l1 5h-2.5l-1.6-4H8l-1.5 3H3.4l1.6-3H1z'/%3E%3C/svg%3E"); }
+.ic.shotgun { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9e3d7'%3E%3Cpath d='M1 9.5h11v-1h11v2H15v1h-3v-.5h-1l.9 5h-2.6l-1.3-4H8l-1.6 3.3H3.8l1.6-3.3H1zm14 2.5h5v1.6h-5z'/%3E%3C/svg%3E"); }
 .ic.blunder { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9e3d7'%3E%3Cpath d='M1 6l3 2.5h11l1 .5h7v2.5l-5 1.6-2 3.4h-2.4l1.2-3.6-1.6-.9H4L1 14z'/%3E%3C/svg%3E"); }
 .ic.sword { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9e3d7'%3E%3Cpath d='M20.5 2H22v1.5L10.6 15.4l-2-2zM5.2 12.2l1-1 6.6 6.6-1 1zM7.6 16.4l-4.4 4.4 1 1 4.4-4.4zM2 21.2a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0'/%3E%3C/svg%3E"); }
 .ic.crowbar { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9e3d7'%3E%3Cpath d='M2.6 20l1.4 1.4L18.1 7.3l-1.4-1.4zM16.7 5.9c.2-3.4 4.6-4.6 5.6-1.2l-1.7.5c-.5-1.6-2.3-1.1-2.3.6z'/%3E%3C/svg%3E"); }

@@ -99,6 +99,27 @@ export class Sound {
         this._n(d, t, 0.5, 1.55, 'lowpass', 3100, 190, 0.6); this._t(d, t, 0.3, 1.3, 'sine', 78, 27); this._n(d, t, 0.06, 0.85, 'bandpass', 1500, 520, 0.7);
         this._n(d, t + 0.05, 1.35, 0.36, 'lowpass', 720, 90, 0.5, 0.08); for (let i = 0; i < 4; i++) this._n(d, t + 0.02 + rand(0, 0.06), 0.03, 0.3, 'highpass', 2400 + rand(0, 2000));
         break;
+      case 'sniper':
+        // a full-power rifle round: a hard supersonic crack, a heavy boom under it, and the echo off the buildings after
+        this._n(d, t, 0.32, 1.5, 'lowpass', 5600, 480, 0.5); this._t(d, t, 0.2, 1.3, 'sine', 112, 32); this._n(d, t, 0.018, 1.1, 'highpass', 5200);
+        this._n(d, t + 0.07, 1.3, 0.3, 'lowpass', 900, 110, 0.5, 0.05); this._n(d, t + 0.38, 0.8, 0.13, 'bandpass', 620, 210, 0.4, 0.04);
+        break;
+      case 'shotgun':
+        // a twelve-gauge: a deep, wide boom, rougher than a rifle's crack
+        this._n(d, t, 0.42, 1.55, 'lowpass', 3500, 220, 0.6); this._t(d, t, 0.26, 1.3, 'sine', 86, 30); this._n(d, t, 0.045, 0.9, 'bandpass', 1800, 600, 0.7);
+        this._n(d, t + 0.05, 1.0, 0.3, 'lowpass', 780, 100, 0.5, 0.06);
+        break;
+      case 'pump':
+        // the forend back (the empty out), and forward: chk-chk
+        this._n(d, t, 0.05, 0.55, 'bandpass', 2200, 1400, 2.5); this._t(d, t, 0.04, 0.2, 'square', 900, 600);
+        this._n(d, t + 0.17, 0.05, 0.6, 'bandpass', 2600, 1600, 2.5); this._t(d, t + 0.17, 0.04, 0.22, 'square', 1100, 700);
+        break;
+      case 'bolt':
+        // a bolt lifted, drawn back, pushed home and turned down
+        this._n(d, t, 0.035, 0.4, 'bandpass', 3000, 1800, 3); this._n(d, t + 0.2, 0.07, 0.35, 'bandpass', 2400, 1500, 2.5);
+        this._n(d, t + 0.45, 0.05, 0.45, 'bandpass', 2800, 1700, 3); this._t(d, t + 0.52, 0.03, 0.2, 'square', 1300, 900);
+        break;
+      case 'shell': this._n(d, t, 0.04, 0.35, 'bandpass', 1800, 1200, 2); this._t(d, t + 0.03, 0.03, 0.16, 'triangle', 700, 500); break;
       case 'flint': this._n(d, t, 0.014, 0.75, 'highpass', 3600); this._t(d, t, 0.02, 0.25, 'square', 2300, 1400); this._n(d, t + 0.018, 0.1, 0.5, 'bandpass', 2600, 1100, 1.1, 0.01); break;
       case 'match': this._n(d, t, 0.025, 0.35, 'bandpass', 1500, 900, 2); this._n(d, t + 0.025, 0.24, 0.45, 'highpass', 3000, 1700, 0.8, 0.015); break;
       case 'ram': this._t(d, t, 0.07, 0.45, 'triangle', 320, 190); this._n(d, t, 0.05, 0.4, 'bandpass', 1300, 700, 2); this._t(d, t, 0.18, 0.06, 'sine', 2100, 2050, 0.002); break;

@@ -24,8 +24,8 @@ await run(() => {
     stage() {
       if (ts.mp && ts.mp.on) ts.mp.leave(true);
       // a section starts with you alive, and nobody after you (a chase left over is a chase in the next section)
-      // (and whole: a section that ends with you missing a foot, shot off in a gunfight, does not hand it on to the next)
-      if (!g.player.h.alive || g.player.gone.some(Boolean)) g.respawn(false);
+      // (and whole: a section that ends with you missing a foot, shot off in a gunfight, or an arm cut off, does not hand it on to the next)
+      if (!g.player.h.alive || g.player.gone.some(Boolean) || g.player.attached.some((a) => !a)) g.respawn(false);
       const dead = document.querySelector('#dead');
       if (dead && !dead.hidden && g.ui) { dead.hidden = true; g.ui.deadT = 0; if (g.ui.input) g.ui.input.enabled = true; }
       g.police?.reset();
@@ -3539,7 +3539,9 @@ if (want('Flying')) {
       p.reset(d[0], d[2], hl.yaw - Math.PI / 2); g.camYaw = hl.yaw;
       let frames = 0; const f = g.frame; g.frame = (dt) => { frames++; return f.call(g, dt); };
       g.paused = false;
-      await wait(700);
+      await wait(300);
+      for (const s1 = performance.now(); A.near !== hl && performance.now() - s1 < 8000; ) await wait(100);
+      out[kind + 'Near'] = A.near === hl;
       g.weapons.pickUp();
       const f0 = frames, t0 = g.time, s0 = performance.now();
       // (however slowly this browser draws: the frames go on coming, where before the first one after it was the last)
@@ -3865,6 +3867,152 @@ if (want('Bots')) {
   const after = await run(() => { const g = window.__game; g.paused = false; g.advance(0.3); g.paused = true; return { rows: document.querySelectorAll('#bot-list .botrow').length, n: g.bots.count, humans: g.humans.filter((h) => h.bot).length }; });
   await run(() => { window.__ts.ui.toggleAbilities(false); window.__game.bots.clear(); });
   check('six bots at most; REMOVE sends one away', many.n === 6 && /6 bots at most/.test(many.err) && before === 6 && after.rows === 5 && after.n === 5 && after.humans === 5, JSON.stringify({ many, before, after }));
+}
+
+/* ------------------------------ a sniper rifle and a pump shotgun ------------------------------ */
+head('Sniper and shotgun');
+if (want('Sniper and shotgun')) {
+  await run(() => { V.stage(); const g = window.__game; g.player.reset(-54, -60, 0); g.camYaw = 0; g.camPitch = -0.05; g.advance(0.3); g.paused = true; });
+  const listed = await run(() => ['l16a1', 'mossberg'].map((k) => { const b = document.querySelector(`[data-spawn="${k}"]`); return b ? b.querySelector('b').textContent : null; }));
+  await t.page.click('#btn-menu');
+  await t.page.click('[data-spawn="l16a1"]');
+  await t.page.click('[data-close="sandbox"]');
+  const sn = await run(() => {
+    const g = window.__game, p = g.player, W = g.weapons;
+    g.paused = false; g.advance(0.5);
+    const it = W.items.find((i) => i.type === 'l16a1' && i.body);
+    if (!it) { g.paused = true; return { found: false }; }
+    p.reset(it.body.px, it.body.pz - 0.6, 0); g.advance(0.3);
+    W.pickUp(it); g.advance(1.2);
+    g.camYaw = 0; g.camPitch = 0.05;
+    const c0 = W.casings.length, out = { found: true, held: p.weapon === it, mag: it.ammo };
+    out.fired = W.fire(); g.advance(0.05);
+    out.after = { ammo: it.ammo, action: p.reload && p.reload.kind };
+    out.blocked = !W.fire();
+    let back = 0; for (let i = 0; i < 12; i++) { g.advance(0.05); back = Math.max(back, it.slide || 0); }
+    const cs = W.casings[W.casings.length - 1];
+    out.bolt = { back: +back.toFixed(2), casings: W.casings.length - c0, long: !!(cs && cs.size && cs.size[2] > 0.04) };
+    g.advance(0.8);
+    out.ready = !p.reload && it.cycled === true;
+    out.again = W.fire(); g.advance(0.1);
+    out.ammo = it.ammo;
+    g.paused = true;
+    return out;
+  });
+  check('an L16A1 and a Mossberg 500 in the spawn menu', listed[0] === 'L16A1' && listed[1] === 'Mossberg 500', JSON.stringify(listed));
+  check('the L16A1: ten rounds; after every shot the bolt is worked, back and forward, and a long brass case flies out', sn.found && sn.held && sn.mag === 10 && sn.fired && sn.after.ammo === 9 && sn.after.action === 'bolt' && sn.bolt.back > 0.8 && sn.bolt.casings === 1 && sn.bolt.long, JSON.stringify(sn));
+  check('and the trigger does nothing till the bolt is home; then it fires again', sn.blocked && sn.ready && sn.again && sn.ammo === 8, JSON.stringify({ blocked: sn.blocked, ready: sn.ready, again: sn.again, ammo: sn.ammo }));
+  // the scope
+  const sc = await run(() => {
+    const g = window.__game, p = g.player;
+    g.paused = false; g.advance(1.2);
+    g.aimToggle = true; g.advance(0.6);
+    const out = { scoped: g.scoped, fov: +g.camera.fov.toFixed(1), base: +g.baseFov.toFixed(1), overlay: !document.querySelector('#scope').hidden, cross: getComputedStyle(document.querySelector('#crosshair')).display, gun: p.weapon.shown };
+    const hd = p.bodies[4]; out.eye = +Math.hypot(g.camera.position.x - hd.px, g.camera.position.y - hd.py, g.camera.position.z - hd.pz).toFixed(2);
+    // a man forty metres down the street: the reticle on his chest, and the trigger
+    const d = window.T.dummy(1, 0); d.reset(p.x, p.z + 40, Math.PI); g.advance(0.4);
+    p.crouching = true; window.__ts.input.down.crouch = true; g.advance(0.4);
+    const c = d.bodies[2];
+    for (let i = 0; i < 40 && (p.reload || g.weapons.cool > 0); i++) g.advance(0.05);
+    g.camYaw = Math.atan2(c.px - g.camera.position.x, c.pz - g.camera.position.z); g.camPitch = Math.atan2(c.py - g.camera.position.y, Math.hypot(c.px - g.camera.position.x, c.pz - g.camera.position.z));
+    g.advance(1 / 60);
+    g.camYaw = Math.atan2(c.px - g.camera.position.x, c.pz - g.camera.position.z); g.camPitch = Math.atan2(c.py - g.camera.position.y, Math.hypot(c.px - g.camera.position.x, c.pz - g.camera.position.z));
+    const w0 = d.h.wounds.length;
+    out.shot = g.weapons.fire(); g.advance(0.2);
+    out.hit = d.h.wounds.length > w0; out.hurt = Math.round(d.h.condition.pct);
+    window.__ts.input.down.crouch = false; g.aimToggle = false; g.advance(0.5);
+    out.out = !g.scoped && document.querySelector('#scope').hidden;
+    g.paused = true;
+    return out;
+  });
+  check('AIM looks through its scope: six times closer, the scope\'s reticle, your own rifle out of the way', sc.scoped && Math.abs(sc.fov - sc.base / 6) < 0.6 && sc.overlay && sc.cross === 'none' && !sc.gun && sc.eye < 1.1 && sc.out, JSON.stringify(sc));
+  check('through it, a round goes where the reticle is: a man forty metres off, hit', sc.shot && sc.hit, JSON.stringify({ shot: sc.shot, hit: sc.hit, hurt: sc.hurt }));
+  // what armour does: a sniper round through a medium vest, buckshot stopped by a light one
+  const arm = await run(() => {
+    const g = window.__game, p = g.player, W = g.weapons;
+    g.paused = false;
+    const res = {};
+    for (const [type, vest, k] of [['l16a1', 'medium', 'sniper'], ['mossberg', 'light', 'buck'], ['m1911', 'medium', 'pistol']]) {
+      const h = window.T.dummy(1, 0); h.reset(p.x + 3 + Object.keys(res).length * 2, p.z + 6, Math.PI); h.wearVest(vest); g.advance(0.3);
+      const c = h.bodies[2], probe = W._make(type), D2 = probe.def;
+      W.remove(probe);
+      const ox = c.px, oy = c.py, oz = c.pz - 4;
+      W._bullet(p, D2, ox, oy, oz, 0, 0, 1, D2.power, 0);
+      g.advance(0.1);
+      res[k] = { through: h.h.wounds.filter((w) => w.type === 'gunshot').length, all: h.h.wounds.map((w) => w.type).join(',') };
+    }
+    g.paused = true;
+    return res;
+  });
+  check('a sniper round goes through a medium vest; a pellet of buckshot is stopped by a light one, as a pistol round is by a medium', arm.sniper.through >= 1 && arm.buck.through === 0 && arm.pistol.through === 0, JSON.stringify(arm));
+  // the shotgun
+  const sg = await run(() => {
+    const g = window.__game, p = g.player, W = g.weapons;
+    g.paused = false;
+    W.dropFrom(p, true);
+    const it = W.spawn('mossberg', p.x, 0.6, p.z + 1); g.advance(0.6); W.pickUp(it); g.advance(1.2);
+    const d = window.T.dummy(1, 0); d.reset(p.x, p.z + 5, Math.PI); g.advance(0.3);
+    const c = d.bodies[2], cam = g.camera.position;
+    const aim = () => { g.camYaw = Math.atan2(c.px - cam.x, c.pz - cam.z); g.camPitch = Math.atan2(c.py - cam.y, Math.hypot(c.px - cam.x, c.pz - cam.z)); };
+    aim(); g.advance(0.3); aim(); g.advance(1 / 60); aim();
+    const out = { held: p.weapon === it, mag: it.ammo };
+    const w0 = d.h.wounds.length, c0 = W.casings.length;
+    out.fired = W.fire(); g.advance(0.05);
+    out.pellets = d.h.wounds.length - w0;
+    out.action = p.reload && p.reload.kind; out.blocked = !W.fire();
+    // the forend back and forward, and the left hand with it
+    const hand = p.bodies[7], q = it.q, fz = [2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])];
+    // (the palm, measured along the gun, against the point on the forend it holds)
+    const pm = [0, 0, 0], along = (x, z) => x * fz[0] + z * fz[1];
+    p.palmAt(0, pm);
+    let back = 0, handBack = 0, gap = 0; const h0 = along(pm[0], pm[2]);
+    for (let i = 0; i < 12; i++) {
+      g.advance(0.04); back = Math.max(back, it.slide || 0);
+      p.palmAt(0, pm); const a = along(pm[0], pm[2]); handBack = Math.max(handBack, h0 - a);
+      if (p._foreT) gap = Math.max(gap, Math.abs(a - along(p._foreT.x, p._foreT.z)));
+    }
+    g.advance(0.3);
+    const hull = W.casings[W.casings.length - 1];
+    out.pump = { back: +back.toFixed(2), hand: +handBack.toFixed(3), gap: +gap.toFixed(3), hull: !!(hull && hull.size && hull.size[0] > 0.015), ready: !p.reload && it.cycled === true };
+    // emptied, then loaded a shell at a time
+    for (let k = 0; k < 10 && it.ammo > 0; k++) { for (let i = 0; i < 40 && (p.reload || W.cool > 0); i++) g.advance(0.05); W.fire(); g.advance(0.1); }
+    for (let i = 0; i < 40 && p.reload; i++) g.advance(0.05);
+    out.empty = it.ammo;
+    W.reload();
+    const seen = [];
+    for (let i = 0; i < 20; i++) { g.advance(0.1); if (seen[seen.length - 1] !== it.ammo) seen.push(it.ammo); }
+    out.loading = seen.join(',');
+    // the trigger in the middle of it: it stops, the pump is worked (nothing was in the chamber), and it fires
+    let fired = false;
+    for (let i = 0; i < 40 && !fired; i++) { fired = W.fire(); g.advance(0.05); }
+    out.interrupted = fired; out.after = it.ammo;
+    g.paused = true;
+    return out;
+  });
+  check('the Mossberg 500: six shells, nine pellets of buckshot to a shot (a man five metres off, full of them)', sg.held && sg.mag === 6 && sg.fired && sg.pellets >= 4, JSON.stringify({ mag: sg.mag, pellets: sg.pellets }));
+  check('after every shot the pump: the forend back and forward with the hand on it, a red hull out of the side; nothing fires till it is done', sg.action === 'pump' && sg.blocked && sg.pump.back > 0.8 && sg.pump.hand > 0.035 && sg.pump.gap < 0.025 && sg.pump.hull && sg.pump.ready, JSON.stringify({ action: sg.action, blocked: sg.blocked, ...sg.pump }));
+  check('RELOAD feeds shells into the tube one at a time; the trigger stops it and fires', sg.empty === 0 && /^0,1,2,3/.test(sg.loading) && sg.interrupted, JSON.stringify({ empty: sg.empty, loading: sg.loading, interrupted: sg.interrupted, after: sg.after }));
+  // a bot with each: they fire, and work the action
+  const bots = await run(() => {
+    const g = window.__game, B = g.bots, W = g.weapons, out = {};
+    g.paused = false;
+    for (const [type, dist] of [['mossberg', 8], ['l16a1', 30]]) {
+      B.clear(); for (const o of g.humans.slice()) if (!o.isPlayer) g.removeHuman(o);
+      const b = B.spawn({ persona: 'camper' }); b.thinkT = 999;
+      const h = b.h; g.advance(0.5); if (h.car) g.traffic.exit(h);
+      W.dropFrom(h, true); h.reset(-54, -40, 0); g.advance(0.2);
+      W.give(h, type, true); g.advance(1);
+      const d = window.T.dummy(1, 0); d.reset(-54, -40 + dist, Math.PI); g.advance(0.3);
+      b.brain.setPlan({ action: 'attack', target: 'p' + d.id }, 'test');
+      let cycles = 0, was = false;
+      for (let i = 0; i < 150 && d.h.alive && d.h.condition.pct > 40; i++) { b.thinkT = 999; g.advance(0.1); const c = !!(h.reload && h.reload.cycle); if (c && !was) cycles++; was = c; }
+      out[type] = { weapon: h.weapon && h.weapon.type, cycles, hurt: Math.round(d.h.condition.pct), wounds: d.h.wounds.length };
+    }
+    B.clear();
+    g.paused = true;
+    return out;
+  });
+  check('a bot fires either, and works the bolt or the pump after each shot', bots.mossberg.cycles >= 1 && bots.mossberg.wounds >= 1 && bots.l16a1.cycles >= 1 && bots.l16a1.wounds >= 1, JSON.stringify(bots));
 }
 
 head('Multiplayer');
@@ -4263,7 +4411,9 @@ if (want('Shared city')) {
   await B.ev(() => { window.__game.speech.playerSay('sure, lets go'); });
   let heardA = [];
   for (let k = 0; k < 8 && !heardA.some((x) => /sure, lets go/.test(x)); k++) { await step(0.5); heardA = await A.ev(() => window.__game.bots.recentChat(window.__bot.h, 15).map((c) => c.who + ': ' + c.text)); }
-  check('what it says is heard by everyone, and it hears what the others say', talkB.feed && talkB.bubble && heardA.some((x) => /sure, lets go/.test(x)), JSON.stringify({ talkB, heardA }));
+  const whyA = heardA.some((x) => /sure, lets go/.test(x)) ? null : await A.ev(() => { const g = window.__game, r = [...window.__ts.mp.remotes.values()][0], h = r && r.h, b = window.__bot.h, L = g.speech.last; return { rem: h ? { alive: h.h.alive, con: h.h.conscious, head: !!h.attached[0], d: +Math.hypot(h.x - b.x, h.z - b.z).toFixed(1) } : null, last: L ? L.text : null, chat: g.bots.chat.slice(-8).map((c) => c.who + ':' + c.text.slice(0, 20)) }; });
+  const whyB = whyA ? await B.ev(() => { const p = window.__game.player; return { alive: p.h.alive, con: p.h.conscious, st: p.state }; }) : null;
+  check('what it says is heard by everyone, and it hears what the others say', talkB.feed && talkB.bubble && heardA.some((x) => /sure, lets go/.test(x)), JSON.stringify({ talkB, heardA, whyA, whyB }));
   // it turns on the other player
   await B.ev(() => { const p = window.__game.player; p.h.heal(); p.lastAttacker = null; });
   await A.ev(() => { const b = window.__bot, rem = [...window.__ts.mp.remotes.values()][0].h; b.brain.setPlan({ action: 'attack', target: 'p' + rem.id }, 'test'); });
@@ -4304,11 +4454,11 @@ if (want('Shared city')) {
   // takes the punch to reach the host's game, up to four seconds)
   await A.ev((id) => { const g = window.__game, P = g.powers, p = g.player, n = window.__ts.mp.shared.person(id); if (!n) return; g.paused = false; P.use('hulk'); g.advance(0.6); p.reset(n.x - 1.6, n.z, Math.PI / 2); g.camYaw = Math.PI / 2; g.advance(0.3); g.paused = true; }, pre.id);
   await step(1.2);
-  const ph = await A.ev((id) => { const g = window.__game, P = g.powers, p = g.player, n = window.__ts.mp.shared.person(id); if (!n) return { found: false }; g.paused = false; p.reset(n.x - 1.6, n.z, Math.PI / 2); g.camYaw = Math.PI / 2; g.advance(0.2); for (const k in P.cool) P.cool[k] = 0; const ok = P.use('hulkPunch'); g.advance(1.2); g.paused = true; return { found: true, ok }; }, pre.id);
+  const ph = await A.ev((id) => { const g = window.__game, P = g.powers, p = g.player, n = window.__ts.mp.shared.person(id); if (!n) { const S = window.__ts.mp.shared, G = S.ghosts.get('h' + id); return { found: false, mode: S.mode, on: window.__ts.mp.on, host: window.__ts.mp.isHost, hs: [...S.ghosts.keys()].filter((k) => k[0] === 'h').length, ghost: G ? { obj: !!G.obj, removed: !!(G.obj && G.obj.removed) } : null, humans: g.humans.length, me: [Math.round(p.x), Math.round(p.z)] }; } g.paused = false; p.reset(n.x - 1.6, n.z, Math.PI / 2); g.camYaw = Math.PI / 2; g.advance(0.2); for (const k in P.cool) P.cool[k] = 0; const ok = P.use('hulkPunch'); g.advance(1.2); g.paused = true; return { found: true, ok }; }, pre.id);
   let top = 0;
   for (let i = 0; i < 40 && top <= 8; i++) { await step(0.1); top = Math.max(top, await B.ev(() => { const b = window.__v.bodies[0]; return Math.hypot(b.vx, b.vy, b.vz); })); }
-  const flew = await B.ev(() => { const n = window.__v; return { st: n.state, x: n.x }; });
-  check('the Hulk punching somebody in another player’s city sends them flying there', ph.ok && flew.st === 2 && top > 8, JSON.stringify({ ph, top: +top.toFixed(1), moved: +(flew.x - pre.x).toFixed(1) }));
+  const flew = await B.ev(() => { const n = window.__v; return { st: n.state, x: n.x, z: n.z, removed: !!n.removed, people: window.__game.humans.filter((h) => !h.isPlayer && !h.puppet).length, remotes: window.__ts.mp.remotes.size }; });
+  check('the Hulk punching somebody in another player’s city sends them flying there', ph.ok && flew.st === 2 && top > 8, JSON.stringify({ ph, top: +top.toFixed(1), moved: +(flew.x - pre.x).toFixed(1), flew, pre }));
   const errs = [...A.logs, ...B.logs].filter((l) => !/401|Failed to load resource|willReadFrequently/.test(l));
   check('no errors on either player’s page', errs.length === 0, errs.slice(0, 3).join(' | '));
   await M.close();

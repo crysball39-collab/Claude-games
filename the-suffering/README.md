@@ -86,6 +86,22 @@ it looks: the gun comes in to the chest, the empty magazine drops to the ground,
 hand fetches a full one from the belt and seats it, and the action is racked. You cannot
 fire until it is finished.
 
+**The L16A1 and the Mossberg 500.** The L16A1 is a bolt-action sniper rifle: a heavy
+barrel, a green thumbhole stock, a six-power scope and ten rounds of 7.62 in a box. After
+every shot the bolt is worked, the left hand going up to it, back and forward, and a long
+brass case flies out; the trigger does nothing till it is home. AIM with it looks through
+the scope: six times closer, a black ring round the glass with fine cross-hairs, thick posts
+and mil dots, your own rifle out of the way. The reticle drifts with your breathing, less
+crouched and more when you are tired or hurt, and through the scope a round goes where the
+reticle is; from the hip it is no better than a guess. Its rounds go through soft armour (a
+light or medium vest, a helmet) and through people, and a S.W.A.T. plate stops one only some
+of the time. The Mossberg 500 is a pump-action twelve-gauge: nine pellets of buckshot to a
+shell, in a cone, terrible close up and stopped by any vest. After every shot the forend is
+pumped back and forward, the left hand on it, and a red hull flies out of the side. RELOAD
+feeds shells into the tube under the barrel one at a time, six in all; pull the trigger
+part-way through and it stops loading and fires what is in it (pumping first, if the
+chamber was empty).
+
 **Aiming.** With a gun, a bow or a crossbow in your hand there is an AIM button over
 RELOAD (on a keyboard, hold the right mouse button or Q). It brings the gun up to your
 eye: the view closes in over your shoulder and zooms, the crosshair tightens, you walk
@@ -339,10 +355,10 @@ the wire comes off or is cut, or they fall clear of what they were touching.
 crates, the wooden and the steel wall, the short and the large steel beam, a light bulb,
 a floodlight and a generator, a car, a police car and a van; the rope, the wire, the
 light, medium and S.W.A.T. vests and helmets, handcuffs and the poison syringe; the taser
-and sixteen weapons (fists aside: the knife, the machete, the sword, the crowbar, the
-M1911, the Glock-19, the AK-47, the M4A1, the AR-15, the musket, the arquebus, the
-blunderbuss, the bow, the crossbow, the flamethrower and the frost thrower). It can clear away blood, bodies,
-objects or cars, or patch you up.
+and eighteen weapons (fists aside: the knife, the machete, the sword, the crowbar, the
+M1911, the Glock-19, the AK-47, the M4A1, the AR-15, the L16A1, the Mossberg 500, the
+musket, the arquebus, the blunderbuss, the bow, the crossbow, the flamethrower and the
+frost thrower). It can clear away blood, bodies, objects or cars, or patch you up.
 
 **Bodies.** Every person is seventeen rigid parts on sixteen limited joints, driven by
 muscles with real torque limits. Each hand has four fingers and a thumb, in two segments
