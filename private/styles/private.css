@@ -1,5 +1,5 @@
 /* =============================================================================
-   PRIVATE - styles. Chunky pixel UI: hard-edged two-tone buttons with thick
+   VG3D - styles. Chunky pixel UI: hard-edged two-tone buttons with thick
    dark outlines, pixel-font labels drawn on canvases, nothing smoothed.
    ========================================================================== */
 
@@ -85,6 +85,12 @@ canvas.view {
 .pbtn-red { background: linear-gradient(#ff7a6a 0 48%, #d2392c 48% 100%); }
 .pbtn-big { min-width: 290px; padding: 14px 26px; justify-content: flex-start; }
 .pbtn-icon { padding: 8px; }
+.pbtn-small { padding: 4px 8px; gap: 6px; box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.25), inset -2px -3px 0 rgba(0, 0, 0, 0.3), 0 3px 0 var(--ink); }
+
+.safe-probe {
+  position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
 
 /* --------------------------------- screens --------------------------------- */
 
@@ -148,6 +154,58 @@ canvas.view {
   .lock-slot { width: 28px; height: 34px; }
 }
 
+/* log in / sign up */
+.screen-account {
+  z-index: 45;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 8px),
+    conic-gradient(#14204a 25%, #101a3c 0 50%, #14204a 0 75%, #101a3c 0) 0 0 / 64px 64px;
+}
+.acc-box {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 14px 20px 12px;
+  background: var(--panel);
+  border: 4px solid var(--ink);
+  box-shadow: inset 3px 3px 0 #2f3b5e, inset -3px -3px 0 #121829, 0 8px 0 var(--ink);
+  max-height: 100%;
+  overflow: auto;
+}
+.acc-box.shake { animation: shake 0.42s; }
+.acc-head { display: flex; align-items: center; gap: 12px; }
+.acc-tabs { display: flex; gap: 12px; }
+.acc-tab { padding: 6px 16px; }
+.acc-form { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.acc-row { display: grid; grid-template-columns: 150px 230px; align-items: center; gap: 10px; }
+.acc-input {
+  width: 100%;
+  font: bold 18px ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 1px;
+  color: #ffffff;
+  background: #0d1220;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: inset 0 3px 0 #05070d;
+  padding: 6px 10px;
+  outline: none;
+  caret-color: var(--gold);
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.acc-input:focus { border-color: var(--gold); }
+.acc-name { text-transform: uppercase; }
+.acc-submit { align-self: center; margin-top: 4px; }
+.acc-note { opacity: 0.85; }
+@media (max-height: 520px) {
+  .screen-account { justify-content: flex-start; padding-top: max(6px, var(--safe-t)); }
+  .acc-box { gap: 6px; padding: 8px 14px; }
+  .acc-row { grid-template-columns: 130px 210px; }
+  .acc-input { padding: 4px 8px; }
+}
+
 /* menu */
 .screen-menu {
   /* hard bands, not a smooth fade */
@@ -170,6 +228,14 @@ canvas.view {
 .menu-buttons { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
 .menu-best { min-height: 20px; }
 .menu-ver { position: absolute; right: max(10px, var(--safe-r)); bottom: max(8px, var(--safe-b)); }
+.menu-profile {
+  position: absolute;
+  left: max(10px, var(--safe-l)); top: max(8px, var(--safe-t));
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 6px 4px 8px;
+  background: rgba(14, 18, 32, 0.8);
+  border: 3px solid var(--ink);
+}
 @media (max-height: 520px) {
   .screen-menu { gap: 14px; }
   .menu-buttons { flex-direction: row; gap: 14px; }
@@ -211,6 +277,10 @@ canvas.view {
   .panel-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .set-row { grid-template-columns: auto 170px; gap: 8px; padding: 4px 8px; }
   .panel-buttons { flex-direction: row; min-width: 0; }
+}
+@media (max-height: 520px) and (max-width: 780px) {
+  .panel-rows { grid-template-columns: 1fr; }
+  .set-row { grid-template-columns: 1fr 200px; }
 }
 
 .pslider { display: flex; align-items: center; gap: 10px; }
@@ -280,7 +350,7 @@ canvas.view {
 .hud-mid { position: absolute; left: 50%; top: var(--pad-t); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .hud-left { display: flex; align-items: center; gap: 6px; }
 
-.hud-tr { position: absolute; right: var(--pad-r); top: var(--pad-t); display: flex; align-items: center; gap: 12px; }
+.hud-tr { position: absolute; right: var(--pad-r); top: var(--pad-t); display: flex; align-items: center; gap: 12px; z-index: 4; }
 .hud-pause { padding: 6px 8px; }
 
 .hud-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
@@ -325,7 +395,9 @@ canvas.view {
   position: absolute; left: 50%; bottom: var(--pad-b);
   transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 4px;
+  z-index: 4;
 }
+.hud-slot-icon { image-rendering: pixelated; }
 .hud-slots { display: flex; gap: 6px; }
 .hud-slot {
   appearance: none;
@@ -370,7 +442,8 @@ canvas.view {
 
 /* --------------------------------- touch ----------------------------------- */
 
-.touch { position: absolute; inset: 0; }
+.touch { position: absolute; inset: 0; z-index: 2; }
+.tbtn.off { display: none; }
 .stick-zone {
   position: absolute; left: 0; bottom: 0;
   width: 42%; height: 72%;

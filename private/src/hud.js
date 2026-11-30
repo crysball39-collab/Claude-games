@@ -66,7 +66,7 @@ export class HUD {
     this.bannerT = 0;
 
     // bottom: weapon bar
-    const bar = el('div', 'hud-weapons', this.root);
+    const bar = this.weaponsEl = el('div', 'hud-weapons', this.root);
     this.weaponName = new PixelLabel('SMG', { scale: S, color: '#ffffff' });
     const nameWrap = el('div', 'hud-wname', bar);
     nameWrap.appendChild(this.weaponName.canvas);
@@ -74,8 +74,9 @@ export class HUD {
     this.slots = WEAPONS.map((w, i) => {
       const b = el('button', 'hud-slot', slots);
       // phones draw the icons at 1x and show them at 1.5x; bigger screens at 2x
-      const icon = spriteCanvas(ICONS[w.id], S >= 3 ? 2 : 1);
-      if (S < 3) { icon.style.width = icon.width * 1.5 + 'px'; icon.style.height = icon.height * 1.5 + 'px'; }
+      // icons are drawn at 2x; layout() sizes them to fit their slot
+      const icon = spriteCanvas(ICONS[w.id], 2);
+      icon.classList.add('hud-slot-icon');
       b.appendChild(icon);
       const num = textCanvas(String(i + 1), { scale: Math.max(1, S - 1), color: '#ffd23f', shadow: null });
       num.classList.add('hud-slot-num');
@@ -153,11 +154,13 @@ export class HUD {
   }
 
   setTouch(on) {
+    this.layout();
     this.touch.style.display = on ? '' : 'none';
     this.root.classList.toggle('touch-on', !!on);
   }
 
   resize() {
+    this.layout();
     this._drawOverlays();
     const c = this.scopeCanvas;
     const w = Math.max(60, Math.round(innerWidth / 7)), h = Math.max(40, Math.round(innerHeight / 7));
@@ -180,6 +183,95 @@ export class HUD {
     ctx.fillRect(Math.floor(cx) - 1, Math.floor(cy + r * 0.5), 3, Math.ceil(r * 0.5));
     ctx.fillStyle = '#ff3020';
     ctx.fillRect(Math.floor(cx), Math.floor(cy), 1, 1);
+  }
+
+  /* ------------------------------- layout ---------------------------------- */
+
+  /** Safe-area insets (the notch and rounded corners), read from a CSS probe. */
+  _safe() {
+    if (!this._probe) this._probe = el('div', 'safe-probe', document.body);
+    const cs = getComputedStyle(this._probe);
+    const n = (v) => parseFloat(v) || 0;
+    return { l: n(cs.paddingLeft), r: n(cs.paddingRight), t: n(cs.paddingTop), b: n(cs.paddingBottom) };
+  }
+
+  /**
+   * Places the phone controls for this exact screen size so nothing overlaps:
+   * the button cluster in the bottom-right corner, the stick area in the
+   * bottom-left, and the weapon bar in the gap between them - or along the
+   * top when that gap is too narrow. On a computer the stylesheet decides.
+   */
+  layout() {
+    const slotIcons = this.slots.map((b) => b.querySelector('.hud-slot-icon'));
+    const moved = [this.fireBtn, this.jumpBtn, this.reloadBtn, this.aimBtn, this.stickZone, this.stickBase, this.stickKnob, this.weaponsEl, this.ammoEl, ...this.slots];
+    if (!this.input.touch) {
+      for (const e of moved) e.removeAttribute('style');
+      slotIcons.forEach((c) => { c.style.width = c.width + 'px'; c.style.height = c.height + 'px'; });
+      return;
+    }
+    const W = innerWidth, H = innerHeight;
+    const safe = this._safe();
+    const u = clamp(H / 390, 0.8, 1.15);
+    const fire = Math.round(86 * u), small = Math.round(58 * u), gap = Math.round(10 * u);
+    const padL = safe.l + 10, padR = safe.r + 10, padT = safe.t + 8, padB = safe.b + 8;
+    const px = (n) => Math.round(n) + 'px';
+    const place = (e, right, bottom, size) => Object.assign(e.style, {
+      left: 'auto', top: 'auto', right: px(right), bottom: px(bottom), width: px(size), height: px(size),
+    });
+
+    // the button cluster
+    const fireR = padR + 12, fireB = padB + 12;
+    const reloadR = fireR + fire + gap, reloadB = padB + 6;
+    const jumpR = padR + 6, jumpB = fireB + fire + gap;
+    place(this.fireBtn, fireR, fireB, fire);
+    place(this.reloadBtn, reloadR, reloadB, small);
+    place(this.jumpBtn, jumpR, jumpB, small);
+    place(this.aimBtn, reloadR, reloadB + small + gap, small);
+    const clusterLeft = W - (reloadR + small);
+
+    // ammo sits right above the jump button
+    Object.assign(this.ammoEl.style, { left: 'auto', top: 'auto', right: px(padR + 4), bottom: px(jumpB + small + 8) });
+
+    // the stick lives in the lower-left and stops short of the weapon bar
+    const stickW = clamp(W * 0.3, 150, 250);
+    const base = Math.round(116 * u), knob = Math.round(base * 0.46);
+    Object.assign(this.stickBase.style, {
+      width: px(base), height: px(base), margin: `${-base / 2}px 0 0 ${-base / 2}px`,
+      left: px(padL + 14 + base / 2), top: px(H - padB - 14 - base / 2),
+    });
+    Object.assign(this.stickKnob.style, { width: px(knob), height: px(knob), margin: `${-knob / 2}px 0 0 ${-knob / 2}px` });
+    this.input.stick.radius = base * 0.48;
+    this.input.stickHome = { left: this.stickBase.style.left, top: this.stickBase.style.top };
+
+    // the weapon bar: in the gap along the bottom if it fits, otherwise along the top
+    const slotGap = 4;
+    const x0 = stickW + gap, x1 = clusterLeft - gap;
+    let slotW = Math.floor((x1 - x0 - slotGap * 5) / 6);
+    let top = false;
+    if (slotW < 40) {
+      top = true;
+      slotW = Math.floor((W - padL - padR - 40 - slotGap * 5) / 6);
+    }
+    slotW = Math.min(64, slotW);
+    const slotH = Math.round(slotW * 0.72);
+    this.slots.forEach((b, i) => {
+      Object.assign(b.style, { width: px(slotW), minWidth: '0px', height: px(slotH), padding: '0px' });
+      const c = slotIcons[i];
+      const k = Math.min((slotW - 8) / c.width, (slotH - 10) / c.height);
+      c.style.width = px(c.width * k);
+      c.style.height = px(c.height * k);
+    });
+    const barW = slotW * 6 + slotGap * 5;
+    const left = top ? (W - barW) / 2 : (x0 + x1) / 2 - barW / 2;
+    Object.assign(this.weaponsEl.style, {
+      left: px(left), right: 'auto', transform: 'none', width: px(barW),
+      top: top ? px(padT + 58) : 'auto', bottom: top ? 'auto' : px(padB),
+      flexDirection: top ? 'column-reverse' : 'column',
+    });
+    // the stick area fills the lower left, starting below the weapon bar when that is up top
+    const barBottom = padT + 58 + slotH + 4 + this.weaponName.canvas.height;
+    const stickH = top ? H - barBottom - 6 : H * 0.7;
+    Object.assign(this.stickZone.style, { left: '0px', top: 'auto', bottom: '0px', width: px(stickW), height: px(stickH) });
   }
 
   /** The red damage frame and the slime splats, in chunky square blocks. */
@@ -280,8 +372,8 @@ export class HUD {
     const w = WEAPONS[i];
     this.weaponName.set(w.name + ' - ' + w.slot);
     this.drawCrosshair(w.id);
-    this.aimBtn.style.display = w.scope ? '' : 'none';
-    this.reloadBtn.style.display = w.kind === 'melee' ? 'none' : '';
+    this.aimBtn.classList.toggle('off', !w.scope);
+    this.reloadBtn.classList.toggle('off', w.kind === 'melee');
   }
 
   ammo(w, st) {

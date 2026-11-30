@@ -1,7 +1,8 @@
 /* =============================================================================
-   PRIVATE - entry point. Shows the code lock first; nothing else is built
-   until the right code is entered. Then: the menu (with the base slowly
-   turning behind it and a few zombies wandering about), and Arena mode.
+   VG3D (Voxel Gun 3D) - entry point. The code lock comes first; nothing else
+   is built until the right code is entered. Then log in or sign up, then the
+   menu (with the base slowly turning behind it and a few zombies wandering
+   about), and Arena mode.
    ========================================================================== */
 import * as THREE from 'three';
 import { el, pick, rand } from './util.js';
@@ -17,16 +18,29 @@ import { Weapons } from './weapons.js';
 import { HUD } from './hud.js';
 import { Input } from './input.js';
 import { Arena } from './arena.js';
+import { accounts } from './accounts.js';
 
 const app = document.getElementById('app');
 setIcons();
 const ui = new UI(app);
 ui.buildLock(() => {
   ui.buildMenus();
+  ui.buildAccount((user) => {
+    ui.setUser(user);
+    if (G) {
+      G.arena.best = accounts.best();
+      ui.show('menu');
+    } else boot();
+  });
+  const user = accounts.current();
+  if (user) { ui.setUser(user); boot(); } else ui.showAccount();
+});
+
+function boot() {
   ui.show('loading');
   // let the loading screen paint before the heavy lifting
   requestAnimationFrame(() => setTimeout(init, 30));
-});
+}
 
 function setIcons() {
   try {
@@ -94,6 +108,11 @@ function init() {
   ui.on('play', startGame);
   ui.on('resume', resume);
   ui.on('quit', quitToMenu);
+  ui.on('logout', () => {
+    accounts.logOut();
+    ui.setUser(null);
+    ui.showAccount('login');
+  });
   hud.pauseBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pause(); });
   input.onPause = () => { if (G.state === 'playing') pause(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'playing') pause(); });
@@ -115,7 +134,7 @@ function init() {
   requestAnimationFrame(frame);
 
   // handles for testing and tinkering from the console (only after unlocking)
-  window.__private = {
+  window.__vg3d = {
     G, startGame, pause, resume, quitToMenu,
     get state() { return G.state; },
     spawn: (type, x = 0, z = -8) => zombies.spawn(type, x, z, { risen: true }),
@@ -269,7 +288,8 @@ function playFrame(dt) {
       input.exitLock();
       hud.show(false);
       sound.ambientStop();
-      ui.showGameOver({ wave: arena.wave, kills: arena.kills, headshots: arena.headshots, score: arena.score, newBest });
+      const who = accounts.current();
+      ui.showGameOver({ player: who && who.name, wave: arena.wave, kills: arena.kills, headshots: arena.headshots, score: arena.score, newBest });
     }
   }
 }

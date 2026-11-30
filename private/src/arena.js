@@ -5,7 +5,8 @@
    Kills can drop ammo boxes and med kits.
    ========================================================================== */
 import * as THREE from 'three';
-import { rand, pick, chance, store } from './util.js';
+import { rand, pick, chance } from './util.js';
+import { accounts } from './accounts.js';
 import { canvasTexture } from './textures.js';
 import { quality } from './settings.js';
 import { TYPES } from './zombies.js';
@@ -41,7 +42,7 @@ export class Arena {
     Object.assign(this, { scene, zombies, player, weapons, hud, sound, map, effects });
     zombies.onKill = (z, info) => this._onKill(z, info);
     this.pickups = [];
-    this.best = store.get('best', { score: 0, wave: 0 });
+    this.best = accounts.best();
     this._makePickupAssets();
     this.running = false;
   }
@@ -219,14 +220,11 @@ export class Arena {
     this.pickups.length = 0;
   }
 
-  /** Records a new best. Returns true if this run beat the old one. */
+  /** Saves this run to the player's account. Returns true if it beat their best score. */
   finish() {
     this.running = false;
-    const beat = this.score > this.best.score;
-    if (beat || this.wave > this.best.wave) {
-      this.best = { score: Math.max(this.score, this.best.score), wave: Math.max(this.wave, this.best.wave) };
-      store.set('best', this.best);
-    }
+    const beat = accounts.record({ score: this.score, wave: this.wave, kills: this.kills });
+    this.best = accounts.best();
     return beat;
   }
 }

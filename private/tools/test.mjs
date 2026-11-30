@@ -75,7 +75,7 @@ const step = async (label, fn) => {
 
 // helper installed in the page: aim the player at a world point
 const aimAt = (p) => ev(([x, y, z]) => {
-  const pl = window.__private.G.player;
+  const pl = window.__vg3d.G.player;
   const dx = x - pl.pos.x, dz = z - pl.pos.z, dy = y - (pl.pos.y + 1.62);
   pl.yaw = Math.atan2(-dx, -dz);
   pl.pitch = Math.atan2(dy, Math.hypot(dx, dz));
@@ -92,9 +92,42 @@ await step('unlock', async () => {
   if (!denied) throw new Error('wrong code was not rejected');
   await sleep(700);
   for (const d of CODE) await page.keyboard.press(d);
-  await page.waitForFunction(() => window.__private && window.__private.state === 'menu', null, { timeout: 30000 });
+
+  // a fresh browser has no accounts, so the sign up form comes up
+  await page.waitForSelector('.screen-account.on', { timeout: 15000 });
+  await sleep(300);
+  await shot('02a-signup');
+  const fill = async (name, pw, confirm) => {
+    const inputs = await page.$$('.screen-account .acc-input');
+    await inputs[0].fill(name);
+    await inputs[1].fill(pw);
+    if (confirm != null) await inputs[2].fill(confirm);
+    await ev(() => document.querySelector('.screen-account .acc-submit').click());
+    await sleep(350);
+  };
+  const onAccount = () => ev(() => document.querySelector('.screen-account').classList.contains('on'));
+  await fill('ab', 'test1234', 'test1234');
+  if (!(await onAccount())) throw new Error('a 2 letter name was accepted');
+  await fill('Tester', 'test1234', 'nope1234');
+  if (!(await onAccount())) throw new Error('mismatched passwords were accepted');
+  await shot('02b-signup-error');
+  await fill('Tester', 'test1234', 'test1234');
+  await page.waitForFunction(() => window.__vg3d && window.__vg3d.state === 'menu', null, { timeout: 30000 });
+  const stored = await ev(() => localStorage.getItem('private.accounts') || '');
+  if (!stored.includes('Tester')) throw new Error('the account was not saved');
+  if (stored.includes('test1234')) throw new Error('the password was stored as plain text');
   await sleep(1500);
   await shot('02-menu');
+
+  // log out, get refused with a wrong password, then log back in
+  await ev(() => document.querySelector('.menu-profile .pbtn').click());
+  await page.waitForSelector('.screen-account.on');
+  await fill('tester', 'wrong-one');
+  if (!(await onAccount())) throw new Error('a wrong password was accepted');
+  await shot('02c-login-error');
+  await fill('TESTER', 'test1234');
+  await page.waitForFunction(() => document.querySelector('.screen-menu').classList.contains('on'), null, { timeout: 15000 });
+  await sleep(300);
 });
 
 await step('settings', async () => {
@@ -107,15 +140,73 @@ await step('settings', async () => {
 
 await step('start', async () => {
   await ev(() => document.querySelector('.screen-menu .pbtn-orange').click());
-  await page.waitForFunction(() => window.__private.state === 'playing');
-  await ev(() => { window.__private.god(true); });
+  await page.waitForFunction(() => window.__vg3d.state === 'playing');
+  await ev(() => { window.__vg3d.god(true); });
   await sleep(1500);
   await shot('04-play');
 });
 
+if (TOUCH) await step('layout', async () => {
+  // no on-screen control may overlap another, on any of these phone screens
+  // (the game went fullscreen when it started on a touch screen; leave that to resize)
+  await ev(() => document.fullscreenElement && document.exitFullscreen().catch(() => {}));
+  await sleep(300);
+  for (const [w, h] of [[568, 320], [640, 360], [667, 375], [740, 360], [780, 360], [844, 390], [915, 412], [1024, 600]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await sleep(400);
+    const rects = await ev(() => {
+      const H = window.__vg3d.G.hud;
+      H.aimBtn.classList.remove('off');
+      H.reloadBtn.classList.remove('off');
+      const items = {
+        fire: H.fireBtn, jump: H.jumpBtn, reload: H.reloadBtn, aim: H.aimBtn, ammo: H.ammoEl, stick: H.stickZone,
+        topright: document.querySelector('.hud-tr'), hp: document.querySelector('.hud-hp'),
+        wave: document.querySelector('.hud-mid'), name: document.querySelector('.hud-wname'),
+      };
+      H.slots.forEach((b, i) => { items['slot' + (i + 1)] = b; });
+      const out = {};
+      for (const [k, e] of Object.entries(items)) { const b = e.getBoundingClientRect(); out[k] = [b.left, b.top, b.right, b.bottom]; }
+      return out;
+    });
+    const keys = Object.keys(rects), bad = [];
+    for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+      const a = rects[keys[i]], b = rects[keys[j]];
+      if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) bad.push(keys[i] + '+' + keys[j]);
+    }
+    for (const k of keys) { const a = rects[k]; if (a[0] < -1 || a[1] < -1 || a[2] > w + 1 || a[3] > h + 1) bad.push(k + ' off screen'); }
+    console.log(`    ${w}x${h}: ${bad.length ? 'OVERLAP ' + bad.join(', ') : 'nothing overlaps'}`);
+    if (bad.length) errors.push(`layout ${w}x${h}: ${bad.join(', ')}`);
+    if (w === 667) await shot('04b-layout-667x375');
+    if (w === 568) await shot('04c-layout-568x320');
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await sleep(300);
+  await ev(() => window.__vg3d.G.hud.selectWeapon(window.__vg3d.G.weapons.index));
+});
+
+if (TOUCH) await step('slot-taps', async () => {
+  // tapping the weapon bar with a finger switches guns and never grabs the stick
+  await ev(() => {
+    window.__stickHits = 0;
+    window.__vg3d.G.hud.stickZone.addEventListener('pointerdown', () => { window.__stickHits++; });
+  });
+  for (const i of [1, 0, 1, 2, 0]) {
+    const box = await page.locator('.hud-slot').nth(i).boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await sleep(600);
+    const st = await ev(() => {
+      const W = window.__vg3d.G.weapons;
+      return { idx: W.pending >= 0 ? W.pending : W.index, stickHits: window.__stickHits };
+    });
+    if (st.idx !== i) throw new Error(`tapping slot ${i + 1} gave weapon ${st.idx + 1}`);
+    if (st.stickHits) throw new Error('the joystick grabbed a weapon tap');
+  }
+  console.log('    slot taps: weapons switch, joystick untouched');
+});
+
 await step('zombies', async () => {
   await ev(() => {
-    const P = window.__private;
+    const P = window.__vg3d;
     P.G.arena.stop();
     P.G.zombies.clear();
     P.G.zombies.frozen = true;
@@ -129,18 +220,18 @@ await step('zombies', async () => {
     });
   });
   await aimAt([0, 1.1, -3]);
-  await ev(() => { window.__private.G.player.pitch = -0.08; });
+  await ev(() => { window.__vg3d.G.player.pitch = -0.08; });
   await sleep(800);
   await shot('05-zombie-lineup');
   // the red hit flash
-  await ev(() => { for (const z of window.__private.G.zombies.list) z.flash = 5; });
+  await ev(() => { for (const z of window.__vg3d.G.zombies.list) z.flash = 5; });
   await sleep(300);
   await shot('06-zombie-flash');
-  await ev(() => { for (const z of window.__private.G.zombies.list) z.flash = 0; });
+  await ev(() => { for (const z of window.__vg3d.G.zombies.list) z.flash = 0; });
   // close-ups of the bigger ones
   for (const [type, d] of [['tank', 5], ['spider', 3.2], ['slug', 3.4], ['pigeon', 2.2], ['crawler', 2.6]]) {
-    const pos = await ev((t) => { const z = window.__private.G.zombies.list.find((q) => q.type === t); return [z.x, z.y + (t === 'tank' ? 1.5 : t === 'pigeon' ? 0 : 0.5), z.z]; }, type);
-    await ev(([x, zz, dist]) => { window.__private.G.player.pos.set(x + 0.01, 0, zz + dist); }, [pos[0], pos[2], d]);
+    const pos = await ev((t) => { const z = window.__vg3d.G.zombies.list.find((q) => q.type === t); return [z.x, z.y + (t === 'tank' ? 1.5 : t === 'pigeon' ? 0 : 0.5), z.z]; }, type);
+    await ev(([x, zz, dist]) => { window.__vg3d.G.player.pos.set(x + 0.01, 0, zz + dist); }, [pos[0], pos[2], d]);
     await aimAt(pos);
     await sleep(500);
     await shot('07-close-' + type);
@@ -148,67 +239,67 @@ await step('zombies', async () => {
 });
 
 await step('deaths', async () => {
-  await ev(() => { window.__private.G.player.pos.set(0, 0, 6); });
+  await ev(() => { window.__vg3d.G.player.pos.set(0, 0, 6); });
   await aimAt([0, 1.1, -3]);
-  await ev(() => { window.__private.G.player.pitch = -0.1; });
+  await ev(() => { window.__vg3d.G.player.pitch = -0.1; });
   await ev(() => {
-    const Z = window.__private.G.zombies;
+    const Z = window.__vg3d.G.zombies;
     for (const z of Z.list) Z.damage(z, 99999, { dir: { x: 0, z: -1 }, point: { x: z.x, y: z.y + 1, z: z.z } });
   });
   await sleep(250);
   await shot('08-death-early');
   await sleep(900);
   await shot('09-death-down');
-  const dead = await ev(() => window.__private.G.zombies.list.filter((z) => !z.alive).length);
+  const dead = await ev(() => window.__vg3d.G.zombies.list.filter((z) => !z.alive).length);
   if (dead < 8) throw new Error('only ' + dead + ' zombies died');
   // bodies sink away after a few seconds of game time (slow software GL runs slower than real time)
   try {
-    await page.waitForFunction(() => window.__private.G.zombies.list.length === 0, null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__vg3d.G.zombies.list.length === 0, null, { timeout: 40000 });
   } catch (e) {
-    const left = await ev(() => window.__private.G.zombies.list.map((z) => z.type + ':' + z.deathT.toFixed(2)).join(' '));
+    const left = await ev(() => window.__vg3d.G.zombies.list.map((z) => z.type + ':' + z.deathT.toFixed(2)).join(' '));
     throw new Error('bodies never cleaned up: ' + left);
   }
 });
 
 await step('weapons', async () => {
   await ev(() => {
-    const P = window.__private;
+    const P = window.__vg3d;
     P.G.zombies.frozen = false;
     P.G.player.pos.set(0, 0, 6);
     for (let i = 0; i < 5; i++) P.spawn('normal', -4 + i * 2, -6);
   });
-  const ids = await ev(() => window.__private.G.weapons.constructor.name && ['smg', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun']);
+  const ids = await ev(() => window.__vg3d.G.weapons.constructor.name && ['smg', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun']);
   for (let i = 0; i < ids.length; i++) {
-    await ev((k) => window.__private.select(k), i);
+    await ev((k) => window.__vg3d.select(k), i);
     await sleep(600);
     await aimAt([0, 1.0, -6]);
-    await ev(() => { window.__private.G.input.fireHeld = true; });
+    await ev(() => { window.__vg3d.G.input.fireHeld = true; });
     await sleep(i === 5 ? 200 : 450);
     await shot(`10-weapon-${i + 1}-${ids[i]}`);
     await sleep(500);
-    await ev(() => { window.__private.G.input.fireHeld = false; });
-    const st = await ev(() => { const w = window.__private.G.weapons; return { idx: w.index, mag: w.state[w.index].mag, id: w.def.id }; });
+    await ev(() => { window.__vg3d.G.input.fireHeld = false; });
+    const st = await ev(() => { const w = window.__vg3d.G.weapons; return { idx: w.index, mag: w.state[w.index].mag, id: w.def.id }; });
     if (st.id !== ids[i]) throw new Error(`expected ${ids[i]} got ${st.id}`);
     console.log('   ', st.id, 'mag', typeof st.mag === 'number' ? Math.round(st.mag) : st.mag);
   }
   await sleep(1200);
   await shot('11-after-flare');
-  const kills = await ev(() => window.__private.G.zombies.list.filter((z) => !z.alive).length);
+  const kills = await ev(() => window.__vg3d.G.zombies.list.filter((z) => !z.alive).length);
   console.log('    dead after shooting:', kills);
 });
 
 await step('scope', async () => {
-  await ev(() => { window.__private.select(4); });
+  await ev(() => { window.__vg3d.select(4); });
   await sleep(600);
-  await ev(() => { window.__private.G.weapons.aimToggle = true; window.__private.G.input.press('noop'); });
+  await ev(() => { window.__vg3d.G.weapons.aimToggle = true; window.__vg3d.G.input.press('noop'); });
   await sleep(900);
   await shot('12-scope');
-  await ev(() => { window.__private.G.weapons.aimToggle = false; });
+  await ev(() => { window.__vg3d.G.weapons.aimToggle = false; });
 });
 
 await step('wave', async () => {
   await ev(() => {
-    const P = window.__private;
+    const P = window.__vg3d;
     P.G.zombies.clear();
     P.G.player.pos.set(0, 0, 5);
     P.G.player.yaw = 0; P.G.player.pitch = 0;
@@ -219,21 +310,21 @@ await step('wave', async () => {
   });
   await sleep(9000);
   await shot('13-wave3');
-  const st = await ev(() => ({ alive: window.__private.G.zombies.alive, wave: window.__private.G.arena.wave, hp: window.__private.G.player.health }));
+  const st = await ev(() => ({ alive: window.__vg3d.G.zombies.alive, wave: window.__vg3d.G.arena.wave, hp: window.__vg3d.G.player.health }));
   console.log('   ', JSON.stringify(st));
 });
 
 await step('pause', async () => {
-  await ev(() => window.__private.pause());
+  await ev(() => window.__vg3d.pause());
   await sleep(300);
   await shot('14-pause');
-  await ev(() => window.__private.resume());
+  await ev(() => window.__vg3d.resume());
 });
 
 await step('death', async () => {
-  await ev(() => { window.__private.god(false); window.__private.G.player.damage(999, null); });
+  await ev(() => { window.__vg3d.god(false); window.__vg3d.G.player.damage(999, null); });
   // the game over panel comes up after a couple of seconds of game time
-  await page.waitForFunction(() => window.__private.state === 'over', null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__vg3d.state === 'over', null, { timeout: 60000 });
   await sleep(400);
   await shot('15-game-over');
 });

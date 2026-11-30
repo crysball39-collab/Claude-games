@@ -1,5 +1,5 @@
 /* =============================================================================
-   Builds dist/Private.html: the whole game in one file - markup, styles,
+   Builds dist/Private.html, the VG3D game: everything in one file - markup, styles,
    three.js and every module - so it can be downloaded onto a phone and
    opened straight from the files app, with no server and no network.
 
@@ -47,7 +47,7 @@ const inject = (marker, block) => {
 };
 inject('</head>', `<style>\n${css}\n</style>\n`);
 inject('</body>', `<script>\n${js}\n</script>\n`);
-html = html.replace('<!DOCTYPE html>', () => '<!DOCTYPE html>\n<!-- PRIVATE - single file build. Open it in a browser. -->');
+html = html.replace('<!DOCTYPE html>', () => '<!DOCTYPE html>\n<!-- VG3D (Voxel Gun 3D) - single file build. Open it in a browser. -->');
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(OUT_FILE, html);

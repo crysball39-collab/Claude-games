@@ -1,6 +1,7 @@
 /* =============================================================================
-   Menus: the code lock, the main menu (PLAY and SETTINGS), settings, pause
-   and game over. Built from pixel-font labels and chunky outlined buttons.
+   Menus: the code lock, log in / sign up, the main menu (PLAY and SETTINGS),
+   settings, pause and game over. Built from pixel-font labels and chunky
+   outlined buttons.
    ========================================================================== */
 import { el, clamp } from './util.js';
 import { textCanvas, PixelLabel } from './pixelfont.js';
@@ -9,6 +10,7 @@ import { settings, updateSetting } from './settings.js';
 import { sha256Hex } from './sha256.js';
 import { sound } from './audio.js';
 import { uiScale } from './hud.js';
+import { accounts } from './accounts.js';
 
 // SHA-256 of the salted access code. The code itself is not stored anywhere.
 const LOCK_SALT = 'private-lock-v1:';
@@ -58,7 +60,7 @@ export class UI {
     const box = el('div', 'lock-box', scr);
     const head = el('div', 'lock-head', box);
     head.appendChild(spriteCanvas(ICONS.lock, S));
-    head.appendChild(textCanvas('PRIVATE', { scale: S + 1, color: '#ffd23f', shade: '#e09a1a' }));
+    head.appendChild(textCanvas('VG3D', { scale: S + 1, color: '#ffd23f', shade: '#e09a1a' }));
     box.appendChild(textCanvas('ENTER CODE', { scale: S, color: '#dfe6ee' }));
     const slots = el('div', 'lock-slots', box);
     const slotEls = [];
@@ -135,13 +137,19 @@ export class UI {
     icon.style.width = icon.style.height = (S >= 3 ? 112 : 80) + 'px';
     top.appendChild(icon);
     const titles = el('div', 'menu-titles', top);
-    titles.appendChild(logoCanvas('PRIVATE', S >= 3 ? 3 : 2));
+    titles.appendChild(logoCanvas('VG3D', S >= 3 ? 4 : 3));
     const ribbon = el('div', 'menu-ribbon', titles);
-    ribbon.appendChild(textCanvas('ZOMBIE ARENA', { scale: S, color: '#ffd23f', shade: '#e09a1a' }));
+    ribbon.appendChild(textCanvas('VOXEL GUN 3D', { scale: S, color: '#ffd23f', shade: '#e09a1a' }));
     const btns = el('div', 'menu-buttons', menu);
     btns.appendChild(pixelButton('PLAY', { icon: 'play', variant: 'orange', scale: S + 1, cls: 'pbtn-big', onClick: () => this.emit('play') }));
     btns.appendChild(pixelButton('SETTINGS', { icon: 'gear', variant: 'steel', scale: S + 1, cls: 'pbtn-big', onClick: () => this.openSettings('menu') }));
     this.bestEl = el('div', 'menu-best', menu);
+    // who is playing, top left, with a small LOG OUT button
+    const prof = el('div', 'menu-profile', menu);
+    prof.appendChild(spriteCanvas(ICONS.player, S));
+    this.profileName = new PixelLabel(' ', { scale: S, color: '#ffffff' });
+    prof.appendChild(this.profileName.canvas);
+    prof.appendChild(pixelButton('LOG OUT', { variant: 'grey', scale: Math.max(2, S - 1), cls: 'pbtn-small', onClick: () => this.emit('logout') }));
     const ver = textCanvas('V0.1', { scale: 2, color: '#8a94a3', shadow: null });
     ver.classList.add('menu-ver');
     menu.appendChild(ver);
@@ -222,6 +230,7 @@ export class UI {
       r.appendChild(textCanvas(a, { scale: S, color: '#b8c0cc' }));
       r.appendChild(textCanvas(b, { scale: S, color: col }));
     };
+    if (stats.player) line('PLAYER', stats.player.toUpperCase(), '#ffd23f');
     line('WAVE', String(stats.wave));
     line('KILLS', String(stats.kills));
     line('HEADSHOTS', String(stats.headshots));
@@ -232,6 +241,113 @@ export class UI {
       this.overStats.appendChild(nb);
     }
     this.show('over');
+  }
+
+  /* ---------------------------- log in / sign up ---------------------------- */
+
+  /**
+   * The account screen. onLoggedIn(user) runs after a good log in or sign up.
+   * Accounts are kept on this device (see accounts.js).
+   */
+  buildAccount(onLoggedIn) {
+    const S = this.S;
+    const scr = el('div', 'screen screen-account', this.root);
+    this.screens.account = scr;
+    const box = el('div', 'acc-box', scr);
+    const head = el('div', 'acc-head', box);
+    head.appendChild(spriteCanvas(ICONS.player, S));
+    head.appendChild(textCanvas('VG3D', { scale: S + 1, color: '#ffd23f', shade: '#e09a1a' }));
+    const tabs = el('div', 'acc-tabs', box);
+    const tab = (label) => {
+      const b = el('button', 'pbtn acc-tab', tabs);
+      b.type = 'button';
+      b.appendChild(textCanvas(label, { scale: S, color: '#ffffff' }));
+      return b;
+    };
+    const tabLogin = tab('LOG IN');
+    const tabSign = tab('SIGN UP');
+
+    const form = el('form', 'acc-form', box);
+    form.noValidate = true;
+    const field = (label, type, ac, max) => {
+      const row = el('label', 'acc-row', form);
+      row.appendChild(textCanvas(label, { scale: S, color: '#dfe6ee' }));
+      const input = el('input', 'acc-input' + (type === 'text' ? ' acc-name' : ''), row);
+      input.type = type;
+      input.autocomplete = ac;
+      input.maxLength = max;
+      input.spellcheck = false;
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('autocorrect', 'off');
+      return { row, input };
+    };
+    const fName = field('PLAYER NAME', 'text', 'username', 12);
+    const fPass = field('PASSWORD', 'password', 'current-password', 32);
+    const fConf = field('CONFIRM', 'password', 'new-password', 32);
+    const submit = el('button', 'pbtn pbtn-orange acc-submit', form);
+    submit.type = 'submit';
+    const msg = new PixelLabel(' ', { scale: Math.max(2, S - 1), color: '#dfe6ee' });
+    msg.canvas.classList.add('acc-msg');
+    box.appendChild(msg.canvas);
+    const note = textCanvas('ACCOUNTS ARE SAVED ON THIS DEVICE', { scale: 2, color: '#8a94a3', shadow: null });
+    note.classList.add('acc-note');
+    box.appendChild(note);
+
+    let mode = 'login';
+    let busy = false;
+    const setMode = (m) => {
+      mode = m;
+      tabLogin.classList.toggle('pbtn-orange', m === 'login');
+      tabLogin.classList.toggle('pbtn-steel', m !== 'login');
+      tabSign.classList.toggle('pbtn-orange', m === 'signup');
+      tabSign.classList.toggle('pbtn-steel', m !== 'signup');
+      fConf.row.style.display = m === 'signup' ? '' : 'none';
+      fPass.input.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+      submit.innerHTML = '';
+      submit.appendChild(textCanvas(m === 'signup' ? 'CREATE ACCOUNT' : 'LOG IN', { scale: S, color: '#ffffff' }));
+      msg.set(m === 'signup' ? 'MAKE A NAME AND A PASSWORD' : 'WELCOME BACK, SOLDIER', '#dfe6ee');
+    };
+    const pick = (m) => (e) => { e.preventDefault(); sound.unlock(); sound.ui('click'); setMode(m); };
+    tabLogin.addEventListener('click', pick('login'));
+    tabSign.addEventListener('click', pick('signup'));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (busy) return;
+      sound.unlock();
+      const res = mode === 'signup'
+        ? accounts.signUp(fName.input.value, fPass.input.value, fConf.input.value)
+        : accounts.logIn(fName.input.value, fPass.input.value);
+      if (!res.ok) {
+        sound.ui('bad');
+        msg.set(res.error, '#ff6050');
+        box.classList.remove('shake');
+        void box.offsetWidth;
+        box.classList.add('shake');
+        return;
+      }
+      busy = true;
+      sound.ui('ok');
+      msg.set('WELCOME, ' + res.user.name.toUpperCase() + '!', '#7dff6a');
+      fPass.input.value = '';
+      fConf.input.value = '';
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      setTimeout(() => { busy = false; onLoggedIn(res.user); }, 550);
+    });
+
+    this.showAccount = (m) => {
+      setMode(m || (accounts.count() ? 'login' : 'signup'));
+      fName.input.value = '';
+      fPass.input.value = '';
+      fConf.input.value = '';
+      this.show('account');
+    };
+  }
+
+  /** Shows who is logged in on the menu, and their best run. */
+  setUser(user) {
+    this.user = user;
+    if (this.profileName) this.profileName.set(user ? user.name.toUpperCase() : ' ');
+    this.setBest(accounts.best());
   }
 
   /* -------------------------------- controls -------------------------------- */

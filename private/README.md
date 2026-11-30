@@ -1,4 +1,4 @@
-# PRIVATE
+# VG3D (Voxel Gun 3D)
 
 A blocky, pixel-art, first-person zombie shooter that runs in a browser, on a
 phone (landscape, touch controls) or a computer (mouse and keyboard). No
@@ -14,6 +14,17 @@ The game opens on a **code lock**. Only a SHA-256 hash of the code is stored,
 never the code itself, so it can't be read out of the files. It keeps casual
 visitors out, but it is not real security: this repository is public, so the
 game's source can be read on GitHub.
+
+## Accounts
+
+After the code, **log in** or **sign up** with a player name (3-12 letters or
+numbers) and a password (at least 4 characters). You stay logged in until you
+press LOG OUT on the menu, and each player keeps their own best score.
+
+There is no internet server behind the game, so accounts are saved in the
+browser on that device: they don't carry over to another phone or browser,
+and clearing the browser's data deletes them. Passwords are never saved, only
+a salted hash of each one.
 
 ## Arena - Military map
 

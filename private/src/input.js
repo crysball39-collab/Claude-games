@@ -213,6 +213,8 @@ export class Input {
       this.move.x = this.move.y = 0;
       this.stickKnob.style.transform = '';
       this.stickBase.classList.remove('active');
+      // the faint stick goes back to its resting spot
+      if (this.stickHome) { this.stickBase.style.left = this.stickHome.left; this.stickBase.style.top = this.stickHome.top; }
     }
     if (e.pointerId === this.lookId) this.lookId = -1;
     if (e.pointerId === this.fireId) { this.fireId = -1; this.fireHeld = false; }

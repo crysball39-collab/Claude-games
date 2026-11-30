@@ -171,6 +171,12 @@ ICONS.zombie = sprite(10, 10, [{
     'GGGGggGGGg', 'GGGGGGGGGg', 'GmmmmmmmmG', 'GmWmWmWmmg', 'gggggggggg'],
 }]);
 
+// the player's badge: a blocky soldier's head in an army helmet
+ICONS.player = sprite(10, 10, [{
+  pal: { h: '#5d6b34', H: '#7d8c48', s: '#e0b48a', S: '#c99a6e', K: '#1a1a1a', m: '#8a4a3a', b: '#3d4822' },
+  rows: ['.HHHHHHHH.', 'HHhhhhhhhH', 'bbbbbbbbbb', 'ssssssssss', 'sKKssssKKs', 'ssssssssss', 'sssSSSsssS', 'ssmmmmmssS', 'SsssssssSS', '.SSSSSSSS.'],
+}]);
+
 ICONS.ammo = sprite(11, 9, [
   ...[0, 4, 8].map((x) => (set) => {
     for (let y = 2; y < 9; y++) set(x, y, '#c98b2a'); set(x + 1, 2, '#e8b04a');

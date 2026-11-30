@@ -2,7 +2,7 @@
   "name": "private",
   "version": "0.1.0",
   "private": true,
-  "description": "PRIVATE - a blocky first person zombie arena shooter for phones and desktops.",
+  "description": "VG3D (Voxel Gun 3D) - a blocky first person zombie arena shooter for phones and desktops.",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
