@@ -6,7 +6,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { rand, pick, chance } from './util.js';
-import { accounts } from './accounts.js';
+import { accounts, LEVEL_COINS } from './accounts.js';
 import { canvasTexture } from './textures.js';
 import { quality } from './settings.js';
 import { TYPES } from './zombies.js';
@@ -77,6 +77,9 @@ export class Arena {
     this.kills = 0;
     this.headshots = 0;
     this.coinsEarned = 0;
+    this.levelsGained = 0;
+    const L = accounts.level();
+    this.hud.xp(L.level, L.xp, L.need);
     this.queue = [];
     this.spawnT = 0;
     this.breakT = 2.5;
@@ -122,6 +125,7 @@ export class Arena {
         const bonus = 100 * this.wave;
         this.score += bonus;
         this.hud.score(this.score);
+        this._xp(bonus);
         // every round you clear pays out coins for the Armory
         const coins = 20 + 5 * this.wave;
         this.coinsEarned += coins;
@@ -153,6 +157,18 @@ export class Arena {
     return z;
   }
 
+  /** Everything that scores points also earns XP; each level gained pays coins. */
+  _xp(n) {
+    const r = accounts.addXp(n);
+    this.hud.xp(r.level, r.xp, r.need);
+    if (r.ups > 0) {
+      this.levelsGained += r.ups;
+      this.coinsEarned += r.ups * LEVEL_COINS;
+      this.hud.levelUp(r.level, r.ups * LEVEL_COINS);
+      this.sound.fanfare();
+    }
+  }
+
   _onKill(z, info) {
     if (this.ambientOnly) return;
     if (!this.running) return;
@@ -161,6 +177,7 @@ export class Arena {
     if (info.head) { pts = Math.round(pts * 1.5); this.headshots++; }
     this.score += pts;
     this.hud.score(this.score);
+    this._xp(pts);
     if (z.type === 'tank') {
       this._drop('ammo', z.x + 0.6, z.z);
       this._drop('health', z.x - 0.6, z.z);

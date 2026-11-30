@@ -152,6 +152,7 @@ function init() {
     god: (on = true) => { player.godMode = on; },
     wave: (n) => { zombies.clear(); arena.wave = n - 1; arena.queue = []; arena.breakT = 0.05; },
     coins: (n) => { accounts.addCoins(n); ui.setUser(accounts.current()); if (G.state === 'armory') armory.refresh(); },
+    xp: (n) => arena._xp(n),
     select: (i) => weapons.select(i),
     types: TYPE_IDS,
   };
@@ -178,7 +179,7 @@ function startGame() {
   zombies.ambient = false;
   effects.clear();
   player.reset(map.playerSpawn);
-  weapons.reset(accounts.stars());
+  weapons.reset(accounts.loadout(), accounts.stars());
   arena.start();
   hud.show(true);
   hud.fps(settings.showFps ? 0 : null);
@@ -306,7 +307,10 @@ function playFrame(dt) {
       hud.show(false);
       sound.ambientStop();
       const who = accounts.current();
-      ui.showGameOver({ player: who && who.name, wave: arena.wave, kills: arena.kills, headshots: arena.headshots, score: arena.score, coins: arena.coinsEarned, newBest });
+      ui.showGameOver({
+        player: who && who.name, wave: arena.wave, kills: arena.kills, headshots: arena.headshots, score: arena.score,
+        coins: arena.coinsEarned, level: accounts.level().level, levelsGained: arena.levelsGained, newBest,
+      });
       ui.setUser(who);
     }
   }

@@ -28,6 +28,17 @@ export class HUD {
     this.hpLabel = new PixelLabel('100', { scale: S });
     hp.appendChild(this.hpLabel.canvas);
 
+    // level and XP, just under the health
+    const xp = this.xpEl = el('div', 'hud-xp', this.root);
+    this.lvLabel = new PixelLabel('LV 1', { scale: 2, color: '#7fdcff' });
+    xp.appendChild(this.lvLabel.canvas);
+    const xpBar = el('div', 'hud-xp-bar', xp);
+    this.xpFill = el('div', 'hud-xp-fill', xpBar);
+
+    // LEVEL UP! pops up in the middle
+    this.lvlUpEl = el('div', 'hud-levelup', this.root);
+    this.lvlUpT = 0;
+
     // top centre: wave + zombies left
     const mid = el('div', 'hud-mid', this.root);
     this.waveLabel = new PixelLabel('WAVE 1', { scale: S, color: '#ffd23f', shade: '#e09a1a' });
@@ -71,6 +82,7 @@ export class HUD {
     const nameWrap = el('div', 'hud-wname', bar);
     nameWrap.appendChild(this.weaponName.canvas);
     const slots = el('div', 'hud-slots', bar);
+    this.loadout = WEAPONS.slice();
     this.slots = WEAPONS.map((w, i) => {
       const b = el('button', 'hud-slot', slots);
       // phones draw the icons at 1x and show them at 1.5x; bigger screens at 2x
@@ -369,7 +381,7 @@ export class HUD {
 
   selectWeapon(i) {
     this.slots.forEach((b, k) => b.classList.toggle('on', k === i));
-    const w = WEAPONS[i];
+    const w = this.loadout[i];
     this.weaponName.set(w.name + ' - ' + w.slot);
     this.drawCrosshair(w.id);
     this.aimBtn.classList.toggle('off', !w.scope);
@@ -401,6 +413,36 @@ export class HUD {
     this.hitCanvas.classList.toggle('head', !!head);
     this.hitCanvas.classList.toggle('kill', !!kill);
     this.hitCanvas.style.opacity = '1';
+  }
+
+  /** Swaps the weapon bar to the guns this player carries (one per slot). */
+  setLoadout(defs) {
+    this.loadout = defs.slice();
+    defs.forEach((w, i) => {
+      const b = this.slots[i];
+      const old = b.querySelector('.hud-slot-icon');
+      const icon = spriteCanvas(ICONS[w.id], 2);
+      icon.classList.add('hud-slot-icon');
+      b.replaceChild(icon, old);
+      b.setAttribute('aria-label', w.name);
+    });
+    this.layout();
+  }
+
+  xp(level, xp, need) {
+    this.lvLabel.set('LV ' + level);
+    this.xpFill.style.width = (clamp(xp / need, 0, 1) * 100).toFixed(1) + '%';
+  }
+
+  levelUp(level, coins) {
+    this.lvlUpEl.innerHTML = '';
+    this.lvlUpEl.appendChild(textCanvas('LEVEL UP!', { scale: this.S + 2, color: '#7fdcff', shade: '#3fa0d0' }));
+    this.lvlUpEl.appendChild(textCanvas('LEVEL ' + level + '   +' + coins + ' COINS', { scale: this.S, color: '#ffd23f' }));
+    this.lvlUpT = 2.8;
+    this.lvlUpEl.style.opacity = '1';
+    this.lvlUpEl.classList.remove('pop');
+    void this.lvlUpEl.offsetWidth;
+    this.lvlUpEl.classList.add('pop');
   }
 
   toast(text, dur = 1.6) {
@@ -440,6 +482,7 @@ export class HUD {
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.hitCanvas.style.opacity = '0'; }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.style.opacity = '0'; }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0.4) this.bannerEl.style.opacity = String(Math.max(0, this.bannerT / 0.4)); }
+    if (this.lvlUpT > 0) { this.lvlUpT -= dt; if (this.lvlUpT <= 0.4) this.lvlUpEl.style.opacity = String(Math.max(0, this.lvlUpT / 0.4)); }
     const lowHp = player.health / player.maxHealth < 0.3 && !player.dead;
     const target = Math.max(player.hurtT > 0 ? player.hurtT / 0.45 : 0, lowHp ? 0.35 + Math.sin(performance.now() / 180) * 0.12 : 0, player.dead ? 0.8 : 0);
     this.hurtV += (target - this.hurtV) * Math.min(1, dt * 12);

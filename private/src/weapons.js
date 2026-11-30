@@ -1,12 +1,14 @@
 /* =============================================================================
-   The six guns, their blocky first-person models and everything they do.
+   Every gun in the game, their blocky first-person models and everything
+   they do. You carry one gun per slot - the loadout - and pick which one sits
+   in each slot in the Armory:
 
-     1 SMG           PRIMARY   fast automatic fire
-     2 VOXELGUN      BACKUP    a cube-shooting pistol with endless ammo
-     3 COMBAT KNIFE  MELEE     quick slashes, and you run faster with it out
-     4 FLAMETHROWER  SPECIAL   a short cone of fire that sets zombies alight
-     5 SNIPER        SNIPER    scope in; each shot goes through up to 3 zombies
-     6 FLARE GUN     HEAVY     lobs a flare that explodes and keeps burning
+     PRIMARY   SMG (fast auto), SHOTGUN (8 pellets), ASSAULT RIFLE (shop, 300)
+     BACKUP    VOXELGUN - a cube-shooting pistol with endless ammo
+     MELEE     COMBAT KNIFE - quick slashes, and you run faster with it out
+     SPECIAL   FLAMETHROWER - a short cone of fire that sets zombies alight
+     SNIPER    SNIPER - scope in; each shot goes through up to 3 zombies
+     HEAVY     FLARE GUN - lobs a flare that explodes and keeps burning
    ========================================================================== */
 import * as THREE from 'three';
 import { rand, clamp, lerp } from './util.js';
@@ -14,41 +16,72 @@ import { tiledBox } from './voxel.js';
 import { settings } from './settings.js';
 import { canvasTexture } from './textures.js';
 
-export const WEAPONS = [
-  {
+/** The six loadout slots, in weapon-bar order (keys 1-6). */
+export const SLOTS = ['PRIMARY', 'BACKUP', 'MELEE', 'SPECIAL', 'SNIPER', 'HEAVY'];
+
+export const SLOT_COLORS = {
+  PRIMARY: '#f08a24', BACKUP: '#3fd0e0', MELEE: '#c7d0da', SPECIAL: '#f2705f', SNIPER: '#8ae86a', HEAVY: '#c89af0',
+};
+
+export const GUNS = {
+  smg: {
     id: 'smg', name: 'SMG', slot: 'PRIMARY', kind: 'hitscan', damage: 14, interval: 0.078,
     mag: 32, reserve: 160, reserveMax: 320, reload: 1.6, spread: 0.014, spreadMax: 0.05, bloom: 0.0035,
     range: 70, head: 2, kick: 0.03, recoil: 0.0055, speed: 1, tracer: 0xffd070, tracerChance: 0.45,
     flash: 0xffc060, sound: 'smg', ammoGive: 64,
   },
-  {
+  shotgun: {
+    id: 'shotgun', name: 'SHOTGUN', slot: 'PRIMARY', kind: 'hitscan', pellets: 8, damage: 11, interval: 0.8,
+    mag: 6, reserve: 36, reserveMax: 72, reload: 2.0, spread: 0.075, spreadMax: 0.075, bloom: 0,
+    range: 34, falloff: [8, 30, 0.35], head: 1.5, kick: 0.2, recoil: 0.04, speed: 1, tracer: 0xffd070,
+    tracerChance: 0.35, flash: 0xffc060, sound: 'shotgun', ammoGive: 12,
+  },
+  assault: {
+    id: 'assault', name: 'ASSAULT RIFLE', slot: 'PRIMARY', kind: 'hitscan', damage: 22, interval: 0.1,
+    mag: 30, reserve: 150, reserveMax: 300, reload: 1.9, spread: 0.01, spreadMax: 0.045, bloom: 0.004,
+    range: 90, head: 2, kick: 0.04, recoil: 0.0075, speed: 0.97, tracer: 0xffe090, tracerChance: 0.55,
+    flash: 0xffc060, sound: 'rifle', ammoGive: 60,
+  },
+  voxelgun: {
     id: 'voxelgun', name: 'VOXELGUN', slot: 'BACKUP', kind: 'hitscan', damage: 30, interval: 0.25,
     mag: 12, reserve: Infinity, reload: 1.15, spread: 0.006, spreadMax: 0.022, bloom: 0.006,
     range: 60, head: 2.5, kick: 0.07, recoil: 0.012, speed: 1.05, tracer: 0x3ff0ff, tracerChance: 1,
     flash: 0x3ff0ff, sound: 'voxelgun', voxel: true,
   },
-  {
+  knife: {
     id: 'knife', name: 'COMBAT KNIFE', slot: 'MELEE', kind: 'melee', damage: 55, interval: 0.42,
     range: 2.5, cos: Math.cos(0.75), speed: 1.15,
   },
-  {
+  flamethrower: {
     id: 'flamethrower', name: 'FLAMETHROWER', slot: 'SPECIAL', kind: 'flame', dps: 42, burn: 3.2,
     burnDps: 14, range: 7.5, cos: Math.cos(0.3), mag: 100, reserve: 100, reserveMax: 300, use: 18,
     reload: 2.2, speed: 0.95, ammoGive: 50,
   },
-  {
+  sniper: {
     id: 'sniper', name: 'SNIPER', slot: 'SNIPER', kind: 'hitscan', damage: 170, interval: 1.15,
     mag: 5, reserve: 20, reserveMax: 40, reload: 2.4, spread: 0.05, spreadMax: 0.05, bloom: 0,
     aimSpread: 0, range: 160, head: 2, pierce: 3, kick: 0.16, recoil: 0.035, speed: 0.92, scope: true,
     tracer: 0xfff2c0, tracerChance: 1, flash: 0xffd080, sound: 'sniper', ammoGive: 6,
   },
-  {
+  flaregun: {
     id: 'flaregun', name: 'FLARE GUN', slot: 'HEAVY', kind: 'flare', damage: 120, radius: 4.5,
     interval: 0.6, mag: 1, reserve: 6, reserveMax: 16, reload: 1.3, speed: 0.95, velocity: 30,
     gravity: 9, kick: 0.14, recoil: 0.03, spread: 0, spreadMax: 0, bloom: 0,
     flash: 0xff4a6a, sound: 'flaregun', ammoGive: 3,
   },
-];
+};
+export const GUN_IDS = Object.keys(GUNS);
+
+/** Every new player owns these; anything else is bought in the Gun Shop. */
+export const STARTER_GUNS = ['smg', 'shotgun', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun'];
+export const DEFAULT_LOADOUT = {
+  PRIMARY: 'smg', BACKUP: 'voxelgun', MELEE: 'knife', SPECIAL: 'flamethrower', SNIPER: 'sniper', HEAVY: 'flaregun',
+};
+/** What the Gun Shop sells, and for how many coins. */
+export const SHOP = [{ id: 'assault', price: 300 }];
+
+/** The default six, in slot order. */
+export const WEAPONS = SLOTS.map((slot) => GUNS[DEFAULT_LOADOUT[slot]]);
 
 /* -------------------------------- upgrades ---------------------------------- */
 
@@ -59,6 +92,8 @@ export const UPGRADE_COST = { 2: 150, 3: 400 };
 // What each star changes, on top of the 1-star stats above.
 export const UPGRADES = {
   smg: { 2: { damage: 18, mag: 40 }, 3: { damage: 23, mag: 48, interval: 0.066 } },
+  shotgun: { 2: { damage: 14, mag: 8 }, 3: { damage: 17, mag: 10, interval: 0.65 } },
+  assault: { 2: { damage: 28, mag: 36 }, 3: { damage: 34, mag: 40, interval: 0.09 } },
   voxelgun: { 2: { damage: 39, mag: 16 }, 3: { damage: 50, mag: 20, interval: 0.2 } },
   knife: { 2: { damage: 75 }, 3: { damage: 100, range: 3.1, interval: 0.34 } },
   flamethrower: { 2: { dps: 56, burnDps: 19 }, 3: { dps: 72, burnDps: 25, range: 9.5 } },
@@ -69,6 +104,8 @@ export const UPGRADES = {
 // One line per star for the Armory: what the next star gives you.
 export const PERKS = {
   smg: { 2: '+30% DMG, 40 ROUND MAG', 3: '+65% DMG, 48 ROUNDS, FASTER' },
+  shotgun: { 2: '+27% DMG, 8 SHELLS', 3: '+55% DMG, 10 SHELLS, FASTER' },
+  assault: { 2: '+27% DMG, 36 ROUND MAG', 3: '+55% DMG, 40 ROUNDS, FASTER' },
   voxelgun: { 2: '+30% DMG, 16 ROUND MAG', 3: '+65% DMG, 20 ROUNDS, FASTER' },
   knife: { 2: '+35% DMG', 3: '+80% DMG, REACH, FASTER' },
   flamethrower: { 2: 'HOTTER FLAMES, LONGER BURN', 3: 'HOTTEST FLAMES, MORE RANGE' },
@@ -79,6 +116,8 @@ export const PERKS = {
 // The three bars the Armory shows for each gun: [label, read the value]
 export const STAT_ROWS = {
   smg: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  shotgun: [['DAMAGE', (w) => w.damage * w.pellets], ['FIRE RATE', (w) => 1 / w.interval], ['SHELLS', (w) => w.mag]],
+  assault: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
   voxelgun: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
   knife: [['DAMAGE', (w) => w.damage], ['SPEED', (w) => 1 / w.interval], ['REACH', (w) => w.range]],
   flamethrower: [['DAMAGE', (w) => w.dps], ['BURN', (w) => w.burnDps], ['RANGE', (w) => w.range]],
@@ -91,6 +130,14 @@ export function weaponAt(w, stars = 1) {
   const d = { ...w, stars: Math.max(1, Math.min(MAX_STARS, stars | 0 || 1)) };
   for (let s = 2; s <= d.stars; s++) Object.assign(d, UPGRADES[w.id][s]);
   return d;
+}
+
+/** The six guns a player carries, in slot order, at their upgraded stats. */
+export function loadoutDefs(loadout = DEFAULT_LOADOUT, stars = {}) {
+  return SLOTS.map((slot) => {
+    const g = GUNS[loadout[slot]] && GUNS[loadout[slot]].slot === slot ? GUNS[loadout[slot]] : GUNS[DEFAULT_LOADOUT[slot]];
+    return weaponAt(g, stars[g.id] || 1);
+  });
 }
 
 const REST = new THREE.Vector3(0.21, -0.215, -0.58);
@@ -275,6 +322,46 @@ export function makeViewmodels(T, withArms = true) {
     const fl = flashSprite(0xff8090); fl.position.copy(muzzle.position); g.add(fl);
     models.flaregun = { g, muzzle, flash: fl, parts: { barrel, shell } };
   }
+  { // SHOTGUN - pump action, wooden furniture
+    const g = new THREE.Group();
+    V(g, 0.08, 0.09, 0.26, '#2c3036', 0, 0.02, -0.08);
+    V(g, 0.042, 0.042, 0.5, '#1c2024', 0, 0.05, -0.42);
+    V(g, 0.036, 0.036, 0.4, '#2a2e34', 0, 0.0, -0.38);
+    const pump = new THREE.Group(); pump.position.set(0, 0, -0.36); g.add(pump);
+    V(pump, 0.075, 0.065, 0.17, '#7a4a26', 0, 0, 0);
+    for (const z of [-0.05, 0, 0.05]) V(pump, 0.078, 0.068, 0.012, '#5e3a1e', 0, 0, z);
+    V(g, 0.062, 0.09, 0.26, '#7a4a26', 0, -0.02, 0.17);
+    V(g, 0.066, 0.1, 0.022, '#1c1c1c', 0, -0.02, 0.31);
+    V(g, 0.05, 0.11, 0.06, '#6a3e20', 0, -0.07, 0.03, { rx: -0.3 });
+    V(g, 0.014, 0.016, 0.014, '#e0e0e0', 0, 0.078, -0.66);
+    V(g, 0.02, 0.022, 0.05, '#c8382b', 0.043, 0.03, -0.06);
+    V(g, 0.02, 0.022, 0.012, '#d8b040', 0.043, 0.03, -0.03);
+    arms(g, [0, -0.07, 0.03], [0, -0.03, -0.36]);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.05, -0.68); g.add(muzzle);
+    const fl = flashSprite(0xffd890); fl.position.copy(muzzle.position); fl.scale.setScalar(1.4); g.add(fl);
+    models.shotgun = { g, muzzle, flash: fl, parts: { pump } };
+  }
+  { // ASSAULT RIFLE - olive furniture, curved mag, a sight on the rail
+    const g = new THREE.Group();
+    V(g, 0.075, 0.1, 0.36, '#2e3238', 0, 0.02, -0.1);
+    V(g, 0.072, 0.078, 0.24, '#4f5a2d', 0, 0.025, -0.38);
+    for (const z of [-0.46, -0.38, -0.3]) V(g, 0.074, 0.012, 0.03, '#3a4220', 0, 0.065, z);
+    V(g, 0.03, 0.03, 0.16, '#1c2024', 0, 0.03, -0.58);
+    V(g, 0.046, 0.046, 0.06, '#16181b', 0, 0.03, -0.68);
+    V(g, 0.04, 0.02, 0.32, '#16181b', 0, 0.08, -0.14);
+    V(g, 0.052, 0.05, 0.08, '#22262c', 0, 0.115, -0.04);
+    V(g, 0.012, 0.012, 0.004, '#ff4030', 0, 0.12, -0.082, { basic: true });
+    const mag = new THREE.Group(); mag.position.set(0, -0.07, -0.15); g.add(mag);
+    V(mag, 0.046, 0.1, 0.07, '#22262c', 0, 0, 0, { rx: 0.15 });
+    V(mag, 0.046, 0.08, 0.07, '#22262c', 0, -0.08, 0.025, { rx: 0.38 });
+    V(g, 0.05, 0.12, 0.06, '#1c1f24', 0, -0.07, 0.03, { rx: -0.25 });
+    V(g, 0.06, 0.08, 0.24, '#4f5a2d', 0, 0.0, 0.2);
+    V(g, 0.066, 0.11, 0.03, '#1c1f24', 0, -0.01, 0.33);
+    arms(g, [0, -0.07, 0.03], [0, -0.03, -0.36]);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.03, -0.72); g.add(muzzle);
+    const fl = flashSprite(0xffd890); fl.position.copy(muzzle.position); g.add(fl);
+    models.assault = { g, muzzle, flash: fl, parts: { mag } };
+  }
   for (const m of Object.values(models)) m.hands = m.g.userData.hands;
   return models;
 }
@@ -296,8 +383,8 @@ export class Weapons {
     this.models = makeViewmodels(textures);
     this.holder = new THREE.Group();
     viewScene.add(this.holder);
-    for (const w of WEAPONS) {
-      const m = this.models[w.id];
+    for (const id of GUN_IDS) {
+      const m = this.models[id];
       m.g.visible = false;
       this.holder.add(m.g);
     }
@@ -310,9 +397,12 @@ export class Weapons {
     this.reset();
   }
 
-  /** stars: { gunId: 1..3 } from the player's account; missing guns count as 1 star. */
-  reset(stars = {}) {
-    this.defs = WEAPONS.map((w) => weaponAt(w, stars[w.id] || 1));
+  /**
+   * loadout: { SLOT: gunId } and stars: { gunId: 1..3 }, both from the
+   * player's account. Missing entries fall back to the starting guns at 1 star.
+   */
+  reset(loadout = DEFAULT_LOADOUT, stars = {}) {
+    this.defs = loadoutDefs(loadout, stars);
     this.state = this.defs.map((w) => ({ mag: w.mag ?? Infinity, reserve: w.reserve ?? Infinity }));
     for (const f of this.flares || []) this.scene.remove(f.mesh);
     for (const b of this.burning || []) this.scene.remove(b.mesh);
@@ -341,9 +431,11 @@ export class Weapons {
     this.flashT = 0;
     this.time = 0;
     this.nextFlareId = 1;
-    for (const w of WEAPONS) this.models[w.id].g.visible = false;
-    this.models[WEAPONS[0].id].g.visible = true;
+    this.pumpT = 1;
+    for (const id of GUN_IDS) this.models[id].g.visible = false;
+    this.models[this.defs[0].id].g.visible = true;
     this.sound.flameStop();
+    if (this.hud.setLoadout) this.hud.setLoadout(this.defs);
     this.hud.selectWeapon(0);
   }
 
@@ -353,7 +445,7 @@ export class Weapons {
   get reloading() { return this.reloadT >= 0; }
 
   select(i) {
-    if (i < 0 || i >= WEAPONS.length || i === this.index || this.pending >= 0) return;
+    if (i < 0 || i >= SLOTS.length || i === this.index || this.pending >= 0) return;
     this.pending = i;
     this.switchT = 0;
     this.reloadT = -1;
@@ -409,9 +501,9 @@ export class Weapons {
 
     if (!p.dead) {
       const E = input.edges;
-      for (let i = 0; i < WEAPONS.length; i++) if (E.has('slot' + i)) this.select(i);
-      if (E.has('next')) this.select((this.index + 1) % WEAPONS.length);
-      if (E.has('prev')) this.select((this.index + WEAPONS.length - 1) % WEAPONS.length);
+      for (let i = 0; i < SLOTS.length; i++) if (E.has('slot' + i)) this.select(i);
+      if (E.has('next')) this.select((this.index + 1) % SLOTS.length);
+      if (E.has('prev')) this.select((this.index + SLOTS.length - 1) % SLOTS.length);
       if (E.has('last')) this.select(this.lastIndex);
       if (E.has('reload')) this.startReload();
       if (this.def.scope && !this.reloading && this.pending < 0) {
@@ -423,11 +515,11 @@ export class Weapons {
     // switching: lower, swap, raise
     if (this.pending >= 0) {
       this.switchT += dt;
-      if (this.switchT >= 0.14 && this.models[WEAPONS[this.index].id].g.visible) {
-        this.models[WEAPONS[this.index].id].g.visible = false;
+      if (this.switchT >= 0.14 && this.models[this.defs[this.index].id].g.visible) {
+        this.models[this.defs[this.index].id].g.visible = false;
         this.lastIndex = this.index;
         this.index = this.pending;
-        this.models[WEAPONS[this.index].id].g.visible = true;
+        this.models[this.defs[this.index].id].g.visible = true;
       }
       if (this.switchT >= 0.34) { this.pending = -1; this.switchT = 0; this.fireCd = Math.max(this.fireCd, 0.05); }
     }
@@ -529,48 +621,68 @@ export class Weapons {
   _hitscan(w) {
     this._basis();
     const p = this.player;
+    const pellets = w.pellets || 1;
     let spread = this.scoped ? (w.aimSpread ?? w.spread) : w.spread + this.bloom;
-    if (!p.onGround) spread *= 1.6;
-    spread *= 1 + p.moving * 0.4;
-    const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * spread;
-    _d.copy(_f).addScaledVector(_r, Math.cos(a) * rr).addScaledVector(_u, Math.sin(a) * rr).normalize();
-    const wh = this.map.raycast(_o, _d, w.range);
-    const maxT = wh ? wh.t : w.range;
-    const hits = this.zombies.raycast(_o, _d, maxT);
-    let pierce = w.pierce || 1, dmg = w.damage, endT = maxT, stopped = false;
-    for (const h of hits) {
-      const killed = this.zombies.damage(h.z, dmg * (h.head ? w.head : 1), {
-        head: h.head, index: h.index, dir: { x: _d.x, z: _d.z }, weapon: w.id, point: h.point,
-        normal: { x: -_d.x * 0.5, y: 0.5, z: -_d.z * 0.5 },
-      });
-      this.hud.hit(h.head, killed);
-      this.sound.hit(h.head);
-      if (killed) this.sound.kill();
-      if (w.voxel) this.effects.voxelBurst(h.point, { x: -_d.x, y: 0.3, z: -_d.z });
-      endT = h.t;
-      dmg *= 0.7;
-      if (--pierce <= 0) { stopped = true; break; }
+    if (pellets === 1) {
+      if (!p.onGround) spread *= 1.6;
+      spread *= 1 + p.moving * 0.4;
     }
-    const end = _e.copy(_o).addScaledVector(_d, stopped ? endT : maxT);
+    const fwd = _e.copy(_f);
+    let anyHit = false, anyHead = false, anyKill = false;
     this._muzzleWorld(_p);
-    if (Math.random() < (w.tracerChance ?? 0.5)) {
-      this.effects.tracer(_p, end, w.tracer || 0xffd070, w.voxel ? 0.045 : w.id === 'sniper' ? 0.03 : 0.02, w.id === 'sniper' ? 0.12 : 0.06);
-    }
-    if (w.voxel) {
-      for (let i = 1; i < 6; i++) {
-        const k = i / 6;
-        this.effects.burst({ x: _p.x + (end.x - _p.x) * k, y: _p.y + (end.y - _p.y) * k, z: _p.z + (end.z - _p.z) * k }, {
-          count: 1, noScale: true, colors: [0x3ff0ff, 0xc4ffff], additive: true, speed: 0.3, gravity: 0, size: 0.07, life: 0.18,
+    const muzzle = _p.clone();
+    this._basis();
+    for (let k = 0; k < pellets; k++) {
+      const a = Math.random() * Math.PI * 2, rr = (pellets > 1 ? 0.35 + 0.65 * Math.sqrt(Math.random()) : Math.sqrt(Math.random())) * spread;
+      _d.copy(fwd).addScaledVector(_r, Math.cos(a) * rr).addScaledVector(_u, Math.sin(a) * rr).normalize();
+      const wh = this.map.raycast(_o, _d, w.range);
+      const maxT = wh ? wh.t : w.range;
+      const hits = this.zombies.raycast(_o, _d, maxT);
+      let pierce = w.pierce || 1, dmg = w.damage, endT = maxT, stopped = false;
+      for (const h of hits) {
+        let fall = 1;
+        if (w.falloff) {
+          const [near, far, min] = w.falloff;
+          fall = clamp(1 - (h.t - near) / (far - near) * (1 - min), min, 1);
+        }
+        const killed = this.zombies.damage(h.z, dmg * fall * (h.head ? w.head : 1), {
+          head: h.head, index: h.index, dir: { x: _d.x, z: _d.z }, weapon: w.id, point: h.point,
+          normal: { x: -_d.x * 0.5, y: 0.5, z: -_d.z * 0.5 }, silent: pellets > 1 && k % 2 === 1,
         });
+        anyHit = true;
+        if (h.head) anyHead = true;
+        if (killed) anyKill = true;
+        if (w.voxel) this.effects.voxelBurst(h.point, { x: -_d.x, y: 0.3, z: -_d.z });
+        endT = h.t;
+        dmg *= 0.7;
+        if (--pierce <= 0) { stopped = true; break; }
+      }
+      const end = new THREE.Vector3().copy(_o).addScaledVector(_d, stopped ? endT : maxT);
+      if (Math.random() < (w.tracerChance ?? 0.5)) {
+        this.effects.tracer(muzzle, end, w.tracer || 0xffd070, w.voxel ? 0.045 : w.id === 'sniper' ? 0.03 : 0.02, w.id === 'sniper' ? 0.12 : 0.06);
+      }
+      if (w.voxel) {
+        for (let i = 1; i < 6; i++) {
+          const q = i / 6;
+          this.effects.burst({ x: muzzle.x + (end.x - muzzle.x) * q, y: muzzle.y + (end.y - muzzle.y) * q, z: muzzle.z + (end.z - muzzle.z) * q }, {
+            count: 1, noScale: true, colors: [0x3ff0ff, 0xc4ffff], additive: true, speed: 0.3, gravity: 0, size: 0.07, life: 0.18,
+          });
+        }
+      }
+      if (!stopped && wh && (pellets === 1 || k < 4)) {
+        const n = { x: wh.nx, y: wh.ny, z: wh.nz };
+        if (wh.ny > 0.5 && wh.y < 0.05) this.effects.dirt(wh, n);
+        else this.effects.sparks(wh, n);
+        this.effects.decal(wh, n, w.id === 'sniper' ? 0.2 : 0.13, 0x161616, 12, 0.9);
+        if (w.voxel) this.effects.voxelBurst(wh, n);
       }
     }
-    if (!stopped && wh) {
-      const n = { x: wh.nx, y: wh.ny, z: wh.nz };
-      if (wh.ny > 0.5 && wh.y < 0.05) this.effects.dirt(wh, n);
-      else this.effects.sparks(wh, n);
-      this.effects.decal(wh, n, w.id === 'sniper' ? 0.2 : 0.13, 0x161616, 12, 0.9);
-      if (w.voxel) this.effects.voxelBurst(wh, n);
+    if (anyHit) {
+      this.hud.hit(anyHead, anyKill);
+      this.sound.hit(anyHead);
+      if (anyKill) this.sound.kill();
     }
+    if (pellets > 1) this.pumpT = 0;
   }
 
   _meleeHit() {
@@ -764,6 +876,8 @@ export class Weapons {
       rx -= dip * 0.35;
       rz += dip * 0.45;
       if (w.id === 'smg') m.parts.mag.position.y = -0.1 - (t > 0.15 && t < 0.65 ? Math.sin((t - 0.15) / 0.5 * Math.PI) * 0.25 : 0);
+      if (w.id === 'assault') m.parts.mag.position.y = -0.07 - (t > 0.15 && t < 0.65 ? Math.sin((t - 0.15) / 0.5 * Math.PI) * 0.25 : 0);
+      if (w.id === 'shotgun') m.parts.pump.position.z = -0.36 + (Math.sin(t * Math.PI * 6) > 0.6 ? 0.06 : 0);
       if (w.id === 'flaregun') {
         const open = t < 0.15 ? t / 0.15 : t > 0.8 ? (1 - t) / 0.2 : 1;
         m.parts.barrel.rotation.x = -open * 0.6;
@@ -771,6 +885,14 @@ export class Weapons {
       }
     } else {
       if (w.id === 'smg') m.parts.mag.position.y = -0.1;
+      if (w.id === 'assault') m.parts.mag.position.y = -0.07;
+      if (w.id === 'shotgun') {
+        // rack the pump after every shot
+        this.pumpT = Math.min(1, this.pumpT + dt / (w.interval * 0.9));
+        const k = this.pumpT < 0.25 ? 0 : this.pumpT < 0.95 ? Math.sin((this.pumpT - 0.25) / 0.7 * Math.PI) : 0;
+        m.parts.pump.position.z = -0.36 + k * 0.1;
+        rz += k * 0.06;
+      }
       if (w.id === 'flaregun') { m.parts.barrel.rotation.x = 0; m.parts.shell.visible = this.st.mag > 0; }
     }
     if (w.id === 'knife') {

@@ -97,25 +97,30 @@ await step('unlock', async () => {
   await page.waitForSelector('.screen-account.on', { timeout: 15000 });
   await sleep(300);
   await shot('02a-signup');
-  const fill = async (name, pw, confirm) => {
-    const inputs = await page.$$('.screen-account .acc-input');
-    await inputs[0].fill(name);
-    await inputs[1].fill(pw);
-    if (confirm != null) await inputs[2].fill(confirm);
+  // sign up: name, Gmail, password, confirm. Log in: name or Gmail, password.
+  const fill = async (name, pw, confirm, gmail) => {
+    await page.locator('.screen-account .acc-in-name').fill(name);
+    if (gmail != null) await page.locator('.screen-account .acc-in-mail').fill(gmail);
+    await page.locator('.screen-account .acc-in-pass').fill(pw);
+    if (confirm != null) await page.locator('.screen-account .acc-in-conf').fill(confirm);
     await ev(() => document.querySelector('.screen-account .acc-submit').click());
     await sleep(350);
   };
+  const GMAIL = 'tester.vg3d@gmail.com';
   const onAccount = () => ev(() => document.querySelector('.screen-account').classList.contains('on'));
-  await fill('ab', 'test1234', 'test1234');
+  await fill('ab', 'test1234', 'test1234', GMAIL);
   if (!(await onAccount())) throw new Error('a 2 letter name was accepted');
-  await fill('Tester', 'test1234', 'nope1234');
+  await fill('Tester', 'test1234', 'test1234', 'tester@yahoo.com');
+  if (!(await onAccount())) throw new Error('a non-Gmail address was accepted');
+  await fill('Tester', 'test1234', 'nope1234', GMAIL);
   if (!(await onAccount())) throw new Error('mismatched passwords were accepted');
   await shot('02b-signup-error');
-  await fill('Tester', 'test1234', 'test1234');
+  await fill('Tester', 'test1234', 'test1234', GMAIL);
   await page.waitForFunction(() => window.__vg3d && window.__vg3d.state === 'menu', null, { timeout: 30000 });
   const stored = await ev(() => localStorage.getItem('private.accounts') || '');
   if (!stored.includes('Tester')) throw new Error('the account was not saved');
   if (stored.includes('test1234')) throw new Error('the password was stored as plain text');
+  if (stored.includes(GMAIL)) throw new Error('the Gmail address was stored as plain text');
   await sleep(1500);
   await shot('02-menu');
 
@@ -125,7 +130,13 @@ await step('unlock', async () => {
   await fill('tester', 'wrong-one');
   if (!(await onAccount())) throw new Error('a wrong password was accepted');
   await shot('02c-login-error');
-  await fill('TESTER', 'test1234');
+  // a second account can't reuse the same Gmail
+  await ev(() => document.querySelectorAll('.screen-account .acc-tab')[1].click());
+  await fill('Other', 'test1234', 'test1234', GMAIL);
+  if (!(await onAccount())) throw new Error('a Gmail was used twice');
+  await ev(() => document.querySelectorAll('.screen-account .acc-tab')[0].click());
+  // log in with the Gmail address instead of the name
+  await fill(GMAIL.toUpperCase(), 'test1234');
   await page.waitForFunction(() => document.querySelector('.screen-menu').classList.contains('on'), null, { timeout: 15000 });
   await sleep(300);
 });
@@ -169,17 +180,41 @@ await step('armory', async () => {
   u = await me();
   if (u.stars.smg !== 3 || u.coins !== 450) throw new Error('upgraded past 3 stars');
   // the soldier swaps to whatever gun is picked
-  for (const i of [4, 3, 1]) {
-    await ev((k) => document.querySelectorAll('.arm-gun')[k].click(), i);
+  for (const want of ['sniper', 'flamethrower', 'shotgun', 'voxelgun']) {
+    await ev((id) => document.querySelector(`.arm-gun[data-gun="${id}"]`).click(), want);
     await sleep(700);
     const shown = await ev(() => {
       const A = window.__vg3d.G.armory;
       return Object.entries(A.guns).filter(([, m]) => m.g.visible).map(([id]) => id);
     });
-    const want = ['smg', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun'][i];
     if (shown.length !== 1 || shown[0] !== want) throw new Error('soldier holds ' + shown + ', wanted ' + want);
-    if (i === 4) await shot('03d-armory-sniper');
+    if (want === 'sniper') await shot('03d-armory-sniper');
+    if (want === 'shotgun') await shot('03e-armory-shotgun');
   }
+  // every card says which slot its gun goes in
+  const tags = await ev(() => document.querySelectorAll('.arm-gun .arm-tag').length);
+  const cards = await ev(() => document.querySelectorAll('.arm-gun').length);
+  if (!cards || tags !== cards) throw new Error('slot tags missing: ' + tags + ' of ' + cards);
+  // the Gun Shop sells the Assault Rifle for 300 coins
+  await ev(() => document.querySelectorAll('.arm-tab')[1].click());
+  await sleep(700);
+  await shot('03f-gun-shop');
+  const shopIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun));
+  if (shopIds.join() !== 'assault') throw new Error('shop shows ' + shopIds);
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(500);
+  u = await me();
+  if (!(u.owned && u.owned.assault)) throw new Error('assault rifle not bought');
+  if (u.coins !== 450 - 300) throw new Error('coins after buying should be 150, are ' + u.coins);
+  if (u.equipped.PRIMARY !== 'assault') throw new Error('bought rifle not equipped');
+  await shot('03g-bought-assault');
+  // equip the shotgun as the primary instead
+  await ev(() => document.querySelector('.arm-gun[data-gun="shotgun"]').click());
+  await sleep(500);
+  await ev(() => document.querySelector('.arm-equip').click());
+  await sleep(300);
+  u = await me();
+  if (u.equipped.PRIMARY !== 'shotgun') throw new Error('shotgun not equipped, primary is ' + u.equipped.PRIMARY);
   await ev(() => document.querySelector('.arm-back').click());
   await page.waitForFunction(() => window.__vg3d.state === 'menu');
   await sleep(300);
@@ -189,8 +224,20 @@ await step('start', async () => {
   await ev(() => document.querySelector('.screen-menu .pbtn-orange').click());
   await page.waitForFunction(() => window.__vg3d.state === 'playing');
   await ev(() => { window.__vg3d.god(true); });
-  const smg = await ev(() => { const W = window.__vg3d.G.weapons; return { stars: W.defs[0].stars, mag: W.state[0].mag, dmg: W.defs[0].damage }; });
-  if (!ONLY && (smg.stars !== 3 || smg.mag !== 48 || smg.dmg !== 23)) throw new Error('3-star SMG not applied in game: ' + JSON.stringify(smg));
+  const prim = await ev(() => { const W = window.__vg3d.G.weapons; return { id: W.defs[0].id, pellets: W.defs[0].pellets, mag: W.state[0].mag }; });
+  if (!ONLY && (prim.id !== 'shotgun' || prim.pellets !== 8 || prim.mag !== 6)) throw new Error('equipped shotgun not used in game: ' + JSON.stringify(prim));
+  // levels: enough XP for one level pays 100 coins
+  const lv = await ev(() => {
+    const d = () => JSON.parse(localStorage.getItem('private.accounts')).users.tester;
+    const before = d();
+    window.__vg3d.xp(300 + 150 * ((before.level || 1) - 1));
+    const after = d();
+    return { from: before.level || 1, to: after.level, coins: after.coins - (before.coins || 0), popup: window.__vg3d.G.hud.lvlUpT > 0 };
+  });
+  if (!ONLY && (lv.to !== lv.from + 1 || lv.coins !== 100 || !lv.popup)) throw new Error('level up wrong: ' + JSON.stringify(lv));
+  // no tree inside the walls
+  const badTrees = await ev(() => window.__vg3d.G.map.trees.filter((t) => Math.max(Math.abs(t.x), Math.abs(t.z)) - t.half < 31.2).length);
+  if (badTrees) throw new Error(badTrees + ' trees inside or touching the walls');
   await sleep(1500);
   await shot('04-play');
 });
@@ -208,7 +255,7 @@ if (TOUCH) await step('layout', async () => {
       H.aimBtn.classList.remove('off');
       H.reloadBtn.classList.remove('off');
       const items = {
-        fire: H.fireBtn, jump: H.jumpBtn, reload: H.reloadBtn, aim: H.aimBtn, ammo: H.ammoEl, stick: H.stickZone,
+        fire: H.fireBtn, jump: H.jumpBtn, reload: H.reloadBtn, aim: H.aimBtn, ammo: H.ammoEl, stick: H.stickZone, xp: H.xpEl,
         topright: document.querySelector('.hud-tr'), hp: document.querySelector('.hud-hp'),
         wave: document.querySelector('.hud-mid'), name: document.querySelector('.hud-wname'),
       };
@@ -228,7 +275,7 @@ if (TOUCH) await step('layout', async () => {
     if (w === 667) await shot('04b-layout-667x375');
     if (w === 568) await shot('04c-layout-568x320');
     // the menu and the Armory, laid over the game for measuring
-    for (const [screen, sel] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']], ['armory', ['.arm-back', '.arm-panel']]]) {
+    for (const [screen, sel] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']], ['armory', ['.arm-back', '.arm-panel', '.arm-coins-float']]]) {
       const r2 = await ev(([name, list]) => {
         const P = window.__vg3d;
         if (name === 'armory') P.G.armory.refresh();
@@ -337,7 +384,7 @@ await step('weapons', async () => {
     P.G.player.pos.set(0, 0, 6);
     for (let i = 0; i < 5; i++) P.spawn('normal', -4 + i * 2, -6);
   });
-  const ids = await ev(() => window.__vg3d.G.weapons.constructor.name && ['smg', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun']);
+  const ids = await ev(() => window.__vg3d.G.weapons.defs.map((d) => d.id));
   for (let i = 0; i < ids.length; i++) {
     await ev((k) => window.__vg3d.select(k), i);
     await sleep(600);

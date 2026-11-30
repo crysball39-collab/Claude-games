@@ -327,11 +327,19 @@ export function buildMilitaryMap(scene) {
   const rnd = seeded(5);
   const trunk = tiledBox(0.5, 2.2, 0.5, 0.5);
   const tiers = [3.6, 2.7, 1.8, 0.9].map((w) => tiledBox(w, 1.5, w, 1));
+  const trees = [];
   for (let i = 0; i < 70; i++) {
     const a = (i / 70) * Math.PI * 2 + rnd() * 0.08;
     const r = 37 + rnd() * 22;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    let x = Math.cos(a) * r, z = Math.sin(a) * r;
     const s = 0.8 + rnd() * 0.6;
+    // a ring of trees reaches inside the square walls near the corners (where
+    // the watchtowers stand): push those back out until the widest branches
+    // clear the outside of the wall
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    const need = ARENA + WALL_T + 1 + 1.8 * s;
+    if (edge < need) { x *= need / edge; z *= need / edge; }
+    trees.push({ x, z, half: 1.8 * s });
     const m = new THREE.Matrix4().makeScale(s, s, s);
     m.setPosition(x, 1.1 * s, z);
     B.add(trunk, m, 'bark');
@@ -452,7 +460,7 @@ export function buildMilitaryMap(scene) {
   const setQuality = (q) => { for (const l of towerLights) l.visible = q !== 'low'; };
 
   return {
-    root, colliders, nav, spawnCells, towerLights, update, setQuality,
+    root, colliders, nav, spawnCells, towerLights, update, setQuality, trees,
     playerSpawn: { x: 0, z: 5, yaw: 0 },
     raycast: (o, d, max) => raycastWorld(colliders, o, d, max),
     segmentClear: (x0, z0, x1, z1, minTop = 0, pad = 0) => segmentClear(colliders, x0, z0, x1, z1, minTop, pad),

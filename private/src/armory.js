@@ -1,9 +1,11 @@
 /* =============================================================================
-   The ARMORY. Spend the coins you earn clearing waves to upgrade your guns
-   from 1 star up to 3. On the left, your soldier stands on a pedestal holding
-   whichever gun you have picked; drag across them to turn them around. On
-   the right: the six guns with their stars, the picked gun's stats (with what
-   the next star adds shown in green), and the UPGRADE button.
+   The ARMORY, in two tabs:
+     AVAILABLE GUNS  every gun you own, with its slot type and stars. EQUIP
+                     puts it in its loadout slot; UPGRADE spends coins on the
+                     next star (1 star up to 3).
+     GUN SHOP        guns you can buy with coins.
+   On the left, your soldier stands on a pedestal holding whichever gun you
+   have picked; drag across him to turn him around.
    ========================================================================== */
 import * as THREE from 'three';
 import { el, clamp, seeded, rand } from './util.js';
@@ -11,7 +13,7 @@ import { textCanvas, PixelLabel } from './pixelfont.js';
 import { ICONS, spriteCanvas } from './pixelart.js';
 import { SkinAtlas, atlasBox, tiledBox } from './voxel.js';
 import { shade } from './textures.js';
-import { WEAPONS, MAX_STARS, UPGRADE_COST, PERKS, STAT_ROWS, weaponAt, makeViewmodels } from './weapons.js';
+import { GUNS, GUN_IDS, SHOP, SLOT_COLORS, MAX_STARS, UPGRADE_COST, PERKS, STAT_ROWS, weaponAt, makeViewmodels } from './weapons.js';
 import { accounts } from './accounts.js';
 import { sound } from './audio.js';
 import { uiScale } from './hud.js';
@@ -146,6 +148,8 @@ function buildSoldier(T) {
 // where the right hand holds each gun (soldier space) and how big the gun is
 const HOLD = {
   smg: { hand: [-0.13, 1.2, 0.3], scale: 1.25 },
+  shotgun: { hand: [-0.13, 1.2, 0.26], scale: 1.05 },
+  assault: { hand: [-0.12, 1.18, 0.32], scale: 1.18 },
   voxelgun: { hand: [-0.1, 1.26, 0.4], scale: 1.35, pistol: true },
   knife: { hand: [-0.18, 1.08, 0.34], scale: 1.35, knife: true },
   flamethrower: { hand: [-0.12, 1.14, 0.28], scale: 1.15 },
@@ -174,7 +178,8 @@ export class Armory {
     this.ui = ui;
     this.T = textures;
     this.S = uiScale();
-    this.sel = 0;
+    this.selId = 'smg';
+    this.tab = 'owned';
     this.time = 0;
     this.spin = 0;
     this.pop = 0;
@@ -186,7 +191,7 @@ export class Armory {
   open() {
     if (!this.built) this._buildScene();
     this.refresh();
-    this.setGun(this.sel, false);
+    this.setGun(this.selId, false);
     this.ui.show('armory');
   }
 
@@ -246,21 +251,21 @@ export class Armory {
     glow.position.y = 0.31;
     scene.add(glow);
 
-    // the soldier and the six guns he can hold
+    // the soldier and every gun he can hold
     this.soldier = buildSoldier(T);
     this.soldier.root.position.y = 0.3;
     scene.add(this.soldier.root);
     this.guns = makeViewmodels(T, false);
     this.gunMats = {};
-    for (const w of WEAPONS) {
-      const m = this.guns[w.id];
+    for (const id of GUN_IDS) {
+      const m = this.guns[id];
       m.g.visible = false;
       if (m.flash) m.flash.visible = false;
-      if (w.id === 'knife') m.parts.blade.rotation.set(0, 0, 0);
+      if (id === 'knife') m.parts.blade.rotation.set(0, 0, 0);
       this.soldier.body.add(m.g);
       const mats = new Set();
       m.g.traverse((o) => { if (o.isMesh && o.material.emissive) mats.add(o.material); });
-      this.gunMats[w.id] = [...mats];
+      this.gunMats[id] = [...mats];
     }
 
     // gold confetti for upgrades
@@ -276,13 +281,12 @@ export class Armory {
     this.built = true;
   }
 
-  /** Puts gun i in the soldier's hands and poses the arms to hold it. */
-  setGun(i, animate = true) {
+  /** Puts a gun in the soldier's hands and poses his arms to hold it. */
+  setGun(id, animate = true) {
     if (!this.built) return;
-    const w = WEAPONS[i];
-    for (const x of WEAPONS) this.guns[x.id].g.visible = x.id === w.id;
-    const m = this.guns[w.id];
-    const hold = HOLD[w.id];
+    for (const x of GUN_IDS) this.guns[x].g.visible = x === id;
+    const m = this.guns[id];
+    const hold = HOLD[id];
     const g = m.g;
     g.rotation.set(hold.knife ? -0.7 : 0, Math.PI, 0);
     g.scale.setScalar(hold.scale);
@@ -307,7 +311,7 @@ export class Armory {
 
   celebrate() {
     if (!this.built) return;
-    const m = this.guns[WEAPONS[this.sel].id];
+    const m = this.guns[this.selId];
     const at = new THREE.Vector3();
     m.g.getWorldPosition(at);
     for (const s of this.sparks) {
@@ -332,13 +336,13 @@ export class Armory {
     this.hop = Math.max(0, this.hop - dt * 1.8);
     s.root.position.y = 0.3 + Math.sin(this.hop * Math.PI) * 0.35;
     this.pop = Math.max(0, this.pop - dt * 4);
-    const m = this.guns[WEAPONS[this.sel].id];
-    const base = HOLD[WEAPONS[this.sel].id].scale;
+    const m = this.guns[this.selId];
+    const base = HOLD[this.selId].scale;
     m.g.scale.setScalar(base * (1 + Math.sin(this.pop * Math.PI) * 0.18));
     if (m.parts.core) { m.parts.core.rotation.set(t * 1.3, t * 2.1, 0); }
     if (m.parts.bits) m.parts.bits.forEach((b, i) => { const a = t * 3 + (i * Math.PI * 2) / 3; b.position.set(Math.cos(a) * 0.085, Math.sin(a) * 0.085, 0); });
     this.flash = Math.max(0, (this.flash || 0) - dt * 2.5);
-    for (const mat of this.gunMats[WEAPONS[this.sel].id]) {
+    for (const mat of this.gunMats[this.selId]) {
       mat.emissive.setRGB(1, 0.85, 0.3);
       mat.emissiveIntensity = this.flash * 0.9;
     }
@@ -395,28 +399,33 @@ export class Armory {
     this.coinLabel = new PixelLabel('0', { scale: S, color: '#ffd23f' });
     coins.appendChild(this.coinLabel.canvas);
 
-    const grid = el('div', 'arm-guns', panel);
-    this.gunBtns = WEAPONS.map((w, i) => {
-      const b = el('button', 'arm-gun', grid);
-      b.setAttribute('aria-label', w.name);
-      const icon = spriteCanvas(ICONS[w.id], S >= 3 ? 2 : 1);
-      icon.classList.add('arm-gun-icon');
-      if (S < 3) { icon.style.width = icon.width * 1.5 + 'px'; icon.style.height = icon.height * 1.5 + 'px'; }
-      b.appendChild(icon);
-      const row = el('div', 'arm-mini', b);
-      const stars = [0, 1, 2].map(() => {
-        const on = spriteCanvas(ICONS.star, 1), off = spriteCanvas(ICONS.starOff, 1);
-        row.appendChild(on); row.appendChild(off);
-        return { on, off };
-      });
-      b.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.select(i); });
-      return { b, stars };
-    });
+    const small = Math.max(2, S - 1);
+    const tabs = el('div', 'arm-tabs', panel);
+    const tab = (label, id) => {
+      const b = el('button', 'pbtn pbtn-small arm-tab', tabs);
+      b.type = 'button';
+      b.appendChild(textCanvas(label, { scale: small, color: '#ffffff' }));
+      b.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.setTab(id); });
+      return b;
+    };
+    this.tabOwned = tab('AVAILABLE GUNS', 'owned');
+    this.tabShop = tab('GUN SHOP', 'shop');
+    // on short phone screens the title row is hidden; the coins sit next to BACK instead
+    const floatCoins = el('div', 'arm-coins arm-coins-float', scr);
+    floatCoins.appendChild(spriteCanvas(ICONS.coin, 2));
+    this.coinLabel2 = new PixelLabel('0', { scale: 2, color: '#ffd23f' });
+    floatCoins.appendChild(this.coinLabel2.canvas);
+
+    this.grid = el('div', 'arm-guns', panel);
 
     const head = el('div', 'arm-head', panel);
+    const name = el('div', 'arm-name', head);
     this.nameLabel = new PixelLabel(' ', { scale: S, color: '#ffffff' });
-    head.appendChild(this.nameLabel.canvas);
-    const bigStars = el('div', 'arm-stars', head);
+    name.appendChild(this.nameLabel.canvas);
+    this.slotLabel = new PixelLabel(' ', { scale: small, color: '#f08a24' });
+    this.slotLabel.canvas.classList.add('arm-slot');
+    name.appendChild(this.slotLabel.canvas);
+    const bigStars = this.bigStarsEl = el('div', 'arm-stars', head);
     this.bigStars = [0, 1, 2].map(() => {
       const on = spriteCanvas(ICONS.star, S), off = spriteCanvas(ICONS.starOff, S);
       bigStars.appendChild(on); bigStars.appendChild(off);
@@ -424,7 +433,6 @@ export class Armory {
     });
 
     const stats = el('div', 'arm-stats', panel);
-    const small = Math.max(2, S - 1);
     this.statRows = [0, 1, 2].map(() => {
       const row = el('div', 'arm-stat', stats);
       const label = new PixelLabel(' ', { scale: small, color: '#b8c0cc' });
@@ -439,7 +447,6 @@ export class Armory {
       return { label, fill, gain, value };
     });
 
-    // what the next star gives: a star, then the perk
     const perkRow = el('div', 'arm-perk-row', panel);
     this.perkStar = spriteCanvas(ICONS.star, 2);
     perkRow.appendChild(this.perkStar);
@@ -447,38 +454,89 @@ export class Armory {
     this.perkLabel.canvas.classList.add('arm-perk');
     perkRow.appendChild(this.perkLabel.canvas);
 
-    this.upBtn = el('button', 'pbtn pbtn-green arm-up', panel);
-    this.upBtn.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.upgrade(); });
+    const buttons = el('div', 'arm-buttons', panel);
+    this.equipBtn = el('button', 'pbtn pbtn-steel arm-equip', buttons);
+    this.equipBtn.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.equip(); });
+    this.upBtn = el('button', 'pbtn pbtn-green arm-up', buttons);
+    this.upBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      sound.unlock();
+      if (this.tab === 'shop') this.buy(); else this.upgrade();
+    });
     this.msg = new PixelLabel(' ', { scale: small, color: '#dfe6ee' });
     this.msg.canvas.classList.add('arm-msg');
     panel.appendChild(this.msg.canvas);
   }
 
-  select(i) {
-    if (i === this.sel) return;
-    this.sel = i;
+  /** The guns the current tab lists. */
+  _list() {
+    if (this.tab === 'shop') return SHOP.map((item) => item.id);
+    const owned = accounts.owned();
+    return GUN_IDS.filter((id) => owned.has(id));
+  }
+
+  setTab(tab) {
+    if (tab === this.tab) return;
+    this.tab = tab;
     sound.ui('click');
-    sound.swap();
     this.msg.set(' ');
-    this.setGun(i);
+    const list = this._list();
+    if (!list.includes(this.selId)) { this.selId = list[0]; this.setGun(this.selId); }
     this.refresh();
   }
 
-  upgrade() {
-    const w = WEAPONS[this.sel];
-    const now = accounts.stars()[w.id] || 1;
-    if (now >= MAX_STARS) { sound.ui('bad'); this.msg.set('ALREADY FULLY UPGRADED', '#ffd23f'); return; }
-    const res = accounts.upgrade(w.id, UPGRADE_COST[now + 1], MAX_STARS);
-    if (!res.ok) {
-      sound.ui('bad');
-      this.msg.set(res.error, '#ff6050');
-      this.upBtn.classList.remove('shake');
-      void this.upBtn.offsetWidth;
-      this.upBtn.classList.add('shake');
-      return;
-    }
+  select(id) {
+    if (id === this.selId) return;
+    this.selId = id;
+    sound.ui('click');
+    sound.swap();
+    this.msg.set(' ');
+    this.setGun(id);
+    this.refresh();
+  }
+
+  _fail(text) {
+    sound.ui('bad');
+    this.msg.set(text, '#ff6050');
+    this.upBtn.classList.remove('shake');
+    void this.upBtn.offsetWidth;
+    this.upBtn.classList.add('shake');
+  }
+
+  equip() {
+    const g = GUNS[this.selId];
+    if (this.tab !== 'owned') return;
+    if (accounts.loadout()[g.slot] === g.id) { this.msg.set(g.name + ' IS ALREADY EQUIPPED', '#ffd23f'); return; }
+    const res = accounts.equip(g.id);
+    if (!res.ok) { this._fail(res.error); return; }
+    sound.ui('ok');
+    this.msg.set(g.name + ' IS YOUR ' + g.slot + ' NOW', '#7dff6a');
+    this.hop = 1;
+    this.refresh();
+  }
+
+  buy() {
+    const id = this.selId, g = GUNS[id];
+    const item = SHOP.find((x) => x.id === id);
+    if (!item) return;
+    const res = accounts.buy(id, item.price);
+    if (!res.ok) { this._fail(res.error); return; }
     sound.fanfare();
-    this.msg.set(w.name + ' IS NOW ' + res.stars + ' STARS!', '#7dff6a');
+    this.celebrate();
+    this.msg.set(g.name + ' BOUGHT AND EQUIPPED!', '#7dff6a');
+    this.tab = 'owned';
+    this.refresh();
+    this.ui.setUser(accounts.current());
+  }
+
+  upgrade() {
+    const g = GUNS[this.selId];
+    const now = accounts.stars()[g.id] || 1;
+    if (now >= MAX_STARS) { sound.ui('bad'); this.msg.set('ALREADY FULLY UPGRADED', '#ffd23f'); return; }
+    const res = accounts.upgrade(g.id, UPGRADE_COST[now + 1], MAX_STARS);
+    if (!res.ok) { this._fail(res.error); return; }
+    sound.fanfare();
+    this.msg.set(g.name + ' IS NOW ' + res.stars + ' STARS!', '#7dff6a');
     this.celebrate();
     this.refresh();
     this.ui.setUser(accounts.current());
@@ -486,44 +544,100 @@ export class Armory {
 
   refresh() {
     const S = this.S;
-    const coins = accounts.coins(), stars = accounts.stars();
+    const coins = accounts.coins(), stars = accounts.stars(), owned = accounts.owned(), loadout = accounts.loadout();
     this.coinLabel.set(String(coins));
-    WEAPONS.forEach((w, i) => {
-      const n = stars[w.id] || 1;
-      const b = this.gunBtns[i];
-      b.b.classList.toggle('on', i === this.sel);
-      b.stars.forEach((s, k) => { s.on.style.display = k < n ? '' : 'none'; s.off.style.display = k < n ? 'none' : ''; });
-    });
-    const w = WEAPONS[this.sel];
-    const n = stars[w.id] || 1;
-    this.nameLabel.set(w.name + ' - ' + w.slot);
+    this.coinLabel2.set(String(coins));
+    const shop = this.tab === 'shop';
+    this.tabOwned.classList.toggle('pbtn-orange', !shop);
+    this.tabOwned.classList.toggle('pbtn-steel', shop);
+    this.tabShop.classList.toggle('pbtn-orange', shop);
+    this.tabShop.classList.toggle('pbtn-steel', !shop);
+
+    // the cards
+    const list = this._list();
+    if (!list.includes(this.selId)) { this.selId = list[0]; this.setGun(this.selId, false); }
+    this.grid.innerHTML = '';
+    const tagScale = S >= 3 ? 2 : 1;
+    for (const id of list) {
+      const g = GUNS[id];
+      const b = el('button', 'arm-gun', this.grid);
+      b.type = 'button';
+      b.dataset.gun = id;
+      b.setAttribute('aria-label', g.name);
+      b.classList.toggle('on', id === this.selId);
+      b.classList.toggle('equipped', !shop && loadout[g.slot] === id);
+      const icon = spriteCanvas(ICONS[id], S >= 3 ? 2 : 1);
+      icon.classList.add('arm-gun-icon');
+      if (S < 3) { icon.style.width = icon.width * 1.5 + 'px'; icon.style.height = icon.height * 1.5 + 'px'; }
+      b.appendChild(icon);
+      const tag = textCanvas(g.slot, { scale: tagScale, color: SLOT_COLORS[g.slot], shadow: null });
+      tag.classList.add('arm-tag');
+      b.appendChild(tag);
+      const row = el('div', 'arm-mini', b);
+      if (shop) {
+        const item = SHOP.find((x) => x.id === id);
+        if (owned.has(id)) row.appendChild(textCanvas('OWNED', { scale: tagScale, color: '#7dff6a', shadow: null }));
+        else {
+          row.appendChild(spriteCanvas(ICONS.coin, 1));
+          row.appendChild(textCanvas(String(item.price), { scale: tagScale, color: '#ffd23f', shadow: null }));
+        }
+      } else {
+        const n = stars[id] || 1;
+        for (let k = 0; k < MAX_STARS; k++) row.appendChild(spriteCanvas(k < n ? ICONS.star : ICONS.starOff, 1));
+      }
+      b.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.select(id); });
+    }
+
+    // the picked gun
+    const id = this.selId, g = GUNS[id];
+    const have = owned.has(id);
+    const n = have ? (stars[id] || 1) : 1;
+    this.nameLabel.set(g.name);
+    this.slotLabel.set(g.slot, SLOT_COLORS[g.slot]);
     this.bigStars.forEach((s, k) => { s.on.style.display = k < n ? '' : 'none'; s.off.style.display = k < n ? 'none' : ''; });
-    const cur = weaponAt(w, n), next = weaponAt(w, Math.min(MAX_STARS, n + 1)), top = weaponAt(w, MAX_STARS);
-    STAT_ROWS[w.id].forEach(([label, get], k) => {
+    const cur = weaponAt(g, n), next = weaponAt(g, Math.min(MAX_STARS, n + 1)), max = weaponAt(g, MAX_STARS);
+    const showGain = !shop && n < MAX_STARS;
+    STAT_ROWS[id].forEach(([label, get], k) => {
       const r = this.statRows[k];
-      const a = get(cur), b = get(next), m = get(top);
+      const a = get(cur), b = showGain ? get(next) : a, m = get(max);
       r.label.set(label);
       r.fill.style.width = (100 * a / m).toFixed(1) + '%';
       r.gain.style.left = (100 * a / m).toFixed(1) + '%';
       r.gain.style.width = (100 * (b - a) / m).toFixed(1) + '%';
       r.value.set(formatStat(label, a));
     });
+
+    const btn = (b, parts) => {
+      b.innerHTML = '';
+      for (const [kind, v] of parts) b.appendChild(kind === 'coin' ? spriteCanvas(ICONS.coin, S) : textCanvas(v, { scale: S, color: '#ffffff' }));
+    };
+    this.upBtn.classList.remove('poor', 'maxed');
+    if (shop) {
+      const item = SHOP.find((x) => x.id === id);
+      this.perkStar.style.display = 'none';
+      this.perkLabel.set(have ? 'YOU OWN THIS GUN' : 'BUY IT TO USE AS YOUR ' + g.slot);
+      this.equipBtn.style.display = 'none';
+      if (have) { btn(this.upBtn, [['t', 'OWNED']]); this.upBtn.classList.add('maxed'); }
+      else {
+        btn(this.upBtn, [['t', 'BUY'], ['coin'], ['t', String(item.price)]]);
+        this.upBtn.classList.toggle('poor', coins < item.price);
+      }
+      return;
+    }
+    this.equipBtn.style.display = '';
+    const equipped = loadout[g.slot] === id;
+    btn(this.equipBtn, [['t', equipped ? 'EQUIPPED' : 'EQUIP']]);
+    this.equipBtn.classList.toggle('done', equipped);
     if (n < MAX_STARS) {
       const cost = UPGRADE_COST[n + 1];
-      this.perkLabel.set(PERKS[w.id][n + 1]);
       this.perkStar.style.display = '';
-      this.upBtn.innerHTML = '';
-      this.upBtn.appendChild(textCanvas('UPGRADE', { scale: S, color: '#ffffff' }));
-      this.upBtn.appendChild(spriteCanvas(ICONS.coin, S));
-      this.upBtn.appendChild(textCanvas(String(cost), { scale: S, color: '#ffffff' }));
+      this.perkLabel.set(PERKS[id][n + 1]);
+      btn(this.upBtn, [['t', 'UPGRADE'], ['coin'], ['t', String(cost)]]);
       this.upBtn.classList.toggle('poor', coins < cost);
-      this.upBtn.classList.remove('maxed');
     } else {
-      this.perkLabel.set('FULLY UPGRADED!');
       this.perkStar.style.display = 'none';
-      this.upBtn.innerHTML = '';
-      this.upBtn.appendChild(textCanvas('MAXED', { scale: S, color: '#ffffff' }));
-      this.upBtn.classList.remove('poor');
+      this.perkLabel.set('FULLY UPGRADED!');
+      btn(this.upBtn, [['t', 'MAXED']]);
       this.upBtn.classList.add('maxed');
     }
   }

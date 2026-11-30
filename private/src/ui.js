@@ -150,6 +150,8 @@ export class UI {
     prof.appendChild(spriteCanvas(ICONS.player, S));
     this.profileName = new PixelLabel(' ', { scale: S, color: '#ffffff' });
     prof.appendChild(this.profileName.canvas);
+    this.profileLevel = new PixelLabel('LV 1', { scale: S, color: '#7fdcff' });
+    prof.appendChild(this.profileLevel.canvas);
     const coinWrap = el('div', 'menu-coins', prof);
     coinWrap.appendChild(spriteCanvas(ICONS.coin, S));
     this.profileCoins = new PixelLabel('0', { scale: S, color: '#ffd23f' });
@@ -241,6 +243,7 @@ export class UI {
     line('HEADSHOTS', String(stats.headshots));
     line('SCORE', String(stats.score), '#ffd23f');
     if (stats.coins != null) line('COINS', '+' + stats.coins, '#ffd23f');
+    if (stats.level != null) line('LEVEL', stats.level + (stats.levelsGained ? '  (+' + stats.levelsGained + ')' : ''), '#7fdcff');
     if (stats.newBest) {
       const nb = textCanvas('NEW BEST!', { scale: S + 1, color: '#7dff6a', shade: '#3fbf3a' });
       nb.classList.add('over-best');
@@ -275,21 +278,24 @@ export class UI {
 
     const form = el('form', 'acc-form', box);
     form.noValidate = true;
-    const field = (label, type, ac, max) => {
+    const field = (labels, type, ac, max, cls) => {
       const row = el('label', 'acc-row', form);
-      row.appendChild(textCanvas(label, { scale: S, color: '#dfe6ee' }));
-      const input = el('input', 'acc-input' + (type === 'text' ? ' acc-name' : ''), row);
+      const tag = el('div', 'acc-label', row);
+      const canv = [].concat(labels).map((l) => { const c = textCanvas(l, { scale: S, color: '#dfe6ee' }); tag.appendChild(c); return c; });
+      const input = el('input', 'acc-input ' + cls, row);
       input.type = type;
       input.autocomplete = ac;
       input.maxLength = max;
       input.spellcheck = false;
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('autocorrect', 'off');
-      return { row, input };
+      return { row, input, labels: canv };
     };
-    const fName = field('PLAYER NAME', 'text', 'username', 12);
-    const fPass = field('PASSWORD', 'password', 'current-password', 32);
-    const fConf = field('CONFIRM', 'password', 'new-password', 32);
+    const fName = field(['PLAYER NAME', 'NAME OR GMAIL'], 'text', 'username', 12, 'acc-in-name');
+    const fMail = field('GMAIL', 'email', 'email', 70, 'acc-in-mail');
+    const fPass = field('PASSWORD', 'password', 'current-password', 32, 'acc-in-pass');
+    const fConf = field('CONFIRM', 'password', 'new-password', 32, 'acc-in-conf');
+    fMail.input.placeholder = 'you@gmail.com';
     const submit = el('button', 'pbtn pbtn-orange acc-submit', form);
     submit.type = 'submit';
     const msg = new PixelLabel(' ', { scale: Math.max(2, S - 1), color: '#dfe6ee' });
@@ -307,11 +313,18 @@ export class UI {
       tabLogin.classList.toggle('pbtn-steel', m !== 'login');
       tabSign.classList.toggle('pbtn-orange', m === 'signup');
       tabSign.classList.toggle('pbtn-steel', m !== 'signup');
-      fConf.row.style.display = m === 'signup' ? '' : 'none';
-      fPass.input.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+      const sign = m === 'signup';
+      fConf.row.style.display = sign ? '' : 'none';
+      fMail.row.style.display = sign ? '' : 'none';
+      // logging in takes a player name or a Gmail address in the first box
+      fName.labels[0].style.display = sign ? '' : 'none';
+      fName.labels[1].style.display = sign ? 'none' : '';
+      fName.input.maxLength = sign ? 12 : 70;
+      fName.input.classList.toggle('acc-name', sign);
+      fPass.input.autocomplete = sign ? 'new-password' : 'current-password';
       submit.innerHTML = '';
-      submit.appendChild(textCanvas(m === 'signup' ? 'CREATE ACCOUNT' : 'LOG IN', { scale: S, color: '#ffffff' }));
-      msg.set(m === 'signup' ? 'MAKE A NAME AND A PASSWORD' : 'WELCOME BACK, SOLDIER', '#dfe6ee');
+      submit.appendChild(textCanvas(sign ? 'CREATE ACCOUNT' : 'LOG IN', { scale: S, color: '#ffffff' }));
+      msg.set(sign ? 'PICK A NAME, ADD YOUR GMAIL' : 'LOG IN WITH YOUR NAME OR GMAIL', '#dfe6ee');
     };
     const pick = (m) => (e) => { e.preventDefault(); sound.unlock(); sound.ui('click'); setMode(m); };
     tabLogin.addEventListener('click', pick('login'));
@@ -321,7 +334,7 @@ export class UI {
       if (busy) return;
       sound.unlock();
       const res = mode === 'signup'
-        ? accounts.signUp(fName.input.value, fPass.input.value, fConf.input.value)
+        ? accounts.signUp(fName.input.value, fMail.input.value, fPass.input.value, fConf.input.value)
         : accounts.logIn(fName.input.value, fPass.input.value);
       if (!res.ok) {
         sound.ui('bad');
@@ -343,6 +356,7 @@ export class UI {
     this.showAccount = (m) => {
       setMode(m || (accounts.count() ? 'login' : 'signup'));
       fName.input.value = '';
+      fMail.input.value = '';
       fPass.input.value = '';
       fConf.input.value = '';
       this.show('account');
@@ -354,6 +368,7 @@ export class UI {
     this.user = user;
     if (this.profileName) this.profileName.set(user ? user.name.toUpperCase() : ' ');
     if (this.profileCoins) this.profileCoins.set(String(accounts.coins()));
+    if (this.profileLevel) this.profileLevel.set('LV ' + accounts.level().level);
     this.setBest(accounts.best());
   }
 

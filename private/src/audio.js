@@ -136,6 +136,18 @@ export class Sound {
         this._tone(out, t, { from: 150, to: 55, peak: 0.42, decay: 0.08 });
         this._tone(out, t, { type: 'square', from: 3200, peak: 0.03, decay: 0.012 });
         break;
+      case 'shotgun':
+        this._burst(out, t, { type: 'lowpass', freq: 2200, peak: 0.95, decay: 0.22 });
+        this._tone(out, t, { from: 120, to: 40, peak: 0.9, decay: 0.22 });
+        this._burst(out, t, { freq: 900, q: 0.6, peak: 0.4, decay: 0.08 });
+        // rack the pump
+        this._click(t + 0.32, 1300, 0.14); this._click(t + 0.46, 1900, 0.14);
+        break;
+      case 'rifle':
+        this._burst(out, t, { freq: 2300 + rand(-200, 200), q: 0.8, peak: 0.5, decay: 0.09 });
+        this._tone(out, t, { from: 170, to: 60, peak: 0.5, decay: 0.1 });
+        this._tone(out, t, { type: 'square', from: 3600, peak: 0.03, decay: 0.012 });
+        break;
       case 'voxelgun':
         this._tone(out, t, { type: 'square', from: 1500, to: 230, peak: 0.16, decay: 0.13 });
         this._tone(out, t, { type: 'triangle', from: 760, to: 120, peak: 0.2, decay: 0.15 });
@@ -180,6 +192,8 @@ export class Sound {
     const t = this.ctx.currentTime;
     const seq = {
       smg: [[0.15, 1500], [0.95, 2200], [1.3, 2600]],
+      assault: [[0.2, 1400], [1.1, 2100], [1.55, 2700]],
+      shotgun: [[0.25, 1200], [0.5, 1250], [0.75, 1200], [1.0, 1250], [1.25, 1200], [1.75, 1900], [1.9, 1300]],
       voxelgun: [[0.1, 1800], [0.9, 2600]],
       sniper: [[0.3, 1400], [1.2, 2000], [1.9, 2400], [2.15, 1800]],
       flamethrower: [[0.2, 900], [1.6, 1200], [1.9, 700]],
