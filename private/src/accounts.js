@@ -1,5 +1,6 @@
 /* =============================================================================
-   Player accounts: sign up, log in, log out, and a best score per player.
+   Player accounts: sign up, log in, log out, and per player: a best score,
+   coins earned in Arena, and how many stars each gun has been upgraded to.
 
    There is no server - the game is one file that works offline - so accounts
    live in this browser's storage on this device. Passwords are never kept:
@@ -58,7 +59,7 @@ export const accounts = {
     const s = salt();
     d.users[k] = {
       name, salt: s, hash: fingerprint(s, password), created: Date.now(),
-      best: { score: 0, wave: 0 }, kills: 0, games: 0,
+      best: { score: 0, wave: 0 }, kills: 0, games: 0, coins: 0, stars: {},
     };
     d.current = k;
     save(d);
@@ -84,6 +85,41 @@ export const accounts = {
   best() {
     const u = this.current();
     return u && u.best ? { ...u.best } : { score: 0, wave: 0 };
+  },
+
+  coins() {
+    const u = this.current();
+    return u ? (u.coins || 0) : 0;
+  },
+
+  /** { gunId: stars } - guns not listed are at 1 star. */
+  stars() {
+    const u = this.current();
+    return { ...((u && u.stars) || {}) };
+  },
+
+  addCoins(n) {
+    const d = load();
+    const u = d.current && d.users[d.current];
+    if (!u) return 0;
+    u.coins = Math.max(0, (u.coins || 0) + Math.round(n));
+    save(d);
+    return u.coins;
+  },
+
+  /** Spends coins on one more star for a gun. */
+  upgrade(gunId, cost, maxStars) {
+    const d = load();
+    const u = d.current && d.users[d.current];
+    if (!u) return { ok: false, error: 'LOG IN FIRST' };
+    u.stars = u.stars || {};
+    const now = u.stars[gunId] || 1;
+    if (now >= maxStars) return { ok: false, error: 'ALREADY FULLY UPGRADED' };
+    if ((u.coins || 0) < cost) return { ok: false, error: 'NOT ENOUGH COINS' };
+    u.coins -= cost;
+    u.stars[gunId] = now + 1;
+    save(d);
+    return { ok: true, stars: now + 1, coins: u.coins };
   },
 
   /** Records a finished game for the current player. Returns true on a new best score. */

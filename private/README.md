@@ -58,6 +58,23 @@ wave. Kills sometimes drop ammo boxes and med kits.
 Every zombie flashes red when it is hit, and each type has its own death
 animation.
 
+## Armory
+
+Every wave you clear pays coins (20, plus 5 for each wave number: wave 1 pays
+25, wave 2 pays 30, and so on). Spend them in the **ARMORY** from the menu.
+Every gun starts at 1 star and can be upgraded to 2 stars (150 coins) and 3
+stars (400 coins). On the left your soldier holds the gun you are looking at;
+drag across him to turn him round. Coins and stars are saved to your account.
+
+| Gun | 2 stars | 3 stars |
+| --- | ------- | ------- |
+| SMG | +30% damage, 40 round mag | +65% damage, 48 rounds, faster |
+| Voxelgun | +30% damage, 16 round mag | +65% damage, 20 rounds, faster |
+| Combat Knife | +35% damage | +80% damage, longer reach, faster |
+| Flamethrower | hotter flames, longer burn | hottest flames, more range |
+| Sniper | +30% damage, 6 round mag | +70% damage, hits 4 zombies, faster |
+| Flare Gun | +33% damage, bigger blast | +75% damage, huge blast, 2 flares |
+
 ## Controls
 
 | | Phone | Computer |

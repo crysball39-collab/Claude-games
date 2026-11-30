@@ -19,6 +19,7 @@ import { HUD } from './hud.js';
 import { Input } from './input.js';
 import { Arena } from './arena.js';
 import { accounts } from './accounts.js';
+import { Armory } from './armory.js';
 
 const app = document.getElementById('app');
 setIcons();
@@ -82,10 +83,11 @@ function init() {
   const zombies = new Zombies(scene, effects, sound, map);
   const weapons = new Weapons({ scene, viewScene, camera, viewCamera, effects, sound, map, zombies, player, hud, textures: map.textures });
   const arena = new Arena({ scene, zombies, player, weapons, hud, sound, map, effects });
+  const armory = new Armory({ ui, textures: map.textures });
   ui.setBest(arena.best);
 
   G = {
-    renderer, scene, camera, viewScene, viewCamera, map, effects, input, hud, player, zombies, weapons, arena,
+    renderer, scene, camera, viewScene, viewCamera, map, effects, input, hud, player, zombies, weapons, arena, armory,
     state: 'menu', t: 0, menuA: 0.6, deadT: 0, fps: { n: 0, t: 0 },
   };
 
@@ -108,6 +110,15 @@ function init() {
   ui.on('play', startGame);
   ui.on('resume', resume);
   ui.on('quit', quitToMenu);
+  ui.on('armory', () => {
+    G.state = 'armory';
+    armory.open();
+  });
+  ui.on('armory-back', () => {
+    G.state = 'menu';
+    ui.setUser(accounts.current());
+    ui.show('menu');
+  });
   ui.on('logout', () => {
     accounts.logOut();
     ui.setUser(null);
@@ -140,6 +151,7 @@ function init() {
     spawn: (type, x = 0, z = -8) => zombies.spawn(type, x, z, { risen: true }),
     god: (on = true) => { player.godMode = on; },
     wave: (n) => { zombies.clear(); arena.wave = n - 1; arena.queue = []; arena.breakT = 0.05; },
+    coins: (n) => { accounts.addCoins(n); ui.setUser(accounts.current()); if (G.state === 'armory') armory.refresh(); },
     select: (i) => weapons.select(i),
     types: TYPE_IDS,
   };
@@ -166,7 +178,7 @@ function startGame() {
   zombies.ambient = false;
   effects.clear();
   player.reset(map.playerSpawn);
-  weapons.reset();
+  weapons.reset(accounts.stars());
   arena.start();
   hud.show(true);
   hud.fps(settings.showFps ? 0 : null);
@@ -238,6 +250,11 @@ function frame(now) {
   G.t += dt;
   const { renderer, scene, camera, viewScene, viewCamera, hud } = G;
 
+  if (G.state === 'armory') {
+    G.armory.update(dt);
+    G.armory.render(renderer);
+    return;
+  }
   if (G.state === 'playing') playFrame(dt);
   else if (G.state === 'menu' || G.state === 'over') ambientFrame(dt);
 
@@ -289,7 +306,8 @@ function playFrame(dt) {
       hud.show(false);
       sound.ambientStop();
       const who = accounts.current();
-      ui.showGameOver({ player: who && who.name, wave: arena.wave, kills: arena.kills, headshots: arena.headshots, score: arena.score, newBest });
+      ui.showGameOver({ player: who && who.name, wave: arena.wave, kills: arena.kills, headshots: arena.headshots, score: arena.score, coins: arena.coinsEarned, newBest });
+      ui.setUser(who);
     }
   }
 }

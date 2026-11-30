@@ -138,10 +138,59 @@ await step('settings', async () => {
   await sleep(200);
 });
 
+const me = () => ev(() => {
+  const d = JSON.parse(localStorage.getItem('private.accounts') || '{}');
+  return d.users && d.current ? d.users[d.current] : null;
+});
+
+await step('armory', async () => {
+  await ev(() => document.querySelector('.screen-menu .menu-armory').click());
+  await page.waitForFunction(() => window.__vg3d.state === 'armory', null, { timeout: 15000 });
+  await sleep(1500);
+  await shot('03b-armory');
+  // a new player has no coins, so the upgrade is refused
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(250);
+  let u = await me();
+  if ((u.stars && u.stars.smg || 1) !== 1) throw new Error('upgraded with no coins');
+  // with coins: SMG to 2 stars, then 3
+  await ev(() => window.__vg3d.coins(1000));
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(300);
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(500);
+  await shot('03c-armory-smg-3-stars');
+  u = await me();
+  if (u.stars.smg !== 3) throw new Error('SMG should be 3 stars, is ' + u.stars.smg);
+  if (u.coins !== 1000 - 150 - 400) throw new Error('coins should be 450, are ' + u.coins);
+  // a fourth star is not possible
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(250);
+  u = await me();
+  if (u.stars.smg !== 3 || u.coins !== 450) throw new Error('upgraded past 3 stars');
+  // the soldier swaps to whatever gun is picked
+  for (const i of [4, 3, 1]) {
+    await ev((k) => document.querySelectorAll('.arm-gun')[k].click(), i);
+    await sleep(700);
+    const shown = await ev(() => {
+      const A = window.__vg3d.G.armory;
+      return Object.entries(A.guns).filter(([, m]) => m.g.visible).map(([id]) => id);
+    });
+    const want = ['smg', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun'][i];
+    if (shown.length !== 1 || shown[0] !== want) throw new Error('soldier holds ' + shown + ', wanted ' + want);
+    if (i === 4) await shot('03d-armory-sniper');
+  }
+  await ev(() => document.querySelector('.arm-back').click());
+  await page.waitForFunction(() => window.__vg3d.state === 'menu');
+  await sleep(300);
+});
+
 await step('start', async () => {
   await ev(() => document.querySelector('.screen-menu .pbtn-orange').click());
   await page.waitForFunction(() => window.__vg3d.state === 'playing');
   await ev(() => { window.__vg3d.god(true); });
+  const smg = await ev(() => { const W = window.__vg3d.G.weapons; return { stars: W.defs[0].stars, mag: W.state[0].mag, dmg: W.defs[0].damage }; });
+  if (!ONLY && (smg.stars !== 3 || smg.mag !== 48 || smg.dmg !== 23)) throw new Error('3-star SMG not applied in game: ' + JSON.stringify(smg));
   await sleep(1500);
   await shot('04-play');
 });
@@ -178,6 +227,26 @@ if (TOUCH) await step('layout', async () => {
     if (bad.length) errors.push(`layout ${w}x${h}: ${bad.join(', ')}`);
     if (w === 667) await shot('04b-layout-667x375');
     if (w === 568) await shot('04c-layout-568x320');
+    // the menu and the Armory, laid over the game for measuring
+    for (const [screen, sel] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']], ['armory', ['.arm-back', '.arm-panel']]]) {
+      const r2 = await ev(([name, list]) => {
+        const P = window.__vg3d;
+        if (name === 'armory') P.G.armory.refresh();
+        P.G.armory.ui.show(name);
+        const out = {};
+        for (const q of list) { const b = document.querySelector('.screen-' + name + ' ' + q).getBoundingClientRect(); out[q] = [b.left, b.top, b.right, b.bottom]; }
+        return out;
+      }, [screen, sel]);
+      const k2 = Object.keys(r2), bad2 = [];
+      for (let i = 0; i < k2.length; i++) for (let j = i + 1; j < k2.length; j++) {
+        const a = r2[k2[i]], b = r2[k2[j]];
+        if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) bad2.push(k2[i] + '+' + k2[j]);
+      }
+      for (const k of k2) { const a = r2[k]; if (a[0] < -1 || a[1] < -1 || a[2] > w + 1 || a[3] > h + 1) bad2.push(k + ' off screen'); }
+      if (bad2.length) { errors.push(`${screen} ${w}x${h}: ${bad2.join(', ')}`); console.log(`    ${screen} ${w}x${h}: OVERLAP ${bad2.join(', ')}`); }
+      if (w === 667) await shot(`04d-${screen}-667x375`);
+    }
+    await ev(() => window.__vg3d.G.armory.ui.show(null));
   }
   await page.setViewportSize({ width: 844, height: 390 });
   await sleep(300);
@@ -310,6 +379,19 @@ await step('wave', async () => {
   });
   await sleep(9000);
   await shot('13-wave3');
+  const before = (await me()).coins || 0;
+  await ev(() => {
+    const P = window.__vg3d;
+    P.G.arena.queue = [];
+    for (const z of P.G.zombies.list) if (z.alive) P.G.zombies.damage(z, 99999, {});
+  });
+  await page.waitForFunction(() => window.__vg3d.G.arena.breakT > 0, null, { timeout: 30000 });
+  const after = (await me()).coins || 0;
+  const wave = await ev(() => window.__vg3d.G.arena.wave);
+  if (after - before !== 20 + 5 * wave) throw new Error(`wave ${wave} paid ${after - before} coins`);
+  console.log(`    wave ${wave} cleared: +${after - before} coins`);
+  await sleep(600);
+  await shot('13b-wave-cleared');
   const st = await ev(() => ({ alive: window.__vg3d.G.zombies.alive, wave: window.__vg3d.G.arena.wave, hp: window.__vg3d.G.player.health }));
   console.log('   ', JSON.stringify(st));
 });

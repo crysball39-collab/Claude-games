@@ -50,11 +50,59 @@ export const WEAPONS = [
   },
 ];
 
+/* -------------------------------- upgrades ---------------------------------- */
+
+// Every gun starts at 1 star and can be upgraded in the Armory up to 3.
+export const MAX_STARS = 3;
+export const UPGRADE_COST = { 2: 150, 3: 400 };
+
+// What each star changes, on top of the 1-star stats above.
+export const UPGRADES = {
+  smg: { 2: { damage: 18, mag: 40 }, 3: { damage: 23, mag: 48, interval: 0.066 } },
+  voxelgun: { 2: { damage: 39, mag: 16 }, 3: { damage: 50, mag: 20, interval: 0.2 } },
+  knife: { 2: { damage: 75 }, 3: { damage: 100, range: 3.1, interval: 0.34 } },
+  flamethrower: { 2: { dps: 56, burnDps: 19 }, 3: { dps: 72, burnDps: 25, range: 9.5 } },
+  sniper: { 2: { damage: 225, mag: 6 }, 3: { damage: 290, mag: 7, pierce: 4, interval: 0.9 } },
+  flaregun: { 2: { damage: 160, radius: 5.3 }, 3: { damage: 210, radius: 6.2, mag: 2 } },
+};
+
+// One line per star for the Armory: what the next star gives you.
+export const PERKS = {
+  smg: { 2: '+30% DMG, 40 ROUND MAG', 3: '+65% DMG, 48 ROUNDS, FASTER' },
+  voxelgun: { 2: '+30% DMG, 16 ROUND MAG', 3: '+65% DMG, 20 ROUNDS, FASTER' },
+  knife: { 2: '+35% DMG', 3: '+80% DMG, REACH, FASTER' },
+  flamethrower: { 2: 'HOTTER FLAMES, LONGER BURN', 3: 'HOTTEST FLAMES, MORE RANGE' },
+  sniper: { 2: '+30% DMG, 6 ROUND MAG', 3: '+70% DMG, HITS 4, FASTER' },
+  flaregun: { 2: '+33% DMG, BIGGER BLAST', 3: '+75%, HUGE BLAST, 2 FLARES' },
+};
+
+// The three bars the Armory shows for each gun: [label, read the value]
+export const STAT_ROWS = {
+  smg: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  voxelgun: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  knife: [['DAMAGE', (w) => w.damage], ['SPEED', (w) => 1 / w.interval], ['REACH', (w) => w.range]],
+  flamethrower: [['DAMAGE', (w) => w.dps], ['BURN', (w) => w.burnDps], ['RANGE', (w) => w.range]],
+  sniper: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  flaregun: [['DAMAGE', (w) => w.damage], ['BLAST', (w) => w.radius], ['MAGAZINE', (w) => w.mag]],
+};
+
+/** A gun's stats at a number of stars. */
+export function weaponAt(w, stars = 1) {
+  const d = { ...w, stars: Math.max(1, Math.min(MAX_STARS, stars | 0 || 1)) };
+  for (let s = 2; s <= d.stars; s++) Object.assign(d, UPGRADES[w.id][s]);
+  return d;
+}
+
 const REST = new THREE.Vector3(0.21, -0.215, -0.58);
 
 /* ------------------------------ viewmodels ---------------------------------- */
 
-function makeViewmodels(T) {
+/**
+ * Builds the six gun models. With withArms, each comes with the gloved hands
+ * and camo sleeves seen in first person; without, just the gun (the Armory
+ * puts those in its soldier's hands). Each model records where its hands go.
+ */
+export function makeViewmodels(T, withArms = true) {
   const grain = T.noise;
   const mats = new Map();
   const mat = (color, basic = false) => {
@@ -97,6 +145,8 @@ function makeViewmodels(T) {
     g.add(cuff);
   };
   const arms = (g, right, left) => {
+    g.userData.hands = { right, left };
+    if (!withArms) return;
     V(g, 0.075, 0.08, 0.1, GLOVE, right[0], right[1], right[2]);
     sleeve(g, right, [0.35, -0.32, 1], 0.5);
     if (left) {
@@ -225,6 +275,7 @@ function makeViewmodels(T) {
     const fl = flashSprite(0xff8090); fl.position.copy(muzzle.position); g.add(fl);
     models.flaregun = { g, muzzle, flash: fl, parts: { barrel, shell } };
   }
+  for (const m of Object.values(models)) m.hands = m.g.userData.hands;
   return models;
 }
 
@@ -259,8 +310,10 @@ export class Weapons {
     this.reset();
   }
 
-  reset() {
-    this.state = WEAPONS.map((w) => ({ mag: w.mag ?? Infinity, reserve: w.reserve ?? Infinity }));
+  /** stars: { gunId: 1..3 } from the player's account; missing guns count as 1 star. */
+  reset(stars = {}) {
+    this.defs = WEAPONS.map((w) => weaponAt(w, stars[w.id] || 1));
+    this.state = this.defs.map((w) => ({ mag: w.mag ?? Infinity, reserve: w.reserve ?? Infinity }));
     for (const f of this.flares || []) this.scene.remove(f.mesh);
     for (const b of this.burning || []) this.scene.remove(b.mesh);
     this.flares = [];
@@ -294,7 +347,7 @@ export class Weapons {
     this.hud.selectWeapon(0);
   }
 
-  get def() { return WEAPONS[this.index]; }
+  get def() { return this.defs[this.index]; }
   get st() { return this.state[this.index]; }
   get speedMul() { return this.def.speed * (this.scoped ? 0.7 : 1); }
   get reloading() { return this.reloadT >= 0; }
@@ -313,7 +366,7 @@ export class Weapons {
   }
 
   giveAmmo() {
-    WEAPONS.forEach((w, i) => {
+    this.defs.forEach((w, i) => {
       if (!w.ammoGive) return;
       const s = this.state[i];
       s.reserve = Math.min(w.reserveMax, s.reserve + w.ammoGive);
@@ -521,7 +574,7 @@ export class Weapons {
   }
 
   _meleeHit() {
-    const w = WEAPONS[2];
+    const w = this.defs[2];
     this._basis();
     const near = this.zombies.cone(_o, _f, w.range, w.cos).sort((a, b) => a.dist - b.dist);
     if (near.length) {
@@ -597,7 +650,7 @@ export class Weapons {
   }
 
   _updateFlares(dt) {
-    const w = WEAPONS[5];
+    const w = this.defs[5];
     for (let i = this.flares.length - 1; i >= 0; i--) {
       const f = this.flares[i];
       f.life -= dt;

@@ -76,6 +76,7 @@ export class Arena {
     this.score = 0;
     this.kills = 0;
     this.headshots = 0;
+    this.coinsEarned = 0;
     this.queue = [];
     this.spawnT = 0;
     this.breakT = 2.5;
@@ -121,7 +122,11 @@ export class Arena {
         const bonus = 100 * this.wave;
         this.score += bonus;
         this.hud.score(this.score);
-        this.hud.banner('WAVE CLEARED!', '+' + bonus + ' BONUS  +20 HEALTH', 2.6, '#7dff6a', '#3fbf3a');
+        // every round you clear pays out coins for the Armory
+        const coins = 20 + 5 * this.wave;
+        this.coinsEarned += coins;
+        accounts.addCoins(coins);
+        this.hud.banner('WAVE CLEARED!', '+' + coins + ' COINS   +20 HEALTH', 2.6, '#7dff6a', '#3fbf3a');
         this.sound.fanfare();
         this.player.heal(20);
         this.weapons.giveAmmo();

@@ -137,18 +137,23 @@ export class UI {
     icon.style.width = icon.style.height = (S >= 3 ? 112 : 80) + 'px';
     top.appendChild(icon);
     const titles = el('div', 'menu-titles', top);
-    titles.appendChild(logoCanvas('VG3D', S >= 3 ? 4 : 3));
+    titles.appendChild(logoCanvas('VG3D', S >= 3 ? 3 : 2));
     const ribbon = el('div', 'menu-ribbon', titles);
     ribbon.appendChild(textCanvas('VOXEL GUN 3D', { scale: S, color: '#ffd23f', shade: '#e09a1a' }));
     const btns = el('div', 'menu-buttons', menu);
-    btns.appendChild(pixelButton('PLAY', { icon: 'play', variant: 'orange', scale: S + 1, cls: 'pbtn-big', onClick: () => this.emit('play') }));
-    btns.appendChild(pixelButton('SETTINGS', { icon: 'gear', variant: 'steel', scale: S + 1, cls: 'pbtn-big', onClick: () => this.openSettings('menu') }));
+    btns.appendChild(pixelButton('PLAY', { icon: 'play', variant: 'orange', scale: S, cls: 'pbtn-big menu-play', onClick: () => this.emit('play') }));
+    btns.appendChild(pixelButton('ARMORY', { icon: 'star', variant: 'green', scale: S, cls: 'pbtn-big menu-armory', onClick: () => this.emit('armory') }));
+    btns.appendChild(pixelButton('SETTINGS', { icon: 'gear', variant: 'steel', scale: S, cls: 'pbtn-big menu-settings', onClick: () => this.openSettings('menu') }));
     this.bestEl = el('div', 'menu-best', menu);
     // who is playing, top left, with a small LOG OUT button
     const prof = el('div', 'menu-profile', menu);
     prof.appendChild(spriteCanvas(ICONS.player, S));
     this.profileName = new PixelLabel(' ', { scale: S, color: '#ffffff' });
     prof.appendChild(this.profileName.canvas);
+    const coinWrap = el('div', 'menu-coins', prof);
+    coinWrap.appendChild(spriteCanvas(ICONS.coin, S));
+    this.profileCoins = new PixelLabel('0', { scale: S, color: '#ffd23f' });
+    coinWrap.appendChild(this.profileCoins.canvas);
     prof.appendChild(pixelButton('LOG OUT', { variant: 'grey', scale: Math.max(2, S - 1), cls: 'pbtn-small', onClick: () => this.emit('logout') }));
     const ver = textCanvas('V0.1', { scale: 2, color: '#8a94a3', shadow: null });
     ver.classList.add('menu-ver');
@@ -235,6 +240,7 @@ export class UI {
     line('KILLS', String(stats.kills));
     line('HEADSHOTS', String(stats.headshots));
     line('SCORE', String(stats.score), '#ffd23f');
+    if (stats.coins != null) line('COINS', '+' + stats.coins, '#ffd23f');
     if (stats.newBest) {
       const nb = textCanvas('NEW BEST!', { scale: S + 1, color: '#7dff6a', shade: '#3fbf3a' });
       nb.classList.add('over-best');
@@ -347,6 +353,7 @@ export class UI {
   setUser(user) {
     this.user = user;
     if (this.profileName) this.profileName.set(user ? user.name.toUpperCase() : ' ');
+    if (this.profileCoins) this.profileCoins.set(String(accounts.coins()));
     this.setBest(accounts.best());
   }
 

@@ -177,6 +177,23 @@ ICONS.player = sprite(10, 10, [{
   rows: ['.HHHHHHHH.', 'HHhhhhhhhH', 'bbbbbbbbbb', 'ssssssssss', 'sKKssssKKs', 'ssssssssss', 'sssSSSsssS', 'ssmmmmmssS', 'SsssssssSS', '.SSSSSSSS.'],
 }]);
 
+// a blocky gold coin with corners knocked off and a stamped square in the middle
+ICONS.coin = sprite(9, 9, [(set) => {
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+    const ax = Math.abs(x - 4), ay = Math.abs(y - 4);
+    if (ax + ay > 6) continue;
+    let c = '#ffd23f';
+    if (Math.max(ax, ay) === 2) c = '#d99a12';
+    if (x + y >= 10 && Math.max(ax, ay) > 2) c = '#e0a81a';
+    if ((x === 2 && y < 4) || (y === 2 && x < 4)) c = '#fff4b0';
+    set(x, y, c);
+  }
+}]);
+
+const STAR_ROWS = ['....Y....', '...YYY...', 'YYYYYYYYY', '.YYYYYYY.', '..YYYYY..', '..YY.YY..', '.YY...YY.'];
+ICONS.star = sprite(9, 7, [{ pal: { Y: '#ffd23f' }, rows: STAR_ROWS }, [4, 0, 1, 1, '#fff4b0'], [3, 1, 1, 1, '#fff4b0'], [1, 2, 3, 1, '#ffe27a']]);
+ICONS.starOff = sprite(9, 7, [{ pal: { Y: '#3a4049' }, rows: STAR_ROWS }, [4, 0, 1, 2, '#4a515c']]);
+
 ICONS.ammo = sprite(11, 9, [
   ...[0, 4, 8].map((x) => (set) => {
     for (let y = 2; y < 9; y++) set(x, y, '#c98b2a'); set(x + 1, 2, '#e8b04a');
