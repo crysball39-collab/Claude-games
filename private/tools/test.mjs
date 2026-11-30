@@ -247,7 +247,7 @@ if (TOUCH) await step('layout', async () => {
   // (the game went fullscreen when it started on a touch screen; leave that to resize)
   await ev(() => document.fullscreenElement && document.exitFullscreen().catch(() => {}));
   await sleep(300);
-  for (const [w, h] of [[568, 320], [640, 360], [667, 375], [740, 360], [780, 360], [844, 390], [915, 412], [1024, 600]]) {
+  for (const [w, h] of [[568, 320], [640, 360], [667, 375], [740, 360], [780, 360], [844, 390], [915, 412], [960, 540], [1024, 600], [1280, 720]]) {
     await page.setViewportSize({ width: w, height: h });
     await sleep(400);
     const rects = await ev(() => {
@@ -275,7 +275,7 @@ if (TOUCH) await step('layout', async () => {
     if (w === 667) await shot('04b-layout-667x375');
     if (w === 568) await shot('04c-layout-568x320');
     // the menu and the Armory, laid over the game for measuring
-    for (const [screen, sel] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']], ['armory', ['.arm-back', '.arm-panel', '.arm-coins-float']]]) {
+    for (const [screen, sel] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']], ['armory', ['.arm-back', '.arm-panel', '.arm-coins-float', '.arm-buttons']]]) {
       const r2 = await ev(([name, list]) => {
         const P = window.__vg3d;
         if (name === 'armory') P.G.armory.refresh();
@@ -286,6 +286,12 @@ if (TOUCH) await step('layout', async () => {
       }, [screen, sel]);
       const k2 = Object.keys(r2), bad2 = [];
       for (let i = 0; i < k2.length; i++) for (let j = i + 1; j < k2.length; j++) {
+        if (k2[i] === '.arm-panel' && k2[j] === '.arm-buttons') {
+          // the buttons belong inside the panel: check they are not scrolled out of it
+          const p = r2[k2[i]], b = r2[k2[j]];
+          if (b[3] > p[3] + 1) bad2.push('.arm-buttons below the panel');
+          continue;
+        }
         const a = r2[k2[i]], b = r2[k2[j]];
         if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) bad2.push(k2[i] + '+' + k2[j]);
       }

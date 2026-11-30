@@ -463,9 +463,16 @@ export class Armory {
       sound.unlock();
       if (this.tab === 'shop') this.buy(); else this.upgrade();
     });
-    this.msg = new PixelLabel(' ', { scale: small, color: '#dfe6ee' });
-    this.msg.canvas.classList.add('arm-msg');
-    panel.appendChild(this.msg.canvas);
+  }
+
+  /** Shows a message in the perk line for a moment, then puts the perk back. */
+  _say(text, color = '#dfe6ee') {
+    clearTimeout(this._sayTimer);
+    this._saying = !!text;
+    if (!text) return;
+    this.perkStar.style.display = 'none';
+    this.perkLabel.set(text, color);
+    this._sayTimer = setTimeout(() => { this._saying = false; this.refresh(); }, 2600);
   }
 
   /** The guns the current tab lists. */
@@ -479,7 +486,7 @@ export class Armory {
     if (tab === this.tab) return;
     this.tab = tab;
     sound.ui('click');
-    this.msg.set(' ');
+    this._say(null);
     const list = this._list();
     if (!list.includes(this.selId)) { this.selId = list[0]; this.setGun(this.selId); }
     this.refresh();
@@ -490,14 +497,14 @@ export class Armory {
     this.selId = id;
     sound.ui('click');
     sound.swap();
-    this.msg.set(' ');
+    this._say(null);
     this.setGun(id);
     this.refresh();
   }
 
   _fail(text) {
     sound.ui('bad');
-    this.msg.set(text, '#ff6050');
+    this._say(text, '#ff6050');
     this.upBtn.classList.remove('shake');
     void this.upBtn.offsetWidth;
     this.upBtn.classList.add('shake');
@@ -506,11 +513,11 @@ export class Armory {
   equip() {
     const g = GUNS[this.selId];
     if (this.tab !== 'owned') return;
-    if (accounts.loadout()[g.slot] === g.id) { this.msg.set(g.name + ' IS ALREADY EQUIPPED', '#ffd23f'); return; }
+    if (accounts.loadout()[g.slot] === g.id) { this._say(g.name + ' IS ALREADY EQUIPPED', '#ffd23f'); return; }
     const res = accounts.equip(g.id);
     if (!res.ok) { this._fail(res.error); return; }
     sound.ui('ok');
-    this.msg.set(g.name + ' IS YOUR ' + g.slot + ' NOW', '#7dff6a');
+    this._say(g.name + ' IS YOUR ' + g.slot + ' NOW', '#7dff6a');
     this.hop = 1;
     this.refresh();
   }
@@ -523,7 +530,7 @@ export class Armory {
     if (!res.ok) { this._fail(res.error); return; }
     sound.fanfare();
     this.celebrate();
-    this.msg.set(g.name + ' BOUGHT AND EQUIPPED!', '#7dff6a');
+    this._say(g.name + ' BOUGHT AND EQUIPPED!', '#7dff6a');
     this.tab = 'owned';
     this.refresh();
     this.ui.setUser(accounts.current());
@@ -532,11 +539,11 @@ export class Armory {
   upgrade() {
     const g = GUNS[this.selId];
     const now = accounts.stars()[g.id] || 1;
-    if (now >= MAX_STARS) { sound.ui('bad'); this.msg.set('ALREADY FULLY UPGRADED', '#ffd23f'); return; }
+    if (now >= MAX_STARS) { sound.ui('bad'); this._say('ALREADY FULLY UPGRADED', '#ffd23f'); return; }
     const res = accounts.upgrade(g.id, UPGRADE_COST[now + 1], MAX_STARS);
     if (!res.ok) { this._fail(res.error); return; }
     sound.fanfare();
-    this.msg.set(g.name + ' IS NOW ' + res.stars + ' STARS!', '#7dff6a');
+    this._say(g.name + ' IS NOW ' + res.stars + ' STARS!', '#7dff6a');
     this.celebrate();
     this.refresh();
     this.ui.setUser(accounts.current());
@@ -607,15 +614,19 @@ export class Armory {
       r.value.set(formatStat(label, a));
     });
 
+    // smaller button text when the window is not very tall, so both buttons fit
+    const bs = innerHeight < 700 ? Math.max(2, S - 1) : S;
     const btn = (b, parts) => {
       b.innerHTML = '';
-      for (const [kind, v] of parts) b.appendChild(kind === 'coin' ? spriteCanvas(ICONS.coin, S) : textCanvas(v, { scale: S, color: '#ffffff' }));
+      for (const [kind, v] of parts) b.appendChild(kind === 'coin' ? spriteCanvas(ICONS.coin, bs) : textCanvas(v, { scale: bs, color: '#ffffff' }));
     };
     this.upBtn.classList.remove('poor', 'maxed');
     if (shop) {
       const item = SHOP.find((x) => x.id === id);
-      this.perkStar.style.display = 'none';
-      this.perkLabel.set(have ? 'YOU OWN THIS GUN' : 'BUY IT TO USE AS YOUR ' + g.slot);
+      if (!this._saying) {
+        this.perkStar.style.display = 'none';
+        this.perkLabel.set(have ? 'YOU OWN THIS GUN' : 'BUY IT TO USE AS YOUR ' + g.slot);
+      }
       this.equipBtn.style.display = 'none';
       if (have) { btn(this.upBtn, [['t', 'OWNED']]); this.upBtn.classList.add('maxed'); }
       else {
@@ -630,13 +641,17 @@ export class Armory {
     this.equipBtn.classList.toggle('done', equipped);
     if (n < MAX_STARS) {
       const cost = UPGRADE_COST[n + 1];
-      this.perkStar.style.display = '';
-      this.perkLabel.set(PERKS[id][n + 1]);
+      if (!this._saying) {
+        this.perkStar.style.display = '';
+        this.perkLabel.set(PERKS[id][n + 1]);
+      }
       btn(this.upBtn, [['t', 'UPGRADE'], ['coin'], ['t', String(cost)]]);
       this.upBtn.classList.toggle('poor', coins < cost);
     } else {
-      this.perkStar.style.display = 'none';
-      this.perkLabel.set('FULLY UPGRADED!');
+      if (!this._saying) {
+        this.perkStar.style.display = 'none';
+        this.perkLabel.set('FULLY UPGRADED!');
+      }
       btn(this.upBtn, [['t', 'MAXED']]);
       this.upBtn.classList.add('maxed');
     }

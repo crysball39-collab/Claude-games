@@ -594,8 +594,13 @@ canvas.view {
 .arm-up.poor { filter: grayscale(0.85) brightness(0.8); }
 .arm-up.maxed { background: linear-gradient(#ffe27a 0 48%, #e0b020 48% 100%); cursor: default; }
 .arm-up.shake { animation: shake 0.42s; }
-.arm-msg { align-self: center; min-height: 16px; }
-@media (max-height: 520px) {
+@media (max-height: 420px) {
+  /* short phones: the guns sit in one row you can swipe sideways */
+  .arm-guns { display: flex; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; padding-bottom: 2px; }
+  .arm-gun { flex: 0 0 78px; }
+  .arm-stats { gap: 3px; }
+}
+@media (max-height: 700px) {
   .arm-top { display: none; }
   .arm-coins-float { display: flex; }
   .arm-tab { padding: 4px 6px; }
