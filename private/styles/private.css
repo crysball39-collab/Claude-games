@@ -508,6 +508,15 @@ canvas.view {
   opacity: 0;
 }
 .hud-levelup.pop { animation: pop 0.4s ease-out; }
+.hud-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 20; }
+.hud-letterbox { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 19; transition: height 0.45s; }
+.hud-letterbox.top { top: 0; }
+.hud-letterbox.bottom { bottom: 0; }
+.hud.cine .hud-letterbox { height: 12vh; }
+.hud.cine .touch, .hud.cine .hud-weapons, .hud.cine .hud-gadgets, .hud.cine .hud-ammo,
+.hud.cine .hud-cross, .hud.cine .hud-stats, .hud.cine .hud-mid, .hud.cine .hud-tr { visibility: hidden; }
+.hud.secret-quiet .hud-mid { visibility: hidden; }
+.hud.secret-room .hud-left { display: none; }
 
 .hud-click {
   position: absolute; inset: 0;

@@ -21,6 +21,7 @@ import { Input } from './input.js';
 import { Arena } from './arena.js';
 import { accounts } from './accounts.js';
 import { Armory } from './armory.js';
+import { Secret } from './secret.js';
 
 const app = document.getElementById('app');
 setIcons();
@@ -86,10 +87,13 @@ function init() {
   const gadgets = new Gadgets({ scene, camera, effects, sound, map, zombies, player, hud, weapons });
   const arena = new Arena({ scene, zombies, player, weapons, hud, sound, map, effects });
   const armory = new Armory({ ui, textures: map.textures });
+  // the secret behind the 07 gate (shoot the codepad beside it)
+  const secret = new Secret({ scene, camera, map, player, weapons, gadgets, zombies, arena, hud, effects, sound });
+  weapons.onWorldHit = (wh, w, id) => secret.onWorldHit(wh, w, id);
   ui.setBest(arena.best);
 
   G = {
-    renderer, scene, camera, viewScene, viewCamera, map, effects, input, hud, player, zombies, weapons, gadgets, arena, armory,
+    renderer, scene, camera, viewScene, viewCamera, map, effects, input, hud, player, zombies, weapons, gadgets, arena, armory, secret,
     state: 'menu', t: 0, menuA: 0.6, deadT: 0, fps: { n: 0, t: 0 },
   };
 
@@ -181,6 +185,7 @@ function startGame() {
   zombies.clear();
   zombies.ambient = false;
   effects.clear();
+  G.secret.reset();
   player.reset(map.playerSpawn);
   weapons.reset(accounts.loadout(), accounts.stars());
   gadgets.reset(accounts.gadgets(), accounts.stars());
@@ -204,6 +209,7 @@ function pause() {
   G.input.enabled = false;
   G.input.reset();
   G.weapons.cancelDraw();
+  G.secret.onPause();
   sound.flameStop();
   G.input.exitLock();
   ui.show('pause');
@@ -215,6 +221,7 @@ function resume() {
   G.state = 'playing';
   G.input.reset();
   G.input.enabled = true;
+  G.secret.onResume();
   if (!G.input.touch) G.input.requestLock();
 }
 
@@ -222,6 +229,7 @@ function quitToMenu() {
   const { arena, hud, input, weapons, gadgets, effects } = G;
   arena.stop();
   arena.clearPickups();
+  G.secret.reset();
   weapons.reset();
   gadgets.reset();
   effects.clear();
@@ -282,15 +290,18 @@ function frame(now) {
 }
 
 function playFrame(dt) {
-  const { input, player, weapons, gadgets, zombies, arena, effects, map, hud, camera } = G;
+  const { input, player, weapons, gadgets, zombies, arena, effects, map, hud, camera, secret } = G;
   input.poll();
-  const look = { x: input.look.x, y: input.look.y };
-  if (!player.dead) player.look(look.x, look.y, input.touch, weapons.lookMul);
-  player.update(dt, input, weapons.speedMul);
-  weapons.update(dt, input, look);
-  gadgets.update(dt, input);
+  // in a cutscene of the secret, the controls do nothing
+  const ctl = secret.locked ? secret.noInput : input;
+  const look = secret.locked ? { x: 0, y: 0 } : { x: input.look.x, y: input.look.y };
+  if (!player.dead && !secret.locked) player.look(look.x, look.y, input.touch, weapons.lookMul);
+  player.update(dt, ctl, weapons.speedMul);
+  weapons.update(dt, ctl, look);
+  gadgets.update(dt, ctl);
   zombies.update(dt, player);
   arena.update(dt);
+  secret.update(dt);
   effects.update(dt);
   map.update(dt);
   hud.update(dt, player);
@@ -336,6 +347,7 @@ function ambientFrame(dt) {
   } else {
     // game over: the camera stays where you fell while they wander off
     zombies.update(dt, player);
+    G.secret.ambient(dt);
   }
   effects.update(dt);
   map.update(dt);

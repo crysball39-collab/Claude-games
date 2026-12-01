@@ -87,6 +87,11 @@ export class HUD {
     this.toastEl.appendChild(this.toastLabel.canvas);
     this.toastT = 0;
 
+    // cutscenes: black bars top and bottom, and a full-screen fade
+    el('div', 'hud-letterbox top', this.root);
+    el('div', 'hud-letterbox bottom', this.root);
+    this.fadeEl = el('div', 'hud-fade', this.root);
+
     // banner
     this.bannerEl = el('div', 'hud-banner', this.root);
     this.bannerT = 0;
@@ -638,6 +643,27 @@ export class HUD {
       void this.bannerEl.offsetWidth;
       this.bannerEl.classList.add('pop');
     }, now);
+  }
+
+  /** Fades the whole screen to `alpha` (0 clear, 1 solid) over `dur` seconds. */
+  fade(alpha, dur = 0.6, color = '#000000') {
+    const f = this.fadeEl;
+    f.style.transition = `opacity ${dur}s linear`;
+    f.style.background = color;
+    f.style.opacity = String(alpha);
+  }
+
+  /** Cutscene look: black bars, no controls or crosshair. */
+  letterbox(on) { this.root.classList.toggle('cine', !!on); }
+
+  /**
+   * The top-centre counters in the secret: null is the normal wave and
+   * zombies; 'quiet' hides them; a number shows ROOM n/8 for the chase.
+   */
+  secretMode(mode) {
+    this.root.classList.toggle('secret-quiet', mode === 'quiet');
+    this.root.classList.toggle('secret-room', typeof mode === 'number');
+    if (typeof mode === 'number') this.waveLabel.set('ROOM ' + mode + '/8', '#c8f070');
   }
 
   scope(on) {

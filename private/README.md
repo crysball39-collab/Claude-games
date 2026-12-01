@@ -105,6 +105,51 @@ gone, your health takes it.
 Every zombie flashes red when it is hit, and each type has its own death
 animation.
 
+## A secret
+
+There is a secret hidden in the arena. Look closely at the hangar gate marked
+**07**.
+
+<details>
+<summary>How it works (spoilers)</summary>
+
+- A **codepad** with a pulsing red light sits on the hangar wall, to the right
+  of the 07 gate. Shoot it **25 times** with any gun (melee hits count too) and
+  it blows out: the waves stop, every zombie drops, and the gate rolls up.
+- Walk into the dark gateway. You come out on a **brown dirt trail between the
+  trees**, in rain and thunder.
+- The trail opens into a **big clearing** where the path splits round a small
+  circle and joins up again. **Cut-down aspen trees** stand all round it, their
+  pale bark covered in **black eye markings**, and in the circle **an aspen log
+  lies next to a lamppost**.
+- Walk to the **door** on the far side and a cutscene plays: the music starts,
+  **vines wrap the log, and it stands up**. It has two vine legs, a vine for one
+  arm and **a small log on vines** for the other.
+- Then it **chases you through 8 rooms** (the room number shows at the top):
+  1. fallen logs to jump;
+  2. rows of trunks to weave between;
+  3. deep mud that slows you right down (a dry strip runs along the right);
+  4. two doors, one of them locked (a lantern hangs over the one that opens,
+     and it changes every time);
+  5. thorn patches that slow and hurt you, with a winding way between them;
+  6. trees that fall across the way as you come;
+  7. logs that roll across the room;
+  8. a barricade of crates and one last log.
+
+  It is never far behind: run clean and it hangs back a little, but every
+  mistake brings it closer. **If it catches you, you die.** It keeps pace with
+  the gun you are carrying, so a heavy gun doesn't make it harder.
+- After room 8, a cutscene: you **jump the broken bridge**; it leaps after you,
+  falls short and drops into the chasm.
+- Keep walking to the **white, glitching light shaped like a door**. Go through
+  it for **+1000 coins**, and you are back in the arena, where the waves start
+  again. The codepad stays broken until your next game.
+
+The chase music is an original piece made in code for this chase: a fast,
+pounding, bass-heavy horror theme in a dark minor key.
+
+</details>
+
 ## Coins and levels
 
 Every wave you clear pays coins (20, plus 5 for each wave number: wave 1 pays

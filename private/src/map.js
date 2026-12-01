@@ -466,6 +466,9 @@ export function buildMilitaryMap(scene) {
     segmentClear: (x0, z0, x1, z1, minTop = 0, pad = 0) => segmentClear(colliders, x0, z0, x1, z1, minTop, pad),
     bounds: ARENA,
     textures: T,
+    // for the secret behind the 07 gate (secret.js)
+    gate: { door, z: HZ1, halfWidth: 6, height: 5.4 },
+    hemi, moon, sky: sky.group, materials: M,
   };
 }
 
@@ -539,16 +542,20 @@ function buildSky(T) {
 
 /* --------------------------------- ray tests -------------------------------- */
 
-/** Nearest hit of a ray against the colliders and the ground. */
-function raycastWorld(colliders, o, d, max) {
-  let best = max, nx = 0, ny = 0, nz = 0;
+/**
+ * Nearest hit of a ray against the colliders and the ground. A collider spans
+ * the ground up to its top, or from minY when it has one. The hit says which
+ * collider it was (c), or none for the ground.
+ */
+export function raycastWorld(colliders, o, d, max) {
+  let best = max, nx = 0, ny = 0, nz = 0, hitC = null;
   if (d.y < -1e-6) {
     const t = -o.y / d.y;
     if (t > 0 && t < best) { best = t; nx = 0; ny = 1; nz = 0; }
   }
   for (const c of colliders) {
     let tmin = 0, tmax = best, axis = -1, sign = 0;
-    const slabs = [[o.x, d.x, c.minX, c.maxX], [o.y, d.y, 0, c.top], [o.z, d.z, c.minZ, c.maxZ]];
+    const slabs = [[o.x, d.x, c.minX, c.maxX], [o.y, d.y, c.minY || 0, c.top], [o.z, d.z, c.minZ, c.maxZ]];
     let miss = false;
     for (let a = 0; a < 3; a++) {
       const [oo, dd, lo, hi] = slabs[a];
@@ -561,10 +568,11 @@ function raycastWorld(colliders, o, d, max) {
     }
     if (miss || axis < 0 || tmin >= best) continue;
     best = tmin;
+    hitC = c;
     nx = axis === 0 ? sign : 0; ny = axis === 1 ? sign : 0; nz = axis === 2 ? sign : 0;
   }
   if (best >= max) return null;
-  return { t: best, x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best, nx, ny, nz };
+  return { t: best, x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best, nx, ny, nz, c: hitC };
 }
 
 /** True if a straight line along the ground misses every collider taller than minTop. */

@@ -9,7 +9,7 @@ import { settings } from './settings.js';
 
 const GRAVITY = 19;
 const JUMP_V = 6.6;
-const RUN = 5.4;
+export const RUN = 5.4;
 const RADIUS = 0.35;
 const EYE = 1.62;
 
@@ -138,9 +138,16 @@ export class Player {
         }
       }
     }
-    const lim = this.map.bounds - r;
-    p.x = clamp(p.x, -lim, lim);
-    p.z = clamp(p.z, -lim, lim);
+    // the arena is a square; somewhere else (the secret) can give its own box
+    const b = this.map.box;
+    if (b) {
+      p.x = clamp(p.x, b.minX + r, b.maxX - r);
+      p.z = clamp(p.z, b.minZ + r, b.maxZ - r);
+    } else {
+      const lim = this.map.bounds - r;
+      p.x = clamp(p.x, -lim, lim);
+      p.z = clamp(p.z, -lim, lim);
+    }
     if (p.y <= floor) {
       p.y = floor;
       if (this.vel.y < 0) this.vel.y = 0;

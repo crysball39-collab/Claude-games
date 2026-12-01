@@ -699,6 +699,97 @@ await step('pause', async () => {
   await ev(() => window.__vg3d.resume());
 });
 
+await step('secret', async () => {
+  // the codepad beside the 07 gate: 25 hits with any gun break it, the gate opens and the waves stop
+  const coins0 = (await me()).coins || 0;
+  await ev(() => {
+    const P = window.__vg3d;
+    P.god(true);
+    P.G.hud.clearPopups();
+    P.G.weapons.reset();
+    P.G.zombies.frozen = true;
+    P.G.player.pos.set(7.1, 0, -16.5);
+    P.select(0);
+  });
+  await page.waitForFunction(() => window.__vg3d.G.weapons.pending < 0, null, { timeout: 30000 });
+  await aimAt([7.25, 1.6, -21.9]);
+  await shot('16-codepad');
+  await ev(() => { window.__vg3d.G.input.fireHeld = true; });
+  const t0 = Date.now();
+  while ((await ev(() => window.__vg3d.G.secret.state)) === 'idle') {
+    if (Date.now() - t0 > 150000) throw new Error('the codepad never broke: ' + (await ev(() => window.__vg3d.G.secret.hits)) + ' hits');
+    await aimAt([7.25, 1.6, -21.9]);
+    await sleep(100);
+  }
+  await ev(() => { window.__vg3d.G.input.fireHeld = false; window.__vg3d.G.zombies.frozen = false; });
+  const hits = await ev(() => window.__vg3d.G.secret.hits);
+  if (hits !== 25) throw new Error('the codepad broke after ' + hits + ' hits');
+  if (await ev(() => window.__vg3d.G.arena.running)) throw new Error('the waves did not stop');
+  await page.waitForFunction(() => window.__vg3d.G.secret.state === 'open', null, { timeout: 90000 });
+  const alive = await ev(() => window.__vg3d.G.zombies.alive);
+  if (alive !== 0) throw new Error(alive + ' zombies still standing after the codepad broke');
+  await ev(() => { const p = window.__vg3d.G.player; p.pos.set(0, 0, -12); p.yaw = 0; p.pitch = 0.05; });
+  await sleep(600);
+  await shot('17-gate-open');
+  // through the gate: the trail in the rain
+  await ev(() => { window.__vg3d.G.player.pos.set(0, 0, -23.6); });
+  await page.waitForFunction(() => window.__vg3d.G.secret.state === 'trail', null, { timeout: 60000 });
+  const OZ = await ev(() => window.__vg3d.G.secret.OZ);
+  const Z = await ev(() => window.__vg3d.G.secret.Z);
+  await sleep(2500);
+  await shot('18-trail');
+  // the clearing: the path round the circle, the lamppost and the log, the door beyond
+  await ev((z) => { const p = window.__vg3d.G.player; p.pos.set(0, 0, z); p.yaw = 0; p.pitch = -0.05; }, OZ - 63);
+  await sleep(1200);
+  await shot('19-clearing');
+  // the log wakes
+  await ev((z) => { const p = window.__vg3d.G.player; p.pos.set(0, 0, z); p.yaw = 0; p.pitch = 0; }, OZ + Z.CLEAR_END + 2.8);
+  await page.waitForFunction(() => window.__vg3d.G.secret.state === 'rise', null, { timeout: 30000 });
+  if (!(await ev(() => window.__vg3d.G.secret.music.on || !window.__vg3d.G.secret.sound.ok))) throw new Error('no chase music');
+  await page.waitForFunction(() => window.__vg3d.G.secret.riseT > 5.8, null, { timeout: 90000 });
+  await shot('20-log-wakes');
+  await page.waitForFunction(() => window.__vg3d.G.secret.state === 'chase', null, { timeout: 60000 });
+  // through the eight rooms (god mode keeps it from catching us)
+  for (let i = 0; i < Z.ROOMS; i++) {
+    const z = OZ + Z.ROOM0 - (i + 0.5) * Z.ROOM_LEN;
+    await ev((z) => { window.__vg3d.G.player.pos.set(0, 0, z); }, z);
+    await page.waitForFunction((n) => window.__vg3d.G.secret.room === n, i + 1, { timeout: 30000 });
+    if (i === 5) {
+      await ev(() => { const p = window.__vg3d.G.player; p.yaw = Math.PI; p.pitch = 0.1; window.__vg3d.G.secret.monster.z = p.pos.z - window.__vg3d.G.secret.OZ + 7; });
+      await sleep(700);
+      await shot('21-chase');
+      await ev(() => { const p = window.__vg3d.G.player; p.yaw = 0; p.pitch = 0; });
+    }
+  }
+  // over the broken bridge: it follows and falls
+  await ev((z) => { window.__vg3d.G.player.pos.set(0, 0, z); }, OZ + Z.LEDGE - 4.4);
+  await page.waitForFunction(() => window.__vg3d.G.secret.state === 'bridge', null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__vg3d.G.secret.bridgeT > 3.1, null, { timeout: 90000 });
+  await shot('22-bridge');
+  await page.waitForFunction(() => window.__vg3d.G.secret.state === 'after', null, { timeout: 90000 });
+  // the white door: 1000 coins and back to the arena
+  await ev((z) => { const p = window.__vg3d.G.player; p.pos.set(0, 0, z); p.yaw = 0; p.pitch = 0.05; }, OZ + Z.WHITE_DOOR + 6);
+  await sleep(1000);
+  await shot('23-white-door');
+  await ev((z) => { window.__vg3d.G.player.pos.set(0, 0, z); }, OZ + Z.WHITE_DOOR + 0.2);
+  await page.waitForFunction(() => window.__vg3d.G.secret.done && window.__vg3d.G.secret.state === 'idle', null, { timeout: 60000 });
+  await sleep(1200);
+  await shot('24-secret-found');
+  const coins1 = (await me()).coins || 0;
+  const back = await ev(() => {
+    const G = window.__vg3d.G;
+    return {
+      running: G.arena.running, z: G.player.pos.z, inWorld: G.secret.inWorld, gate: G.map.gate.door.scale.y,
+      hangar: G.map.colliders.filter((c) => c.kind === 'hangar').length, mapBack: G.player.map === G.map && G.weapons.map === G.map,
+    };
+  });
+  console.log(`    secret: ${hits} hits, +${coins1 - coins0} coins, ` + JSON.stringify(back));
+  if (coins1 - coins0 !== 1000) throw new Error('the white door paid ' + (coins1 - coins0) + ' coins');
+  if (!back.running || back.inWorld || back.z > 10 || back.z < 0 || back.gate !== 1 || back.hangar !== 1 || !back.mapBack) {
+    throw new Error('not back in the arena properly: ' + JSON.stringify(back));
+  }
+});
+
 await step('death', async () => {
   await ev(() => { window.__vg3d.god(false); window.__vg3d.G.player.damage(999, null); });
   // the game over panel comes up after a couple of seconds of game time

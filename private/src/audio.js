@@ -260,6 +260,142 @@ export class Sound {
     this._tone(out, t, { from: 120, to: 60, peak: 0.4, decay: 0.09 });
   }
 
+  /* ------------------------------ the secret ------------------------------- */
+
+  /** A shot on the codepad: a broken electronic chirp. */
+  codepadHit(pos, k) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    this._tone(out, t, { type: 'square', from: 900 + k * 60, to: 300, peak: 0.08, decay: 0.08 });
+    this._burst(out, t, { type: 'highpass', freq: 3000, peak: 0.12, decay: 0.05 });
+  }
+
+  /** The codepad blowing out, then an alarm buzz. */
+  codepadBreak(pos) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1.2);
+    this._burst(out, t, { type: 'lowpass', freq: 3000, sweepTo: 300, peak: 0.8, decay: 0.4 });
+    for (let i = 0; i < 3; i++) this._tone(out, t + 0.5 + i * 0.32, { type: 'square', from: 220, peak: 0.08, attack: 0.01, decay: 0.24 });
+  }
+
+  /** The big gate grinding open. */
+  gateRumble(pos, dur = 3) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1.3);
+    this._burst(out, t, { type: 'lowpass', freq: 220, peak: 0.6, attack: 0.3, decay: dur });
+    this._burst(out, t, { type: 'bandpass', freq: 700, q: 6, peak: 0.12, attack: 0.2, decay: dur, sweepTo: 520 });
+    this._tone(out, t, { type: 'sawtooth', from: 48, to: 40, peak: 0.12, attack: 0.3, decay: dur, glide: dur });
+  }
+
+  /** Steady rain: a hiss and a soft roar, looping until rainStop(). */
+  rainStart() {
+    if (!this.ok || this._rain) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 1.5);
+    g.connect(this.master);
+    const a = this._noiseSrc(t, 0, true), b = this._noiseSrc(t, 0, true);
+    const hiss = this._filter('bandpass', 2600, 0.5), roar = this._filter('lowpass', 420);
+    const hg = ctx.createGain(); hg.gain.value = 0.45;
+    const rg = ctx.createGain(); rg.gain.value = 0.6;
+    a.connect(hiss); hiss.connect(hg); hg.connect(g);
+    b.connect(roar); roar.connect(rg); rg.connect(g);
+    this._rain = { g, a, b };
+  }
+
+  rainStop() {
+    if (!this._rain) return;
+    const { g, a, b } = this._rain, t = this.ctx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0.0001, t, 0.3);
+    a.stop(t + 1.5); b.stop(t + 1.5);
+    this._rain = null;
+  }
+
+  /** Thunder after a lightning flash: a crack, then a long rolling rumble. */
+  thunder(delay = 0.5, big = 1) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime + delay, out = this._out(null, 1);
+    this._burst(out, t, { type: 'highpass', freq: 1800, peak: 0.25 * big, decay: 0.15 });
+    this._burst(out, t + 0.05, { type: 'lowpass', freq: 900, sweepTo: 90, peak: 0.85 * big, attack: 0.05, decay: 2.8 });
+    this._tone(out, t, { from: 60, to: 28, peak: 0.5 * big, attack: 0.08, decay: 2.2, glide: 2.2 });
+  }
+
+  /** Vines creaking and tightening. */
+  creak(pos) {
+    if (!this.ok || !this._cooldown('creak', 0.12)) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    this._burst(out, t, { type: 'bandpass', freq: rand(260, 420), sweepTo: rand(600, 900), q: 9, peak: 0.25, attack: 0.05, decay: 0.45 });
+  }
+
+  /** The log monster's roar. */
+  roar(pos, dur = 1.6) {
+    if (!this.ok) return;
+    const ctx = this.ctx, t = ctx.currentTime, out = this._out(pos, 1.5);
+    const ws = ctx.createWaveShaper();
+    const c = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; c[i] = Math.tanh(x * 4); }
+    ws.curve = c;
+    const g = ctx.createGain();
+    this._env(g.gain, t, 0.5, 0.12, dur);
+    ws.connect(g); g.connect(out);
+    for (const f of [52, 79, 103]) {
+      const o = this._tone(ws, t, { type: 'sawtooth', from: f, to: f * 0.7, peak: 0.5, attack: 0.1, decay: dur, glide: dur });
+      o.detune.value = rand(-20, 20);
+    }
+    this._burst(out, t, { type: 'lowpass', freq: 700, peak: 0.35, attack: 0.1, decay: dur });
+  }
+
+  /** Wood crashing down: a falling tree, a log hitting the ground. */
+  woodCrash(pos) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1.2);
+    this._burst(out, t, { type: 'lowpass', freq: 500, peak: 0.7, decay: 0.35 });
+    this._tone(out, t, { from: 80, to: 40, peak: 0.6, decay: 0.3 });
+    this._burst(out, t + 0.03, { type: 'bandpass', freq: 1400, q: 1.5, peak: 0.2, decay: 0.2 });
+  }
+
+  /** A door creaking open. */
+  doorCreak(pos) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    this._burst(out, t, { type: 'bandpass', freq: 380, sweepTo: 1200, q: 12, peak: 0.3, attack: 0.1, decay: 0.9 });
+  }
+
+  /** The locked door rattling. */
+  rattle(pos) {
+    if (!this.ok || !this._cooldown('rattle', 0.35)) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    for (let i = 0; i < 4; i++) this._burst(out, t + i * 0.06, { type: 'bandpass', freq: 900, q: 2, peak: 0.25, decay: 0.04 });
+  }
+
+  /** The monster's long roar as it falls away into the dark. */
+  fallRoar(pos) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1.4);
+    this._tone(out, t, { type: 'sawtooth', from: 120, to: 30, peak: 0.35, attack: 0.05, decay: 2.6, glide: 2.6 });
+    this._burst(out, t, { type: 'lowpass', freq: 900, sweepTo: 120, peak: 0.4, decay: 2.6 });
+  }
+
+  /** The glitchy white door: buzzing, stuttering digital noise. */
+  glitch(pos) {
+    if (!this.ok || !this._cooldown('glitch', 0.18)) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 0.9);
+    for (let i = 0; i < 4; i++) {
+      this._tone(out, t + i * 0.035, { type: 'square', from: rand(200, 2400), peak: 0.05, attack: 0.002, decay: 0.03 });
+    }
+    this._burst(out, t, { type: 'highpass', freq: 4000, peak: 0.06, decay: 0.08 });
+  }
+
+  /** Going through the white door: a bright rising chord. */
+  warp() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(null, 1);
+    [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => this._tone(out, t + i * 0.07, { type: 'triangle', from: f, peak: 0.12, decay: 0.5 }));
+    this._burst(out, t, { type: 'highpass', freq: 3000, sweepTo: 9000, peak: 0.12, attack: 0.3, decay: 0.6 });
+  }
+
   /** Drawing the bow: a creak of wood and string. */
   bowDraw() {
     if (!this.ok || !this._cooldown('bowdraw', 0.2)) return;

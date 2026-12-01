@@ -950,8 +950,9 @@ export class Weapons {
   }
 
   _fov(dt) {
-    const target = this.scoped ? 20 : settings.fov;
-    this.fovNow += (target - this.fovNow) * Math.min(1, dt * 14);
+    // zoomFov: a slow cinematic zoom asked for by a cutscene
+    const target = this.zoomFov || (this.scoped ? 20 : settings.fov);
+    this.fovNow += (target - this.fovNow) * Math.min(1, dt * (this.zoomFov ? 2.5 : 14));
     if (Math.abs(this.camera.fov - this.fovNow) > 0.01) {
       this.camera.fov = this.fovNow;
       this.camera.updateProjectionMatrix();
@@ -959,7 +960,7 @@ export class Weapons {
     }
     const scopeShown = this.scoped && this.fovNow < 32;
     this.hud.scope(scopeShown);
-    this.holder.visible = !scopeShown;
+    this.holder.visible = !scopeShown && !this.hidden;
   }
 
   /** Sensitivity multiplier while scoped in. */
@@ -1025,9 +1026,15 @@ export class Weapons {
     return out.copy(_o).addScaledVector(_f, 0.75).addScaledVector(_r, 0.17).addScaledVector(_u, -0.13);
   }
 
+  /** Tells whoever listens (the secret codepad) where a shot hit the world; one id per shot. */
+  _worldHit(wh, w, id) {
+    if (this.onWorldHit && wh) this.onWorldHit(wh, w, id);
+  }
+
   _hitscan(w) {
     this._basis();
     const p = this.player;
+    const shotId = 's' + (this.shotSeq = (this.shotSeq || 0) + 1);
     const pellets = w.pellets || 1;
     let spread = this.scoped ? (w.aimSpread ?? w.spread) : w.spread + this.bloom;
     if (pellets === 1) {
@@ -1076,6 +1083,7 @@ export class Weapons {
           });
         }
       }
+      if (!stopped && wh) this._worldHit(wh, w, shotId);
       if (!stopped && wh && (pellets === 1 || k < 4)) {
         const n = { x: wh.nx, y: wh.ny, z: wh.nz };
         if (wh.ny > 0.5 && wh.y < 0.05) this.effects.dirt(wh, n);
@@ -1114,6 +1122,7 @@ export class Weapons {
     } else {
       const wh = this.map.raycast(_o, _f, w.range);
       if (wh && !(wh.ny > 0.5 && wh.y < 0.05)) { this.effects.sparks(wh, { x: wh.nx, y: wh.ny, z: wh.nz }); this.sound.empty(); }
+      if (wh) this._worldHit(wh, w, 'm' + (this.shotSeq = (this.shotSeq || 0) + 1));
     }
   }
 
@@ -1152,6 +1161,8 @@ export class Weapons {
         if (killed) this.sound.kill();
       }
       if (wh && wh.t < w.range && Math.random() < 0.3) this.effects.decal(wh, { x: wh.nx, y: wh.ny, z: wh.nz }, 0.8, 0x1a1410, 8, 0.6);
+      // a burst of flame counts as one shot every third of a second
+      if (wh && wh.t < w.range) this._worldHit(wh, w, 'fl' + Math.floor(this.time * 3));
       this.flameTick = 0;
     }
     this.effects.lights.sustain('flame', _e.copy(_o).addScaledVector(_f, 2), 0xff8a30, 7 + Math.random() * 2, 9);
@@ -1192,7 +1203,7 @@ export class Weapons {
         if (len > 1e-6) {
           _d.divideScalar(len);
           const wh = this.map.raycast(_o, _d, len);
-          if (wh) { hit = { x: wh.x + wh.nx * 0.05, y: wh.y + wh.ny * 0.05, z: wh.z + wh.nz * 0.05, ny: wh.ny }; break; }
+          if (wh) { this._worldHit(wh, w, 'f' + f.id); hit = { x: wh.x + wh.nx * 0.05, y: wh.y + wh.ny * 0.05, z: wh.z + wh.nz * 0.05, ny: wh.ny }; break; }
         }
         if (this.zombies.touching(f.pos, 0.2)) hit = { x: f.pos.x, y: f.pos.y, z: f.pos.z, ny: 0 };
       }
@@ -1275,7 +1286,7 @@ export class Weapons {
         if (len > 1e-6) {
           _d.divideScalar(len);
           const wh = this.map.raycast(_o, _d, len);
-          if (wh) { hit = { x: wh.x + wh.nx * 0.1, y: wh.y + wh.ny * 0.1, z: wh.z + wh.nz * 0.1 }; break; }
+          if (wh) { this._worldHit(wh, w, 'b' + f.id); hit = { x: wh.x + wh.nx * 0.1, y: wh.y + wh.ny * 0.1, z: wh.z + wh.nz * 0.1 }; break; }
         }
         if (this.zombies.touching(f.pos, 0.15)) hit = { x: f.pos.x, y: f.pos.y, z: f.pos.z };
       }
@@ -1396,6 +1407,7 @@ export class Weapons {
           a.pos.set(wh.x - _d.x * 0.25, wh.y - _d.y * 0.25, wh.z - _d.z * 0.25);
           a.stuck = true;
           a.life = 4;
+          this._worldHit(wh, w, 'a' + (this.shotSeq = (this.shotSeq || 0) + 1));
           this.sound.arrowHit(wh);
           if (!(wh.ny > 0.5 && wh.y < 0.05)) this.effects.sparks(wh, { x: wh.nx, y: wh.ny, z: wh.nz });
           done = true;
