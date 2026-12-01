@@ -226,6 +226,64 @@ export class Sound {
     this._tone(out, t, { from: 120, to: 60, peak: 0.4, decay: 0.09 });
   }
 
+  /** A slower, heavier whoosh for the Battle Shovel. */
+  shovelSwing() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime;
+    this._burst(this._out(null, 1), t + 0.08, { freq: 380, sweepTo: 1700, q: 1.6, peak: 0.42, attack: 0.07, decay: 0.2 });
+  }
+
+  /** Steel on zombie: a dull thud with a ring of metal on top. */
+  shovelHit(pos) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    this._burst(out, t, { type: 'lowpass', freq: 700, peak: 0.6, decay: 0.09 });
+    this._tone(out, t, { from: 95, to: 45, peak: 0.5, decay: 0.12 });
+    this._tone(out, t, { type: 'square', from: 610, peak: 0.05, decay: 0.16 });
+    this._tone(out, t + 0.01, { type: 'square', from: 917, peak: 0.035, decay: 0.12 });
+  }
+
+  /** Pulling the pin and throwing a grenade. */
+  throwGrenade() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime;
+    this._click(t, 3200, 0.14);
+    this._click(t + 0.05, 2400, 0.1);
+    this._burst(this._out(null, 1), t + 0.08, { freq: 500, sweepTo: 2600, q: 1.4, peak: 0.3, attack: 0.05, decay: 0.16 });
+  }
+
+  /** A grenade clinking off the ground or a wall. */
+  bounce(pos) {
+    if (!this.ok || !this._cooldown('bounce', 0.08)) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    this._tone(out, t, { type: 'square', from: 1250, peak: 0.05, decay: 0.05 });
+    this._burst(out, t, { type: 'lowpass', freq: 500, peak: 0.18, decay: 0.04 });
+  }
+
+  /** The medkit: a rising, sparkly chime. */
+  heal() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(null, 1);
+    [523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(out, t + i * 0.06, { type: 'triangle', from: f, peak: 0.13, decay: 0.14 }));
+    this._burst(out, t + 0.05, { type: 'highpass', freq: 5000, peak: 0.05, attack: 0.05, decay: 0.3 });
+  }
+
+  /** Armor soaking a hit: a hard, short clank. */
+  armorHit() {
+    if (!this.ok || !this._cooldown('armor', 0.15)) return;
+    const t = this.ctx.currentTime, out = this._out(null, 1);
+    this._tone(out, t, { type: 'square', from: 340, to: 220, peak: 0.08, decay: 0.08 });
+    this._burst(out, t, { type: 'bandpass', freq: 1800, q: 2, peak: 0.25, decay: 0.05 });
+  }
+
+  /** The last of the armor breaking off. */
+  armorBreak() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, out = this._out(null, 1);
+    this._burst(out, t, { type: 'bandpass', freq: 2600, sweepTo: 700, q: 1.5, peak: 0.4, decay: 0.3 });
+    this._tone(out, t, { type: 'square', from: 440, to: 110, peak: 0.08, decay: 0.3, glide: 0.3 });
+  }
+
   flameStart() {
     if (!this.ok || this._flame) return;
     const ctx = this.ctx, t = ctx.currentTime;

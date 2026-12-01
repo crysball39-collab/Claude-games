@@ -2,7 +2,8 @@
    Input. On phones: a floating stick on the left, drag anywhere on the right
    to look, and on-screen buttons (FIRE also looks while you hold it). On a
    computer: WASD, mouse look with pointer lock, left click to fire, right
-   click to scope, 1-6 or the wheel for weapons, R to reload, Space to jump.
+   click to scope, 1-6 or the wheel for weapons, R to reload, Space to jump,
+   G to throw a grenade and H to use the medkit.
    ========================================================================== */
 import { IS_TOUCH, clamp } from './util.js';
 
@@ -16,7 +17,7 @@ export class Input {
     this.aimHeld = false;              // desktop: right mouse held
     this.jumpHeld = false;
     this._edges = new Set();
-    this.edges = new Set();            // this frame's presses: jump reload aim pause next prev slot0..5
+    this.edges = new Set();            // this frame's presses: jump reload aim next prev last slot0..5 gadget0..1
     this.keys = Object.create(null);
     this.pointerLocked = false;
     this.lockTarget = null;
@@ -236,6 +237,8 @@ export class Input {
       case 'KeyR': this.press('reload'); break;
       case 'KeyQ': this.press('last'); break;
       case 'KeyF': this.press('aim'); break;
+      case 'KeyG': this.press('gadget0'); break;
+      case 'KeyH': this.press('gadget1'); break;
       case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6':
         this.press('slot' + (Number(e.code.slice(5)) - 1)); break;
       case 'KeyP': if (this.onPause) this.onPause(); break;

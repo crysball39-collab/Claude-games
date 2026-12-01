@@ -6,6 +6,7 @@
      MeshBucket    merges many static boxes into one mesh per material
    ========================================================================== */
 import * as THREE from 'three';
+import { CANVAS_2D } from './util.js';
 
 // BoxGeometry face order: +x, -x, +y, -y, +z, -z (four vertices each).
 export const FACES = ['px', 'nx', 'py', 'ny', 'pz', 'nz'];
@@ -39,7 +40,7 @@ export class SkinAtlas {
     this.canvas = document.createElement('canvas');
     this.canvas.width = width;
     this.canvas.height = height;
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', CANVAS_2D);
     this.ctx.imageSmoothingEnabled = false;
     this._x = 0; this._y = 0; this._row = 0;
     this._tex = null;

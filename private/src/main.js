@@ -15,6 +15,7 @@ import { Effects } from './effects.js';
 import { Zombies, TYPE_IDS } from './zombies.js';
 import { Player } from './player.js';
 import { Weapons } from './weapons.js';
+import { Gadgets } from './gadgets.js';
 import { HUD } from './hud.js';
 import { Input } from './input.js';
 import { Arena } from './arena.js';
@@ -82,12 +83,13 @@ function init() {
   const player = new Player(map, sound);
   const zombies = new Zombies(scene, effects, sound, map);
   const weapons = new Weapons({ scene, viewScene, camera, viewCamera, effects, sound, map, zombies, player, hud, textures: map.textures });
+  const gadgets = new Gadgets({ scene, camera, effects, sound, map, zombies, player, hud, weapons });
   const arena = new Arena({ scene, zombies, player, weapons, hud, sound, map, effects });
   const armory = new Armory({ ui, textures: map.textures });
   ui.setBest(arena.best);
 
   G = {
-    renderer, scene, camera, viewScene, viewCamera, map, effects, input, hud, player, zombies, weapons, arena, armory,
+    renderer, scene, camera, viewScene, viewCamera, map, effects, input, hud, player, zombies, weapons, gadgets, arena, armory,
     state: 'menu', t: 0, menuA: 0.6, deadT: 0, fps: { n: 0, t: 0 },
   };
 
@@ -154,6 +156,7 @@ function init() {
     coins: (n) => { accounts.addCoins(n); ui.setUser(accounts.current()); if (G.state === 'armory') armory.refresh(); },
     xp: (n) => arena._xp(n),
     select: (i) => weapons.select(i),
+    gadget: (i) => gadgets.use(i),
     types: TYPE_IDS,
   };
 }
@@ -172,7 +175,7 @@ function menuAmbient() {
 }
 
 function startGame() {
-  const { zombies, effects, weapons, player, arena, hud, input, map } = G;
+  const { zombies, effects, weapons, gadgets, player, arena, hud, input, map } = G;
   sound.unlock();
   ui.show(null);
   zombies.clear();
@@ -180,8 +183,10 @@ function startGame() {
   effects.clear();
   player.reset(map.playerSpawn);
   weapons.reset(accounts.loadout(), accounts.stars());
+  gadgets.reset(accounts.gadgets());
   arena.start();
   hud.show(true);
+  hud.update(0, player);
   hud.fps(settings.showFps ? 0 : null);
   input.reset();
   input.enabled = true;
@@ -213,10 +218,11 @@ function resume() {
 }
 
 function quitToMenu() {
-  const { arena, hud, input, weapons, effects } = G;
+  const { arena, hud, input, weapons, gadgets, effects } = G;
   arena.stop();
   arena.clearPickups();
   weapons.reset();
+  gadgets.reset();
   effects.clear();
   hud.show(false);
   input.enabled = false;
@@ -275,12 +281,13 @@ function frame(now) {
 }
 
 function playFrame(dt) {
-  const { input, player, weapons, zombies, arena, effects, map, hud, camera } = G;
+  const { input, player, weapons, gadgets, zombies, arena, effects, map, hud, camera } = G;
   input.poll();
   const look = { x: input.look.x, y: input.look.y };
   if (!player.dead) player.look(look.x, look.y, input.touch, weapons.lookMul);
   player.update(dt, input, weapons.speedMul);
   weapons.update(dt, input, look);
+  gadgets.update(dt, input);
   zombies.update(dt, player);
   arena.update(dt);
   effects.update(dt);
@@ -296,7 +303,7 @@ function playFrame(dt) {
       sound.flameStop();
       input.enabled = false;
       input.reset();
-      hud.banner('YOU DIED', 'WAVE ' + arena.wave, 2.2, '#ff5040', '#b8281e');
+      hud.banner('YOU DIED', 'WAVE ' + arena.wave, 2.2, '#ff5040', '#b8281e', true);
     }
     G.deadT += dt;
     if (G.deadT > 2.4) {

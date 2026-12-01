@@ -36,20 +36,40 @@ concrete walls all round, watchtowers with floodlights, a hangar, tents, a
 truck, a parked tank, sandbag nests and crates you can jump onto. Each early
 wave brings in new zombie types, so you have met all eight by wave 5. After
 that the waves get bigger and tougher, with a Double Head Tank every fifth
-wave. Kills sometimes drop ammo boxes and med kits.
+wave. Kills sometimes drop ammo boxes and health packs, and clearing a wave
+gives back 20 health and 25 armor.
 
 You carry one gun in each of six slots (keys 1-6), chosen in the Armory:
 
-| # | Gun | Slot | What it does |
-| - | --- | ---- | ------------ |
-| 1 | SMG | Primary | Fast automatic fire (starter) |
-| 1 | Shotgun | Primary | 8 pellets per shot, best up close (starter) |
-| 1 | Assault Rifle | Primary | Hard-hitting automatic fire (Gun Shop, 300 coins) |
-| 2 | Voxelgun | Backup | Fires glowing cubes; never runs out of ammo |
-| 3 | Combat Knife | Melee | Quick slashes; you run faster with it out |
-| 4 | Flamethrower | Special | Short cone of fire that sets zombies alight |
-| 5 | Sniper | Sniper | Scope in; each shot goes through up to 3 zombies |
-| 6 | Flare Gun | Heavy | Lobs a flare that explodes and keeps burning |
+| # | Gun | Slot | Rarity | What it does |
+| - | --- | ---- | ------ | ------------ |
+| 1 | SMG | Primary | Common | Fast automatic fire (starter) |
+| 1 | Shotgun | Primary | Common | 8 pellets per shot, best up close (starter) |
+| 1 | Assault Rifle | Primary | Uncommon | Hard-hitting automatic fire (Gun Shop, 300 coins) |
+| 2 | Voxelgun | Backup | Common | Fires glowing cubes; never runs out of ammo |
+| 3 | Combat Knife | Melee | Common | Quick slashes; you run faster with it out |
+| 3 | Battle Shovel | Melee | Uncommon | Heavy chops that hit 2 zombies at once (unlocks at level 2) |
+| 4 | Flamethrower | Special | Common | Short cone of fire that sets zombies alight |
+| 5 | Sniper | Sniper | Common | Scope in; each shot goes through up to 3 zombies |
+| 6 | Flare Gun | Heavy | Common | Lobs a flare that explodes and keeps burning |
+
+**Rarity.** Every gun and gadget has a rarity, from most common to rarest:
+Common (grey), Uncommon (green), Rare (blue), Legendary (gold), Mythical
+(pink) and Transcendent (cyan). All the starting guns are Common. The colour
+shows as a stripe on the gun's Armory card, on its name, and on the gun's name
+in game.
+
+**Gadgets.** Besides the guns you carry two gadgets, each in its own slot,
+used with its own button and then recharging:
+
+| Gadget | Slot | Rarity | What it does | Recharge |
+| ------ | ---- | ------ | ------------ | -------- |
+| Grenade | Throwable | Common | Bounces, then explodes (at once if it hits a zombie); 140 damage | 10 s |
+| Medkit | Tool | Common | Heals 50 health on the spot (not when you are at full health) | 25 s |
+
+**Health and armor.** The red bar is your health and the blue bar under it is
+your armor. Armor starts full (100) and takes the damage first; once it is
+gone, your health takes it.
 
 | Zombie | How it fights |
 | ------ | ------------- |
@@ -70,20 +90,25 @@ animation.
 Every wave you clear pays coins (20, plus 5 for each wave number: wave 1 pays
 25, wave 2 pays 30, and so on). Everything that scores points also earns XP,
 and every **level up pays 100 coins**. Level 1 to 2 takes 300 XP, and each
-level after that takes 150 more. Your level and XP bar show under your health
-in game and next to your name on the menu.
+level after that takes 150 more. **Level 2 unlocks the Battle Shovel.** Your
+level and XP bar show under your health and armor in game, and next to your
+name on the menu.
 
 ## Armory
 
-Open the **ARMORY** from the menu. On the left your soldier holds the gun you
-are looking at; drag across him to turn him round. Every gun card shows which
-slot it goes in: PRIMARY, BACKUP, MELEE, SPECIAL, SNIPER or HEAVY.
+Open the **ARMORY** from the menu. On the left your soldier holds the gun or
+gadget you are looking at; drag across him to turn him round. Every card shows
+which slot it goes in (PRIMARY, BACKUP, MELEE, SPECIAL, SNIPER or HEAVY for
+guns; THROWABLE or TOOL for gadgets) and has a stripe in its rarity colour.
 
-- **AVAILABLE GUNS**: the guns you own. **EQUIP** puts a gun in its slot (a
-  green bar marks the equipped ones), and **UPGRADE** raises it from 1 star to
-  2 (150 coins) and 3 (400 coins).
-- **GUN SHOP**: guns to buy. The Assault Rifle costs 300 coins; buying it
-  equips it as your Primary straight away.
+- **AVAILABLE GUNS** (GUNS on small screens): the guns you own. **EQUIP** puts
+  a gun in its slot (a green bar marks the equipped ones), and **UPGRADE**
+  raises it from 1 star to 2 (150 coins) and 3 (400 coins). The Battle Shovel
+  shows here with a lock until you reach level 2.
+- **GUN SHOP** (SHOP): guns to buy. The Assault Rifle costs 300 coins; buying
+  it equips it as your Primary straight away.
+- **GADGETS**: the Grenade and the Medkit, with their damage, healing and
+  recharge times.
 
 | Gun | 2 stars | 3 stars |
 | --- | ------- | ------- |
@@ -92,6 +117,7 @@ slot it goes in: PRIMARY, BACKUP, MELEE, SPECIAL, SNIPER or HEAVY.
 | Assault Rifle | +27% damage, 36 round mag | +55% damage, 40 rounds, faster |
 | Voxelgun | +30% damage, 16 round mag | +65% damage, 20 rounds, faster |
 | Combat Knife | +35% damage | +80% damage, longer reach, faster |
+| Battle Shovel | +30% damage | +70% damage, hits 3 zombies, faster |
 | Flamethrower | hotter flames, longer burn | hottest flames, more range |
 | Sniper | +30% damage, 6 round mag | +70% damage, hits 4 zombies, faster |
 | Flare Gun | +33% damage, bigger blast | +75% damage, huge blast, 2 flares |
@@ -107,6 +133,8 @@ slot it goes in: PRIMARY, BACKUP, MELEE, SPECIAL, SNIPER or HEAVY.
 | Reload | Circle-arrow button | R |
 | Scope (sniper) | Scope button | Right click (or F) |
 | Switch gun | Tap the weapon bar | 1-6, mouse wheel, Q for last |
+| Throw a grenade | Grenade button | G |
+| Use the medkit | Medkit button | H |
 | Pause | Pause button | Esc |
 
 **Settings**: look speed, volume, graphics (low / medium / high), field of
@@ -121,6 +149,10 @@ npm run build                            # -> ../dist/Private.html
 PRIVATE_CODE=<the code> npm test         # headless browser smoke test
 PRIVATE_CODE=<the code> MODE=file TOUCH=1 npm test   # the built file, as a phone
 ```
+
+The test runs the game at Low graphics (`QUALITY=medium` or `high` to change
+that): the headless browser draws everything in software and can run short of
+memory on a small machine at higher settings.
 
 For the source version, serve the repository root over http (for example
 `python3 -m http.server`) and open `/private/index.html`.

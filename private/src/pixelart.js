@@ -5,6 +5,7 @@
    mobile game icons. Every sprite here is an original design.
    ========================================================================== */
 import { forEachPixel, measure, GLYPH_H } from './pixelfont.js';
+import { CANVAS_2D } from './util.js';
 
 const OUTLINE = '#14161a';
 
@@ -70,7 +71,7 @@ export function spriteCanvas(spr, scale = 3) {
   const c = document.createElement('canvas');
   c.width = spr.w * scale;
   c.height = spr.h * scale;
-  paintSprite(c.getContext('2d'), spr, 0, 0, scale);
+  paintSprite(c.getContext('2d', CANVAS_2D), spr, 0, 0, scale);
   c.className = 'picon';
   c.style.width = c.width + 'px';
   c.style.height = c.height + 'px';
@@ -171,7 +172,43 @@ ICONS.flaregun = sprite(24, 16, [
   [9, 9, 3, 1, P.Od], [11, 9, 1, 3, P.Od], [10, 9, 1, 2, P.K],
 ]);
 
+ICONS.shovel = sprite(32, 11, [
+  [0, 2, 1, 7, '#2a2a2a'], [1, 2, 1, 1, '#2a2a2a'], [2, 3, 1, 1, '#2a2a2a'], [3, 4, 1, 1, '#2a2a2a'],  // D-grip
+  [1, 8, 1, 1, '#2a2a2a'], [2, 7, 1, 1, '#2a2a2a'], [3, 6, 1, 1, '#2a2a2a'], [1, 3, 1, 5, '#4a4a4a'],
+  [4, 4, 15, 3, '#7a4a26'], [4, 4, 15, 1, '#9a6a3e'], [4, 6, 15, 1, '#5e3a1e'],                      // shaft
+  [9, 4, 4, 3, '#2b2d2a'], [9, 4, 4, 1, '#454943'],                                                  // grip wrap
+  [19, 3, 3, 5, P.M], [19, 3, 3, 1, P.L],                                                            // socket
+  [22, 1, 7, 9, P.Sd], [29, 2, 1, 7, P.Sd], [30, 3, 1, 5, P.Sd], [31, 4, 1, 3, P.Sd],                // blade
+  [22, 1, 8, 1, P.W], [29, 2, 1, 1, P.W], [30, 3, 1, 1, P.W],                                        // sharp edge
+  [22, 5, 8, 1, '#6a7380'], [22, 4, 2, 3, P.M],                                                      // ridge
+  [23, 9, 1, 1, P.S], [25, 9, 1, 1, P.S], [27, 9, 1, 1, P.S], [24, 9, 1, 1, P.M], [26, 9, 1, 1, P.M], // sawtooth
+]);
+
+/* --------------------------------- gadgets -------------------------------- */
+
+ICONS.grenade = sprite(13, 15, [
+  [2, 5, 9, 9, P.G], [1, 6, 11, 7, P.G], [3, 14, 7, 1, P.Gd],                                       // body
+  [1, 8, 11, 1, P.Gd], [1, 11, 11, 1, P.Gd], [4, 5, 1, 9, P.Gd], [8, 5, 1, 9, P.Gd],                // grooves
+  [2, 6, 2, 2, P.Gl], [5, 6, 2, 1, P.Gl],                                                           // shine
+  [4, 2, 5, 3, P.M], [4, 2, 5, 1, P.L],                                                             // fuse cap
+  [8, 1, 4, 1, P.L], [11, 2, 1, 5, P.S], [11, 7, 1, 1, P.Sd],                                       // lever
+  [1, 0, 3, 1, P.Y], [0, 1, 1, 2, P.Y], [1, 3, 2, 1, P.Y], [3, 1, 1, 1, '#c9a020'],                  // pin ring
+]);
+
+ICONS.medkit = sprite(16, 13, [
+  [5, 0, 6, 1, P.D], [5, 0, 1, 3, P.D], [10, 0, 1, 3, P.D],                                         // handle
+  [0, 3, 16, 10, '#eef0ea'], [0, 3, 16, 1, '#ffffff'], [0, 12, 16, 1, '#c9ccc4'], [15, 4, 1, 8, '#d8dbd3'],
+  [7, 5, 2, 6, '#2fae4a'], [5, 7, 6, 2, '#2fae4a'], [7, 5, 2, 1, '#5fd06a'], [5, 7, 2, 1, '#5fd06a'],  // green cross
+  [0, 7, 1, 2, '#a8aca2'], [15, 7, 1, 2, '#a8aca2'],                                                // latches
+]);
+
 /* -------------------------------- HUD icons ------------------------------- */
+
+// armor: a blocky blue shield
+ICONS.shield = sprite(7, 8, [{
+  pal: { B: '#4fa8ff', L: '#b8e4ff', d: '#2a6ab8' },
+  rows: ['BBBBBBd', 'BLLBBBd', 'BLBBBBd', 'BBBBBBd', 'BBBBBBd', '.BBBBd.', '..BBd..', '...d...'],
+}]);
 
 ICONS.heart = sprite(7, 7, [{
   pal: { R: P.R, W: '#ffb3a8', d: P.Rd },
@@ -344,7 +381,7 @@ export function logoCanvas(text, scale = 3) {
   const c = document.createElement('canvas');
   c.width = W * scale;
   c.height = H * scale;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', CANVAS_2D);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       let col = null;
@@ -428,6 +465,6 @@ export function appIconCanvas(size) {
   const scale = Math.max(1, Math.floor(size / spr.w));
   const c = document.createElement('canvas');
   c.width = c.height = spr.w * scale;
-  paintSprite(c.getContext('2d'), spr, 0, 0, scale);
+  paintSprite(c.getContext('2d', CANVAS_2D), spr, 0, 0, scale);
   return c;
 }

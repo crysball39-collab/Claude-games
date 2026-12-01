@@ -3,6 +3,8 @@
    text in the game goes through here so the whole thing keeps one chunky look.
    ========================================================================== */
 
+import { CANVAS_2D } from './util.js';
+
 const G = {
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
@@ -136,7 +138,7 @@ export function textCanvas(text, opts = {}) {
   const c = document.createElement('canvas');
   c.width = Math.max(1, (measure(text) + 3) * scale);
   c.height = (GLYPH_H + 4) * scale;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', CANVAS_2D);
   drawStyledText(ctx, text, 0, 0, opts);
   c.className = 'ptext';
   c.style.width = c.width + 'px';
@@ -154,7 +156,7 @@ export class PixelLabel {
     this.text = null;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'ptext';
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas.getContext('2d', CANVAS_2D);
     this.set(text);
   }
 

@@ -49,6 +49,13 @@ export const URL_FLAGS = {
   desktop: params.get('touch') === '0',
 };
 
+/**
+ * Options for every 2D canvas: the game's canvases are small pixel labels and
+ * icons, or texture sources uploaded to WebGL, so they are kept in ordinary
+ * memory instead of on the GPU. Fewer GPU surfaces, cheaper redraws.
+ */
+export const CANVAS_2D = { willReadFrequently: true };
+
 export const IS_TOUCH = URL_FLAGS.touch || (!URL_FLAGS.desktop &&
   ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0));
 

@@ -3,13 +3,13 @@
    16-64 px, and shown with nearest filtering so the pixels stay chunky.
    ========================================================================== */
 import * as THREE from 'three';
-import { seeded } from './util.js';
+import { seeded, CANVAS_2D } from './util.js';
 import { drawText, measure } from './pixelfont.js';
 
 export function canvasTexture(w, h, paint, { repeat = true, mip = true, smooth = false } = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', CANVAS_2D);
   paint(ctx, w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

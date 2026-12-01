@@ -1,11 +1,14 @@
 /* =============================================================================
-   The ARMORY, in two tabs:
-     AVAILABLE GUNS  every gun you own, with its slot type and stars. EQUIP
-                     puts it in its loadout slot; UPGRADE spends coins on the
-                     next star (1 star up to 3).
+   The ARMORY, in three tabs:
+     AVAILABLE GUNS  every gun you own, with its slot type, rarity and stars.
+                     EQUIP puts it in its loadout slot; UPGRADE spends coins
+                     on the next star (1 star up to 3). Guns that unlock at a
+                     level show here locked until you reach it.
      GUN SHOP        guns you can buy with coins.
-   On the left, your soldier stands on a pedestal holding whichever gun you
-   have picked; drag across him to turn him around.
+     GADGETS         the grenade (Throwable slot) and the medkit (Tool slot).
+   Every card has a stripe in its rarity's colour. On the left, your soldier
+   stands on a pedestal holding whichever gun or gadget you have picked; drag
+   across him to turn him around.
    ========================================================================== */
 import * as THREE from 'three';
 import { el, clamp, seeded, rand } from './util.js';
@@ -13,7 +16,8 @@ import { textCanvas, PixelLabel } from './pixelfont.js';
 import { ICONS, spriteCanvas } from './pixelart.js';
 import { SkinAtlas, atlasBox, tiledBox } from './voxel.js';
 import { shade } from './textures.js';
-import { GUNS, GUN_IDS, SHOP, SLOT_COLORS, MAX_STARS, UPGRADE_COST, PERKS, STAT_ROWS, weaponAt, makeViewmodels } from './weapons.js';
+import { GUNS, GUN_IDS, SHOP, SLOT_COLORS, RARITY_COLORS, MAX_STARS, UPGRADE_COST, PERKS, STAT_ROWS, weaponAt, makeViewmodels } from './weapons.js';
+import { GADGETS, GADGET_IDS, GADGET_SLOT_COLORS, GADGET_STATS, GADGET_INFO, makeGadgetModels } from './gadgets.js';
 import { accounts } from './accounts.js';
 import { sound } from './audio.js';
 import { uiScale } from './hud.js';
@@ -152,6 +156,9 @@ const HOLD = {
   assault: { hand: [-0.12, 1.18, 0.32], scale: 1.18 },
   voxelgun: { hand: [-0.1, 1.26, 0.4], scale: 1.35, pistol: true },
   knife: { hand: [-0.18, 1.08, 0.34], scale: 1.35, knife: true },
+  shovel: { hand: [-0.22, 0.98, 0.32], scale: 1.15, rot: [1.97, -0.82, 0] },
+  grenade: { hand: [-0.13, 1.24, 0.38], scale: 1.7, pistol: true },
+  medkit: { hand: [-0.2, 1.12, 0.36], scale: 1.25 },
   flamethrower: { hand: [-0.12, 1.14, 0.28], scale: 1.15 },
   sniper: { hand: [-0.12, 1.22, 0.24], scale: 1.05 },
   flaregun: { hand: [-0.1, 1.26, 0.4], scale: 1.35, pistol: true },
@@ -193,6 +200,7 @@ export class Armory {
     this.refresh();
     this.setGun(this.selId, false);
     this.ui.show('armory');
+    this._scrollToSel();
   }
 
   /* ------------------------------- the 3D side ------------------------------ */
@@ -256,12 +264,18 @@ export class Armory {
     this.soldier.root.position.y = 0.3;
     scene.add(this.soldier.root);
     this.guns = makeViewmodels(T, false);
+    for (const [id, m] of Object.entries(makeGadgetModels())) {
+      // its own materials, so the upgrade glow never touches the grenades in the game
+      m.g.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });
+      this.guns[id] = m;
+    }
     this.gunMats = {};
-    for (const id of GUN_IDS) {
+    for (const id of Object.keys(this.guns)) {
       const m = this.guns[id];
       m.g.visible = false;
       if (m.flash) m.flash.visible = false;
       if (id === 'knife') m.parts.blade.rotation.set(0, 0, 0);
+      if (m.flatHands) { m.parts.blade.rotation.set(0, 0, 0); m.hands = m.flatHands; }
       this.soldier.body.add(m.g);
       const mats = new Set();
       m.g.traverse((o) => { if (o.isMesh && o.material.emissive) mats.add(o.material); });
@@ -284,11 +298,12 @@ export class Armory {
   /** Puts a gun in the soldier's hands and poses his arms to hold it. */
   setGun(id, animate = true) {
     if (!this.built) return;
-    for (const x of GUN_IDS) this.guns[x].g.visible = x === id;
+    for (const x of Object.keys(this.guns)) this.guns[x].g.visible = x === id;
     const m = this.guns[id];
     const hold = HOLD[id];
     const g = m.g;
-    g.rotation.set(hold.knife ? -0.7 : 0, Math.PI, 0);
+    if (hold.rot) g.rotation.set(...hold.rot);
+    else g.rotation.set(hold.knife ? -0.7 : 0, Math.PI, 0);
     g.scale.setScalar(hold.scale);
     g.updateMatrix();
     _q.setFromEuler(g.rotation);
@@ -401,15 +416,28 @@ export class Armory {
 
     const small = Math.max(2, S - 1);
     const tabs = el('div', 'arm-tabs', panel);
-    const tab = (label, id) => {
+    const tab = (label, short, id) => {
       const b = el('button', 'pbtn pbtn-small arm-tab', tabs);
       b.type = 'button';
-      b.appendChild(textCanvas(label, { scale: small, color: '#ffffff' }));
+      b.dataset.tab = id;
+      b.setAttribute('aria-label', label);
+      const long = textCanvas(label, { scale: small, color: '#ffffff' });
+      b.appendChild(long);
+      if (short !== label) {
+        // narrow screens show the short name instead
+        long.classList.add('tab-long');
+        const sh = textCanvas(short, { scale: small, color: '#ffffff' });
+        sh.classList.add('tab-short');
+        b.appendChild(sh);
+      }
       b.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.setTab(id); });
       return b;
     };
-    this.tabOwned = tab('AVAILABLE GUNS', 'owned');
-    this.tabShop = tab('GUN SHOP', 'shop');
+    this.tabs = {
+      owned: tab('AVAILABLE GUNS', 'GUNS', 'owned'),
+      shop: tab('GUN SHOP', 'SHOP', 'shop'),
+      gadgets: tab('GADGETS', 'GADGETS', 'gadgets'),
+    };
     // on short phone screens the title row is hidden; the coins sit next to BACK instead
     const floatCoins = el('div', 'arm-coins arm-coins-float', scr);
     floatCoins.appendChild(spriteCanvas(ICONS.coin, 2));
@@ -422,9 +450,14 @@ export class Armory {
     const name = el('div', 'arm-name', head);
     this.nameLabel = new PixelLabel(' ', { scale: S, color: '#ffffff' });
     name.appendChild(this.nameLabel.canvas);
-    this.slotLabel = new PixelLabel(' ', { scale: small, color: '#f08a24' });
+    const tagS = S >= 3 ? 2 : 1;
+    const tags = el('div', 'arm-tags', name);
+    this.slotLabel = new PixelLabel(' ', { scale: tagS, color: '#f08a24' });
     this.slotLabel.canvas.classList.add('arm-slot');
-    name.appendChild(this.slotLabel.canvas);
+    tags.appendChild(this.slotLabel.canvas);
+    this.rarityLabel = new PixelLabel(' ', { scale: tagS, color: '#c7d0da' });
+    this.rarityLabel.canvas.classList.add('arm-rarity');
+    tags.appendChild(this.rarityLabel.canvas);
     const bigStars = this.bigStarsEl = el('div', 'arm-stars', head);
     this.bigStars = [0, 1, 2].map(() => {
       const on = spriteCanvas(ICONS.star, S), off = spriteCanvas(ICONS.starOff, S);
@@ -444,7 +477,7 @@ export class Armory {
       const value = new PixelLabel(' ', { scale: small, color: '#ffffff' });
       value.canvas.classList.add('arm-stat-value');
       row.appendChild(value.canvas);
-      return { label, fill, gain, value };
+      return { row, label, bar, fill, gain, value };
     });
 
     const perkRow = el('div', 'arm-perk-row', panel);
@@ -465,6 +498,22 @@ export class Armory {
     });
   }
 
+  /** Scrolls a swipeable row of cards just enough to show the picked one. */
+  _scrollToSel() {
+    const g = this.grid, card = g.querySelector('.arm-gun.on');
+    if (!card || g.scrollWidth <= g.clientWidth) return;
+    const x = card.offsetLeft - g.offsetLeft;
+    if (x < g.scrollLeft) g.scrollLeft = x;
+    else if (x + card.offsetWidth > g.scrollLeft + g.clientWidth) g.scrollLeft = x + card.offsetWidth - g.clientWidth;
+  }
+
+  /** The picked item's name in its rarity colour; long names a size smaller on big screens. */
+  _setName(text, color) {
+    const sc = text.length > 9 ? Math.max(2, this.S - 1) : this.S;
+    if (this.nameLabel.opts.scale !== sc) { this.nameLabel.opts = { ...this.nameLabel.opts, scale: sc }; this.nameLabel.text = null; }
+    this.nameLabel.set(text, color);
+  }
+
   /** Shows a message in the perk line for a moment, then puts the perk back. */
   _say(text, color = '#dfe6ee') {
     clearTimeout(this._sayTimer);
@@ -475,11 +524,12 @@ export class Armory {
     this._sayTimer = setTimeout(() => { this._saying = false; this.refresh(); }, 2600);
   }
 
-  /** The guns the current tab lists. */
+  /** What the current tab lists: owned guns (and guns still locked by level), the shop, or the gadgets. */
   _list() {
+    if (this.tab === 'gadgets') return GADGET_IDS.slice();
     if (this.tab === 'shop') return SHOP.map((item) => item.id);
     const owned = accounts.owned();
-    return GUN_IDS.filter((id) => owned.has(id));
+    return GUN_IDS.filter((id) => owned.has(id) || GUNS[id].unlockLevel);
   }
 
   setTab(tab) {
@@ -502,20 +552,31 @@ export class Armory {
     this.refresh();
   }
 
-  _fail(text) {
+  _fail(text, btn = this.upBtn) {
     sound.ui('bad');
     this._say(text, '#ff6050');
-    this.upBtn.classList.remove('shake');
-    void this.upBtn.offsetWidth;
-    this.upBtn.classList.add('shake');
+    btn.classList.remove('shake');
+    void btn.offsetWidth;
+    btn.classList.add('shake');
   }
 
   equip() {
+    if (this.tab === 'gadgets') {
+      const d = GADGETS[this.selId];
+      if (accounts.gadgets()[d.slot] === d.id) { this._say(d.name + ' IS ALREADY EQUIPPED', '#ffd23f'); return; }
+      const res = accounts.equipGadget(d.id);
+      if (!res.ok) { this._fail(res.error, this.equipBtn); return; }
+      sound.ui('ok');
+      this._say(d.name + ' IS YOUR ' + d.slot + ' NOW', '#7dff6a');
+      this.hop = 1;
+      this.refresh();
+      return;
+    }
     const g = GUNS[this.selId];
     if (this.tab !== 'owned') return;
     if (accounts.loadout()[g.slot] === g.id) { this._say(g.name + ' IS ALREADY EQUIPPED', '#ffd23f'); return; }
     const res = accounts.equip(g.id);
-    if (!res.ok) { this._fail(res.error); return; }
+    if (!res.ok) { this._fail(res.error, this.equipBtn); return; }
     sound.ui('ok');
     this._say(g.name + ' IS YOUR ' + g.slot + ' NOW', '#7dff6a');
     this.hop = 1;
@@ -537,6 +598,7 @@ export class Armory {
   }
 
   upgrade() {
+    if (this.tab !== 'owned') return;
     const g = GUNS[this.selId];
     const now = accounts.stars()[g.id] || 1;
     if (now >= MAX_STARS) { sound.ui('bad'); this._say('ALREADY FULLY UPGRADED', '#ffd23f'); return; }
@@ -552,58 +614,123 @@ export class Armory {
   refresh() {
     const S = this.S;
     const coins = accounts.coins(), stars = accounts.stars(), owned = accounts.owned(), loadout = accounts.loadout();
+    const gload = accounts.gadgets();
     this.coinLabel.set(String(coins));
     this.coinLabel2.set(String(coins));
-    const shop = this.tab === 'shop';
-    this.tabOwned.classList.toggle('pbtn-orange', !shop);
-    this.tabOwned.classList.toggle('pbtn-steel', shop);
-    this.tabShop.classList.toggle('pbtn-orange', shop);
-    this.tabShop.classList.toggle('pbtn-steel', !shop);
+    for (const [id, b] of Object.entries(this.tabs)) {
+      b.classList.toggle('pbtn-orange', id === this.tab);
+      b.classList.toggle('pbtn-steel', id !== this.tab);
+    }
+    const shop = this.tab === 'shop', gad = this.tab === 'gadgets';
 
-    // the cards
+    // the cards: each with a stripe in its rarity's colour
     const list = this._list();
     if (!list.includes(this.selId)) { this.selId = list[0]; this.setGun(this.selId, false); }
+    // on short phones the cards are one row you swipe: keep where it was swiped to
+    const scrolled = this.grid.scrollLeft;
     this.grid.innerHTML = '';
     const tagScale = S >= 3 ? 2 : 1;
     for (const id of list) {
-      const g = GUNS[id];
+      const g = gad ? GADGETS[id] : GUNS[id];
+      const locked = !gad && !shop && !owned.has(id);
       const b = el('button', 'arm-gun', this.grid);
       b.type = 'button';
       b.dataset.gun = id;
-      b.setAttribute('aria-label', g.name);
+      b.dataset.rarity = g.rarity;
+      b.style.setProperty('--rar', RARITY_COLORS[g.rarity]);
+      b.setAttribute('aria-label', g.name + ', ' + g.rarity.toLowerCase() + (locked ? ', locked' : ''));
       b.classList.toggle('on', id === this.selId);
-      b.classList.toggle('equipped', !shop && loadout[g.slot] === id);
+      b.classList.toggle('locked', locked);
+      b.classList.toggle('equipped', gad ? gload[g.slot] === id : !shop && !locked && loadout[g.slot] === id);
       const icon = spriteCanvas(ICONS[id], S >= 3 ? 2 : 1);
       icon.classList.add('arm-gun-icon');
       if (S < 3) { icon.style.width = icon.width * 1.5 + 'px'; icon.style.height = icon.height * 1.5 + 'px'; }
       b.appendChild(icon);
-      const tag = textCanvas(g.slot, { scale: tagScale, color: SLOT_COLORS[g.slot], shadow: null });
+      const tag = textCanvas(g.slot, { scale: tagScale, color: (gad ? GADGET_SLOT_COLORS : SLOT_COLORS)[g.slot], shadow: null });
       tag.classList.add('arm-tag');
       b.appendChild(tag);
       const row = el('div', 'arm-mini', b);
-      if (shop) {
+      if (gad) {
+        row.appendChild(textCanvas(g.cooldown + ' SEC', { scale: tagScale, color: '#b8c0cc', shadow: null }));
+      } else if (shop) {
         const item = SHOP.find((x) => x.id === id);
         if (owned.has(id)) row.appendChild(textCanvas('OWNED', { scale: tagScale, color: '#7dff6a', shadow: null }));
         else {
           row.appendChild(spriteCanvas(ICONS.coin, 1));
           row.appendChild(textCanvas(String(item.price), { scale: tagScale, color: '#ffd23f', shadow: null }));
         }
+      } else if (locked) {
+        row.appendChild(textCanvas('LV ' + g.unlockLevel, { scale: tagScale, color: '#ffd23f', shadow: null }));
+        const lock = spriteCanvas(ICONS.lock, 1);
+        lock.classList.add('arm-lock');
+        b.appendChild(lock);
       } else {
         const n = stars[id] || 1;
         for (let k = 0; k < MAX_STARS; k++) row.appendChild(spriteCanvas(k < n ? ICONS.star : ICONS.starOff, 1));
       }
       b.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.select(id); });
     }
+    this.grid.scrollLeft = scrolled;
+    this._scrollToSel();
+
+    // smaller button text when the window is not very tall, so both buttons fit
+    const bs = innerHeight < 700 ? Math.max(2, S - 1) : S;
+    const btn = (b, parts) => {
+      b.innerHTML = '';
+      for (const [kind, v] of parts) {
+        if (kind === 'coin') b.appendChild(spriteCanvas(ICONS.coin, bs));
+        else if (kind === 'lock') b.appendChild(spriteCanvas(ICONS.lock, Math.max(1, bs - 1)));
+        else b.appendChild(textCanvas(v, { scale: bs, color: '#ffffff' }));
+      }
+    };
+    this.upBtn.classList.remove('poor', 'maxed');
+    this.equipBtn.classList.remove('locked');
+    this.upBtn.style.display = '';
+    this.equipBtn.style.display = '';
+    this.statRows.forEach((r) => { r.row.style.display = ''; r.bar.style.visibility = ''; });
+
+    // the picked gadget
+    const id = this.selId;
+    if (gad) {
+      const d = GADGETS[id];
+      this._setName(d.name, RARITY_COLORS[d.rarity]);
+      this.slotLabel.set(d.slot, GADGET_SLOT_COLORS[d.slot]);
+      this.rarityLabel.set(d.rarity, RARITY_COLORS[d.rarity]);
+      this.bigStarsEl.style.display = 'none';
+      const rows = GADGET_STATS[id];
+      this.statRows.forEach((r, k) => {
+        if (!rows[k]) { r.row.style.display = 'none'; return; }
+        const [label, get, max] = rows[k];
+        const v = get(d);
+        r.label.set(label);
+        r.bar.style.visibility = max ? '' : 'hidden';
+        r.fill.style.width = max ? (100 * Math.min(1, v / max)).toFixed(1) + '%' : '0%';
+        r.gain.style.width = '0%';
+        r.value.set(formatStat(label, v));
+      });
+      if (!this._saying) {
+        this.perkStar.style.display = 'none';
+        this.perkLabel.set(GADGET_INFO[id]);
+      }
+      const equipped = gload[d.slot] === id;
+      btn(this.equipBtn, [['t', equipped ? 'EQUIPPED' : 'EQUIP']]);
+      this.equipBtn.classList.toggle('done', equipped);
+      this.upBtn.style.display = 'none';
+      return;
+    }
 
     // the picked gun
-    const id = this.selId, g = GUNS[id];
+    const g = GUNS[id];
     const have = owned.has(id);
+    const locked = !shop && !have;
     const n = have ? (stars[id] || 1) : 1;
-    this.nameLabel.set(g.name);
+    this._setName(g.name, RARITY_COLORS[g.rarity]);
     this.slotLabel.set(g.slot, SLOT_COLORS[g.slot]);
+    this.rarityLabel.set(g.rarity, RARITY_COLORS[g.rarity]);
+    this.bigStarsEl.style.display = '';
     this.bigStars.forEach((s, k) => { s.on.style.display = k < n ? '' : 'none'; s.off.style.display = k < n ? 'none' : ''; });
     const cur = weaponAt(g, n), next = weaponAt(g, Math.min(MAX_STARS, n + 1)), max = weaponAt(g, MAX_STARS);
-    const showGain = !shop && n < MAX_STARS;
+    const showGain = !shop && !locked && n < MAX_STARS;
     STAT_ROWS[id].forEach(([label, get], k) => {
       const r = this.statRows[k];
       const a = get(cur), b = showGain ? get(next) : a, m = get(max);
@@ -614,13 +741,6 @@ export class Armory {
       r.value.set(formatStat(label, a));
     });
 
-    // smaller button text when the window is not very tall, so both buttons fit
-    const bs = innerHeight < 700 ? Math.max(2, S - 1) : S;
-    const btn = (b, parts) => {
-      b.innerHTML = '';
-      for (const [kind, v] of parts) b.appendChild(kind === 'coin' ? spriteCanvas(ICONS.coin, bs) : textCanvas(v, { scale: bs, color: '#ffffff' }));
-    };
-    this.upBtn.classList.remove('poor', 'maxed');
     if (shop) {
       const item = SHOP.find((x) => x.id === id);
       if (!this._saying) {
@@ -635,7 +755,18 @@ export class Armory {
       }
       return;
     }
-    this.equipBtn.style.display = '';
+    if (locked) {
+      // unlocks by itself at its level
+      if (!this._saying) {
+        this.perkStar.style.display = 'none';
+        this.perkLabel.set('REACH LEVEL ' + g.unlockLevel + ' TO UNLOCK', '#ffd23f');
+      }
+      btn(this.equipBtn, [['lock'], ['t', 'LOCKED']]);
+      this.equipBtn.classList.remove('done');
+      this.equipBtn.classList.add('locked');
+      this.upBtn.style.display = 'none';
+      return;
+    }
     const equipped = loadout[g.slot] === id;
     btn(this.equipBtn, [['t', equipped ? 'EQUIPPED' : 'EQUIP']]);
     this.equipBtn.classList.toggle('done', equipped);
@@ -661,5 +792,6 @@ export class Armory {
 function formatStat(label, v) {
   if (label === 'FIRE RATE' || label === 'SPEED') return v.toFixed(1) + '/S';
   if (label === 'REACH' || label === 'RANGE' || label === 'BLAST') return v.toFixed(1) + 'M';
+  if (label === 'RECHARGE') return Math.round(v) + ' SEC';
   return String(Math.round(v));
 }

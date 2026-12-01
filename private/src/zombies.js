@@ -1341,8 +1341,9 @@ export class Zombies {
     return out;
   }
 
-  /** Splash damage with falloff. */
+  /** Splash damage with falloff. Returns how many zombies it hit. */
   blast(p, radius, damage, info = {}) {
+    let n = 0;
     for (const z of this.list) {
       if (!z.alive) continue;
       const cy = z.y + (z.def.flying ? 0 : z.def.height * 0.4);
@@ -1350,7 +1351,9 @@ export class Zombies {
       if (d > radius) continue;
       const k = 1 - Math.max(0, d) / radius;
       this.damage(z, damage * (0.35 + 0.65 * k), { ...info, dir: { x: z.x - p.x, z: z.z - p.z }, point: { x: z.x, y: cy, z: z.z } });
+      n++;
     }
+    return n;
   }
 
   /** First zombie whose body contains point p (for projectiles). */

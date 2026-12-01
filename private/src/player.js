@@ -1,6 +1,7 @@
 /* =============================================================================
    The player: first-person movement, jumping, collision with the map (you
-   can hop onto crates and sandbags), health, and the camera.
+   can hop onto crates and sandbags), health, armor and the camera. Armor
+   starts full and takes the damage first; once it is gone, health takes it.
    ========================================================================== */
 import * as THREE from 'three';
 import { clamp, rand } from './util.js';
@@ -33,6 +34,8 @@ export class Player {
     this.pitch = 0;
     this.maxHealth = 100;
     this.health = 100;
+    this.maxArmor = 100;
+    this.armor = 100;
     this.dead = false;
     this.deadT = 0;
     this.onGround = true;
@@ -150,13 +153,20 @@ export class Player {
 
   damage(amount, from) {
     if (this.dead || this.godMode) return 0;
-    this.health = Math.max(0, this.health - amount);
-    this.hurtT = 0.45;
+    // armor soaks up what it can
+    const soak = Math.min(this.armor, amount);
+    if (soak > 0) {
+      this.armor -= soak;
+      if (this.armor <= 0) { this.armor = 0; this.sound.armorBreak(); } else this.sound.armorHit();
+    }
+    const left = amount - soak;
+    this.health = Math.max(0, this.health - left);
+    this.hurtT = left > 0 ? 0.45 : 0.25;
     if (from) {
       const a = Math.atan2(from.x - this.pos.x, from.z - this.pos.z);
       this.hurtDir = a;
     }
-    this.sound.hurt();
+    if (left > 0) this.sound.hurt();
     if (this.health <= 0) { this.dead = true; this.deadT = 0; }
     return amount;
   }
@@ -165,6 +175,12 @@ export class Player {
     const before = this.health;
     this.health = Math.min(this.maxHealth, this.health + n);
     return this.health - before;
+  }
+
+  addArmor(n) {
+    const before = this.armor;
+    this.armor = Math.min(this.maxArmor, this.armor + n);
+    return this.armor - before;
   }
 
   knock(fromX, fromZ, power) {

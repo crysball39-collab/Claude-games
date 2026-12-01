@@ -1,12 +1,13 @@
 /* =============================================================================
-   The in-game HUD: health, wave, zombies left, score, ammo, the weapon bar,
-   crosshair and hit markers, banners, the sniper scope, damage feedback and
-   (on phones) the on-screen controls.
+   The in-game HUD: health and armor, level, wave, zombies left, score, ammo,
+   the weapon bar, the two gadget buttons, crosshair and hit markers, banners,
+   the sniper scope, damage feedback and (on phones) the on-screen controls.
    ========================================================================== */
-import { el, clamp } from './util.js';
+import { el, clamp, CANVAS_2D } from './util.js';
 import { PixelLabel, textCanvas } from './pixelfont.js';
 import { ICONS, spriteCanvas } from './pixelart.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, GUNS, RARITY_COLORS } from './weapons.js';
+import { GADGET_SLOTS, GADGET_KEYS, gadgetDefs } from './gadgets.js';
 
 export function uiScale() {
   const s = Math.min(innerWidth, innerHeight);
@@ -20,16 +21,26 @@ export class HUD {
     this.root = el('div', 'hud', root);
     this.root.style.setProperty('--s', S);
 
-    // top left: health
-    const hp = el('div', 'hud-hp', this.root);
+    // top left, one under the other: health, armor, level and XP
+    const stats = this.statsEl = el('div', 'hud-stats', this.root);
+    const hp = el('div', 'hud-hp', stats);
     hp.appendChild(spriteCanvas(ICONS.heart, S + 1));
     const barWrap = el('div', 'hud-bar', hp);
     this.hpFill = el('div', 'hud-bar-fill', barWrap);
     this.hpLabel = new PixelLabel('100', { scale: S });
     hp.appendChild(this.hpLabel.canvas);
 
-    // level and XP, just under the health
-    const xp = this.xpEl = el('div', 'hud-xp', this.root);
+    const ar = this.armorEl = el('div', 'hud-armor', stats);
+    const shield = spriteCanvas(ICONS.shield, S + 1);
+    shield.classList.add('hud-armor-icon');
+    ar.appendChild(shield);
+    const arWrap = el('div', 'hud-bar hud-armor-bar', ar);
+    this.armorFill = el('div', 'hud-armor-fill', arWrap);
+    this.armorLabel = new PixelLabel('100', { scale: S, color: '#b8e4ff' });
+    ar.appendChild(this.armorLabel.canvas);
+    this.lastArmor = '';
+
+    const xp = this.xpEl = el('div', 'hud-xp', stats);
     this.lvLabel = new PixelLabel('LV 1', { scale: 2, color: '#7fdcff' });
     xp.appendChild(this.lvLabel.canvas);
     const xpBar = el('div', 'hud-xp-bar', xp);
@@ -75,6 +86,7 @@ export class HUD {
     // banner
     this.bannerEl = el('div', 'hud-banner', this.root);
     this.bannerT = 0;
+    this.popQueue = [];
 
     // bottom: weapon bar
     const bar = this.weaponsEl = el('div', 'hud-weapons', this.root);
@@ -105,6 +117,27 @@ export class HUD {
     this.reserveLabel = new PixelLabel('', { scale: S, color: '#b8c0cc' });
     this.ammoEl.appendChild(this.reserveLabel.canvas);
 
+    // the two gadgets: a button each (keys G and H), shaded while they recharge
+    this.gadgetsEl = el('div', 'hud-gadgets', this.root);
+    const gdefs = gadgetDefs();
+    this.gadgets = GADGET_SLOTS.map((slot, i) => {
+      const b = el('button', 'hud-gadget', this.gadgetsEl);
+      const icon = spriteCanvas(ICONS[gdefs[i].id], 2);
+      icon.classList.add('hud-gadget-icon');
+      b.appendChild(icon);
+      const shade = el('div', 'hud-gadget-cd', b);
+      const key = textCanvas(GADGET_KEYS[i], { scale: Math.max(1, S - 1), color: '#ffd23f', shadow: null });
+      key.classList.add('hud-gadget-key');
+      b.appendChild(key);
+      const secs = new PixelLabel(' ', { scale: S, color: '#ffffff' });
+      secs.canvas.classList.add('hud-gadget-secs');
+      b.appendChild(secs.canvas);
+      b.dataset.gadget = gdefs[i].id;
+      b.setAttribute('aria-label', gdefs[i].name);
+      input.bindButton(b, 'gadget' + i);
+      return { b, icon, shade, secs, last: null };
+    });
+
     // overlays
     // damage and slime overlays are low-res canvases blown up, so they come out as big blocks
     this.vignette = document.createElement('canvas');
@@ -121,14 +154,19 @@ export class HUD {
     this.scopeCanvas.className = 'hud-scope';
     this.root.appendChild(this.scopeCanvas);
     this.scopeOn = false;
+    this.healEl = document.createElement('canvas');
+    this.healEl.className = 'hud-heal';
+    this.root.appendChild(this.healEl);
+    this.healT = 0;
     this.fpsLabel = new PixelLabel('', { scale: 2, color: '#9fe870' });
     this.fpsLabel.canvas.classList.add('hud-fps');
-    this.root.appendChild(this.fpsLabel.canvas);
+    stats.appendChild(this.fpsLabel.canvas);
 
     // desktop: click to play
     this.clickEl = el('div', 'hud-click', this.root);
     this.clickEl.appendChild(textCanvas('CLICK TO PLAY', { scale: S + 1, color: '#ffd23f', shade: '#e09a1a' }));
     this.clickEl.appendChild(textCanvas('WASD MOVE - MOUSE AIM - 1-6 GUNS - R RELOAD - RIGHT CLICK SCOPE', { scale: Math.max(1, S - 1), color: '#dfe6ee' }));
+    this.clickEl.appendChild(textCanvas('G GRENADE - H MEDKIT - Q LAST GUN - SPACE JUMP', { scale: Math.max(1, S - 1), color: '#dfe6ee' }));
 
     // touch controls
     this.touch = el('div', 'touch', this.root);
@@ -148,6 +186,7 @@ export class HUD {
     this.lastAmmo = '';
     this.hitT = 0;
     this.hurtV = 0;
+    this._fade = {};
     this.drawCrosshair('smg');
     this.resize();
     this.show(false);
@@ -177,7 +216,7 @@ export class HUD {
     const c = this.scopeCanvas;
     const w = Math.max(60, Math.round(innerWidth / 7)), h = Math.max(40, Math.round(innerHeight / 7));
     c.width = w; c.height = h;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', CANVAS_2D);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, w, h);
     const r = Math.min(w, h) * 0.44, cx = w / 2, cy = h / 2;
@@ -215,10 +254,12 @@ export class HUD {
    */
   layout() {
     const slotIcons = this.slots.map((b) => b.querySelector('.hud-slot-icon'));
-    const moved = [this.fireBtn, this.jumpBtn, this.reloadBtn, this.aimBtn, this.stickZone, this.stickBase, this.stickKnob, this.weaponsEl, this.ammoEl, ...this.slots];
+    const gadgetBtns = this.gadgets.map((g) => g.b);
+    const moved = [this.fireBtn, this.jumpBtn, this.reloadBtn, this.aimBtn, this.stickZone, this.stickBase, this.stickKnob, this.weaponsEl, this.ammoEl, ...this.slots, ...gadgetBtns];
     if (!this.input.touch) {
       for (const e of moved) e.removeAttribute('style');
       slotIcons.forEach((c) => { c.style.width = c.width + 'px'; c.style.height = c.height + 'px'; });
+      this.gadgets.forEach(({ icon: c }) => { c.style.width = c.width + 'px'; c.style.height = c.height + 'px'; });
       return;
     }
     const W = innerWidth, H = innerHeight;
@@ -275,29 +316,46 @@ export class HUD {
     });
     const barW = slotW * 6 + slotGap * 5;
     const left = top ? (W - barW) / 2 : (x0 + x1) / 2 - barW / 2;
+    // up top, the bar starts below the health, armor and level column
+    const sb = this.statsEl.getBoundingClientRect().bottom;
+    const barTop = Math.max(padT + 58, (sb > 0 ? sb : padT + 84) + 6);
     Object.assign(this.weaponsEl.style, {
       left: px(left), right: 'auto', transform: 'none', width: px(barW),
-      top: top ? px(padT + 58) : 'auto', bottom: top ? 'auto' : px(padB),
+      top: top ? px(barTop) : 'auto', bottom: top ? 'auto' : px(padB),
       flexDirection: top ? 'column-reverse' : 'column',
     });
     // the stick area fills the lower left, starting below the weapon bar when that is up top
-    const barBottom = padT + 58 + slotH + 4 + this.weaponName.canvas.height;
+    const barBottom = barTop + slotH + 4 + this.weaponName.canvas.height;
     const stickH = top ? H - barBottom - 6 : H * 0.7;
     Object.assign(this.stickZone.style, { left: '0px', top: 'auto', bottom: '0px', width: px(stickW), height: px(stickH) });
+
+    // the gadgets: a row above the aim button when the weapon bar runs along the
+    // bottom, or along the bottom left of the reload button when the bar is up top
+    const gRight = top ? reloadR + small + gap : reloadR;
+    const gBottom = top ? reloadB : reloadB + 2 * (small + gap);
+    gadgetBtns.forEach((b, i) => {
+      place(b, gRight + i * (small + gap), gBottom, small);
+      const c = this.gadgets[i].icon;
+      const k = Math.min((small - 14) / c.width, (small - 14) / c.height);
+      c.style.width = px(c.width * k);
+      c.style.height = px(c.height * k);
+    });
   }
 
   /** The red damage frame and the slime splats, in chunky square blocks. */
   _drawOverlays() {
     const cols = 40, rows = Math.max(12, Math.round(40 * innerHeight / innerWidth));
-    for (const c of [this.vignette, this.slimeEl]) { c.width = cols; c.height = rows; }
-    const v = this.vignette.getContext('2d');
+    for (const c of [this.vignette, this.slimeEl, this.healEl]) { c.width = cols; c.height = rows; }
+    const v = this.vignette.getContext('2d', CANVAS_2D), hv = this.healEl.getContext('2d', CANVAS_2D);
     v.clearRect(0, 0, cols, rows);
+    hv.clearRect(0, 0, cols, rows);
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
       const e = Math.max(Math.abs(x + 0.5 - cols / 2) / (cols / 2), Math.abs(y + 0.5 - rows / 2) / (rows / 2));
       const a = e > 0.9 ? 0.78 : e > 0.78 ? 0.5 : e > 0.64 ? 0.26 : e > 0.5 ? 0.1 : 0;
       if (a) { v.fillStyle = `rgba(200,20,10,${a})`; v.fillRect(x, y, 1, 1); }
+      if (a) { hv.fillStyle = `rgba(70,230,110,${a * 0.8})`; hv.fillRect(x, y, 1, 1); }
     }
-    const g = this.slimeEl.getContext('2d');
+    const g = this.slimeEl.getContext('2d', CANVAS_2D);
     g.clearRect(0, 0, cols, rows);
     const splat = (cx, cy, r) => {
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
@@ -328,7 +386,7 @@ export class HUD {
     const n = 15;
     c.width = c.height = n * S;
     c.style.width = c.style.height = n * S + 'px';
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', CANVAS_2D);
     ctx.clearRect(0, 0, c.width, c.height);
     const dot = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x * S, y * S, S, S); };
     const plot = (pts) => {
@@ -336,7 +394,7 @@ export class HUD {
       for (const [x, y] of pts) dot(x, y, '#ffffff');
     };
     const pts = [];
-    if (id === 'knife') {
+    if (GUNS[id] && GUNS[id].kind === 'melee') {
       for (const [x, y] of [[5, 5], [9, 5], [5, 9], [9, 9], [7, 7]]) pts.push([x, y]);
     } else if (id === 'flamethrower') {
       for (let a = 0; a < Math.PI * 2; a += 0.3) pts.push([Math.round(7 + Math.cos(a) * 5), Math.round(7 + Math.sin(a) * 5)]);
@@ -357,7 +415,7 @@ export class HUD {
     const c = this.hitCanvas;
     c.width = c.height = n * S;
     c.style.width = c.style.height = n * S + 'px';
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', CANVAS_2D);
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < 4; i++) {
       for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -375,6 +433,16 @@ export class HUD {
     this.hpLabel.set(Math.ceil(h), k < 0.3 ? '#ff6050' : '#ffffff');
   }
 
+  armor(a, max) {
+    const k = clamp(a / max, 0, 1);
+    const key = Math.ceil(a) + '/' + max;
+    if (key === this.lastArmor) return;
+    this.lastArmor = key;
+    this.armorFill.style.width = (k * 100).toFixed(1) + '%';
+    this.armorLabel.set(Math.ceil(a), a > 0 ? '#b8e4ff' : '#6a7380');
+    this.armorEl.classList.toggle('empty', a <= 0);
+  }
+
   wave(n) { this.waveLabel.set('WAVE ' + n); }
   left(n) { this.leftLabel.set(String(n)); }
   score(n) { this.scoreLabel.set(String(n)); }
@@ -382,7 +450,7 @@ export class HUD {
   selectWeapon(i) {
     this.slots.forEach((b, k) => b.classList.toggle('on', k === i));
     const w = this.loadout[i];
-    this.weaponName.set(w.name + ' - ' + w.slot);
+    this.weaponName.set(w.name + ' - ' + w.slot, RARITY_COLORS[w.rarity] || '#ffffff');
     this.drawCrosshair(w.id);
     this.aimBtn.classList.toggle('off', !w.scope);
     this.reloadBtn.classList.toggle('off', w.kind === 'melee');
@@ -429,20 +497,96 @@ export class HUD {
     this.layout();
   }
 
+  /** Shows the gadgets this player carries (one per gadget slot). */
+  setGadgets(defs) {
+    defs.forEach((d, i) => {
+      const G = this.gadgets[i];
+      const icon = spriteCanvas(ICONS[d.id], 2);
+      icon.classList.add('hud-gadget-icon');
+      G.b.replaceChild(icon, G.icon);
+      G.icon = icon;
+      G.b.dataset.gadget = d.id;
+      G.b.setAttribute('aria-label', d.name);
+      G.last = null;
+    });
+    this.layout();
+  }
+
+  /** Shades a gadget button while it recharges, with the seconds left on it. */
+  gadgetCooldown(i, left, total) {
+    const G = this.gadgets[i];
+    const k = total > 0 ? clamp(left / total, 0, 1) : 0;
+    const key = k > 0 ? Math.round(k * 200) + '|' + Math.ceil(left) : '0';
+    if (key === G.last) return;
+    G.last = key;
+    G.shade.style.height = (k * 100).toFixed(1) + '%';
+    G.secs.set(k > 0 ? String(Math.ceil(left)) : ' ');
+    G.b.classList.toggle('cooling', k > 0);
+  }
+
+  /** A gadget has recharged: the button flashes. */
+  gadgetReady(i) {
+    const b = this.gadgets[i].b;
+    b.classList.remove('ready');
+    void b.offsetWidth;
+    b.classList.add('ready');
+  }
+
+  healFlash() {
+    this.healT = 0.7;
+  }
+
+  /** Sets an overlay's opacity, hiding it outright when it is clear so it costs nothing to draw. */
+  _fadeTo(elm, key, v) {
+    const s = v > 0.002 ? v.toFixed(3) : '0';
+    if (this._fade[key] === s) return;
+    this._fade[key] = s;
+    elm.style.opacity = s;
+    elm.style.visibility = s === '0' ? 'hidden' : 'visible';
+  }
+
   xp(level, xp, need) {
     this.lvLabel.set('LV ' + level);
     this.xpFill.style.width = (clamp(xp / need, 0, 1) * 100).toFixed(1) + '%';
   }
 
-  levelUp(level, coins) {
-    this.lvlUpEl.innerHTML = '';
-    this.lvlUpEl.appendChild(textCanvas('LEVEL UP!', { scale: this.S + 2, color: '#7fdcff', shade: '#3fa0d0' }));
-    this.lvlUpEl.appendChild(textCanvas('LEVEL ' + level + '   +' + coins + ' COINS', { scale: this.S, color: '#ffd23f' }));
-    this.lvlUpT = 2.8;
-    this.lvlUpEl.style.opacity = '1';
-    this.lvlUpEl.classList.remove('pop');
-    void this.lvlUpEl.offsetWidth;
-    this.lvlUpEl.classList.add('pop');
+  /** LEVEL UP! with the coins it paid and any gun it unlocked. */
+  levelUp(level, coins, unlocked = []) {
+    this.lvlUpEl.dataset.unlocked = unlocked.map((g) => g.id).join(',');
+    this._pop(() => {
+      this.lvlUpEl.innerHTML = '';
+      this.lvlUpEl.appendChild(textCanvas('LEVEL UP!', { scale: this.S + 2, color: '#7fdcff', shade: '#3fa0d0' }));
+      this.lvlUpEl.appendChild(textCanvas('LEVEL ' + level + '   +' + coins + ' COINS', { scale: this.S, color: '#ffd23f' }));
+      for (const g of unlocked) {
+        this.lvlUpEl.appendChild(textCanvas(g.name + ' UNLOCKED!', { scale: this.S, color: RARITY_COLORS[g.rarity] || '#ffffff' }));
+      }
+      this.lvlUpT = unlocked.length ? 3.6 : 2.8;
+      this.lvlUpEl.style.opacity = '1';
+      this.lvlUpEl.classList.remove('pop');
+      void this.lvlUpEl.offsetWidth;
+      this.lvlUpEl.classList.add('pop');
+    });
+  }
+
+  /**
+   * Banners and LEVEL UP! share one spot near the top and take turns, so they
+   * never cover each other. `now` clears the queue and shows this one at once.
+   */
+  _pop(show, now = false) {
+    if (now) this.clearPopups();
+    if (!now && (this.bannerT > 0 || this.lvlUpT > 0)) {
+      this.popQueue.push(show);
+      if (this.popQueue.length > 4) this.popQueue.shift();
+    } else show();
+  }
+
+  /** Hides any banner or LEVEL UP! and forgets the ones waiting (a new game). */
+  clearPopups() {
+    this.popQueue = [];
+    this.bannerT = 0;
+    this.bannerEl.style.opacity = '0';
+    this.lvlUpT = 0;
+    this.lvlUpEl.style.opacity = '0';
   }
 
   toast(text, dur = 1.6) {
@@ -451,15 +595,17 @@ export class HUD {
     this.toastEl.style.opacity = '1';
   }
 
-  banner(text, sub = '', dur = 2.6, color = '#ffd23f', shadeCol = '#e09a1a') {
-    this.bannerEl.innerHTML = '';
-    this.bannerEl.appendChild(textCanvas(text, { scale: this.S + 3, color, shade: shadeCol }));
-    if (sub) this.bannerEl.appendChild(textCanvas(sub, { scale: this.S, color: '#ffffff' }));
-    this.bannerT = dur;
-    this.bannerEl.style.opacity = '1';
-    this.bannerEl.classList.remove('pop');
-    void this.bannerEl.offsetWidth;
-    this.bannerEl.classList.add('pop');
+  banner(text, sub = '', dur = 2.6, color = '#ffd23f', shadeCol = '#e09a1a', now = false) {
+    this._pop(() => {
+      this.bannerEl.innerHTML = '';
+      this.bannerEl.appendChild(textCanvas(text, { scale: this.S + 3, color, shade: shadeCol }));
+      if (sub) this.bannerEl.appendChild(textCanvas(sub, { scale: this.S, color: '#ffffff' }));
+      this.bannerT = dur;
+      this.bannerEl.style.opacity = '1';
+      this.bannerEl.classList.remove('pop');
+      void this.bannerEl.offsetWidth;
+      this.bannerEl.classList.add('pop');
+    }, now);
   }
 
   scope(on) {
@@ -483,17 +629,21 @@ export class HUD {
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.style.opacity = '0'; }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0.4) this.bannerEl.style.opacity = String(Math.max(0, this.bannerT / 0.4)); }
     if (this.lvlUpT > 0) { this.lvlUpT -= dt; if (this.lvlUpT <= 0.4) this.lvlUpEl.style.opacity = String(Math.max(0, this.lvlUpT / 0.4)); }
+    if (this.bannerT <= 0 && this.lvlUpT <= 0 && this.popQueue.length) this.popQueue.shift()();
+    if (this.healT > 0) this.healT = Math.max(0, this.healT - dt);
+    this._fadeTo(this.healEl, 'heal', this.healT / 0.7);
     const lowHp = player.health / player.maxHealth < 0.3 && !player.dead;
     const target = Math.max(player.hurtT > 0 ? player.hurtT / 0.45 : 0, lowHp ? 0.35 + Math.sin(performance.now() / 180) * 0.12 : 0, player.dead ? 0.8 : 0);
     this.hurtV += (target - this.hurtV) * Math.min(1, dt * 12);
-    this.vignette.style.opacity = this.hurtV.toFixed(3);
-    this.slimeEl.style.opacity = clamp(player.slimeT / 2.2, 0, 1).toFixed(3);
+    this._fadeTo(this.vignette, 'hurt', this.hurtV);
+    this._fadeTo(this.slimeEl, 'slime', clamp(player.slimeT / 2.2, 0, 1));
     if (player.hurtT > 0.2 && player.hurtDir != null) {
       const fwd = player.yaw + Math.PI;
       const rel = player.hurtDir - fwd;
-      this.dirEl.style.opacity = ((player.hurtT - 0.2) / 0.25).toFixed(2);
+      this._fadeTo(this.dirEl, 'dir', (player.hurtT - 0.2) / 0.25);
       this.dirEl.style.transform = `rotate(${(-rel * 180) / Math.PI}deg)`;
-    } else this.dirEl.style.opacity = '0';
+    } else this._fadeTo(this.dirEl, 'dir', 0);
     this.health(player.health, player.maxHealth);
+    this.armor(player.armor, player.maxArmor);
   }
 }

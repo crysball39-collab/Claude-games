@@ -6,8 +6,11 @@
      PRIVATE_CODE=xxxxxx node tools/test.mjs            # source over http
      PRIVATE_CODE=xxxxxx MODE=file node tools/test.mjs  # the single-file build
      TOUCH=1 ...                                        # as a phone
+     QUALITY=medium ...                                 # graphics (default low)
 
    The code is read from the environment so it never has to be written down.
+   Graphics default to Low: the headless browser draws everything in software,
+   and a long run at higher settings can use up the machine's memory.
    ========================================================================== */
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -27,6 +30,7 @@ const TOUCH = process.env.TOUCH === '1';
 const SHOTS = process.env.SHOTS || path.join(HERE, '.shots');
 const SCALE = Number(process.env.SCALE || 1);
 const ONLY = process.env.ONLY || '';
+const QUALITY = process.env.QUALITY || 'low';
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -50,13 +54,22 @@ const url = MODE === 'file'
   ? pathToFileURL(path.join(ROOT, 'dist/Private.html')).href + (TOUCH ? '?touch=1' : '')
   : `http://localhost:${port}/private/index.html${TOUCH ? '?touch=1' : ''}`;
 
+// The page's 2D canvases stay off the (software) GPU here: with them on it, the
+// headless browser's memory can balloon over a long run on a small machine.
 const browser = await chromium.launch({
-  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'],
+  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage',
+    '--autoplay-policy=no-user-gesture-required', '--disable-accelerated-2d-canvas'],
 });
 const ctx = await browser.newContext({
   viewport: TOUCH ? { width: 844, height: 390 } : { width: 1100, height: 640 },
   deviceScaleFactor: SCALE, hasTouch: TOUCH, isMobile: TOUCH,
 });
+await ctx.addInitScript((q) => {
+  try {
+    const s = JSON.parse(localStorage.getItem('private.settings') || '{}');
+    if (!s.quality) localStorage.setItem('private.settings', JSON.stringify({ ...s, quality: q }));
+  } catch (e) { /* storage blocked */ }
+}, QUALITY);
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -191,16 +204,35 @@ await step('armory', async () => {
     if (want === 'sniper') await shot('03d-armory-sniper');
     if (want === 'shotgun') await shot('03e-armory-shotgun');
   }
-  // every card says which slot its gun goes in
+  // every card says which slot its gun goes in, and has a rarity
   const tags = await ev(() => document.querySelectorAll('.arm-gun .arm-tag').length);
   const cards = await ev(() => document.querySelectorAll('.arm-gun').length);
   if (!cards || tags !== cards) throw new Error('slot tags missing: ' + tags + ' of ' + cards);
+  const rar = await ev(() => Object.fromEntries([...document.querySelectorAll('.arm-gun')].map((b) => [b.dataset.gun, b.dataset.rarity])));
+  for (const id of ['smg', 'shotgun', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun']) {
+    if (rar[id] !== 'COMMON') throw new Error(id + ' should be COMMON, is ' + rar[id]);
+  }
+  if (rar.shovel !== 'UNCOMMON') throw new Error('battle shovel should be UNCOMMON, is ' + rar.shovel);
+  // the Battle Shovel is shown but locked until level 2
+  const shovel = await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').classList.contains('locked'));
+  if (!shovel) throw new Error('battle shovel is not locked at level 1');
+  await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').click());
+  await sleep(600);
+  await ev(() => document.querySelector('.arm-equip').click());
+  await sleep(300);
+  await shot('03e2-armory-shovel-locked');
+  u = await me();
+  if (u.equipped.MELEE === 'shovel') throw new Error('a locked shovel was equipped');
+  const ownedIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun).join());
+  if (ownedIds !== 'smg,shotgun,voxelgun,knife,shovel,flamethrower,sniper,flaregun') throw new Error('available guns: ' + ownedIds);
   // the Gun Shop sells the Assault Rifle for 300 coins
   await ev(() => document.querySelectorAll('.arm-tab')[1].click());
   await sleep(700);
   await shot('03f-gun-shop');
   const shopIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun));
   if (shopIds.join() !== 'assault') throw new Error('shop shows ' + shopIds);
+  const aRar = await ev(() => document.querySelector('.arm-gun[data-gun="assault"]').dataset.rarity);
+  if (aRar !== 'UNCOMMON') throw new Error('assault rifle should be UNCOMMON, is ' + aRar);
   await ev(() => document.querySelector('.arm-up').click());
   await sleep(500);
   u = await me();
@@ -215,6 +247,23 @@ await step('armory', async () => {
   await sleep(300);
   u = await me();
   if (u.equipped.PRIMARY !== 'shotgun') throw new Error('shotgun not equipped, primary is ' + u.equipped.PRIMARY);
+  // the gadgets: a grenade for the Throwable slot and a medkit for the Tool slot
+  await ev(() => document.querySelectorAll('.arm-tab')[2].click());
+  await sleep(700);
+  const gad = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun + ':' + b.dataset.rarity).join());
+  if (gad !== 'grenade:COMMON,medkit:COMMON') throw new Error('gadgets tab shows ' + gad);
+  await shot('03h-gadgets-grenade');
+  await ev(() => document.querySelector('.arm-gun[data-gun="medkit"]').click());
+  await sleep(700);
+  const held = await ev(() => Object.entries(window.__vg3d.G.armory.guns).filter(([, m]) => m.g.visible).map(([id]) => id).join());
+  if (held !== 'medkit') throw new Error('soldier holds ' + held + ', wanted medkit');
+  await shot('03i-gadgets-medkit');
+  await ev(() => document.querySelector('.arm-equip').click());
+  await sleep(300);
+  u = await me();
+  if (u.gadgets.THROWABLE !== 'grenade' || u.gadgets.TOOL !== 'medkit') throw new Error('gadget loadout: ' + JSON.stringify(u.gadgets));
+  await ev(() => document.querySelectorAll('.arm-tab')[0].click());
+  await sleep(300);
   await ev(() => document.querySelector('.arm-back').click());
   await page.waitForFunction(() => window.__vg3d.state === 'menu');
   await sleep(300);
@@ -232,14 +281,111 @@ await step('start', async () => {
     const before = d();
     window.__vg3d.xp(300 + 150 * ((before.level || 1) - 1));
     const after = d();
-    return { from: before.level || 1, to: after.level, coins: after.coins - (before.coins || 0), popup: window.__vg3d.G.hud.lvlUpT > 0 };
+    const H = window.__vg3d.G.hud;
+    return { from: before.level || 1, to: after.level, coins: after.coins - (before.coins || 0), popup: H.lvlUpT > 0 || H.popQueue.length > 0, unlocked: H.lvlUpEl.dataset.unlocked };
   });
   if (!ONLY && (lv.to !== lv.from + 1 || lv.coins !== 100 || !lv.popup)) throw new Error('level up wrong: ' + JSON.stringify(lv));
+  if (!ONLY && lv.to === 2 && lv.unlocked !== 'shovel') throw new Error('level 2 did not unlock the battle shovel: ' + lv.unlocked);
+  const hud = await ev(() => { const P = window.__vg3d.G; return { armor: P.player.armor, max: P.player.maxArmor, bar: P.hud.armorFill.style.width }; });
+  if (hud.armor !== 100 || hud.max !== 100 || parseFloat(hud.bar) !== 100) throw new Error('armor does not start full: ' + JSON.stringify(hud));
   // no tree inside the walls
   const badTrees = await ev(() => window.__vg3d.G.map.trees.filter((t) => Math.max(Math.abs(t.x), Math.abs(t.z)) - t.half < 31.2).length);
   if (badTrees) throw new Error(badTrees + ' trees inside or touching the walls');
   await sleep(1500);
   await shot('04-play');
+});
+
+await step('shovel', async () => {
+  // level 2 unlocked the Battle Shovel: equip it in the Armory and take it into a game
+  await ev(() => window.__vg3d.quitToMenu());
+  await page.waitForFunction(() => window.__vg3d.state === 'menu');
+  await ev(() => document.querySelector('.screen-menu .menu-armory').click());
+  await page.waitForFunction(() => window.__vg3d.state === 'armory', null, { timeout: 15000 });
+  await sleep(500);
+  const card = await ev(() => { const b = document.querySelector('.arm-gun[data-gun="shovel"]'); return b && { locked: b.classList.contains('locked'), rarity: b.dataset.rarity }; });
+  if (!card || card.locked) throw new Error('battle shovel still locked at level 2: ' + JSON.stringify(card));
+  await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').click());
+  await sleep(800);
+  await shot('03j-armory-shovel');
+  await ev(() => document.querySelector('.arm-equip').click());
+  await sleep(300);
+  const u = await me();
+  if (u.equipped.MELEE !== 'shovel') throw new Error('shovel not equipped, melee is ' + u.equipped.MELEE);
+  await ev(() => document.querySelector('.arm-back').click());
+  await page.waitForFunction(() => window.__vg3d.state === 'menu');
+  await ev(() => document.querySelector('.screen-menu .menu-play').click());
+  await page.waitForFunction(() => window.__vg3d.state === 'playing');
+  await ev(() => {
+    const P = window.__vg3d;
+    P.god(true);
+    P.G.arena.stop();
+    P.G.zombies.clear();
+    P.G.zombies.frozen = true;
+    P.G.player.pos.set(0, 0, 6);
+    P.G.player.yaw = 0; P.G.player.pitch = 0;
+    // two zombies close together, right in front
+    window.__pair = [P.spawn('normal', -0.35, 4.3), P.spawn('normal', 0.45, 4.0)];
+    for (const z of window.__pair) z.yaw = 0;
+    window.__pairHp = window.__pair.map((z) => z.hp);
+    P.select(2);
+  });
+  await page.waitForFunction(() => { const W = window.__vg3d.G.weapons; return W.index === 2 && W.pending < 0; }, null, { timeout: 30000 });
+  const melee = await ev(() => window.__vg3d.G.weapons.def.id);
+  if (melee !== 'shovel') throw new Error('melee slot holds ' + melee);
+  await aimAt([0.05, 1.1, 4.1]);
+  await ev(() => { window.__vg3d.G.input.fireHeld = true; });
+  await page.waitForFunction(() => window.__vg3d.G.weapons.swingT > 0.3, null, { timeout: 30000 });
+  await shot('16-shovel-chop');
+  await ev(() => { window.__vg3d.G.input.fireHeld = false; });
+  await page.waitForFunction(() => window.__vg3d.G.weapons.meleePending < 0, null, { timeout: 30000 });
+  const hit = await ev(() => window.__pair.map((z, i) => window.__pairHp[i] - (z.alive ? z.hp : 0)));
+  console.log('    shovel damage to the two zombies:', hit.map(Math.round).join(', '));
+  if (!(hit[0] > 0 && hit[1] > 0)) throw new Error('one chop should hit both zombies: ' + hit);
+});
+
+await step('gadgets', async () => {
+  // armor takes the damage before health does
+  const ar = await ev(() => {
+    const p = window.__vg3d.G.player;
+    p.godMode = false; p.health = 100; p.armor = 100;
+    p.damage(30, null);
+    const a1 = [p.armor, p.health];
+    p.damage(90, null);
+    const a2 = [p.armor, p.health];
+    p.godMode = true; p.health = 100; p.armor = 60;
+    return { a1, a2 };
+  });
+  if (ar.a1.join() !== '70,100' || ar.a2.join() !== '0,80') throw new Error('armor did not soak damage first: ' + JSON.stringify(ar));
+  // the medkit: refused at full health, heals 50, then recharges
+  const med = await ev(() => {
+    const P = window.__vg3d, p = P.G.player, g = P.G.gadgets;
+    p.health = 100;
+    const full = P.gadget(1), cdFull = g.cd[1];
+    p.health = 40;
+    const used = P.gadget(1), hp = p.health, cd = g.cd[1];
+    const again = P.gadget(1);
+    return { full, cdFull, used, hp, cd, again };
+  });
+  if (med.full || med.cdFull !== 0 || !med.used || med.hp !== 90 || med.cd !== 25 || med.again) throw new Error('medkit wrong: ' + JSON.stringify(med));
+  // the grenade: thrown at a tank, it blows up and hurts it, then recharges
+  await ev(() => {
+    const P = window.__vg3d;
+    P.G.zombies.clear();
+    P.G.player.pos.set(0, 0, 6);
+    window.__gz = P.spawn('tank', 0, -1);
+    window.__gzHp = window.__gz.hp;
+  });
+  await aimAt([0, 1.2, -1]);
+  const thrown = await ev(() => window.__vg3d.gadget(0));
+  if (!thrown) throw new Error('grenade was not thrown');
+  await page.waitForFunction(() => window.__vg3d.G.gadgets.live.length === 0, null, { timeout: 60000 });
+  await sleep(300);
+  await shot('17-grenade');
+  const gr = await ev(() => ({ lost: window.__gzHp - window.__gz.hp, cd: window.__vg3d.G.gadgets.cd[0], again: window.__vg3d.gadget(0) }));
+  console.log('    grenade took', Math.round(gr.lost), 'health off the tank');
+  if (!(gr.lost > 0) || !(gr.cd > 0) || gr.again) throw new Error('grenade wrong: ' + JSON.stringify(gr));
+  await shot('18-gadgets-recharging');
+  await ev(() => { const P = window.__vg3d; P.G.zombies.clear(); P.G.zombies.frozen = false; P.G.player.health = 100; });
 });
 
 if (TOUCH) await step('layout', async () => {
@@ -256,6 +402,7 @@ if (TOUCH) await step('layout', async () => {
       H.reloadBtn.classList.remove('off');
       const items = {
         fire: H.fireBtn, jump: H.jumpBtn, reload: H.reloadBtn, aim: H.aimBtn, ammo: H.ammoEl, stick: H.stickZone, xp: H.xpEl,
+        armor: H.armorEl, grenade: H.gadgets[0].b, medkit: H.gadgets[1].b,
         topright: document.querySelector('.hud-tr'), hp: document.querySelector('.hud-hp'),
         wave: document.querySelector('.hud-mid'), name: document.querySelector('.hud-wname'),
       };
@@ -275,15 +422,25 @@ if (TOUCH) await step('layout', async () => {
     if (w === 667) await shot('04b-layout-667x375');
     if (w === 568) await shot('04c-layout-568x320');
     // the menu and the Armory, laid over the game for measuring
-    for (const [screen, sel] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']], ['armory', ['.arm-back', '.arm-panel', '.arm-coins-float', '.arm-buttons']]]) {
-      const r2 = await ev(([name, list]) => {
+    const ARM = ['.arm-back', '.arm-panel', '.arm-coins-float', '.arm-buttons'];
+    for (const [screen, sel, tab] of [['menu', ['.menu-profile', '.menu-top', '.menu-play', '.menu-armory', '.menu-settings', '.menu-ver']],
+      ['armory', ARM, 'owned'], ['armory', ARM, 'shop'], ['armory', ARM, 'gadgets']]) {
+      const r2 = await ev(([name, list, tab]) => {
         const P = window.__vg3d;
-        if (name === 'armory') P.G.armory.refresh();
+        if (name === 'armory') { const A = P.G.armory; A.tab = tab; A.refresh(); }
         P.G.armory.ui.show(name);
         const out = {};
         for (const q of list) { const b = document.querySelector('.screen-' + name + ' ' + q).getBoundingClientRect(); out[q] = [b.left, b.top, b.right, b.bottom]; }
+        if (name === 'armory') {
+          // the gun cards must not be squashed, and the tab names must fit
+          const g = document.querySelector('.arm-guns').getBoundingClientRect();
+          out.guns = g.height;
+          out.tabs = [...document.querySelectorAll('.arm-tab')].every((t) => t.scrollWidth <= t.clientWidth + 1);
+        }
         return out;
-      }, [screen, sel]);
+      }, [screen, sel, tab]);
+      const extra = {};
+      for (const k of ['guns', 'tabs']) if (k in r2) { extra[k] = r2[k]; delete r2[k]; }
       const k2 = Object.keys(r2), bad2 = [];
       for (let i = 0; i < k2.length; i++) for (let j = i + 1; j < k2.length; j++) {
         if (k2[i] === '.arm-panel' && k2[j] === '.arm-buttons') {
@@ -296,10 +453,13 @@ if (TOUCH) await step('layout', async () => {
         if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) bad2.push(k2[i] + '+' + k2[j]);
       }
       for (const k of k2) { const a = r2[k]; if (a[0] < -1 || a[1] < -1 || a[2] > w + 1 || a[3] > h + 1) bad2.push(k + ' off screen'); }
-      if (bad2.length) { errors.push(`${screen} ${w}x${h}: ${bad2.join(', ')}`); console.log(`    ${screen} ${w}x${h}: OVERLAP ${bad2.join(', ')}`); }
-      if (w === 667) await shot(`04d-${screen}-667x375`);
+      if ('guns' in extra && extra.guns < 40) bad2.push('gun cards squashed to ' + Math.round(extra.guns) + 'px');
+      if ('tabs' in extra && !extra.tabs) bad2.push('tab names do not fit');
+      const label = screen + (tab ? '/' + tab : '');
+      if (bad2.length) { errors.push(`${label} ${w}x${h}: ${bad2.join(', ')}`); console.log(`    ${label} ${w}x${h}: OVERLAP ${bad2.join(', ')}`); }
+      if (w === 667 || w === 568) await shot(`04d-${screen}${tab ? '-' + tab : ''}-${w}x${h}`);
     }
-    await ev(() => window.__vg3d.G.armory.ui.show(null));
+    await ev(() => { const A = window.__vg3d.G.armory; A.tab = 'owned'; A.ui.show(null); });
   }
   await page.setViewportSize({ width: 844, height: 390 });
   await sleep(300);
@@ -435,6 +595,7 @@ await step('wave', async () => {
   const before = (await me()).coins || 0;
   await ev(() => {
     const P = window.__vg3d;
+    P.G.player.armor = 50;
     P.G.arena.queue = [];
     for (const z of P.G.zombies.list) if (z.alive) P.G.zombies.damage(z, 99999, {});
   });
@@ -442,6 +603,8 @@ await step('wave', async () => {
   const after = (await me()).coins || 0;
   const wave = await ev(() => window.__vg3d.G.arena.wave);
   if (after - before !== 20 + 5 * wave) throw new Error(`wave ${wave} paid ${after - before} coins`);
+  const armor = await ev(() => window.__vg3d.G.player.armor);
+  if (armor !== 75) throw new Error('clearing a wave should give 25 armor: 50 -> ' + armor);
   console.log(`    wave ${wave} cleared: +${after - before} coins`);
   await sleep(600);
   await shot('13b-wave-cleared');

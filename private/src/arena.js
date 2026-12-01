@@ -2,7 +2,8 @@
    ARENA mode: survive waves of zombies on the Military map. Each early wave
    brings in new types, so by wave 5 you have met all eight; after that the
    waves get bigger, tougher and faster, with a Double Head Tank every fifth.
-   Kills can drop ammo boxes and med kits.
+   Kills can drop ammo boxes and health packs. Clearing a wave pays coins and
+   gives back some health and armor.
    ========================================================================== */
 import * as THREE from 'three';
 import { rand, pick, chance } from './util.js';
@@ -10,6 +11,7 @@ import { accounts, LEVEL_COINS } from './accounts.js';
 import { canvasTexture } from './textures.js';
 import { quality } from './settings.js';
 import { TYPES } from './zombies.js';
+import { GUNS, LEVEL_GUNS } from './weapons.js';
 
 function waveList(n) {
   const L = [];
@@ -88,6 +90,7 @@ export class Arena {
     this.hud.wave(1);
     this.hud.score(0);
     this.hud.left(0);
+    this.hud.clearPopups();
     this.hud.banner('ARENA', 'MILITARY BASE - SURVIVE', 2.4);
   }
 
@@ -130,9 +133,10 @@ export class Arena {
         const coins = 20 + 5 * this.wave;
         this.coinsEarned += coins;
         accounts.addCoins(coins);
-        this.hud.banner('WAVE CLEARED!', '+' + coins + ' COINS   +20 HEALTH', 2.6, '#7dff6a', '#3fbf3a');
+        this.hud.banner('WAVE CLEARED!', '+' + coins + ' COINS  +20 HEALTH  +25 ARMOR', 2.6, '#7dff6a', '#3fbf3a');
         this.sound.fanfare();
         this.player.heal(20);
+        this.player.addArmor(25);
         this.weapons.giveAmmo();
         this.breakT = 6;
       }
@@ -157,14 +161,16 @@ export class Arena {
     return z;
   }
 
-  /** Everything that scores points also earns XP; each level gained pays coins. */
+  /** Everything that scores points also earns XP; each level gained pays coins, and some unlock guns. */
   _xp(n) {
     const r = accounts.addXp(n);
     this.hud.xp(r.level, r.xp, r.need);
     if (r.ups > 0) {
       this.levelsGained += r.ups;
       this.coinsEarned += r.ups * LEVEL_COINS;
-      this.hud.levelUp(r.level, r.ups * LEVEL_COINS);
+      const from = r.level - r.ups;
+      const unlocked = LEVEL_GUNS.filter((id) => GUNS[id].unlockLevel > from && GUNS[id].unlockLevel <= r.level).map((id) => GUNS[id]);
+      this.hud.levelUp(r.level, r.ups * LEVEL_COINS, unlocked);
       this.sound.fanfare();
     }
   }
