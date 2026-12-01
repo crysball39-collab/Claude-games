@@ -6,7 +6,7 @@
      PRIMARY   SMG (fast auto), SHOTGUN (8 pellets), ASSAULT RIFLE (shop, 300)
      BACKUP    VOXELGUN - a cube-shooting pistol with endless ammo
      MELEE     COMBAT KNIFE - quick slashes, and you run faster with it out
-               BATTLE SHOVEL - heavy chops that hit two zombies (level 2)
+               BATTLE SHOVEL - heavy chops that hit two zombies (shop, 200, level 2)
      SPECIAL   FLAMETHROWER - a short cone of fire that sets zombies alight
      SNIPER    SNIPER - scope in; each shot goes through up to 3 zombies
      HEAVY     FLARE GUN - lobs a flare that explodes and keeps burning
@@ -86,15 +86,15 @@ export const GUNS = {
 };
 export const GUN_IDS = Object.keys(GUNS);
 
-/** Every new player owns these. Guns with an unlockLevel come free at that level; the rest are bought in the Gun Shop. */
+/** Every new player owns these; the rest are bought in the Gun Shop. */
 export const STARTER_GUNS = ['smg', 'shotgun', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun'];
-/** Guns that unlock by reaching a level, in the order they unlock. */
+/** Shop guns with an unlockLevel can only be bought from that level on, in the order they unlock. */
 export const LEVEL_GUNS = Object.keys(GUNS).filter((id) => GUNS[id].unlockLevel).sort((a, b) => GUNS[a].unlockLevel - GUNS[b].unlockLevel);
 export const DEFAULT_LOADOUT = {
   PRIMARY: 'smg', BACKUP: 'voxelgun', MELEE: 'knife', SPECIAL: 'flamethrower', SNIPER: 'sniper', HEAVY: 'flaregun',
 };
 /** What the Gun Shop sells, and for how many coins. */
-export const SHOP = [{ id: 'assault', price: 300 }];
+export const SHOP = [{ id: 'assault', price: 300 }, { id: 'shovel', price: 200 }];
 
 /** The default six, in slot order. */
 export const WEAPONS = SLOTS.map((slot) => GUNS[DEFAULT_LOADOUT[slot]]);

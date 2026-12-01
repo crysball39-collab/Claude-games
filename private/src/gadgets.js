@@ -6,11 +6,13 @@
                 hits a zombie)
      TOOL       MEDKIT  - heals 50 health on the spot
 
-   Both are Common. The Armory's GADGETS tab shows them; in game they sit on
-   their own buttons (keys G and H on a computer).
+   Both are Common. Like the guns, each starts at 1 star and can be upgraded
+   in the Armory's GADGETS tab up to 3. In game they sit on their own buttons
+   (keys G and H on a computer).
    ========================================================================== */
 import * as THREE from 'three';
 import { rand } from './util.js';
+import { MAX_STARS } from './weapons.js';
 
 /** The two gadget slots, in button order. */
 export const GADGET_SLOTS = ['THROWABLE', 'TOOL'];
@@ -30,23 +32,46 @@ export const GADGETS = {
 export const GADGET_IDS = Object.keys(GADGETS);
 export const DEFAULT_GADGETS = { THROWABLE: 'grenade', TOOL: 'medkit' };
 
-/** The rows the Armory shows for each gadget: [label, read the value, full bar at (0 = no bar)]. */
+/* ------------------------------- upgrades ---------------------------------- */
+
+// Same as the guns: 1 star to start, up to 3, for the same coins (UPGRADE_COST).
+// What each star changes, on top of the 1-star stats above.
+export const GADGET_UPGRADES = {
+  grenade: { 2: { damage: 175, radius: 5 }, 3: { damage: 220, radius: 5.6, cooldown: 8 } },
+  medkit: { 2: { heal: 65, cooldown: 22 }, 3: { heal: 80, cooldown: 18 } },
+};
+
+// One line per star for the Armory: what the next star gives you.
+export const GADGET_PERKS = {
+  grenade: { 2: '+25% DMG, BIGGER BLAST', 3: '+57% DMG, HUGE BLAST, FASTER' },
+  medkit: { 2: 'HEALS 65, 22S RECHARGE', 3: 'HEALS 80, 18S RECHARGE' },
+};
+
+/**
+ * The rows the Armory shows for each gadget: [label, read the value, read the
+ * bar]. A recharge is better when it is shorter, so its bar shows the speed.
+ */
 export const GADGET_STATS = {
-  grenade: [['DAMAGE', (g) => g.damage, 200], ['BLAST', (g) => g.radius, 6], ['RECHARGE', (g) => g.cooldown, 0]],
-  medkit: [['HEAL', (g) => g.heal, 100], ['RECHARGE', (g) => g.cooldown, 0]],
+  grenade: [['DAMAGE', (g) => g.damage], ['BLAST', (g) => g.radius], ['RECHARGE', (g) => g.cooldown, (g) => 1 / g.cooldown]],
+  medkit: [['HEAL', (g) => g.heal], ['RECHARGE', (g) => g.cooldown, (g) => 1 / g.cooldown]],
 };
 
-/** One line about each gadget, for the Armory. */
-export const GADGET_INFO = {
-  grenade: 'BOUNCES, THEN BLOWS UP',
-  medkit: 'HEALS 50 HEALTH AT ONCE',
-};
+/** A gadget's stats at a number of stars. */
+export function gadgetAt(g, stars = 1) {
+  const d = { ...g, stars: Math.max(1, Math.min(MAX_STARS, stars | 0 || 1)) };
+  for (let s = 2; s <= d.stars; s++) Object.assign(d, GADGET_UPGRADES[g.id][s]);
+  return d;
+}
 
-/** The gadgets a player carries, in slot order. Missing or wrong entries fall back to the defaults. */
-export function gadgetDefs(loadout = DEFAULT_GADGETS) {
+/**
+ * The gadgets a player carries, in slot order, at their upgraded stats.
+ * Missing or wrong entries fall back to the defaults at 1 star.
+ */
+export function gadgetDefs(loadout = DEFAULT_GADGETS, stars = {}) {
   return GADGET_SLOTS.map((slot) => {
-    const g = GADGETS[loadout[slot]];
-    return g && g.slot === slot ? g : GADGETS[DEFAULT_GADGETS[slot]];
+    let g = GADGETS[loadout[slot]];
+    if (!g || g.slot !== slot) g = GADGETS[DEFAULT_GADGETS[slot]];
+    return gadgetAt(g, stars[g.id] || 1);
   });
 }
 
@@ -129,9 +154,12 @@ export class Gadgets {
     this.reset();
   }
 
-  /** loadout: { THROWABLE: id, TOOL: id } from the player's account. Everything starts ready. */
-  reset(loadout = DEFAULT_GADGETS) {
-    this.defs = gadgetDefs(loadout);
+  /**
+   * loadout: { THROWABLE: id, TOOL: id } and stars: { gadgetId: 1..3 }, both
+   * from the player's account. Everything starts ready.
+   */
+  reset(loadout = DEFAULT_GADGETS, stars = {}) {
+    this.defs = gadgetDefs(loadout, stars);
     this.cd = this.defs.map(() => 0);
     for (const g of this.live) this.scene.remove(g.mesh);
     this.live = [];

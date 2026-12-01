@@ -183,7 +183,7 @@ function startGame() {
   effects.clear();
   player.reset(map.playerSpawn);
   weapons.reset(accounts.loadout(), accounts.stars());
-  gadgets.reset(accounts.gadgets());
+  gadgets.reset(accounts.gadgets(), accounts.stars());
   arena.start();
   hud.show(true);
   hud.update(0, player);

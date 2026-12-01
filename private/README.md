@@ -48,7 +48,7 @@ You carry one gun in each of six slots (keys 1-6), chosen in the Armory:
 | 1 | Assault Rifle | Primary | Uncommon | Hard-hitting automatic fire (Gun Shop, 300 coins) |
 | 2 | Voxelgun | Backup | Common | Fires glowing cubes; never runs out of ammo |
 | 3 | Combat Knife | Melee | Common | Quick slashes; you run faster with it out |
-| 3 | Battle Shovel | Melee | Uncommon | Heavy chops that hit 2 zombies at once (unlocks at level 2) |
+| 3 | Battle Shovel | Melee | Uncommon | Heavy chops that hit 2 zombies at once (Gun Shop, 200 coins, from level 2) |
 | 4 | Flamethrower | Special | Common | Short cone of fire that sets zombies alight |
 | 5 | Sniper | Sniper | Common | Scope in; each shot goes through up to 3 zombies |
 | 6 | Flare Gun | Heavy | Common | Lobs a flare that explodes and keeps burning |
@@ -60,7 +60,8 @@ shows as a stripe on the gun's Armory card, on its name, and on the gun's name
 in game.
 
 **Gadgets.** Besides the guns you carry two gadgets, each in its own slot,
-used with its own button and then recharging:
+used with its own button and then recharging. Like the guns, they start at 1
+star and can be upgraded to 3 in the Armory:
 
 | Gadget | Slot | Rarity | What it does | Recharge |
 | ------ | ---- | ------ | ------------ | -------- |
@@ -90,9 +91,9 @@ animation.
 Every wave you clear pays coins (20, plus 5 for each wave number: wave 1 pays
 25, wave 2 pays 30, and so on). Everything that scores points also earns XP,
 and every **level up pays 100 coins**. Level 1 to 2 takes 300 XP, and each
-level after that takes 150 more. **Level 2 unlocks the Battle Shovel.** Your
-level and XP bar show under your health and armor in game, and next to your
-name on the menu.
+level after that takes 150 more. **Level 2 unlocks the Battle Shovel** in the
+Gun Shop, where it costs 200 coins. Your level and XP bar show under your
+health and armor in game, and next to your name on the menu.
 
 ## Armory
 
@@ -103,14 +104,15 @@ guns; THROWABLE or TOOL for gadgets) and has a stripe in its rarity colour.
 
 - **AVAILABLE GUNS** (GUNS on small screens): the guns you own. **EQUIP** puts
   a gun in its slot (a green bar marks the equipped ones), and **UPGRADE**
-  raises it from 1 star to 2 (150 coins) and 3 (400 coins). The Battle Shovel
-  shows here with a lock until you reach level 2.
-- **GUN SHOP** (SHOP): guns to buy. The Assault Rifle costs 300 coins; buying
-  it equips it as your Primary straight away.
+  raises it from 1 star to 2 (150 coins) and 3 (400 coins).
+- **GUN SHOP** (SHOP): guns to buy. The Assault Rifle costs 300 coins. The
+  Battle Shovel costs 200 coins, but shows a lock and can't be bought until
+  you reach level 2. Buying a gun equips it straight away.
 - **GADGETS**: the Grenade and the Medkit, with their damage, healing and
-  recharge times.
+  recharge times. **UPGRADE** works the same as for guns: 150 coins for the
+  2nd star and 400 for the 3rd.
 
-| Gun | 2 stars | 3 stars |
+| Gun or gadget | 2 stars | 3 stars |
 | --- | ------- | ------- |
 | SMG | +30% damage, 40 round mag | +65% damage, 48 rounds, faster |
 | Shotgun | +27% damage, 8 shells | +55% damage, 10 shells, faster |
@@ -121,6 +123,8 @@ guns; THROWABLE or TOOL for gadgets) and has a stripe in its rarity colour.
 | Flamethrower | hotter flames, longer burn | hottest flames, more range |
 | Sniper | +30% damage, 6 round mag | +70% damage, hits 4 zombies, faster |
 | Flare Gun | +33% damage, bigger blast | +75% damage, huge blast, 2 flares |
+| Grenade | +25% damage, bigger blast | +57% damage, huge blast, recharges in 8 s |
+| Medkit | heals 65, recharges in 22 s | heals 80, recharges in 18 s |
 
 ## Controls
 

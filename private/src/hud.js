@@ -550,7 +550,7 @@ export class HUD {
     this.xpFill.style.width = (clamp(xp / need, 0, 1) * 100).toFixed(1) + '%';
   }
 
-  /** LEVEL UP! with the coins it paid and any gun it unlocked. */
+  /** LEVEL UP! with the coins it paid and any gun it unlocked in the Gun Shop. */
   levelUp(level, coins, unlocked = []) {
     this.lvlUpEl.dataset.unlocked = unlocked.map((g) => g.id).join(',');
     this._pop(() => {
@@ -558,7 +558,7 @@ export class HUD {
       this.lvlUpEl.appendChild(textCanvas('LEVEL UP!', { scale: this.S + 2, color: '#7fdcff', shade: '#3fa0d0' }));
       this.lvlUpEl.appendChild(textCanvas('LEVEL ' + level + '   +' + coins + ' COINS', { scale: this.S, color: '#ffd23f' }));
       for (const g of unlocked) {
-        this.lvlUpEl.appendChild(textCanvas(g.name + ' UNLOCKED!', { scale: this.S, color: RARITY_COLORS[g.rarity] || '#ffffff' }));
+        this.lvlUpEl.appendChild(textCanvas(g.name + ' UNLOCKED IN THE GUN SHOP!', { scale: this.S, color: RARITY_COLORS[g.rarity] || '#ffffff' }));
       }
       this.lvlUpT = unlocked.length ? 3.6 : 2.8;
       this.lvlUpEl.style.opacity = '1';

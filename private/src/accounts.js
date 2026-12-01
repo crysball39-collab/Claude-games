@@ -1,9 +1,9 @@
 /* =============================================================================
    Player accounts: sign up (player name + Gmail + password), log in with the
    name or the Gmail, log out. Each player keeps a best score, coins, a level
-   and XP, the guns they own (some unlock by level), which gun sits in each
-   loadout slot, which gadget sits in each gadget slot, and how many stars each
-   gun has been upgraded to.
+   and XP, the guns they own (some can only be bought from a level on), which
+   gun sits in each loadout slot, which gadget sits in each gadget slot, and
+   how many stars each gun and gadget has been upgraded to.
 
    There is no server - the game is one file that works offline - so accounts
    live in this browser's storage on this device. Nothing is sent anywhere.
@@ -168,19 +168,17 @@ export const accounts = {
 
   /* ---------------------------------- guns ----------------------------------- */
 
-  /** { gunId: stars } - guns not listed are at 1 star. */
+  /** { gunId or gadgetId: stars } - anything not listed is at 1 star. */
   stars() {
     const u = this.current();
     return { ...((u && u.stars) || {}) };
   },
 
-  /** Every gun this player can use: the starters, anything bought, and guns their level has unlocked. */
+  /** Every gun this player can use: the starters plus anything bought. */
   owned() {
     const u = this.current();
     const set = new Set(STARTER_GUNS);
     for (const [id, yes] of Object.entries((u && u.owned) || {})) if (yes && GUNS[id]) set.add(id);
-    const level = (u && u.level) || 1;
-    for (const id of Object.keys(GUNS)) if (GUNS[id].unlockLevel && level >= GUNS[id].unlockLevel) set.add(id);
     return set;
   },
 
@@ -200,20 +198,19 @@ export const accounts = {
   equip(id) {
     const m = me();
     if (!m || !GUNS[id]) return { ok: false, error: 'LOG IN FIRST' };
-    if (!this.owned().has(id)) {
-      const lv = GUNS[id].unlockLevel;
-      return { ok: false, error: lv ? 'REACH LEVEL ' + lv + ' TO UNLOCK IT' : 'BUY IT IN THE GUN SHOP FIRST' };
-    }
+    if (!this.owned().has(id)) return { ok: false, error: 'BUY IT IN THE GUN SHOP FIRST' };
     m.u.equipped = { ...DEFAULT_LOADOUT, ...(m.u.equipped || {}), [GUNS[id].slot]: id };
     save(m.d);
     return { ok: true };
   },
 
-  /** Buys a gun from the shop and equips it. */
+  /** Buys a gun from the shop and equips it. Some guns can only be bought from a level on. */
   buy(id, price) {
     const m = me();
     if (!m || !GUNS[id]) return { ok: false, error: 'LOG IN FIRST' };
     if (this.owned().has(id)) return { ok: false, error: 'YOU ALREADY OWN IT' };
+    const lv = GUNS[id].unlockLevel;
+    if (lv && (m.u.level || 1) < lv) return { ok: false, error: 'REACH LEVEL ' + lv + ' TO UNLOCK IT' };
     if ((m.u.coins || 0) < price) return { ok: false, error: 'NOT ENOUGH COINS' };
     m.u.coins -= price;
     m.u.owned = { ...(m.u.owned || {}), [id]: true };
@@ -244,14 +241,11 @@ export const accounts = {
     return { ok: true };
   },
 
-  /** Spends coins on one more star for a gun. */
+  /** Spends coins on one more star for a gun, or for a gadget (everyone has both gadgets). */
   upgrade(gunId, cost, maxStars) {
     const m = me();
     if (!m) return { ok: false, error: 'LOG IN FIRST' };
-    if (!this.owned().has(gunId)) {
-      const lv = GUNS[gunId] && GUNS[gunId].unlockLevel;
-      return { ok: false, error: lv ? 'REACH LEVEL ' + lv + ' TO UNLOCK IT' : 'BUY IT IN THE GUN SHOP FIRST' };
-    }
+    if (!GADGETS[gunId] && !this.owned().has(gunId)) return { ok: false, error: 'BUY IT IN THE GUN SHOP FIRST' };
     const u = m.u;
     u.stars = u.stars || {};
     const now = u.stars[gunId] || 1;

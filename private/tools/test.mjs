@@ -76,7 +76,8 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + 
 
 const shot = async (name) => {
   const file = path.join(SHOTS, `${TOUCH ? 'touch-' : ''}${name}.png`);
-  await page.screenshot({ path: file });
+  // a frame can take a while in software rendering (an explosion right after a big scene change)
+  await page.screenshot({ path: file, timeout: 120000 });
   console.log('  shot', path.relative(HERE, file));
 };
 const ev = (fn, arg) => page.evaluate(fn, arg);
@@ -212,27 +213,28 @@ await step('armory', async () => {
   for (const id of ['smg', 'shotgun', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun']) {
     if (rar[id] !== 'COMMON') throw new Error(id + ' should be COMMON, is ' + rar[id]);
   }
-  if (rar.shovel !== 'UNCOMMON') throw new Error('battle shovel should be UNCOMMON, is ' + rar.shovel);
-  // the Battle Shovel is shown but locked until level 2
-  const shovel = await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').classList.contains('locked'));
-  if (!shovel) throw new Error('battle shovel is not locked at level 1');
-  await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').click());
-  await sleep(600);
-  await ev(() => document.querySelector('.arm-equip').click());
-  await sleep(300);
-  await shot('03e2-armory-shovel-locked');
-  u = await me();
-  if (u.equipped.MELEE === 'shovel') throw new Error('a locked shovel was equipped');
   const ownedIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun).join());
-  if (ownedIds !== 'smg,shotgun,voxelgun,knife,shovel,flamethrower,sniper,flaregun') throw new Error('available guns: ' + ownedIds);
+  if (ownedIds !== 'smg,shotgun,voxelgun,knife,flamethrower,sniper,flaregun') throw new Error('available guns: ' + ownedIds);
   // the Gun Shop sells the Assault Rifle for 300 coins
   await ev(() => document.querySelectorAll('.arm-tab')[1].click());
   await sleep(700);
   await shot('03f-gun-shop');
   const shopIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun));
-  if (shopIds.join() !== 'assault') throw new Error('shop shows ' + shopIds);
-  const aRar = await ev(() => document.querySelector('.arm-gun[data-gun="assault"]').dataset.rarity);
-  if (aRar !== 'UNCOMMON') throw new Error('assault rifle should be UNCOMMON, is ' + aRar);
+  if (shopIds.join() !== 'assault,shovel') throw new Error('shop shows ' + shopIds);
+  const shopRar = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.rarity).join());
+  if (shopRar !== 'UNCOMMON,UNCOMMON') throw new Error('assault rifle and battle shovel should be UNCOMMON: ' + shopRar);
+  // the Battle Shovel sits in the shop locked until level 2: it can't be bought yet, even with the coins
+  const shovelLocked = await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').classList.contains('locked'));
+  if (!shovelLocked) throw new Error('battle shovel is not locked at level 1');
+  await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').click());
+  await sleep(600);
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(300);
+  await shot('03f2-shop-shovel-locked');
+  u = await me();
+  if ((u.owned && u.owned.shovel) || u.coins !== 450) throw new Error('a locked shovel was bought: coins ' + u.coins);
+  await ev(() => document.querySelector('.arm-gun[data-gun="assault"]').click());
+  await sleep(500);
   await ev(() => document.querySelector('.arm-up').click());
   await sleep(500);
   u = await me();
@@ -253,6 +255,14 @@ await step('armory', async () => {
   const gad = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun + ':' + b.dataset.rarity).join());
   if (gad !== 'grenade:COMMON,medkit:COMMON') throw new Error('gadgets tab shows ' + gad);
   await shot('03h-gadgets-grenade');
+  // gadgets upgrade like guns: the grenade to 2 stars for 150 coins
+  await ev(() => document.querySelector('.arm-up').click());
+  await sleep(500);
+  u = await me();
+  if (u.stars.grenade !== 2 || u.coins !== 0) throw new Error('grenade upgrade wrong: stars ' + u.stars.grenade + ', coins ' + u.coins);
+  const gStars = await ev(() => document.querySelectorAll('.arm-gun[data-gun="grenade"] .arm-mini canvas').length);
+  if (gStars !== 3) throw new Error('gadget cards should show 3 stars, grenade shows ' + gStars);
+  await shot('03h2-grenade-2-stars');
   await ev(() => document.querySelector('.arm-gun[data-gun="medkit"]').click());
   await sleep(700);
   const held = await ev(() => Object.entries(window.__vg3d.G.armory.guns).filter(([, m]) => m.g.visible).map(([id]) => id).join());
@@ -301,15 +311,21 @@ await step('shovel', async () => {
   await page.waitForFunction(() => window.__vg3d.state === 'menu');
   await ev(() => document.querySelector('.screen-menu .menu-armory').click());
   await page.waitForFunction(() => window.__vg3d.state === 'armory', null, { timeout: 15000 });
+  await ev(() => document.querySelectorAll('.arm-tab')[1].click());
   await sleep(500);
   const card = await ev(() => { const b = document.querySelector('.arm-gun[data-gun="shovel"]'); return b && { locked: b.classList.contains('locked'), rarity: b.dataset.rarity }; });
   if (!card || card.locked) throw new Error('battle shovel still locked at level 2: ' + JSON.stringify(card));
+  // level 2 lets you buy it for 200 coins
+  await ev(() => window.__vg3d.coins(150));
+  const before = (await me()).coins;
   await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').click());
+  await sleep(500);
+  await ev(() => document.querySelector('.arm-up').click());
   await sleep(800);
   await shot('03j-armory-shovel');
-  await ev(() => document.querySelector('.arm-equip').click());
-  await sleep(300);
   const u = await me();
+  if (!(u.owned && u.owned.shovel)) throw new Error('battle shovel not bought');
+  if (u.coins !== before - 200) throw new Error('battle shovel should cost 200: ' + before + ' -> ' + u.coins);
   if (u.equipped.MELEE !== 'shovel') throw new Error('shovel not equipped, melee is ' + u.equipped.MELEE);
   await ev(() => document.querySelector('.arm-back').click());
   await page.waitForFunction(() => window.__vg3d.state === 'menu');
@@ -356,6 +372,10 @@ await step('gadgets', async () => {
     return { a1, a2 };
   });
   if (ar.a1.join() !== '70,100' || ar.a2.join() !== '0,80') throw new Error('armor did not soak damage first: ' + JSON.stringify(ar));
+  // the 2-star grenade from the Armory, and the 1-star medkit
+  const defs = await ev(() => window.__vg3d.G.gadgets.defs.map((d) => ({ id: d.id, stars: d.stars, damage: d.damage, radius: d.radius, heal: d.heal, cd: d.cooldown })));
+  if (defs[0].stars !== 2 || defs[0].damage !== 175 || defs[0].radius !== 5) throw new Error('upgraded grenade not used in game: ' + JSON.stringify(defs[0]));
+  if (defs[1].stars !== 1 || defs[1].heal !== 50 || defs[1].cd !== 25) throw new Error('medkit stats wrong: ' + JSON.stringify(defs[1]));
   // the medkit: refused at full health, heals 50, then recharges
   const med = await ev(() => {
     const P = window.__vg3d, p = P.G.player, g = P.G.gadgets;
@@ -536,7 +556,7 @@ await step('deaths', async () => {
   if (dead < 8) throw new Error('only ' + dead + ' zombies died');
   // bodies sink away after a few seconds of game time (slow software GL runs slower than real time)
   try {
-    await page.waitForFunction(() => window.__vg3d.G.zombies.list.length === 0, null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__vg3d.G.zombies.list.length === 0, null, { timeout: 120000 });
   } catch (e) {
     const left = await ev(() => window.__vg3d.G.zombies.list.map((z) => z.type + ':' + z.deathT.toFixed(2)).join(' '));
     throw new Error('bodies never cleaned up: ' + left);

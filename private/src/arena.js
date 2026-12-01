@@ -161,7 +161,7 @@ export class Arena {
     return z;
   }
 
-  /** Everything that scores points also earns XP; each level gained pays coins, and some unlock guns. */
+  /** Everything that scores points also earns XP; each level gained pays coins, and some unlock guns to buy. */
   _xp(n) {
     const r = accounts.addXp(n);
     this.hud.xp(r.level, r.xp, r.need);

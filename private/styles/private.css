@@ -645,7 +645,7 @@ canvas.view {
 .arm-buttons { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .arm-up, .arm-equip { gap: 8px; padding: 10px 18px; }
 .arm-equip.done { background: linear-gradient(#8ae86a 0 48%, #3fae3a 48% 100%); cursor: default; }
-.arm-equip.locked { filter: grayscale(0.9) brightness(0.75); }
+.arm-up.locked { filter: grayscale(0.9) brightness(0.75); }
 .arm-equip.shake { animation: shake 0.42s; }
 .arm-up.poor { filter: grayscale(0.85) brightness(0.8); }
 .arm-up.maxed { background: linear-gradient(#ffe27a 0 48%, #e0b020 48% 100%); cursor: default; }
