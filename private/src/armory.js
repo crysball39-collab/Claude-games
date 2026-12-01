@@ -17,7 +17,9 @@ import { textCanvas, PixelLabel } from './pixelfont.js';
 import { ICONS, spriteCanvas } from './pixelart.js';
 import { SkinAtlas, atlasBox, tiledBox } from './voxel.js';
 import { shade } from './textures.js';
-import { GUNS, GUN_IDS, SHOP, SLOT_COLORS, RARITY_COLORS, MAX_STARS, UPGRADE_COST, PERKS, STAT_ROWS, weaponAt, makeViewmodels } from './weapons.js';
+import {
+  GUNS, GUN_IDS, SHOP, SLOT_COLORS, RARITY_COLORS, MAX_STARS, UPGRADE_COST, PERKS, STAT_ROWS, weaponAt, makeViewmodels, tierOf, iconKey,
+} from './weapons.js';
 import { GADGETS, GADGET_IDS, GADGET_SLOT_COLORS, GADGET_STATS, GADGET_PERKS, gadgetAt, makeGadgetModels } from './gadgets.js';
 import { accounts } from './accounts.js';
 import { sound } from './audio.js';
@@ -158,6 +160,14 @@ const HOLD = {
   voxelgun: { hand: [-0.1, 1.26, 0.4], scale: 1.35, pistol: true },
   knife: { hand: [-0.18, 1.08, 0.34], scale: 1.35, knife: true },
   shovel: { hand: [-0.22, 0.98, 0.32], scale: 1.15, rot: [1.97, -0.82, 0] },
+  pickaxe: { hand: [-0.22, 1.0, 0.32], scale: 1.3, rot: [1.97, -0.82, 0] },
+  combat: { hand: [-0.12, 1.18, 0.32], scale: 1.15 },
+  ak: { hand: [-0.12, 1.18, 0.32], scale: 1.15 },
+  swat: { hand: [-0.12, 1.16, 0.22], scale: 1.15 },
+  revolver: { hand: [-0.1, 1.26, 0.4], scale: 1.4, pistol: true },
+  fastdeath: { hand: [-0.1, 1.26, 0.4], scale: 1.4, pistol: true },
+  bow: { hand: [-0.14, 1.2, 0.38], scale: 1.3, rot: [0, Math.PI, 0.3] },
+  hydra: { hand: [-0.12, 1.12, 0.26], scale: 1.1 },
   grenade: { hand: [-0.13, 1.24, 0.38], scale: 1.7, pistol: true },
   medkit: { hand: [-0.2, 1.12, 0.36], scale: 1.25 },
   flamethrower: { hand: [-0.12, 1.14, 0.28], scale: 1.15 },
@@ -278,9 +288,7 @@ export class Armory {
       if (id === 'knife') m.parts.blade.rotation.set(0, 0, 0);
       if (m.flatHands) { m.parts.blade.rotation.set(0, 0, 0); m.hands = m.flatHands; }
       this.soldier.body.add(m.g);
-      const mats = new Set();
-      m.g.traverse((o) => { if (o.isMesh && o.material.emissive) mats.add(o.material); });
-      this.gunMats[id] = [...mats];
+      this.gunMats[id] = glowMats(m);
     }
 
     // gold confetti for upgrades
@@ -296,10 +304,19 @@ export class Armory {
     this.built = true;
   }
 
+  /** The Pickaxe and Fast Death in the soldier's hands show the material their stars give them. */
+  _tier(id) {
+    const m = this.built && this.guns[id];
+    if (!m || !m.setTier) return;
+    m.setTier(tierOf(accounts.owned().has(id) ? (accounts.stars()[id] || 1) : 1));
+    this.gunMats[id] = glowMats(m);
+  }
+
   /** Puts a gun in the soldier's hands and poses his arms to hold it. */
   setGun(id, animate = true) {
     if (!this.built) return;
     for (const x of Object.keys(this.guns)) this.guns[x].g.visible = x === id;
+    this._tier(id);
     const m = this.guns[id];
     const hold = HOLD[id];
     const g = m.g;
@@ -499,13 +516,20 @@ export class Armory {
     });
   }
 
-  /** Scrolls a swipeable row of cards just enough to show the picked one. */
+  /** Scrolls the cards (a swipeable row, or a grid with a lot of guns) just enough to show the picked one. */
   _scrollToSel() {
     const g = this.grid, card = g.querySelector('.arm-gun.on');
-    if (!card || g.scrollWidth <= g.clientWidth) return;
-    const x = card.offsetLeft - g.offsetLeft;
-    if (x < g.scrollLeft) g.scrollLeft = x;
-    else if (x + card.offsetWidth > g.scrollLeft + g.clientWidth) g.scrollLeft = x + card.offsetWidth - g.clientWidth;
+    if (!card) return;
+    if (g.scrollWidth > g.clientWidth) {
+      const x = card.offsetLeft - g.offsetLeft;
+      if (x < g.scrollLeft) g.scrollLeft = x;
+      else if (x + card.offsetWidth > g.scrollLeft + g.clientWidth) g.scrollLeft = x + card.offsetWidth - g.clientWidth;
+    }
+    if (g.scrollHeight > g.clientHeight) {
+      const y = card.offsetTop - g.offsetTop;
+      if (y < g.scrollTop) g.scrollTop = y;
+      else if (y + card.offsetHeight > g.scrollTop + g.clientHeight) g.scrollTop = y + card.offsetHeight - g.clientHeight;
+    }
   }
 
   /** The picked item's name in its rarity colour; long names a size smaller on big screens. */
@@ -629,8 +653,8 @@ export class Armory {
     // the cards: each with a stripe in its rarity's colour
     const list = this._list();
     if (!list.includes(this.selId)) { this.selId = list[0]; this.setGun(this.selId, false); }
-    // on short phones the cards are one row you swipe: keep where it was swiped to
-    const scrolled = this.grid.scrollLeft;
+    // on short phones the cards are one row you swipe: keep where it was swiped (or scrolled) to
+    const scrolled = this.grid.scrollLeft, scrolledY = this.grid.scrollTop;
     this.grid.innerHTML = '';
     const tagScale = S >= 3 ? 2 : 1;
     for (const id of list) {
@@ -645,9 +669,12 @@ export class Armory {
       b.classList.toggle('on', id === this.selId);
       b.classList.toggle('locked', locked);
       b.classList.toggle('equipped', gad ? gload[g.slot] === id : !shop && loadout[g.slot] === id);
-      const icon = spriteCanvas(ICONS[id], S >= 3 ? 2 : 1);
+      const icon = spriteCanvas(ICONS[iconKey(id, owned.has(id) ? (stars[id] || 1) : 1)], S >= 3 ? 2 : 1);
       icon.classList.add('arm-gun-icon');
-      if (S < 3) { icon.style.width = icon.width * 1.5 + 'px'; icon.style.height = icon.height * 1.5 + 'px'; }
+      // every icon fits the same box, so the cards line up
+      const fit = Math.min(S >= 3 ? 1 : 1.5, (S >= 3 ? 34 : 26) / icon.height, (S >= 3 ? 84 : 64) / icon.width);
+      icon.style.width = icon.width * fit + 'px';
+      icon.style.height = icon.height * fit + 'px';
       b.appendChild(icon);
       const tag = textCanvas(g.slot, { scale: tagScale, color: (gad ? GADGET_SLOT_COLORS : SLOT_COLORS)[g.slot], shadow: null });
       tag.classList.add('arm-tag');
@@ -672,7 +699,9 @@ export class Armory {
       b.addEventListener('click', (e) => { e.preventDefault(); sound.unlock(); this.select(id); });
     }
     this.grid.scrollLeft = scrolled;
+    this.grid.scrollTop = scrolledY;
     this._scrollToSel();
+    this._tier(this.selId);
 
     // smaller button text when the window is not very tall, so both buttons fit
     const bs = innerHeight < 700 ? Math.max(2, S - 1) : S;
@@ -753,7 +782,15 @@ export class Armory {
   }
 }
 
+/** The materials of a model that glow gold when it is upgraded. */
+function glowMats(m) {
+  const mats = new Set();
+  m.g.traverse((o) => { if (o.isMesh && o.material.emissive) mats.add(o.material); });
+  return [...mats];
+}
+
 function formatStat(label, v) {
+  if (label === 'DRAW TIME') return +v.toFixed(2) + ' SEC';
   if (label === 'FIRE RATE' || label === 'SPEED') return v.toFixed(1) + '/S';
   if (label === 'REACH' || label === 'RANGE' || label === 'BLAST') return v.toFixed(1) + 'M';
   if (label === 'RECHARGE') return Math.round(v) + ' SEC';

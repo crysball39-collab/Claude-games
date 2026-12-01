@@ -47,17 +47,30 @@ gives back 20 health and 25 armor.
 
 You carry one gun in each of six slots (keys 1-6), chosen in the Armory:
 
-| # | Gun | Slot | Rarity | What it does |
-| - | --- | ---- | ------ | ------------ |
-| 1 | SMG | Primary | Common | Fast automatic fire (starter) |
-| 1 | Shotgun | Primary | Common | 8 pellets per shot, best up close (starter) |
-| 1 | Assault Rifle | Primary | Uncommon | Hard-hitting automatic fire (Gun Shop, 300 coins) |
-| 2 | Voxelgun | Backup | Common | Fires glowing cubes; never runs out of ammo |
-| 3 | Combat Knife | Melee | Common | Quick slashes; you run faster with it out |
-| 3 | Battle Shovel | Melee | Uncommon | Heavy chops that hit 2 zombies at once (Gun Shop, 200 coins, from level 2) |
-| 4 | Flamethrower | Special | Common | Short cone of fire that sets zombies alight |
-| 5 | Sniper | Sniper | Common | Scope in; each shot goes through up to 3 zombies |
-| 6 | Flare Gun | Heavy | Common | Lobs a flare that explodes and keeps burning |
+| # | Gun | Slot | Rarity | What it does | How you get it |
+| - | --- | ---- | ------ | ------------ | -------------- |
+| 1 | SMG | Primary | Common | Fast automatic fire | Starter |
+| 1 | Shotgun | Primary | Common | 8 pellets per shot, best up close | Starter |
+| 1 | Assault Rifle | Primary | Uncommon | Hard-hitting automatic fire | Gun Shop, 300 coins |
+| 1 | Combat Rifle | Primary | Uncommon | Accurate automatic fire | Gun Shop, 320 coins, level 2 |
+| 1 | AK-47 | Primary | Rare | Heavy-hitting, with more kick | Gun Shop, 400 coins, level 3 |
+| 1 | SWAT Rifle | Primary | Rare | Fast, accurate and quiet (suppressed) | Gun Shop, 450 coins, level 3 |
+| 2 | Voxelgun | Backup | Common | Fires glowing cubes; never runs out of ammo | Starter |
+| 2 | Revolver | Backup | Common | 6 big shots, then reload; never runs out of ammo | Starter |
+| 2 | Fast Death | Backup | Rare | A very fast pistol with 44 rounds a clip | Gun Shop, 400 coins, level 4 |
+| 3 | Combat Knife | Melee | Common | Quick slashes; you run faster with it out | Starter |
+| 3 | Battle Shovel | Melee | Uncommon | Heavy chops that hit 2 zombies at once | Gun Shop, 200 coins, level 2 |
+| 3 | Pickaxe | Melee | Uncommon | Strong swings | Gun Shop, 300 coins, level 2 |
+| 4 | Flamethrower | Special | Common | Short cone of fire that sets zombies alight | Starter |
+| 5 | Sniper | Sniper | Common | Scope in; each shot goes through up to 3 zombies | Starter |
+| 5 | Hunger Bow | Sniper | Uncommon | Hold fire to draw, let go to shoot; never reloads | Gun Shop, 200 coins, level 2 |
+| 6 | Flare Gun | Heavy | Common | Lobs a flare that explodes and keeps burning | Starter |
+| 6 | Hydra | Heavy | Rare | Each shot is a burst of 3 fireballs for 1 round; 6 a clip | Gun Shop, 350 coins, level 5 |
+
+The Pickaxe starts as iron and Fast Death as steel; upgrading either one
+turns it gold at 2 stars and diamond at 3, icon and all. The Hunger Bow hits
+harder the further it is drawn: a green bar under the crosshair shows a full
+draw.
 
 **Rarity.** Every gun and gadget has a rarity, from most common to rarest:
 Common (grey), Uncommon (green), Rare (blue), Legendary (gold), Mythical
@@ -97,9 +110,11 @@ animation.
 Every wave you clear pays coins (20, plus 5 for each wave number: wave 1 pays
 25, wave 2 pays 30, and so on). Everything that scores points also earns XP,
 and every **level up pays 100 coins**. Level 1 to 2 takes 300 XP, and each
-level after that takes 150 more. **Level 2 unlocks the Battle Shovel** in the
-Gun Shop, where it costs 200 coins. Your level and XP bar show under your
-health and armor in game, and next to your name on the menu.
+level after that takes 150 more. Levels also unlock guns in the Gun Shop:
+level 2 the Battle Shovel, Hunger Bow, Pickaxe and Combat Rifle; level 3 the
+AK-47 and SWAT Rifle; level 4 Fast Death; level 5 the Hydra. Your level and XP
+bar show under your health and armor in game, and next to your name on the
+menu.
 
 ## Armory
 
@@ -111,9 +126,9 @@ guns; THROWABLE or TOOL for gadgets) and has a stripe in its rarity colour.
 - **AVAILABLE GUNS** (GUNS on small screens): the guns you own. **EQUIP** puts
   a gun in its slot (a green bar marks the equipped ones), and **UPGRADE**
   raises it from 1 star to 2 (150 coins) and 3 (400 coins).
-- **GUN SHOP** (SHOP): guns to buy. The Assault Rifle costs 300 coins. The
-  Battle Shovel costs 200 coins, but shows a lock and can't be bought until
-  you reach level 2. Buying a gun equips it straight away.
+- **GUN SHOP** (SHOP): guns to buy, with their prices (see the table above).
+  A gun that needs a higher level shows a lock and its level until you reach
+  it. Buying a gun equips it straight away.
 - **GADGETS**: the Grenade and the Medkit, with their damage, healing and
   recharge times. **UPGRADE** works the same as for guns: 150 coins for the
   2nd star and 400 for the 3rd.
@@ -126,6 +141,14 @@ guns; THROWABLE or TOOL for gadgets) and has a stripe in its rarity colour.
 | Voxelgun | +30% damage, 16 round mag | +65% damage, 20 rounds, faster |
 | Combat Knife | +35% damage | +80% damage, longer reach, faster |
 | Battle Shovel | +30% damage | +70% damage, hits 3 zombies, faster |
+| Combat Rifle | +24% damage, 35 round mag | +52% damage, 40 rounds, faster |
+| AK-47 | +25% damage, 35 round mag | +50% damage, 40 rounds, faster |
+| SWAT Rifle | +25% damage, 36 round mag | +50% damage, 40 rounds, faster |
+| Revolver | +29% damage | +60% damage, faster, quicker reload |
+| Fast Death | gold, +25% damage | diamond, +56% damage, faster |
+| Pickaxe | gold, +36% damage, faster | diamond, +79% damage, hits 2 zombies |
+| Hunger Bow | +27% damage, quicker draw | +60% damage, quicker draw, goes through 2 |
+| Hydra | +27% damage, bigger blast | +64% damage, huge blast, faster |
 | Flamethrower | hotter flames, longer burn | hottest flames, more range |
 | Sniper | +30% damage, 6 round mag | +70% damage, hits 4 zombies, faster |
 | Flare Gun | +33% damage, bigger blast | +75% damage, huge blast, 2 flares |
@@ -139,6 +162,7 @@ guns; THROWABLE or TOOL for gadgets) and has a stripe in its rarity colour.
 | Move | Left thumb stick | WASD / arrows |
 | Look | Drag on the right side | Mouse |
 | Fire | FIRE button (drag it to aim while firing) | Left click |
+| Shoot the bow | Hold FIRE to draw, let go to shoot | Hold and let go of left click |
 | Jump | Arrow button | Space |
 | Reload | Circle-arrow button | R |
 | Scope (sniper) | Scope button | Right click (or F) |

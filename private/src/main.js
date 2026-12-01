@@ -203,6 +203,7 @@ function pause() {
   G.state = 'paused';
   G.input.enabled = false;
   G.input.reset();
+  G.weapons.cancelDraw();
   sound.flameStop();
   G.input.exitLock();
   ui.show('pause');

@@ -401,6 +401,9 @@ canvas.view {
   display: none;
 }
 .hud-reload-fill { height: 100%; width: 0; background: var(--gold); }
+.hud-charge { top: calc(50% + 34px); }
+.hud-charge-fill { height: 100%; width: 0; background: #dfe6ee; }
+.hud-charge-fill.full { background: #7dff6a; }
 
 .hud-toast {
   position: absolute; left: 50%; top: calc(50% + 58px);
@@ -482,7 +485,7 @@ canvas.view {
   bottom: calc(var(--pad-b) + 8px);
   display: flex; align-items: flex-end; gap: 4px;
 }
-.touch-on .hud-ammo { bottom: auto; top: 42%; }
+.touch-on .hud-ammo { bottom: auto; top: 42%; flex-direction: column; align-items: flex-end; gap: 0; }
 
 .hud-vignette, .hud-slime, .hud-heal {
   position: absolute; inset: 0;
@@ -618,7 +621,7 @@ canvas.view {
   .arm-tab .tab-short { display: block; }
 }
 .arm-coins-float { display: none; position: absolute; z-index: 2; top: calc(max(8px, var(--safe-t)) + 62px); left: max(10px, var(--safe-l)); }
-.arm-guns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.arm-guns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 252px; overflow-y: auto; overscroll-behavior: contain; }
 .arm-gun {
   appearance: none;
   position: relative;
@@ -662,7 +665,7 @@ canvas.view {
 .arm-up.shake { animation: shake 0.42s; }
 @media (max-height: 420px) {
   /* short phones: the guns sit in one row you can swipe sideways */
-  .arm-guns { display: flex; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; padding-bottom: 2px; }
+  .arm-guns { display: flex; overflow-x: auto; overflow-y: hidden; max-height: none; overscroll-behavior-x: contain; touch-action: pan-x; padding-bottom: 2px; }
   .arm-gun { flex: 0 0 78px; }
   .arm-stats { gap: 3px; }
 }
@@ -672,6 +675,7 @@ canvas.view {
   .arm-tab { padding: 4px 6px; }
   .arm-panel { gap: 5px; padding: 6px 10px; width: min(56vw, 460px); }
   .arm-gun { min-height: 44px; padding: 4px 2px 3px; gap: 2px; }
+  .arm-guns { max-height: 160px; }
   .arm-stat { gap: 4px; }
   .arm-bar { height: 10px; }
   .arm-up, .arm-equip { padding: 6px 12px; }

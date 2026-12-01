@@ -184,6 +184,81 @@ ICONS.shovel = sprite(32, 11, [
   [23, 9, 1, 1, P.S], [25, 9, 1, 1, P.S], [27, 9, 1, 1, P.S], [24, 9, 1, 1, P.M], [26, 9, 1, 1, P.M], // sawtooth
 ]);
 
+ICONS.combat = sprite(36, 13, [
+  [1, 4, 8, 3, P.K], [1, 4, 8, 1, P.D], [1, 3, 1, 5, P.K],                    // stock
+  [9, 4, 11, 4, P.D], [9, 4, 11, 1, P.M],                                     // receiver
+  [11, 1, 8, 2, P.K], [11, 3, 1, 1, P.K], [18, 3, 1, 1, P.K],                 // carry handle
+  [20, 4, 8, 3, P.M], [21, 4, 1, 3, P.D], [23, 4, 1, 3, P.D], [25, 4, 1, 3, P.D], // ribbed handguard
+  [28, 5, 6, 1, P.K], [27, 2, 1, 3, P.K], [34, 4, 2, 3, P.K],                 // barrel, front sight, flash hider
+  [14, 8, 3, 4, P.K], [14, 8, 1, 4, P.D],                                     // straight mag
+  [10, 8, 3, 3, P.K], [13, 8, 1, 2, P.K],                                     // grip, trigger
+]);
+
+ICONS.ak = sprite(36, 15, [
+  [1, 5, 8, 3, '#8a4f22'], [1, 5, 8, 1, '#a8693a'], [1, 4, 1, 5, '#6a3a18'],  // wooden stock
+  [9, 4, 10, 4, P.D], [9, 4, 10, 1, P.M],                                     // receiver
+  [19, 5, 6, 3, '#8a4f22'], [19, 5, 6, 1, '#a8693a'], [19, 3, 8, 1, P.M],     // handguard, gas tube
+  [25, 6, 8, 1, P.K], [27, 2, 1, 2, P.K], [33, 5, 2, 3, P.K],                 // barrel, sight, muzzle brake
+  [14, 8, 3, 2, P.K], [15, 10, 3, 2, P.K], [16, 12, 3, 2, P.K],               // curved mag
+  [10, 8, 3, 3, '#6a3a18'], [13, 8, 1, 2, P.K],                               // grip, trigger
+]);
+
+ICONS.swat = sprite(38, 12, [
+  [1, 3, 20, 5, '#1a1d22'], [1, 3, 20, 1, '#3a4049'], [3, 5, 16, 1, '#3f5f8a'], // body, navy stripe
+  [12, 1, 5, 2, '#1a1d22'], [16, 1, 1, 1, '#ff3020'],                           // red-dot sight
+  [21, 4, 4, 2, P.K], [25, 3, 11, 4, P.D], [25, 3, 11, 1, P.M],                 // barrel, suppressor
+  [3, 8, 3, 3, P.K],                                                            // mag behind the grip
+  [9, 8, 3, 3, P.K], [8, 8, 1, 2, P.K],                                         // grip
+]);
+
+ICONS.revolver = sprite(24, 14, [
+  [7, 3, 6, 5, P.L], [7, 3, 6, 1, P.W], [8, 4, 1, 3, P.D], [10, 4, 1, 3, P.D], // cylinder
+  [13, 3, 9, 3, P.S], [13, 3, 9, 1, P.W], [21, 2, 1, 1, P.K],                  // barrel, sight
+  [4, 3, 3, 4, P.M], [5, 1, 2, 2, P.K],                                        // frame, hammer
+  [2, 7, 5, 5, '#7a4a26'], [1, 10, 4, 3, '#7a4a26'], [2, 7, 5, 1, '#9a6a3e'],  // wooden grip
+  [7, 8, 3, 1, P.M], [9, 8, 1, 2, P.M],                                        // trigger guard
+]);
+
+// Fast Death: steel, gold, diamond
+const pistolIcon = (c) => sprite(24, 17, [
+  [4, 2, 17, 4, c.body], [4, 2, 17, 1, c.light], [15, 3, 1, 2, c.dark], [17, 3, 1, 2, c.dark], // slide, grip lines
+  [20, 1, 1, 1, P.K],                                                                       // front sight
+  [5, 6, 4, 4, c.grip], [4, 9, 4, 3, c.grip],                                               // grip
+  [4, 12, 4, 4, P.K], [5, 16, 3, 1, P.K],                                                   // long magazine
+  [9, 6, 4, 1, P.K], [12, 6, 1, 2, P.K],                                                    // trigger guard
+]);
+ICONS.fastdeath = pistolIcon({ body: '#2a2e34', light: '#4a515c', dark: '#16181b', grip: '#23272e' });
+ICONS.fastdeath_gold = pistolIcon({ body: '#e0a81a', light: '#ffe27a', dark: '#a87812', grip: '#c98b12' });
+ICONS.fastdeath_diamond = pistolIcon({ body: '#2fc8d8', light: '#b8fbff', dark: '#1a8a98', grip: '#24a8b8' });
+
+// Pickaxe: iron, gold, diamond
+const pickIcon = (c) => sprite(26, 18, [
+  [1, 8, 19, 3, '#7a4a26'], [1, 8, 19, 1, '#9a6a3e'], [1, 10, 19, 1, '#5e3a1e'],           // handle
+  [19, 2, 4, 14, c.mid], [20, 2, 1, 14, c.light], [22, 2, 1, 14, c.dark],                    // head
+  [17, 0, 3, 2, c.mid], [16, 0, 1, 1, c.light], [17, 16, 3, 2, c.mid], [16, 17, 1, 1, c.light], // points
+  [18, 7, 5, 5, c.mid], [19, 8, 2, 1, c.light],                                              // socket
+]);
+ICONS.pickaxe = pickIcon({ mid: '#b8c0cc', light: '#e3e7ee', dark: '#8d98a6' });
+ICONS.pickaxe_gold = pickIcon({ mid: '#ffd23f', light: '#fff4b0', dark: '#d99a12' });
+ICONS.pickaxe_diamond = pickIcon({ mid: '#4ff0e8', light: '#c4ffff', dark: '#1fb8c8' });
+
+ICONS.bow = sprite(30, 19, [
+  [6, 0, 2, 2, '#b07a40'], [8, 2, 2, 3, '#8a5a2b'], [10, 5, 2, 3, '#8a5a2b'], [11, 8, 2, 3, '#3a2a1c'], // bow
+  [10, 11, 2, 3, '#8a5a2b'], [8, 14, 2, 3, '#8a5a2b'], [6, 17, 2, 2, '#b07a40'],
+  [6, 1, 1, 17, '#e8e2cc'],                                                                 // string
+  [3, 9, 24, 1, '#c9a46a'], [27, 8, 2, 3, P.S], [29, 9, 1, 1, P.L],                          // arrow
+  [3, 8, 3, 1, '#d23a2c'], [3, 10, 3, 1, '#d23a2c'],                                         // fletching
+]);
+
+ICONS.hydra = sprite(36, 18, [
+  [6, 6, 16, 6, '#9a6a2a'], [6, 6, 16, 1, '#b8863a'], [6, 11, 16, 1, '#6e4a1c'],           // bronze body
+  [8, 4, 3, 2, '#8e2219'], [12, 4, 3, 2, '#8e2219'], [16, 4, 3, 2, '#8e2219'], [11, 2, 6, 2, '#c8382b'], // crimson scales
+  [1, 8, 5, 3, '#9a6a2a'], [0, 9, 1, 2, '#8e2219'], [9, 12, 3, 4, '#6e4a1c'],              // tail, grip
+  [22, 4, 4, 2, '#4f6b2a'], [26, 2, 6, 4, '#4f6b2a'], [26, 2, 6, 1, '#3a5220'], [29, 3, 1, 1, '#ffb020'], [32, 4, 2, 1, '#ff7030'], [27, 1, 1, 1, '#ffd23f'],
+  [22, 8, 5, 2, '#4f6b2a'], [27, 7, 6, 4, '#4f6b2a'], [27, 7, 6, 1, '#3a5220'], [30, 8, 1, 1, '#ffb020'], [33, 9, 2, 1, '#ff7030'], [28, 6, 1, 1, '#ffd23f'],
+  [22, 11, 3, 2, '#4f6b2a'], [25, 12, 6, 4, '#4f6b2a'], [25, 12, 6, 1, '#3a5220'], [28, 13, 1, 1, '#ffb020'], [31, 14, 2, 1, '#ff7030'],
+]);
+
 /* --------------------------------- gadgets -------------------------------- */
 
 ICONS.grenade = sprite(13, 15, [

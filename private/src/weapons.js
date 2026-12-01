@@ -3,13 +3,21 @@
    they do. You carry one gun per slot - the loadout - and pick which one sits
    in each slot in the Armory:
 
-     PRIMARY   SMG (fast auto), SHOTGUN (8 pellets), ASSAULT RIFLE (shop, 300)
-     BACKUP    VOXELGUN - a cube-shooting pistol with endless ammo
-     MELEE     COMBAT KNIFE - quick slashes, and you run faster with it out
-               BATTLE SHOVEL - heavy chops that hit two zombies (shop, 200, level 2)
+     PRIMARY   SMG (fast auto) and SHOTGUN (8 pellets) to start with; in the
+               shop ASSAULT RIFLE, COMBAT RIFLE, AK-47 and SWAT RIFLE
+     BACKUP    VOXELGUN (cube-shooting, endless ammo) and REVOLVER (6 big
+               shots) to start with; in the shop FAST DEATH, a rapid pistol
+     MELEE     COMBAT KNIFE to start with; in the shop BATTLE SHOVEL (hits
+               two zombies) and PICKAXE
      SPECIAL   FLAMETHROWER - a short cone of fire that sets zombies alight
-     SNIPER    SNIPER - scope in; each shot goes through up to 3 zombies
-     HEAVY     FLARE GUN - lobs a flare that explodes and keeps burning
+     SNIPER    SNIPER (scope, goes through zombies); in the shop HUNGER BOW -
+               hold fire to draw it, let go to shoot; it never reloads
+     HEAVY     FLARE GUN (a burning flare); in the shop HYDRA - each shot is a
+               burst of three fireballs for one round
+
+   Shop guns may also need a level before they can be bought. The Pickaxe
+   and Fast Death change material as they are upgraded: iron or steel, then
+   gold at 2 stars, then diamond at 3.
 
    Every gun has a rarity: COMMON, UNCOMMON, RARE, LEGENDARY, MYTHICAL or
    TRANSCENDENT. The starting guns are all Common.
@@ -52,11 +60,40 @@ export const GUNS = {
     range: 90, head: 2, kick: 0.04, recoil: 0.0075, speed: 0.97, tracer: 0xffe090, tracerChance: 0.55,
     flash: 0xffc060, sound: 'rifle', ammoGive: 60,
   },
+  combat: {
+    id: 'combat', name: 'COMBAT RIFLE', slot: 'PRIMARY', rarity: 'UNCOMMON', unlockLevel: 2, kind: 'hitscan', damage: 25,
+    interval: 0.11, mag: 30, reserve: 150, reserveMax: 300, reload: 1.9, spread: 0.008, spreadMax: 0.04, bloom: 0.0035,
+    range: 100, head: 2, kick: 0.035, recoil: 0.0065, speed: 0.98, tracer: 0xffe090, tracerChance: 0.5,
+    flash: 0xffc060, sound: 'rifle', ammoGive: 60,
+  },
+  ak: {
+    id: 'ak', name: 'AK-47', slot: 'PRIMARY', rarity: 'RARE', unlockLevel: 3, kind: 'hitscan', damage: 32,
+    interval: 0.11, mag: 30, reserve: 150, reserveMax: 300, reload: 2.1, spread: 0.012, spreadMax: 0.055, bloom: 0.005,
+    range: 90, head: 2, kick: 0.05, recoil: 0.0095, speed: 0.96, tracer: 0xffd070, tracerChance: 0.55,
+    flash: 0xffb050, sound: 'ak', ammoGive: 60,
+  },
+  swat: {
+    id: 'swat', name: 'SWAT RIFLE', slot: 'PRIMARY', rarity: 'RARE', unlockLevel: 3, kind: 'hitscan', damage: 28,
+    interval: 0.085, mag: 32, reserve: 160, reserveMax: 320, reload: 1.8, spread: 0.007, spreadMax: 0.035, bloom: 0.003,
+    range: 100, head: 2, kick: 0.03, recoil: 0.006, speed: 1, tracer: 0xc0e0ff, tracerChance: 0.35,
+    flash: 0x9fd0ff, flashScale: 0.6, sound: 'swat', ammoGive: 64,
+  },
   voxelgun: {
     id: 'voxelgun', name: 'VOXELGUN', slot: 'BACKUP', rarity: 'COMMON', kind: 'hitscan', damage: 30, interval: 0.25,
     mag: 12, reserve: Infinity, reload: 1.15, spread: 0.006, spreadMax: 0.022, bloom: 0.006,
     range: 60, head: 2.5, kick: 0.07, recoil: 0.012, speed: 1.05, tracer: 0x3ff0ff, tracerChance: 1,
     flash: 0x3ff0ff, sound: 'voxelgun', voxel: true,
+  },
+  revolver: {
+    id: 'revolver', name: 'REVOLVER', slot: 'BACKUP', rarity: 'COMMON', kind: 'hitscan', damage: 45, interval: 0.42,
+    mag: 6, reserve: Infinity, reload: 1.8, spread: 0.004, spreadMax: 0.02, bloom: 0.008, range: 70, head: 2.5,
+    kick: 0.11, recoil: 0.02, speed: 1.05, tracer: 0xffe0a0, tracerChance: 0.8, flash: 0xffc060, sound: 'revolver',
+  },
+  fastdeath: {
+    id: 'fastdeath', name: 'FAST DEATH', slot: 'BACKUP', rarity: 'RARE', unlockLevel: 4, kind: 'hitscan', damage: 16,
+    interval: 0.06, mag: 44, reserve: 176, reserveMax: 352, reload: 1.5, spread: 0.012, spreadMax: 0.045, bloom: 0.003,
+    range: 60, head: 2, kick: 0.03, recoil: 0.004, speed: 1.05, tracer: 0xffd070, tracerChance: 0.4,
+    flash: 0xffc060, sound: 'pistol', ammoGive: 88, tiers: true,
   },
   knife: {
     id: 'knife', name: 'COMBAT KNIFE', slot: 'MELEE', rarity: 'COMMON', kind: 'melee', damage: 55, interval: 0.42,
@@ -65,6 +102,10 @@ export const GUNS = {
   shovel: {
     id: 'shovel', name: 'BATTLE SHOVEL', slot: 'MELEE', rarity: 'UNCOMMON', unlockLevel: 2, kind: 'melee',
     damage: 80, interval: 0.62, range: 2.9, cos: Math.cos(0.9), speed: 1.05, windup: 0.17, cleave: 2,
+  },
+  pickaxe: {
+    id: 'pickaxe', name: 'PICKAXE', slot: 'MELEE', rarity: 'UNCOMMON', unlockLevel: 2, kind: 'melee', damage: 70,
+    interval: 0.5, range: 2.7, cos: Math.cos(0.8), speed: 1.1, windup: 0.13, cleave: 1, tiers: true,
   },
   flamethrower: {
     id: 'flamethrower', name: 'FLAMETHROWER', slot: 'SPECIAL', rarity: 'COMMON', kind: 'flame', dps: 42, burn: 3.2,
@@ -77,24 +118,46 @@ export const GUNS = {
     aimSpread: 0, range: 160, head: 2, pierce: 3, kick: 0.16, recoil: 0.035, speed: 0.92, scope: true,
     tracer: 0xfff2c0, tracerChance: 1, flash: 0xffd080, sound: 'sniper', ammoGive: 6,
   },
+  bow: {
+    id: 'bow', name: 'HUNGER BOW', slot: 'SNIPER', rarity: 'UNCOMMON', unlockLevel: 2, kind: 'bow', damage: 150,
+    minDamage: 35, charge: 0.9, interval: 0.35, arrowSpeed: 70, minSpeed: 25, gravity: 9, head: 2, pierce: 1,
+    speed: 1, sound: 'bow',
+  },
   flaregun: {
     id: 'flaregun', name: 'FLARE GUN', slot: 'HEAVY', rarity: 'COMMON', kind: 'flare', damage: 120, radius: 4.5,
     interval: 0.6, mag: 1, reserve: 6, reserveMax: 16, reload: 1.3, speed: 0.95, velocity: 30,
     gravity: 9, kick: 0.14, recoil: 0.03, spread: 0, spreadMax: 0, bloom: 0,
     flash: 0xff4a6a, sound: 'flaregun', ammoGive: 3,
   },
+  hydra: {
+    id: 'hydra', name: 'HYDRA', slot: 'HEAVY', rarity: 'RARE', unlockLevel: 5, kind: 'burst', burst: 3, burstGap: 0.09,
+    damage: 55, radius: 2.5, interval: 1.0, mag: 6, reserve: 18, reserveMax: 36, reload: 2.2, velocity: 32,
+    gravity: 1.5, speed: 0.92, kick: 0.08, recoil: 0.015, spread: 0.035, spreadMax: 0.035, bloom: 0,
+    flash: 0xff7030, sound: 'fireball', ammoGive: 6,
+  },
 };
 export const GUN_IDS = Object.keys(GUNS);
 
 /** Every new player owns these; the rest are bought in the Gun Shop. */
-export const STARTER_GUNS = ['smg', 'shotgun', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun'];
+export const STARTER_GUNS = ['smg', 'shotgun', 'voxelgun', 'revolver', 'knife', 'flamethrower', 'sniper', 'flaregun'];
 /** Shop guns with an unlockLevel can only be bought from that level on, in the order they unlock. */
 export const LEVEL_GUNS = Object.keys(GUNS).filter((id) => GUNS[id].unlockLevel).sort((a, b) => GUNS[a].unlockLevel - GUNS[b].unlockLevel);
 export const DEFAULT_LOADOUT = {
   PRIMARY: 'smg', BACKUP: 'voxelgun', MELEE: 'knife', SPECIAL: 'flamethrower', SNIPER: 'sniper', HEAVY: 'flaregun',
 };
-/** What the Gun Shop sells, and for how many coins. */
-export const SHOP = [{ id: 'assault', price: 300 }, { id: 'shovel', price: 200 }];
+/** What the Gun Shop sells, and for how many coins (the level each needs is its unlockLevel). */
+export const SHOP = [
+  { id: 'assault', price: 300 }, { id: 'combat', price: 320 }, { id: 'ak', price: 400 }, { id: 'swat', price: 450 },
+  { id: 'fastdeath', price: 400 }, { id: 'shovel', price: 200 }, { id: 'pickaxe', price: 300 }, { id: 'bow', price: 200 },
+  { id: 'hydra', price: 350 },
+].sort((a, b) => GUN_IDS.indexOf(a.id) - GUN_IDS.indexOf(b.id));
+
+/** The Pickaxe and Fast Death look iron (steel), gold, then diamond: 0, 1, 2 by stars. */
+export const tierOf = (stars) => Math.max(0, Math.min(2, (stars | 0) - 1));
+/** The icon to show for a gun at a number of stars. */
+export function iconKey(id, stars = 1) {
+  return GUNS[id] && GUNS[id].tiers ? id + ['', '_gold', '_diamond'][tierOf(stars)] : id;
+}
 
 /** The default six, in slot order. */
 export const WEAPONS = SLOTS.map((slot) => GUNS[DEFAULT_LOADOUT[slot]]);
@@ -110,6 +173,14 @@ export const UPGRADES = {
   smg: { 2: { damage: 18, mag: 40 }, 3: { damage: 23, mag: 48, interval: 0.066 } },
   shotgun: { 2: { damage: 14, mag: 8 }, 3: { damage: 17, mag: 10, interval: 0.65 } },
   assault: { 2: { damage: 28, mag: 36 }, 3: { damage: 34, mag: 40, interval: 0.09 } },
+  combat: { 2: { damage: 31, mag: 35 }, 3: { damage: 38, mag: 40, interval: 0.1 } },
+  ak: { 2: { damage: 40, mag: 35 }, 3: { damage: 48, mag: 40, interval: 0.1 } },
+  swat: { 2: { damage: 35, mag: 36 }, 3: { damage: 42, mag: 40, interval: 0.078 } },
+  revolver: { 2: { damage: 58 }, 3: { damage: 72, interval: 0.36, reload: 1.4 } },
+  fastdeath: { 2: { damage: 20 }, 3: { damage: 25, interval: 0.055 } },
+  pickaxe: { 2: { damage: 95, interval: 0.45 }, 3: { damage: 125, interval: 0.4, cleave: 2 } },
+  bow: { 2: { damage: 190, charge: 0.8 }, 3: { damage: 240, charge: 0.65, pierce: 2 } },
+  hydra: { 2: { damage: 70, radius: 2.8 }, 3: { damage: 90, radius: 3.2, interval: 0.85 } },
   voxelgun: { 2: { damage: 39, mag: 16 }, 3: { damage: 50, mag: 20, interval: 0.2 } },
   knife: { 2: { damage: 75 }, 3: { damage: 100, range: 3.1, interval: 0.34 } },
   shovel: { 2: { damage: 105 }, 3: { damage: 135, cleave: 3, interval: 0.54 } },
@@ -123,6 +194,14 @@ export const PERKS = {
   smg: { 2: '+30% DMG, 40 ROUND MAG', 3: '+65% DMG, 48 ROUNDS, FASTER' },
   shotgun: { 2: '+27% DMG, 8 SHELLS', 3: '+55% DMG, 10 SHELLS, FASTER' },
   assault: { 2: '+27% DMG, 36 ROUND MAG', 3: '+55% DMG, 40 ROUNDS, FASTER' },
+  combat: { 2: '+24% DMG, 35 ROUND MAG', 3: '+52% DMG, 40 ROUNDS, FASTER' },
+  ak: { 2: '+25% DMG, 35 ROUND MAG', 3: '+50% DMG, 40 ROUNDS, FASTER' },
+  swat: { 2: '+25% DMG, 36 ROUND MAG', 3: '+50% DMG, 40 ROUNDS, FASTER' },
+  revolver: { 2: '+29% DMG', 3: '+60% DMG, FASTER, QUICK RELOAD' },
+  fastdeath: { 2: 'GOLD: +25% DMG', 3: 'DIAMOND: +56% DMG, FASTER' },
+  pickaxe: { 2: 'GOLD: +36% DMG, FASTER', 3: 'DIAMOND: +79% DMG, HITS 2' },
+  bow: { 2: '+27% DMG, QUICKER DRAW', 3: '+60% DMG, QUICK DRAW, HITS 2' },
+  hydra: { 2: '+27% DMG, BIGGER BLAST', 3: '+64% DMG, HUGE BLAST, FASTER' },
   voxelgun: { 2: '+30% DMG, 16 ROUND MAG', 3: '+65% DMG, 20 ROUNDS, FASTER' },
   knife: { 2: '+35% DMG', 3: '+80% DMG, REACH, FASTER' },
   shovel: { 2: '+30% DMG', 3: '+70% DMG, HITS 3, FASTER' },
@@ -136,6 +215,15 @@ export const STAT_ROWS = {
   smg: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
   shotgun: [['DAMAGE', (w) => w.damage * w.pellets], ['FIRE RATE', (w) => 1 / w.interval], ['SHELLS', (w) => w.mag]],
   assault: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  combat: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  ak: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  swat: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  revolver: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  fastdeath: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
+  pickaxe: [['DAMAGE', (w) => w.damage], ['SPEED', (w) => 1 / w.interval], ['HITS', (w) => w.cleave]],
+  // [label, value shown, what the bar measures] - a shorter draw is better, so the bar shows its speed
+  bow: [['DAMAGE', (w) => w.damage], ['DRAW TIME', (w) => w.charge, (w) => 1 / w.charge], ['HITS', (w) => w.pierce]],
+  hydra: [['DAMAGE', (w) => w.damage * w.burst], ['BLAST', (w) => w.radius], ['FIRE RATE', (w) => 1 / w.interval]],
   voxelgun: [['DAMAGE', (w) => w.damage], ['FIRE RATE', (w) => 1 / w.interval], ['MAGAZINE', (w) => w.mag]],
   knife: [['DAMAGE', (w) => w.damage], ['SPEED', (w) => 1 / w.interval], ['REACH', (w) => w.range]],
   shovel: [['DAMAGE', (w) => w.damage], ['SPEED', (w) => 1 / w.interval], ['HITS', (w) => w.cleave]],
@@ -408,6 +496,214 @@ export function makeViewmodels(T, withArms = true) {
     const fl = flashSprite(0xffd890); fl.position.copy(muzzle.position); g.add(fl);
     models.assault = { g, muzzle, flash: fl, parts: { mag } };
   }
+  { // COMBAT RIFLE - black, a carry-handle sight, a ribbed handguard and a straight mag
+    const g = new THREE.Group();
+    const B = '#23272e', D = '#16181b', M = '#3a4049';
+    V(g, 0.07, 0.1, 0.34, B, 0, 0.02, -0.1);
+    V(g, 0.03, 0.05, 0.22, D, 0, 0.1, -0.08);
+    for (const z of [0.02, -0.18]) V(g, 0.03, 0.03, 0.03, D, 0, 0.07, z);
+    V(g, 0.074, 0.08, 0.26, M, 0, 0.02, -0.4);
+    for (const z of [-0.48, -0.42, -0.36, -0.3]) V(g, 0.077, 0.014, 0.02, D, 0, 0.055, z);
+    V(g, 0.028, 0.028, 0.2, D, 0, 0.03, -0.62);
+    V(g, 0.012, 0.06, 0.012, D, 0, 0.08, -0.56);
+    V(g, 0.04, 0.04, 0.04, D, 0, 0.03, -0.73);
+    const mag = new THREE.Group(); mag.position.set(0, -0.08, -0.14); g.add(mag);
+    V(mag, 0.044, 0.15, 0.06, D, 0, 0, 0);
+    V(g, 0.05, 0.12, 0.06, D, 0, -0.07, 0.03, { rx: -0.25 });
+    V(g, 0.055, 0.08, 0.22, B, 0, 0.0, 0.2);
+    V(g, 0.06, 0.1, 0.03, D, 0, -0.01, 0.31);
+    arms(g, [0, -0.07, 0.03], [0, -0.03, -0.38]);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.03, -0.76); g.add(muzzle);
+    const fl = flashSprite(0xffd890); fl.position.copy(muzzle.position); g.add(fl);
+    models.combat = { g, muzzle, flash: fl, parts: { mag } };
+  }
+  { // AK-47 - wooden stock and handguard, a steel receiver, a curved mag
+    const g = new THREE.Group();
+    const W = '#8a4f22', Wd = '#6a3a18', S = '#3a3f47', D = '#1c1f24';
+    V(g, 0.07, 0.09, 0.3, S, 0, 0.02, -0.1);
+    V(g, 0.072, 0.02, 0.28, '#4a515c', 0, 0.07, -0.1);
+    V(g, 0.07, 0.07, 0.2, W, 0, 0.0, -0.36);
+    V(g, 0.05, 0.035, 0.18, Wd, 0, 0.065, -0.35);
+    V(g, 0.026, 0.026, 0.24, D, 0, 0.02, -0.56);
+    V(g, 0.022, 0.022, 0.2, S, 0, 0.065, -0.52);
+    V(g, 0.014, 0.05, 0.014, D, 0, 0.07, -0.64);
+    V(g, 0.036, 0.036, 0.04, D, 0, 0.02, -0.69);
+    const mag = new THREE.Group(); mag.position.set(0, -0.07, -0.16); g.add(mag);
+    V(mag, 0.046, 0.1, 0.065, D, 0, 0, 0, { rx: 0.2 });
+    V(mag, 0.046, 0.09, 0.065, D, 0, -0.08, 0.035, { rx: 0.5 });
+    V(g, 0.05, 0.11, 0.06, Wd, 0, -0.07, 0.03, { rx: -0.3 });
+    V(g, 0.06, 0.08, 0.26, W, 0, -0.02, 0.2, { rx: 0.08 });
+    V(g, 0.064, 0.1, 0.024, Wd, 0, -0.04, 0.33);
+    arms(g, [0, -0.07, 0.03], [0, -0.03, -0.36]);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.02, -0.72); g.add(muzzle);
+    const fl = flashSprite(0xffc070); fl.position.copy(muzzle.position); fl.scale.setScalar(1.2); g.add(fl);
+    models.ak = { g, muzzle, flash: fl, parts: { mag } };
+  }
+  { // SWAT RIFLE - a black bullpup with a navy stripe, a red-dot sight and a long suppressor
+    const g = new THREE.Group();
+    const K = '#1a1d22', N = '#24324a', Nl = '#3f5f8a';
+    V(g, 0.075, 0.11, 0.5, K, 0, 0.0, -0.06);
+    V(g, 0.077, 0.02, 0.4, N, 0, 0.035, -0.05);
+    V(g, 0.078, 0.008, 0.36, Nl, 0, 0.047, -0.05);
+    V(g, 0.05, 0.05, 0.1, K, 0, 0.1, -0.12);
+    V(g, 0.03, 0.03, 0.004, '#ff3020', 0, 0.105, -0.172, { basic: true });
+    V(g, 0.03, 0.03, 0.12, K, 0, 0.02, -0.37);
+    V(g, 0.05, 0.05, 0.22, '#2a2e34', 0, 0.02, -0.53);
+    const mag = new THREE.Group(); mag.position.set(0, -0.09, 0.08); g.add(mag);
+    V(mag, 0.044, 0.13, 0.06, K, 0, 0, 0, { rx: 0.1 });
+    V(g, 0.05, 0.12, 0.06, K, 0, -0.08, -0.12, { rx: -0.2 });
+    V(g, 0.04, 0.03, 0.08, K, 0, -0.05, -0.2);
+    V(g, 0.066, 0.12, 0.03, K, 0, -0.01, 0.2);
+    arms(g, [0, -0.08, -0.1], [0, -0.03, -0.32]);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.02, -0.65); g.add(muzzle);
+    const fl = flashSprite(0xc0e0ff); fl.position.copy(muzzle.position); fl.scale.setScalar(0.6); g.add(fl);
+    models.swat = { g, muzzle, flash: fl, parts: { mag }, rest: [0, 0, 0.05] };
+  }
+  { // REVOLVER - a steel frame, a wooden grip and a six-shot cylinder
+    const g = new THREE.Group();
+    const S = '#8d98a6', Sd = '#59616d', W = '#7a4a26';
+    V(g, 0.06, 0.08, 0.14, Sd, 0, 0.03, -0.06);
+    const cyl = new THREE.Group(); cyl.position.set(0, 0.03, -0.09); g.add(cyl);
+    V(cyl, 0.075, 0.075, 0.09, S, 0, 0, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      V(cyl, 0.014, 0.014, 0.004, '#16181b', Math.cos(a) * 0.022, Math.sin(a) * 0.022, -0.047);
+    }
+    V(g, 0.034, 0.034, 0.24, S, 0, 0.045, -0.26);
+    V(g, 0.036, 0.016, 0.24, Sd, 0, 0.068, -0.26);
+    V(g, 0.012, 0.02, 0.012, '#16181b', 0, 0.08, -0.37);
+    const hammer = V(g, 0.02, 0.03, 0.03, '#16181b', 0, 0.085, 0.02);
+    V(g, 0.05, 0.13, 0.065, W, 0, -0.07, 0.03, { rx: -0.35 });
+    V(g, 0.04, 0.03, 0.05, Sd, 0, -0.025, -0.04);
+    arms(g, [0, -0.07, 0.03], null);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.045, -0.39); g.add(muzzle);
+    const fl = flashSprite(0xffd890); fl.position.copy(muzzle.position); g.add(fl);
+    models.revolver = { g, muzzle, flash: fl, parts: { cyl, hammer } };
+  }
+  // the guns that change material as they are upgraded: [mesh, [iron/steel, gold, diamond]]
+  const tiered = (m, skin) => {
+    m.skin = skin;
+    m.setTier = (t) => { for (const [mesh, cols] of skin) mesh.material = mat(cols[t]); };
+    return m;
+  };
+  { // FAST DEATH - a compact rapid-fire pistol with a long magazine: steel, then gold, then diamond
+    const g = new THREE.Group();
+    const skin = [];
+    const slide = new THREE.Group(); slide.position.set(0, 0.045, -0.1); g.add(slide);
+    skin.push([V(slide, 0.062, 0.05, 0.25, '#2a2e34', 0, 0, 0), ['#2a2e34', '#e0a81a', '#2fc8d8']]);
+    skin.push([V(slide, 0.064, 0.012, 0.2, '#4a515c', 0, 0.026, 0), ['#4a515c', '#ffe27a', '#b8fbff']]);
+    for (const z of [0.06, 0.08, 0.1]) skin.push([V(slide, 0.066, 0.03, 0.008, '#16181b', 0, 0, z), ['#16181b', '#a87812', '#1a8a98']]);
+    V(slide, 0.016, 0.02, 0.016, '#111111', 0, 0.035, -0.11);
+    V(g, 0.058, 0.045, 0.24, '#1c1f24', 0, 0.0, -0.1);
+    skin.push([V(g, 0.052, 0.13, 0.065, '#23272e', 0, -0.07, 0.02, { rx: -0.25 }), ['#23272e', '#c98b12', '#24a8b8']]);
+    const mag = V(g, 0.044, 0.12, 0.05, '#16181b', 0, -0.18, 0.05, { rx: -0.25 });
+    V(g, 0.04, 0.03, 0.05, '#1c1f24', 0, -0.035, -0.06);
+    arms(g, [0, -0.07, 0.03], null);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.045, -0.24); g.add(muzzle);
+    const fl = flashSprite(0xffd890); fl.position.copy(muzzle.position); g.add(fl);
+    models.fastdeath = tiered({ g, muzzle, flash: fl, parts: { slide, mag } }, skin);
+  }
+  { // PICKAXE - a wooden handle and a blocky head: iron, then gold, then diamond
+    const g = new THREE.Group();
+    const k = new THREE.Group(); g.add(k);
+    const skin = [];
+    const C = ['#b8c0cc', '#ffd23f', '#4ff0e8'], Cd = ['#8d98a6', '#d99a12', '#1fb8c8'], Cl = ['#e3e7ee', '#fff4b0', '#c4ffff'];
+    V(k, 0.04, 0.04, 0.56, '#7a4a26', 0, 0, -0.16);
+    for (const z of [0.0, -0.3]) V(k, 0.043, 0.043, 0.014, '#5e3a1e', 0, 0, z);
+    skin.push([V(k, 0.065, 0.075, 0.075, C[0], 0, 0, -0.46), C]);
+    for (const sy of [1, -1]) {
+      skin.push([V(k, 0.05, 0.16, 0.052, C[0], 0, sy * 0.115, -0.46), C]);
+      skin.push([V(k, 0.046, 0.06, 0.05, Cd[0], 0, sy * 0.215, -0.44), Cd]);
+      skin.push([V(k, 0.03, 0.04, 0.04, Cl[0], 0, sy * 0.265, -0.42), Cl]);
+    }
+    skin.push([V(k, 0.068, 0.02, 0.078, Cl[0], 0, 0.04, -0.46), Cl]);
+    // upright in the hand, the head across the top so its shape shows
+    k.rotation.set(0.85, -0.3, 0.3 + Math.PI / 2);
+    const at = (x, y, z) => new THREE.Vector3(x, y, z).applyEuler(k.rotation).add(k.position).toArray();
+    arms(g, at(0, -0.01, 0.08), null);
+    const muzzle = new THREE.Object3D(); muzzle.position.fromArray(at(0, 0, -0.46)); g.add(muzzle);
+    models.pickaxe = tiered({
+      g, muzzle, flash: null, parts: { blade: k }, rest: [0.04, -0.06, 0.02],
+      flatHands: { right: [0, -0.01, 0.08], left: null },
+    }, skin);
+  }
+  { // HUNGER BOW - a wooden recurve bow; hold fire to draw the string back, let go to shoot
+    const g = new THREE.Group();
+    const bow = new THREE.Group(); g.add(bow);
+    const W = '#8a5a2b', Wd = '#6a4420', Wl = '#b07a40';
+    V(bow, 0.045, 0.13, 0.055, '#3a2a1c', 0, 0, 0);
+    for (const sy of [1, -1]) {
+      V(bow, 0.05, 0.12, 0.042, W, 0, sy * 0.12, -0.012);
+      V(bow, 0.046, 0.1, 0.036, W, 0, sy * 0.22, -0.035);
+      V(bow, 0.042, 0.08, 0.032, Wl, 0, sy * 0.3, -0.06);
+      V(bow, 0.04, 0.04, 0.04, Wd, 0, sy * 0.35, -0.045);
+    }
+    // the string: two halves from the tips to where the arrow sits
+    const strMat = mat('#e8e2cc', true);
+    const strGeo = new THREE.BoxGeometry(0.008, 1, 0.008);
+    const top = new THREE.Mesh(strGeo, strMat), bot = new THREE.Mesh(strGeo, strMat);
+    g.add(top, bot);
+    const arrow = new THREE.Group(); g.add(arrow);
+    V(arrow, 0.013, 0.013, 0.62, '#c9a46a', 0, 0, -0.26);
+    V(arrow, 0.032, 0.032, 0.05, '#8d98a6', 0, 0, -0.58);
+    V(arrow, 0.016, 0.016, 0.03, '#c7d0da', 0, 0, -0.62);
+    V(arrow, 0.004, 0.034, 0.07, '#d23a2c', 0, 0.016, 0.02);
+    V(arrow, 0.034, 0.004, 0.07, '#d23a2c', 0.016, 0, 0.02);
+    const pull = new THREE.Group(); g.add(pull);
+    g.userData.hands = { right: [0, 0, 0], left: [0, 0, 0.07] };
+    if (withArms) {
+      V(g, 0.075, 0.08, 0.1, GLOVE, 0.0, -0.005, 0.005);
+      sleeve(g, [0, -0.005, 0.005], [-0.6, -0.38, 1], 0.6);
+      V(pull, 0.075, 0.07, 0.1, GLOVE, 0.02, 0, 0.04);
+      sleeve(pull, [0.02, 0, 0.04], [0.35, -0.32, 1], 0.5);
+    }
+    const TIP = 0.37, REST_Z = 0.035, PULL = 0.22;
+    const draw = (k) => {
+      const nz = REST_Z + k * PULL;
+      for (const [m, sy] of [[top, 1], [bot, -1]]) {
+        const ty = sy * TIP, tz = -0.03, dz = nz - tz, len = Math.hypot(ty, dz);
+        m.position.set(0, ty / 2, (tz + nz) / 2);
+        m.scale.y = len;
+        m.rotation.set(-Math.atan2(dz, ty), 0, 0);
+      }
+      arrow.position.z = nz - REST_Z;
+      pull.position.z = nz - REST_Z;
+    };
+    draw(0);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, -0.6); g.add(muzzle);
+    // held out to the left and tilted, with the arrow pointing at the crosshair
+    g.rotation.z = 0.45;
+    models.bow = { g, muzzle, flash: null, parts: { bow, arrow, pull, draw }, rest: [-0.33, 0.055, -0.12] };
+  }
+  { // HYDRA - a bronze launcher with crimson scale plates and three serpent heads that spit fireballs
+    const g = new THREE.Group();
+    const BR = '#9a6a2a', BRd = '#6e4a1c', RED = '#8e2219', REDl = '#c8382b', GRN = '#4f6b2a', GRNd = '#3a5220', GOLD = '#ffd23f';
+    V(g, 0.12, 0.13, 0.36, BR, 0, 0.0, -0.08);
+    V(g, 0.124, 0.03, 0.32, BRd, 0, -0.05, -0.08);
+    for (const z of [-0.2, -0.12, -0.04, 0.04]) V(g, 0.13, 0.02, 0.05, RED, 0, 0.07, z);
+    V(g, 0.1, 0.06, 0.1, REDl, 0, 0.1, -0.08);
+    V(g, 0.06, 0.13, 0.07, BRd, 0, -0.1, 0.04, { rx: -0.2 });
+    V(g, 0.07, 0.07, 0.16, BR, 0, -0.04, 0.2);
+    V(g, 0.05, 0.05, 0.08, RED, 0, -0.03, 0.31);
+    const heads = [];
+    for (const [x, y] of [[-0.075, 0.05], [0.075, 0.05], [0, -0.02]]) {
+      const h = new THREE.Group(); h.position.set(x, y, -0.3); g.add(h);
+      V(h, 0.05, 0.05, 0.12, GRN, 0, 0, 0.02);
+      V(h, 0.07, 0.06, 0.09, GRN, 0, 0.01, -0.08);
+      V(h, 0.074, 0.02, 0.09, GRNd, 0, 0.035, -0.08);
+      V(h, 0.06, 0.02, 0.06, GRNd, 0, -0.03, -0.1);
+      for (const sx of [-1, 1]) {
+        V(h, 0.012, 0.012, 0.012, '#ffb020', sx * 0.03, 0.025, -0.11, { basic: true });
+        V(h, 0.012, 0.03, 0.012, GOLD, sx * 0.022, 0.06, -0.05);
+      }
+      const mouth = V(h, 0.04, 0.014, 0.012, '#ff7030', 0, -0.012, -0.126, { basic: true });
+      heads.push({ g: h, mouth, kick: 0 });
+    }
+    arms(g, [0, -0.08, 0.04], [0, -0.07, -0.2]);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.03, -0.44); g.add(muzzle);
+    const fl = flashSprite(0xff9040); fl.position.copy(muzzle.position); fl.scale.setScalar(1.3); g.add(fl);
+    models.hydra = { g, muzzle, flash: fl, parts: { heads } };
+  }
   for (const m of Object.values(models)) m.hands = m.g.userData.hands;
   return models;
 }
@@ -440,6 +736,19 @@ export class Weapons {
 
     this.flareGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
     this.flareMat = new THREE.MeshBasicMaterial({ color: 0xff6a80 });
+    this.fireGeo = new THREE.BoxGeometry(0.17, 0.17, 0.17);
+    this.fireMat = new THREE.MeshBasicMaterial({ color: 0xffa040 });
+    // a flying arrow, pointing along +z so lookAt() aims it
+    this.arrowProto = new THREE.Group();
+    const am = (c) => new THREE.MeshLambertMaterial({ color: c });
+    for (const [w, h, d, c, z] of [[0.025, 0.025, 0.7, '#c9a46a', 0], [0.05, 0.05, 0.07, '#8d98a6', 0.37], [0.006, 0.06, 0.1, '#d23a2c', -0.3]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), am(c));
+      m.position.z = z;
+      this.arrowProto.add(m);
+    }
+    const fl2 = this.arrowProto.children[2].clone();
+    fl2.rotation.z = Math.PI / 2;
+    this.arrowProto.add(fl2);
     this.reset();
   }
 
@@ -452,8 +761,16 @@ export class Weapons {
     this.state = this.defs.map((w) => ({ mag: w.mag ?? Infinity, reserve: w.reserve ?? Infinity }));
     for (const f of this.flares || []) this.scene.remove(f.mesh);
     for (const b of this.burning || []) this.scene.remove(b.mesh);
+    for (const f of this.fireballs || []) this.scene.remove(f.mesh);
+    for (const a of this.arrows || []) this.scene.remove(a.mesh);
     this.flares = [];
     this.burning = [];
+    this.fireballs = [];
+    this.arrows = [];
+    this.burstLeft = 0;
+    this.burstT = 0;
+    this.drawT = 0;
+    this.nockT = 1;
     this.index = 0;
     this.lastIndex = 1;
     this.pending = -1;
@@ -480,6 +797,10 @@ export class Weapons {
     this.pumpT = 1;
     this.lowerT = 0;
     this.lowerDur = 1;
+    // the Pickaxe and Fast Death show the material their stars give them
+    for (const d of this.defs) if (this.models[d.id].setTier) this.models[d.id].setTier(tierOf(d.stars));
+    this.models.bow.parts.draw(0);
+    this.hud.charge && this.hud.charge(-1);
     for (const id of GUN_IDS) this.models[id].g.visible = false;
     this.models[this.defs[0].id].g.visible = true;
     this.sound.flameStop();
@@ -505,6 +826,9 @@ export class Weapons {
     this.pending = i;
     this.switchT = 0;
     this.reloadT = -1;
+    this.burstLeft = 0;
+    this.drawT = 0;
+    if (this.hud.charge) this.hud.charge(-1);
     this.scoped = false;
     this.aimToggle = false;
     this.sound.flameStop();
@@ -523,8 +847,9 @@ export class Weapons {
 
   startReload() {
     const w = this.def, s = this.st;
-    if (w.kind === 'melee' || this.reloading || this.pending >= 0) return;
+    if (w.kind === 'melee' || w.kind === 'bow' || this.reloading || this.pending >= 0) return;
     if (s.mag >= w.mag || s.reserve <= 0) return;
+    this.burstLeft = 0;
     this.reloadT = 0;
     this.scoped = false;
     this.aimToggle = false;
@@ -589,20 +914,35 @@ export class Weapons {
     const w = this.def;
     this.lowerT = Math.max(0, this.lowerT - dt);
     const firing = input.fireHeld && !p.dead && this.pending < 0 && this.lowerT <= 0;
+    // throwing a gadget or dying lets the bowstring down without a shot
+    if (this.drawT > 0 && (p.dead || this.lowerT > 0)) this.cancelDraw();
     if (w.kind === 'flame') this._flame(dt, firing);
     else if (this.flaming) { this.flaming = false; this.sound.flameStop(); }
-    if (firing && w.kind !== 'flame') this._tryFire();
+    if (w.kind === 'bow') this._bow(dt, firing);
+    else if (firing && w.kind !== 'flame') this._tryFire();
+    // the rest of a Hydra burst
+    if (this.burstLeft > 0) {
+      this.burstT -= dt;
+      while (this.burstLeft > 0 && this.burstT <= 0) {
+        const bw = this.burstDef;
+        this._fireFireball(bw, bw.burst - this.burstLeft);
+        this.burstLeft--;
+        this.burstT += bw.burstGap;
+      }
+    }
     if (this.meleePending >= 0) {
       this.meleePending -= dt;
       if (this.meleePending < 0) this._meleeHit();
     }
 
-    // an empty mag reloads by itself
-    if (!this.reloading && this.pending < 0 && w.kind !== 'melee' && this.st.mag <= 0 && this.st.reserve > 0 && this.fireCd <= 0) {
+    // an empty mag reloads by itself (once a burst has finished)
+    if (!this.reloading && this.pending < 0 && w.kind !== 'melee' && this.burstLeft <= 0 && this.st.mag <= 0 && this.st.reserve > 0 && this.fireCd <= 0) {
       this.startReload();
     }
 
     this._updateFlares(dt);
+    this._updateFireballs(dt);
+    this._updateArrows(dt);
     this._updateBurning(dt);
     this._animate(dt, look);
     this._fov(dt);
@@ -635,7 +975,7 @@ export class Weapons {
       this.swingT = 0;
       this.swingDir *= -1;
       this.meleePending = w.windup || 0.07;
-      if (w.id === 'shovel') this.sound.shovelSwing(); else this.sound.knifeSwing();
+      if (w.id === 'knife') this.sound.knifeSwing(); else this.sound.shovelSwing();
       return;
     }
     if (s.mag <= 0) {
@@ -645,6 +985,14 @@ export class Weapons {
     }
     s.mag -= 1;
     this.fireCd = w.interval;
+    if (w.kind === 'burst') {
+      // one round, three fireballs: the first now, the others a moment apart
+      this.burstDef = w;
+      this.burstLeft = w.burst - 1;
+      this.burstT = w.burstGap;
+      this._fireFireball(w, 0);
+      return;
+    }
     if (w.kind === 'hitscan') this._hitscan(w);
     else if (w.kind === 'flare') this._fireFlare(w);
     this.sound.shot(w.sound);
@@ -654,8 +1002,10 @@ export class Weapons {
     this.recoilDebt += r;
     if (w.bloom) this.bloom = Math.min(w.spreadMax - w.spread, this.bloom + w.bloom);
     const m = this.models[w.id];
-    if (m.flash) { m.flash.visible = true; m.flash.material.rotation = rand(0, Math.PI); const s2 = rand(0.12, 0.18); m.flash.scale.set(s2, s2, 1); }
+    if (m.flash) { m.flash.visible = true; m.flash.material.rotation = rand(0, Math.PI); const s2 = rand(0.12, 0.18) * (w.flashScale || 1); m.flash.scale.set(s2, s2, 1); }
     this.flashT = 0.05;
+    if (w.id === 'revolver') this.cylT = 0;
+    if (w.id === 'fastdeath') this.slideT = 0;
     this.viewLight.color.setHex(w.flash || 0xffc060);
     this.viewLight.intensity = 3;
     this._muzzleWorld(_p);
@@ -744,7 +1094,7 @@ export class Weapons {
 
   _meleeHit() {
     const w = this.defs[2];
-    const heavy = w.id === 'shovel';
+    const heavy = w.id !== 'knife';
     this._basis();
     // the nearest zombie takes the full hit; a heavy swing carries on into the next ones
     const near = this.zombies.cone(_o, _f, w.range, w.cos).sort((a, b) => a.dist - b.dist).slice(0, w.cleave || 1);
@@ -819,16 +1169,16 @@ export class Weapons {
     mesh.position.copy(start);
     this.scene.add(mesh);
     this.flares.push({
-      id: this.nextFlareId++, mesh, pos: start,
+      id: this.nextFlareId++, mesh, pos: start, w,
       vel: new THREE.Vector3().copy(_f).multiplyScalar(w.velocity).add(new THREE.Vector3(p.vel.x * 0.4, 1.2, p.vel.z * 0.4)),
       life: 5,
     });
   }
 
   _updateFlares(dt) {
-    const w = this.defs[5];
     for (let i = this.flares.length - 1; i >= 0; i--) {
       const f = this.flares[i];
+      const w = f.w;
       f.life -= dt;
       let hit = null;
       const steps = 2;
@@ -880,6 +1230,183 @@ export class Weapons {
     const pl = this.player;
     const d = Math.hypot(pl.pos.x - at.x, pl.pos.y + 0.9 - at.y, pl.pos.z - at.z);
     if (d < 2) pl.damage(8 * (1 - d / 2) + 2, at);
+  }
+
+  /* ------------------------------ Hydra fireballs ---------------------------- */
+
+  _fireFireball(w, k) {
+    this._basis();
+    const start = this._muzzleWorld(new THREE.Vector3());
+    // the three heads: left, right, then the low middle one
+    const side = [-1, 1, 0][k % 3], lift = k % 3 === 2 ? -0.05 : 0.02;
+    start.addScaledVector(_r, side * 0.07).addScaledVector(_u, lift);
+    const dir = _f.clone()
+      .addScaledVector(_r, side * 0.012 + rand(-1, 1) * w.spread * 0.4)
+      .addScaledVector(_u, rand(-1, 1) * w.spread * 0.4).normalize();
+    const mesh = new THREE.Mesh(this.fireGeo, this.fireMat);
+    mesh.position.copy(start);
+    this.scene.add(mesh);
+    this.fireballs.push({ id: this.nextFlareId++, mesh, pos: start, vel: dir.multiplyScalar(w.velocity), life: 2.5, w });
+    this.sound.shot('fireball');
+    this.kick += w.kick || 0;
+    const r = (w.recoil || 0) / 2;
+    this.player.pitch += r;
+    this.recoilDebt += r;
+    const head = this.models.hydra.parts.heads[k % 3];
+    if (head) head.kick = 1;
+    this.flashT = 0.06;
+    this.viewLight.color.setHex(w.flash);
+    this.viewLight.intensity = 3;
+    this.effects.lights.flash(start, w.flash, 6, 0.08, 9);
+  }
+
+  _updateFireballs(dt) {
+    for (let i = this.fireballs.length - 1; i >= 0; i--) {
+      const f = this.fireballs[i], w = f.w;
+      f.life -= dt;
+      let hit = null;
+      for (let k = 0; k < 2 && !hit; k++) {
+        const h = dt / 2;
+        _o.copy(f.pos);
+        f.vel.y -= w.gravity * h;
+        f.pos.addScaledVector(f.vel, h);
+        _d.copy(f.pos).sub(_o);
+        const len = _d.length();
+        if (len > 1e-6) {
+          _d.divideScalar(len);
+          const wh = this.map.raycast(_o, _d, len);
+          if (wh) { hit = { x: wh.x + wh.nx * 0.1, y: wh.y + wh.ny * 0.1, z: wh.z + wh.nz * 0.1 }; break; }
+        }
+        if (this.zombies.touching(f.pos, 0.15)) hit = { x: f.pos.x, y: f.pos.y, z: f.pos.z };
+      }
+      f.mesh.position.copy(f.pos);
+      f.mesh.rotation.x += dt * 10; f.mesh.rotation.y += dt * 13;
+      f.mesh.scale.setScalar(0.85 + Math.random() * 0.3);
+      if (Math.random() < dt * 40 * this.effects.density) this.effects.flame(f.pos, rand(-0.4, 0.4), rand(0.2, 1), rand(-0.4, 0.4), 0.22, 0.32);
+      this.effects.lights.sustain('fb' + f.id, f.pos, 0xff7a30, 6, 9);
+      if (hit || f.life <= 0) {
+        this._fireExplode(hit || f.pos, w);
+        this.scene.remove(f.mesh);
+        this.fireballs.splice(i, 1);
+      }
+    }
+  }
+
+  _fireExplode(p, w) {
+    const at = { x: p.x, y: Math.max(0.15, p.y), z: p.z };
+    for (let i = 0; i < 22 * this.effects.density; i++) {
+      const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9, sp = rand(1.5, 4.5) * w.radius / 2.5;
+      this.effects.flame(at, Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp + 1, Math.sin(a) * Math.cos(e) * sp, rand(0.2, 0.36), rand(0.3, 0.5));
+    }
+    this.effects.lights.flash(at, 0xff8030, 12, 0.25, 12);
+    this.effects.shake(0.12);
+    this.sound.explosion(at, 0.45);
+    const before = this.zombies.alive;
+    const n = this.zombies.blast(at, w.radius, w.damage, { explosive: true, burn: 2.5, burnDps: 12, weapon: 'hydra' });
+    const kills = before - this.zombies.alive;
+    if (n) this.hud.hit(false, kills > 0);
+    if (kills > 0) this.sound.kill();
+    if (at.y < 1.2) this.effects.decal({ x: at.x, y: 0.018, z: at.z }, UP, 1.4, 0x141010, 10, 0.75);
+    const pl = this.player;
+    const d = Math.hypot(pl.pos.x - at.x, pl.pos.y + 0.9 - at.y, pl.pos.z - at.z);
+    if (d < 1.5) pl.damage(6 * (1 - d / 1.5) + 2, at);
+  }
+
+  /* ------------------------------- the Hunger Bow ----------------------------- */
+
+  /** Lets the bowstring down without shooting (pausing, a gadget, dying). */
+  cancelDraw() {
+    this.drawT = 0;
+    if (this.hud.charge) this.hud.charge(-1);
+  }
+
+  /** Holding fire draws the bow; letting go shoots, harder the further it was drawn. */
+  _bow(dt, held) {
+    const w = this.def;
+    this.nockT = Math.min(1, this.nockT + dt / 0.25);
+    if (held && this.fireCd <= 0 && !this.reloading) {
+      if (this.drawT === 0) this.sound.bowDraw();
+      this.drawT = Math.min(1, this.drawT + dt / w.charge);
+    } else if (!held && this.drawT > 0) {
+      if (this.drawT >= 0.12) this._fireArrow(w, this.drawT);
+      this.drawT = 0;
+      this.fireCd = w.interval;
+    }
+    this.hud.charge(this.drawT > 0 ? this.drawT : -1);
+  }
+
+  _fireArrow(w, k) {
+    this._basis();
+    const start = new THREE.Vector3().copy(_o).addScaledVector(_f, 0.6).addScaledVector(_u, -0.06);
+    const wobble = (1 - k) * 0.03;
+    const dir = _f.clone().addScaledVector(_r, rand(-1, 1) * wobble).addScaledVector(_u, rand(-1, 1) * wobble).normalize();
+    const speed = lerp(w.minSpeed, w.arrowSpeed, k);
+    const mesh = this.arrowProto.clone();
+    mesh.position.copy(start);
+    mesh.lookAt(_p.copy(start).add(dir));
+    this.scene.add(mesh);
+    this.arrows.push({
+      mesh, pos: start, vel: dir.multiplyScalar(speed), life: 4, w, stuck: false,
+      dmg: lerp(w.minDamage, w.damage, k * k), pierce: w.pierce, hit: new Set(),
+    });
+    // only a few can stay stuck around the map
+    const stuck = this.arrows.filter((a) => a.stuck);
+    if (stuck.length > 12) { this.scene.remove(stuck[0].mesh); this.arrows.splice(this.arrows.indexOf(stuck[0]), 1); }
+    this.sound.shot('bow');
+    this.kick += 0.05;
+    this.nockT = 0;
+    this.hud.charge(-1);
+  }
+
+  _updateArrows(dt) {
+    for (let i = this.arrows.length - 1; i >= 0; i--) {
+      const a = this.arrows[i], w = a.w;
+      a.life -= dt;
+      if (a.stuck) {
+        if (a.life <= 0) { this.scene.remove(a.mesh); this.arrows.splice(i, 1); }
+        continue;
+      }
+      let done = false;
+      for (let k = 0; k < 2 && !done; k++) {
+        const h = dt / 2;
+        _o.copy(a.pos);
+        a.vel.y -= w.gravity * h;
+        _d.copy(a.vel).multiplyScalar(h);
+        const len = _d.length();
+        if (len < 1e-6) continue;
+        _d.divideScalar(len);
+        const wh = this.map.raycast(_o, _d, len);
+        const maxT = wh ? wh.t : len;
+        for (const zh of this.zombies.raycast(_o, _d, maxT)) {
+          if (a.hit.has(zh.z)) continue;
+          a.hit.add(zh.z);
+          const killed = this.zombies.damage(zh.z, a.dmg * (zh.head ? w.head : 1), {
+            head: zh.head, index: zh.index, dir: { x: _d.x, z: _d.z }, weapon: 'bow', point: zh.point,
+            normal: { x: -_d.x * 0.5, y: 0.5, z: -_d.z * 0.5 },
+          });
+          this.hud.hit(zh.head, killed);
+          this.sound.hit(zh.head);
+          if (killed) this.sound.kill();
+          this.sound.arrowHit(zh.point);
+          if (--a.pierce <= 0) { done = true; break; }
+        }
+        if (done) { this.scene.remove(a.mesh); this.arrows.splice(i, 1); break; }
+        if (wh) {
+          // stuck in the ground or a wall for a while
+          a.pos.set(wh.x - _d.x * 0.25, wh.y - _d.y * 0.25, wh.z - _d.z * 0.25);
+          a.stuck = true;
+          a.life = 4;
+          this.sound.arrowHit(wh);
+          if (!(wh.ny > 0.5 && wh.y < 0.05)) this.effects.sparks(wh, { x: wh.nx, y: wh.ny, z: wh.nz });
+          done = true;
+        } else a.pos.addScaledVector(_d, len);
+      }
+      if (this.arrows[i] === a) {
+        a.mesh.position.copy(a.pos);
+        if (!a.stuck) a.mesh.lookAt(_p.copy(a.pos).add(a.vel));
+        if (a.life <= 0 && !a.stuck) { this.scene.remove(a.mesh); this.arrows.splice(i, 1); }
+      }
+    }
   }
 
   _updateBurning(dt) {
@@ -946,6 +1473,17 @@ export class Weapons {
       rz += dip * 0.45;
       if (w.id === 'smg') m.parts.mag.position.y = -0.1 - (t > 0.15 && t < 0.65 ? Math.sin((t - 0.15) / 0.5 * Math.PI) * 0.25 : 0);
       if (w.id === 'assault') m.parts.mag.position.y = -0.07 - (t > 0.15 && t < 0.65 ? Math.sin((t - 0.15) / 0.5 * Math.PI) * 0.25 : 0);
+      const drop = t > 0.15 && t < 0.65 ? Math.sin((t - 0.15) / 0.5 * Math.PI) * 0.25 : 0;
+      if (w.id === 'combat') m.parts.mag.position.y = -0.08 - drop;
+      if (w.id === 'ak') m.parts.mag.position.y = -0.07 - drop;
+      if (w.id === 'swat') m.parts.mag.position.y = -0.09 - drop;
+      if (w.id === 'fastdeath') m.parts.mag.position.y = -0.18 - drop;
+      if (w.id === 'revolver') {
+        // the cylinder swings out, spins, and swings back in
+        const out = t < 0.15 ? t / 0.15 : t > 0.85 ? (1 - t) / 0.15 : 1;
+        m.parts.cyl.position.x = out * 0.07;
+        m.parts.cyl.rotation.z = t * Math.PI * 6;
+      }
       if (w.id === 'shotgun') m.parts.pump.position.z = -0.36 + (Math.sin(t * Math.PI * 6) > 0.6 ? 0.06 : 0);
       if (w.id === 'flaregun') {
         const open = t < 0.15 ? t / 0.15 : t > 0.8 ? (1 - t) / 0.2 : 1;
@@ -955,6 +1493,18 @@ export class Weapons {
     } else {
       if (w.id === 'smg') m.parts.mag.position.y = -0.1;
       if (w.id === 'assault') m.parts.mag.position.y = -0.07;
+      if (w.id === 'combat') m.parts.mag.position.y = -0.08;
+      if (w.id === 'ak') m.parts.mag.position.y = -0.07;
+      if (w.id === 'swat') m.parts.mag.position.y = -0.09;
+      if (w.id === 'fastdeath') m.parts.mag.position.y = -0.18;
+      if (w.id === 'revolver') {
+        // a sixth of a turn after each shot
+        this.cylT = Math.min(1, (this.cylT ?? 1) + dt / 0.12);
+        m.parts.cyl.position.x = 0;
+        const turns = 6 - this.st.mag;
+        m.parts.cyl.rotation.z = (turns - 1 + this.cylT) * Math.PI / 3;
+        m.parts.hammer.rotation.x = this.cylT < 1 ? -0.6 * (1 - this.cylT) : 0;
+      }
       if (w.id === 'shotgun') {
         // rack the pump after every shot
         this.pumpT = Math.min(1, this.pumpT + dt / (w.interval * 0.9));
@@ -975,9 +1525,31 @@ export class Weapons {
       rz += sd * s * 0.9;
       rx -= s * 0.4;
     }
-    if (w.id === 'shovel') {
+    if (w.id === 'fastdeath') {
+      // the slide snaps back after every shot
+      this.slideT = Math.min(1, (this.slideT ?? 1) + dt / 0.05);
+      m.parts.slide.position.z = -0.1 + Math.sin(this.slideT * Math.PI) * 0.04;
+    }
+    if (w.id === 'bow') {
+      // drawn back while fire is held; a fresh arrow comes up after each shot
+      const k = this.drawT;
+      m.parts.draw(k);
+      m.parts.arrow.visible = this.nockT > 0.6;
+      m.parts.arrow.position.y = this.nockT < 1 ? -(1 - this.nockT) * 0.1 : 0;
+      x -= k * 0.02;
+      z += k * 0.04;
+      if (k >= 1) { x += (Math.random() - 0.5) * 0.003; y += (Math.random() - 0.5) * 0.003; }
+    }
+    if (w.id === 'hydra') {
+      for (const h of m.parts.heads) {
+        h.kick = Math.max(0, h.kick - dt * 6);
+        h.g.position.z = -0.3 + h.kick * 0.05;
+        h.mouth.scale.setScalar(1 + h.kick * 1.5);
+      }
+    }
+    if (w.id === 'shovel' || w.id === 'pickaxe') {
       // wind up, chop down and across, then come back up
-      this.swingT = Math.min(1, this.swingT + dt / 0.5);
+      this.swingT = Math.min(1, this.swingT + dt / (w.id === 'pickaxe' ? 0.4 : 0.5));
       const t = this.swingT, ease = (v) => v * v * (3 - 2 * v);
       const up = t < 0.25 ? ease(t / 0.25) : t < 0.45 ? 1 - ease((t - 0.25) / 0.2) : 0;
       const chop = t < 0.25 ? 0 : t < 0.45 ? ease((t - 0.25) / 0.2) : 1 - ease((t - 0.45) / 0.55);

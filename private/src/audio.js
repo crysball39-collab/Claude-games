@@ -173,6 +173,34 @@ export class Sound {
         this._burst(out, t, { type: 'lowpass', freq: 1600, peak: 0.5, decay: 0.12 });
         this._burst(out, t + 0.05, { type: 'highpass', freq: 2600, peak: 0.09, attack: 0.05, decay: 0.7 });
         break;
+      case 'ak':
+        this._burst(out, t, { freq: 1500 + rand(-150, 150), q: 0.6, peak: 0.6, decay: 0.11 });
+        this._tone(out, t, { from: 140, to: 45, peak: 0.6, decay: 0.12 });
+        this._burst(out, t, { type: 'highpass', freq: 3500, peak: 0.08, decay: 0.03 });
+        break;
+      case 'swat':
+        // suppressed: a soft cough and the action clacking
+        this._burst(out, t, { type: 'lowpass', freq: 900 + rand(-100, 100), peak: 0.38, decay: 0.05 });
+        this._tone(out, t, { from: 110, to: 60, peak: 0.25, decay: 0.05 });
+        this._click(t + 0.02, 3000, 0.07);
+        break;
+      case 'revolver':
+        this._burst(out, t, { type: 'lowpass', freq: 3000, peak: 0.9, decay: 0.2 });
+        this._tone(out, t, { from: 130, to: 45, peak: 0.8, decay: 0.2 });
+        this._burst(out, t + 0.04, { freq: 1200, q: 0.8, peak: 0.15, attack: 0.02, decay: 0.3 });
+        break;
+      case 'pistol':
+        this._burst(out, t, { freq: 2600 + rand(-300, 300), q: 0.9, peak: 0.38, decay: 0.05 });
+        this._tone(out, t, { from: 220, to: 90, peak: 0.3, decay: 0.05 });
+        break;
+      case 'bow':
+        this._tone(out, t, { type: 'triangle', from: 220, to: 160, peak: 0.3, decay: 0.18 });
+        this._burst(out, t, { freq: 1800, sweepTo: 500, q: 1.5, peak: 0.3, attack: 0.01, decay: 0.16 });
+        break;
+      case 'fireball':
+        this._burst(out, t, { type: 'lowpass', freq: 1400, sweepTo: 300, peak: 0.55, attack: 0.01, decay: 0.25 });
+        this._tone(out, t, { type: 'sawtooth', from: 160, to: 60, peak: 0.12, decay: 0.2 });
+        break;
       default: break;
     }
   }
@@ -198,6 +226,12 @@ export class Sound {
       sniper: [[0.3, 1400], [1.2, 2000], [1.9, 2400], [2.15, 1800]],
       flamethrower: [[0.2, 900], [1.6, 1200], [1.9, 700]],
       flaregun: [[0.15, 1300], [0.75, 900], [1.1, 1900]],
+      combat: [[0.2, 1500], [1.1, 2200], [1.55, 2700]],
+      ak: [[0.25, 1200], [1.2, 1900], [1.7, 2300], [1.85, 1500]],
+      swat: [[0.15, 1600], [1.0, 2300], [1.45, 2800]],
+      revolver: [[0.2, 1100], [0.5, 2400], [0.7, 2400], [0.9, 2400], [1.1, 2400], [1.6, 1300]],
+      fastdeath: [[0.15, 1700], [0.9, 2500], [1.2, 3000]],
+      hydra: [[0.3, 700], [1.0, 1000], [1.6, 800], [1.95, 1500]],
     }[kind] || [];
     for (const [dt, f] of seq) this._click(t + dt, f, 0.16);
     if (kind === 'voxelgun') {
@@ -224,6 +258,21 @@ export class Sound {
     const t = this.ctx.currentTime, out = this._out(pos, 1);
     this._burst(out, t, { type: 'lowpass', freq: 900, peak: 0.5, decay: 0.07 });
     this._tone(out, t, { from: 120, to: 60, peak: 0.4, decay: 0.09 });
+  }
+
+  /** Drawing the bow: a creak of wood and string. */
+  bowDraw() {
+    if (!this.ok || !this._cooldown('bowdraw', 0.2)) return;
+    const t = this.ctx.currentTime;
+    this._burst(this._out(null, 1), t, { type: 'bandpass', freq: 600, sweepTo: 900, q: 4, peak: 0.12, attack: 0.15, decay: 0.3 });
+  }
+
+  /** An arrow thunking into something. */
+  arrowHit(pos) {
+    if (!this.ok || !this._cooldown('arrowhit', 0.05)) return;
+    const t = this.ctx.currentTime, out = this._out(pos, 1);
+    this._burst(out, t, { type: 'lowpass', freq: 800, peak: 0.4, decay: 0.06 });
+    this._tone(out, t, { type: 'square', from: 420, to: 300, peak: 0.04, decay: 0.08 });
   }
 
   /** A slower, heavier whoosh for the Battle Shovel. */

@@ -6,7 +6,7 @@
 import { el, clamp, CANVAS_2D } from './util.js';
 import { PixelLabel, textCanvas } from './pixelfont.js';
 import { ICONS, spriteCanvas } from './pixelart.js';
-import { WEAPONS, GUNS, RARITY_COLORS } from './weapons.js';
+import { WEAPONS, GUNS, RARITY_COLORS, iconKey } from './weapons.js';
 import { GADGET_SLOTS, GADGET_KEYS, gadgetDefs } from './gadgets.js';
 
 export function uiScale() {
@@ -78,6 +78,10 @@ export class HUD {
     this._drawHit();
     this.reloadWrap = el('div', 'hud-reload', this.root);
     this.reloadFill = el('div', 'hud-reload-fill', this.reloadWrap);
+    // how far the bow is drawn
+    this.chargeWrap = el('div', 'hud-reload hud-charge', this.root);
+    this.chargeFill = el('div', 'hud-charge-fill', this.chargeWrap);
+    this.chargeShown = -1;
     this.toastEl = el('div', 'hud-toast', this.root);
     this.toastLabel = new PixelLabel('', { scale: S, color: '#ffffff' });
     this.toastEl.appendChild(this.toastLabel.canvas);
@@ -282,8 +286,6 @@ export class HUD {
     place(this.aimBtn, reloadR, reloadB + small + gap, small);
     const clusterLeft = W - (reloadR + small);
 
-    // ammo sits right above the jump button
-    Object.assign(this.ammoEl.style, { left: 'auto', top: 'auto', right: px(padR + 4), bottom: px(jumpB + small + 8) });
 
     // the stick lives in the lower-left and stops short of the weapon bar
     const stickW = clamp(W * 0.3, 150, 250);
@@ -301,9 +303,12 @@ export class HUD {
     const x0 = stickW + gap, x1 = clusterLeft - gap;
     let slotW = Math.floor((x1 - x0 - slotGap * 5) / 6);
     let top = false;
+    // up top, the bar stops short of the ammo column on the right
+    const AMMO_W = 84;
+    const topRight = W - padR - 4 - AMMO_W - gap;
     if (slotW < 40) {
       top = true;
-      slotW = Math.floor((W - padL - padR - 40 - slotGap * 5) / 6);
+      slotW = Math.floor((topRight - (padL + 4) - slotGap * 5) / 6);
     }
     slotW = Math.min(64, slotW);
     const slotH = Math.round(slotW * 0.72);
@@ -315,7 +320,7 @@ export class HUD {
       c.style.height = px(c.height * k);
     });
     const barW = slotW * 6 + slotGap * 5;
-    const left = top ? (W - barW) / 2 : (x0 + x1) / 2 - barW / 2;
+    const left = top ? Math.max(padL + 4, Math.min((W - barW) / 2, topRight - barW)) : (x0 + x1) / 2 - barW / 2;
     // up top, the bar starts below the health, armor and level column
     const sb = this.statsEl.getBoundingClientRect().bottom;
     const barTop = Math.max(padT + 58, (sb > 0 ? sb : padT + 84) + 6);
@@ -340,6 +345,10 @@ export class HUD {
       c.style.width = px(c.width * k);
       c.style.height = px(c.height * k);
     });
+
+    // the ammo count sits on the right, above the jump button and clear of the gadgets
+    const ammoB = Math.max(jumpB + small, top ? 0 : gBottom + small) + 8;
+    Object.assign(this.ammoEl.style, { left: 'auto', top: 'auto', right: px(padR + 4), bottom: px(ammoB) });
   }
 
   /** The red damage frame and the slime splats, in chunky square blocks. */
@@ -394,8 +403,16 @@ export class HUD {
       for (const [x, y] of pts) dot(x, y, '#ffffff');
     };
     const pts = [];
-    if (GUNS[id] && GUNS[id].kind === 'melee') {
+    const kind = GUNS[id] && GUNS[id].kind;
+    if (kind === 'melee') {
       for (const [x, y] of [[5, 5], [9, 5], [5, 9], [9, 9], [7, 7]]) pts.push([x, y]);
+    } else if (kind === 'bow') {
+      // an arrowhead pointing up at the spot
+      pts.push([7, 7]);
+      for (let i = 1; i <= 4; i++) pts.push([7 - i, 7 + i], [7 + i, 7 + i]);
+    } else if (kind === 'burst') {
+      // three dots, one for each fireball
+      for (const [x, y] of [[4, 5], [10, 5], [7, 10], [7, 7]]) pts.push([x, y]);
     } else if (id === 'flamethrower') {
       for (let a = 0; a < Math.PI * 2; a += 0.3) pts.push([Math.round(7 + Math.cos(a) * 5), Math.round(7 + Math.sin(a) * 5)]);
     } else if (id === 'flaregun') {
@@ -453,13 +470,13 @@ export class HUD {
     this.weaponName.set(w.name + ' - ' + w.slot, RARITY_COLORS[w.rarity] || '#ffffff');
     this.drawCrosshair(w.id);
     this.aimBtn.classList.toggle('off', !w.scope);
-    this.reloadBtn.classList.toggle('off', w.kind === 'melee');
+    this.reloadBtn.classList.toggle('off', w.kind === 'melee' || w.kind === 'bow');
   }
 
   ammo(w, st) {
     let main = '', res = '';
-    if (w.kind === 'melee') { main = ''; res = ''; }
-    else if (w.kind === 'flame') { main = Math.ceil(st.mag) + '%'; res = 'FUEL ' + Math.ceil(st.reserve); }
+    if (w.kind === 'melee' || w.kind === 'bow') { main = ''; res = ''; }
+    else if (w.kind === 'flame') { main = Math.ceil(st.mag) + '%'; res = '/ ' + Math.ceil(st.reserve); }
     else { main = String(st.mag); res = st.reserve === Infinity ? '/ ~' : '/ ' + st.reserve; }
     const key = main + res;
     if (key === this.lastAmmo) return;
@@ -467,7 +484,18 @@ export class HUD {
     const low = w.kind !== 'melee' && (w.kind === 'flame' ? st.mag < 20 : st.mag <= Math.max(1, Math.floor(w.mag * 0.25)));
     this.ammoLabel.set(main || ' ', low ? '#ff6050' : '#ffffff');
     this.reserveLabel.set(res || ' ');
-    this.ammoEl.style.visibility = w.kind === 'melee' ? 'hidden' : '';
+    this.ammoEl.style.visibility = w.kind === 'melee' || w.kind === 'bow' ? 'hidden' : '';
+  }
+
+  /** The bow's draw, 0..1 (full shows green); below 0 hides it. */
+  charge(p) {
+    const k = p < 0 ? -1 : Math.round(clamp(p, 0, 1) * 40) / 40;
+    if (k === this.chargeShown) return;
+    this.chargeShown = k;
+    this.chargeWrap.style.display = k < 0 ? 'none' : 'block';
+    if (k < 0) return;
+    this.chargeFill.style.width = (k * 100).toFixed(1) + '%';
+    this.chargeFill.classList.toggle('full', k >= 1);
   }
 
   reload(p) {
@@ -489,10 +517,11 @@ export class HUD {
     defs.forEach((w, i) => {
       const b = this.slots[i];
       const old = b.querySelector('.hud-slot-icon');
-      const icon = spriteCanvas(ICONS[w.id], 2);
+      const icon = spriteCanvas(ICONS[iconKey(w.id, w.stars)], 2);
       icon.classList.add('hud-slot-icon');
       b.replaceChild(icon, old);
       b.setAttribute('aria-label', w.name);
+      b.dataset.icon = iconKey(w.id, w.stars);
     });
     this.layout();
   }
@@ -557,8 +586,11 @@ export class HUD {
       this.lvlUpEl.innerHTML = '';
       this.lvlUpEl.appendChild(textCanvas('LEVEL UP!', { scale: this.S + 2, color: '#7fdcff', shade: '#3fa0d0' }));
       this.lvlUpEl.appendChild(textCanvas('LEVEL ' + level + '   +' + coins + ' COINS', { scale: this.S, color: '#ffd23f' }));
-      for (const g of unlocked) {
+      if (unlocked.length === 1) {
+        const g = unlocked[0];
         this.lvlUpEl.appendChild(textCanvas(g.name + ' UNLOCKED IN THE GUN SHOP!', { scale: this.S, color: RARITY_COLORS[g.rarity] || '#ffffff' }));
+      } else if (unlocked.length > 1) {
+        this.lvlUpEl.appendChild(textCanvas(unlocked.length + ' NEW GUNS UNLOCKED IN THE GUN SHOP!', { scale: this.S, color: '#7dff6a' }));
       }
       this.lvlUpT = unlocked.length ? 3.6 : 2.8;
       this.lvlUpEl.style.opacity = '1';

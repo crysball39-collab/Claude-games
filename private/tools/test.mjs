@@ -210,19 +210,21 @@ await step('armory', async () => {
   const cards = await ev(() => document.querySelectorAll('.arm-gun').length);
   if (!cards || tags !== cards) throw new Error('slot tags missing: ' + tags + ' of ' + cards);
   const rar = await ev(() => Object.fromEntries([...document.querySelectorAll('.arm-gun')].map((b) => [b.dataset.gun, b.dataset.rarity])));
-  for (const id of ['smg', 'shotgun', 'voxelgun', 'knife', 'flamethrower', 'sniper', 'flaregun']) {
+  for (const id of ['smg', 'shotgun', 'voxelgun', 'revolver', 'knife', 'flamethrower', 'sniper', 'flaregun']) {
     if (rar[id] !== 'COMMON') throw new Error(id + ' should be COMMON, is ' + rar[id]);
   }
   const ownedIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun).join());
-  if (ownedIds !== 'smg,shotgun,voxelgun,knife,flamethrower,sniper,flaregun') throw new Error('available guns: ' + ownedIds);
+  if (ownedIds !== 'smg,shotgun,voxelgun,revolver,knife,flamethrower,sniper,flaregun') throw new Error('available guns: ' + ownedIds);
   // the Gun Shop sells the Assault Rifle for 300 coins
   await ev(() => document.querySelectorAll('.arm-tab')[1].click());
   await sleep(700);
   await shot('03f-gun-shop');
   const shopIds = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.gun));
-  if (shopIds.join() !== 'assault,shovel') throw new Error('shop shows ' + shopIds);
+  if (shopIds.join() !== 'assault,combat,ak,swat,fastdeath,shovel,pickaxe,bow,hydra') throw new Error('shop shows ' + shopIds);
   const shopRar = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => b.dataset.rarity).join());
-  if (shopRar !== 'UNCOMMON,UNCOMMON') throw new Error('assault rifle and battle shovel should be UNCOMMON: ' + shopRar);
+  if (shopRar !== 'UNCOMMON,UNCOMMON,RARE,RARE,RARE,UNCOMMON,UNCOMMON,UNCOMMON,RARE') throw new Error('shop rarities: ' + shopRar);
+  const locks = await ev(() => [...document.querySelectorAll('.arm-gun')].map((b) => (b.classList.contains('locked') ? 1 : 0)).join(''));
+  if (locks !== '011111111') throw new Error('at level 1 only the assault rifle should be unlocked in the shop: ' + locks);
   // the Battle Shovel sits in the shop locked until level 2: it can't be bought yet, even with the coins
   const shovelLocked = await ev(() => document.querySelector('.arm-gun[data-gun="shovel"]').classList.contains('locked'));
   if (!shovelLocked) throw new Error('battle shovel is not locked at level 1');
@@ -295,7 +297,7 @@ await step('start', async () => {
     return { from: before.level || 1, to: after.level, coins: after.coins - (before.coins || 0), popup: H.lvlUpT > 0 || H.popQueue.length > 0, unlocked: H.lvlUpEl.dataset.unlocked };
   });
   if (!ONLY && (lv.to !== lv.from + 1 || lv.coins !== 100 || !lv.popup)) throw new Error('level up wrong: ' + JSON.stringify(lv));
-  if (!ONLY && lv.to === 2 && lv.unlocked !== 'shovel') throw new Error('level 2 did not unlock the battle shovel: ' + lv.unlocked);
+  if (!ONLY && lv.to === 2 && lv.unlocked !== 'combat,shovel,pickaxe,bow') throw new Error('level 2 unlocked ' + lv.unlocked);
   const hud = await ev(() => { const P = window.__vg3d.G; return { armor: P.player.armor, max: P.player.maxArmor, bar: P.hud.armorFill.style.width }; });
   if (hud.armor !== 100 || hud.max !== 100 || parseFloat(hud.bar) !== 100) throw new Error('armor does not start full: ' + JSON.stringify(hud));
   // no tree inside the walls
@@ -410,6 +412,60 @@ await step('gadgets', async () => {
   if (!(gr.lost > 0) || !(gr.cd > 0) || gr.again) throw new Error('grenade wrong: ' + JSON.stringify(gr));
   await shot('18-gadgets-recharging');
   await ev(() => { const P = window.__vg3d; P.G.zombies.clear(); P.G.zombies.frozen = false; P.G.player.health = 100; });
+});
+
+await step('newguns', async () => {
+  // try the new guns in a game: carry them straight away (the Armory flow is tested above)
+  await ev(() => {
+    const P = window.__vg3d, G = P.G;
+    P.god(true);
+    G.arena.stop();
+    G.zombies.clear();
+    G.zombies.frozen = true;
+    G.player.pos.set(0, 0, 6);
+    G.player.yaw = 0; G.player.pitch = 0;
+    G.weapons.reset({ PRIMARY: 'ak', BACKUP: 'revolver', MELEE: 'pickaxe', SPECIAL: 'flamethrower', SNIPER: 'bow', HEAVY: 'hydra' }, { pickaxe: 3 });
+    window.__fireballs = 0;
+    const W = G.weapons, orig = W._fireFireball.bind(W);
+    W._fireFireball = (w, k) => { window.__fireballs++; orig(w, k); };
+  });
+  const look = await ev(() => {
+    const W = window.__vg3d.G.weapons;
+    return { revolverMag: W.state[1].mag, pickColor: W.models.pickaxe.skin[0][0].material.color.getHexString(), icon: document.querySelectorAll('.hud-slot')[2].dataset.icon };
+  });
+  if (look.revolverMag !== 6) throw new Error('revolver should hold 6, holds ' + look.revolverMag);
+  if (look.pickColor !== '4ff0e8' || look.icon !== 'pickaxe_diamond') throw new Error('3-star pickaxe should be diamond: ' + JSON.stringify(look));
+  // the Hydra: one pull fires three fireballs and uses one round
+  await ev(() => { const P = window.__vg3d; window.__hz = P.spawn('tank', 0, -3); window.__hzHp = window.__hz.hp; P.select(5); });
+  await page.waitForFunction(() => { const W = window.__vg3d.G.weapons; return W.index === 5 && W.pending < 0; }, null, { timeout: 30000 });
+  await aimAt([0, 1.4, -3]);
+  await ev(() => { window.__vg3d.G.input.fireHeld = true; });
+  await page.waitForFunction(() => window.__vg3d.G.weapons.state[5].mag < 6, null, { timeout: 30000 });
+  await ev(() => { window.__vg3d.G.input.fireHeld = false; });
+  await page.waitForFunction(() => window.__vg3d.G.weapons.burstLeft === 0 && window.__fireballs >= 3, null, { timeout: 30000 });
+  await shot('20-hydra');
+  await page.waitForFunction(() => window.__vg3d.G.weapons.fireballs.length === 0, null, { timeout: 60000 });
+  const hy = await ev(() => ({ mag: window.__vg3d.G.weapons.state[5].mag, balls: window.__fireballs, lost: window.__hzHp - window.__hz.hp }));
+  console.log('    hydra: ' + hy.balls + ' fireballs for one round, tank lost ' + Math.round(hy.lost));
+  if (hy.mag !== 5 || hy.balls !== 3 || !(hy.lost > 0)) throw new Error('hydra burst wrong: ' + JSON.stringify(hy));
+  // the Hunger Bow: hold to draw, let go to shoot; it never reloads
+  await ev(() => { const P = window.__vg3d; P.G.zombies.clear(); window.__bz = P.spawn('normal', 0, 0); window.__bz.yaw = 0; window.__bzHp = window.__bz.hp; P.select(4); });
+  await page.waitForFunction(() => { const W = window.__vg3d.G.weapons; return W.index === 4 && W.pending < 0; }, null, { timeout: 30000 });
+  await aimAt([0, 1.0, 0]);
+  await ev(() => { window.__vg3d.G.input.fireHeld = true; });
+  await page.waitForFunction(() => window.__vg3d.G.weapons.drawT >= 1, null, { timeout: 30000 });
+  await shot('21-bow-drawn');
+  await ev(() => { window.__vg3d.G.input.fireHeld = false; });
+  await page.waitForFunction(() => !window.__bz.alive || window.__bz.hp < window.__bzHp, null, { timeout: 30000 });
+  const bw = await ev(() => { const W = window.__vg3d.G.weapons; return { mag: W.state[4].mag, reloading: W.reloading, lost: window.__bzHp - (window.__bz.alive ? window.__bz.hp : 0) }; });
+  console.log('    bow: a full draw took ' + Math.round(bw.lost) + ' health');
+  if (bw.mag !== Infinity || bw.reloading || !(bw.lost > 0)) throw new Error('bow wrong: ' + JSON.stringify(bw));
+  // the diamond Pickaxe in hand
+  await ev(() => { const P = window.__vg3d; P.G.zombies.clear(); P.select(2); });
+  await page.waitForFunction(() => { const W = window.__vg3d.G.weapons; return W.index === 2 && W.pending < 0; }, null, { timeout: 30000 });
+  await sleep(500);
+  await shot('22-pickaxe-diamond');
+  await ev(() => { window.__vg3d.select(0); window.__vg3d.G.zombies.frozen = false; });
 });
 
 if (TOUCH) await step('layout', async () => {
