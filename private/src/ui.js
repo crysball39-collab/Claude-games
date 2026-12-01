@@ -1,9 +1,9 @@
 /* =============================================================================
-   Menus: the code lock, log in / sign up, the main menu (PLAY and SETTINGS),
-   settings, pause and game over. Built from pixel-font labels and chunky
-   outlined buttons.
+   Menus: the code lock, log in / sign up, the main menu (PLAY, ARMORY and
+   SETTINGS), settings, pause and game over. Built from pixel-font labels and
+   chunky outlined buttons.
    ========================================================================== */
-import { el, clamp } from './util.js';
+import { el, clamp, store } from './util.js';
 import { textCanvas, PixelLabel } from './pixelfont.js';
 import { ICONS, spriteCanvas, logoCanvas, appIconCanvas } from './pixelart.js';
 import { settings, updateSetting } from './settings.js';
@@ -48,7 +48,15 @@ export class UI {
   show(name) {
     for (const [k, s] of Object.entries(this.screens)) s.classList.toggle('on', k === name);
     this.current = name;
-    if (name === 'menu') this._refreshBest();
+    if (name === 'menu') {
+      // coins, level and best run as they are now (a game may just have added to them)
+      this._refreshProfile();
+      // once a visit, say so if this browser can't keep progress
+      if (!store.persistent && !this._noticeShown && this.noticeEl) {
+        this._noticeShown = true;
+        this.noticeEl.classList.add('on');
+      }
+    }
   }
 
   /* ---------------------------------- lock ---------------------------------- */
@@ -160,6 +168,17 @@ export class UI {
     const ver = textCanvas('V0.1', { scale: 2, color: '#8a94a3', shadow: null });
     ver.classList.add('menu-ver');
     menu.appendChild(ver);
+    // shown once a visit when this browser blocks saving (see util.js)
+    const notice = this.noticeEl = el('div', 'menu-notice', menu);
+    const np = el('div', 'panel panel-narrow', notice);
+    np.appendChild(textCanvas('SAVING IS OFF', { scale: S + 1, color: '#ffb020', shade: '#d07a10' }));
+    const small = Math.max(2, S - 1);
+    for (const line of ['THIS BROWSER BLOCKS SAVING FOR', 'A GAME OPENED AS A FILE. COINS,', 'LEVELS AND GUNS STILL WORK, BUT', 'RESET WHEN YOU CLOSE THE GAME.']) {
+      np.appendChild(textCanvas(line, { scale: small, color: '#dfe6ee' }));
+    }
+    const ok = pixelButton('OK', { variant: 'green', scale: S, onClick: () => notice.classList.remove('on') });
+    ok.classList.add('notice-ok');
+    np.appendChild(ok);
 
     // SETTINGS
     const set = el('div', 'screen screen-settings', this.root);
@@ -301,7 +320,9 @@ export class UI {
     const msg = new PixelLabel(' ', { scale: Math.max(2, S - 1), color: '#dfe6ee' });
     msg.canvas.classList.add('acc-msg');
     box.appendChild(msg.canvas);
-    const note = textCanvas('ACCOUNTS ARE SAVED ON THIS DEVICE', { scale: 2, color: '#8a94a3', shadow: null });
+    const note = store.persistent
+      ? textCanvas('ACCOUNTS ARE SAVED ON THIS DEVICE', { scale: 2, color: '#8a94a3', shadow: null })
+      : textCanvas('THIS BROWSER BLOCKS SAVING', { scale: 2, color: '#ffb020', shadow: null });
     note.classList.add('acc-note');
     box.appendChild(note);
 
@@ -363,10 +384,15 @@ export class UI {
     };
   }
 
-  /** Shows who is logged in on the menu, and their best run. */
+  /** Shows who is logged in on the menu, with their level, coins and best run. */
   setUser(user) {
     this.user = user;
     if (this.profileName) this.profileName.set(user ? user.name.toUpperCase() : ' ');
+    this._refreshProfile();
+  }
+
+  /** Reads the level, coins and best run again (after a game, the Armory...). */
+  _refreshProfile() {
     if (this.profileCoins) this.profileCoins.set(String(accounts.coins()));
     if (this.profileLevel) this.profileLevel.set('LV ' + accounts.level().level);
     this.setBest(accounts.best());

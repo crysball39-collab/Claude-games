@@ -24,7 +24,13 @@ the menu. Each player keeps their own best score, coins, level, guns and stars.
 
 There is no internet server behind the game, so accounts are saved in the
 browser on that device: they don't carry over to another phone or browser,
-and clearing the browser's data deletes them. The game never contacts Google
+and clearing the browser's data deletes them.
+
+Some phone browsers block saving altogether for a downloaded file, usually
+when it is opened from the Files app. The game then says **SAVING IS OFF**:
+everything still works (coins, XP, levels, guns and upgrades add up as you
+play), but it all resets when you close the game. Opened from a web address
+instead, the game can save normally. The game never contacts Google
 and doesn't check that the Gmail is really yours; one Gmail can only be used
 for one account. Passwords are never saved, only a salted hash of each one,
 and the Gmail address is saved only as a hash plus a hidden-letters hint.

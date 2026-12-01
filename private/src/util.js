@@ -59,19 +59,50 @@ export const CANVAS_2D = { willReadFrequently: true };
 export const IS_TOUCH = URL_FLAGS.touch || (!URL_FLAGS.desktop &&
   ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0));
 
-/** localStorage that never throws: private windows and blocked storage just forget. */
+/*
+ * Saved data (accounts, coins, levels, settings) lives in localStorage. Some
+ * browsers block it - a phone opening a downloaded file from its Files app
+ * usually does, and so do some private windows. Then everything is kept in
+ * memory instead: the game still works, coins and XP still add up, but only
+ * until the game is closed. store.persistent says which of the two it is.
+ */
+const memory = new Map();
+let canPersist = null;
+
+function persistent() {
+  if (canPersist === null) {
+    try {
+      const k = 'private.__check';
+      localStorage.setItem(k, '1');
+      canPersist = localStorage.getItem(k) === '1';
+      localStorage.removeItem(k);
+    } catch (e) {
+      canPersist = false;
+    }
+  }
+  return canPersist;
+}
+
 export const store = {
   get(key, fallback) {
-    try {
-      const raw = localStorage.getItem('private.' + key);
-      return raw == null ? fallback : JSON.parse(raw);
-    } catch (e) {
-      return fallback;
+    const k = 'private.' + key;
+    // what was saved during this visit is always the latest
+    let raw = memory.has(k) ? memory.get(k) : null;
+    if (raw == null && persistent()) {
+      try { raw = localStorage.getItem(k); } catch (e) { raw = null; }
     }
+    if (raw == null) return fallback;
+    try { return JSON.parse(raw); } catch (e) { return fallback; }
   },
   set(key, value) {
-    try { localStorage.setItem('private.' + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+    const k = 'private.' + key, raw = JSON.stringify(value);
+    memory.set(k, raw);
+    if (persistent()) {
+      try { localStorage.setItem(k, raw); } catch (e) { /* full: kept in memory for this visit */ }
+    }
   },
+  /** False when this browser won't keep anything once the game is closed. */
+  get persistent() { return persistent(); },
 };
 
 /** document.createElement with a class name and optional parent. */

@@ -309,6 +309,10 @@ await step('shovel', async () => {
   // level 2 unlocked the Battle Shovel: equip it in the Armory and take it into a game
   await ev(() => window.__vg3d.quitToMenu());
   await page.waitForFunction(() => window.__vg3d.state === 'menu');
+  // quitting a game shows what it earned on the menu straight away
+  const badge = await ev(() => { const U = window.__vg3d.G.armory.ui; return { coins: U.profileCoins.text.split('|')[0], level: U.profileLevel.text.split('|')[0] }; });
+  const mine = await me();
+  if (badge.coins !== String(mine.coins) || badge.level !== 'LV ' + mine.level) throw new Error('menu shows ' + JSON.stringify(badge) + ', account has ' + mine.coins + ' coins, level ' + mine.level);
   await ev(() => document.querySelector('.screen-menu .menu-armory').click());
   await page.waitForFunction(() => window.__vg3d.state === 'armory', null, { timeout: 15000 });
   await ev(() => document.querySelectorAll('.arm-tab')[1].click());
@@ -645,6 +649,60 @@ await step('death', async () => {
   await page.waitForFunction(() => window.__vg3d.state === 'over', null, { timeout: 60000 });
   await sleep(400);
   await shot('15-game-over');
+});
+
+await step('nosave', async () => {
+  // a browser that blocks saving (a phone opening the downloaded file from its Files app):
+  // coins and XP must still add up for the whole visit, and the game says it can't keep them
+  const ctx2 = await browser.newContext({
+    viewport: TOUCH ? { width: 844, height: 390 } : { width: 1100, height: 640 }, hasTouch: TOUCH, isMobile: TOUCH,
+  });
+  await ctx2.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); },
+    });
+  });
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', (e) => errors.push('nosave pageerror: ' + (e.stack || e.message)));
+  const ev2 = (fn, arg) => p2.evaluate(fn, arg);
+  await p2.goto(url);
+  await p2.waitForSelector('.screen-lock.on', { timeout: 10000 });
+  for (const d of CODE) await p2.keyboard.press(d);
+  await p2.waitForSelector('.screen-account.on', { timeout: 15000 });
+  await p2.locator('.screen-account .acc-in-name').fill('Nosave');
+  await p2.locator('.screen-account .acc-in-mail').fill('nosave.vg3d@gmail.com');
+  await p2.locator('.screen-account .acc-in-pass').fill('test1234');
+  await p2.locator('.screen-account .acc-in-conf').fill('test1234');
+  await ev2(() => document.querySelector('.screen-account .acc-submit').click());
+  await p2.waitForFunction(() => window.__vg3d && window.__vg3d.state === 'menu', null, { timeout: 60000 });
+  await sleep(500);
+  if (!(await ev2(() => !!document.querySelector('.menu-notice.on')))) throw new Error('no notice that saving is off');
+  await p2.screenshot({ path: path.join(SHOTS, (TOUCH ? 'touch-' : '') + '19-saving-off.png'), timeout: 120000 });
+  await ev2(() => document.querySelector('.notice-ok').click());
+  await sleep(200);
+  // play: kills give XP, clearing a wave gives coins
+  await ev2(() => window.__vg3d.startGame());
+  await p2.waitForFunction(() => window.__vg3d.state === 'playing');
+  await ev2(() => {
+    const P = window.__vg3d;
+    P.god(true);
+    P.G.arena.stop();
+    P.G.arena.running = true;
+    P.G.zombies.clear();
+    for (let i = 0; i < 6; i++) P.spawn('normal', -3 + i, -4);
+  });
+  await ev2(() => { const Z = window.__vg3d.G.zombies; for (const z of Z.list) Z.damage(z, 99999, { dir: { x: 0, z: -1 } }); });
+  const xp = await ev2(() => parseFloat(window.__vg3d.G.hud.xpFill.style.width) || 0);
+  if (!(xp > 0)) throw new Error('kills gave no XP with saving blocked');
+  await ev2(() => { const A = window.__vg3d.G.arena; A.wave = 1; A.queue = []; A.breakT = 0; });
+  await p2.waitForFunction(() => window.__vg3d.G.arena.breakT > 0, null, { timeout: 60000 });
+  await ev2(() => window.__vg3d.quitToMenu());
+  await p2.waitForFunction(() => window.__vg3d.state === 'menu');
+  const shown = await ev2(() => window.__vg3d.G.armory.ui.profileCoins.text.split('|')[0]);
+  console.log('    saving blocked: XP bar at ' + xp + '%, menu shows ' + shown + ' coins');
+  if (shown !== '25') throw new Error('clearing wave 1 should show 25 coins on the menu, shows ' + shown);
+  await ctx2.close();
 });
 
 const fps = await ev(() => {

@@ -242,6 +242,16 @@ canvas.view {
   transform: translateX(-50%);
 }
 .menu-ver { position: absolute; right: max(10px, var(--safe-r)); bottom: max(8px, var(--safe-b)); }
+.menu-notice {
+  position: absolute; inset: 0; z-index: 6;
+  display: none; align-items: center; justify-content: center;
+  padding: 12px;
+  background: rgba(5, 8, 20, 0.66);
+}
+.menu-notice.on { display: flex; }
+.menu-notice .panel { gap: 6px; max-width: 100%; }
+.menu-notice .ptext { max-width: 100%; height: auto !important; }
+.notice-ok { margin-top: 8px; min-width: 120px; }
 .menu-profile {
   position: absolute;
   left: max(10px, var(--safe-l)); top: max(8px, var(--safe-t));
