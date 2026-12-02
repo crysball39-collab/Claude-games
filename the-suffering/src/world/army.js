@@ -25,7 +25,7 @@
    the rounds, the shells and the missiles fly, and the blasts.
    ========================================================================== */
 import * as THREE from 'three';
-import { P } from '../human/rig.js';
+import { P, PART_COUNT } from '../human/rig.js';
 import { groundHeight } from './city.js';
 import { rayBody } from '../physics/world.js';
 import { clamp, clamp01, lerp, rand, chance, wrapAngle, TAU } from '../core/util.js';
@@ -33,8 +33,17 @@ import { clamp, clamp01, lerp, rand, chance, wrapAngle, TAU } from '../core/util
 /** A heavy machine gun's round: a rifle's, only heavier, and it goes on through. */
 export const MG = { id: 'mg', name: 'Machine gun', gun: true, rifle: true, power: 1.5, hp: 46, impulse: 7, pierce: true, loud: 150 };
 /** What flies: how fast it leaves, how it falls or speeds up, how big a blast, how long it can fly, how it is drawn. */
-const SHELL = { speed: 170, drop: 2.5, power: 1.0, life: 2.4, len: 0.7, size: 0.11, col: 0xfff0b0 };
-const MISSILE = { speed: 32, top: 85, accel: 110, turn: 2.4, power: 0.95, life: 4.5, len: 0.9, size: 0.13, col: 0x3a3d38 };
+const SHELL = { speed: 170, drop: 2.5, power: 1.0, life: 2.4, len: 0.7, size: 0.11, col: 0xfff0b0, what: 'a shell burst' };
+const MISSILE = { speed: 32, top: 85, accel: 110, turn: 2.4, power: 0.95, life: 4.5, len: 0.9, size: 0.13, col: 0x3a3d38, what: 'a missile hit and blow up' };
+/*
+ * A rocket from an RPG-7: thrown out of the tube by its booster, its own motor lights a few metres out and it goes
+ * faster and faster, dropping a little, unguided; it is armed only once it is some metres from the tube (closer, it
+ * breaks on what it hits without going off), and a shaped charge: what it strikes square, a car, a tank, a
+ * helicopter, takes far more than the blast alone would do. It blows itself up if it has hit nothing in four seconds.
+ */
+const ROCKET = { speed: 115, top: 165, accel: 120, turn: 0, drop: 1.2, power: 1.15, life: 4.2, len: 0.9, size: 0.085, col: 0x4f5734, arm: 5, lit: 0.08, trail: 0.7, what: 'a rocket hit and blow up' };
+const KINDS = { shell: SHELL, missile: MISSILE, rocket: ROCKET };
+const BIT = [0.03, 0.03, 0.05], BIT_COL = [0.31, 0.34, 0.2];   // what is left of a rocket that broke without going off
 
 const _a = [0, 0, 0], _b = [0, 0, 0], _hit = [0, 0, 0, 0, 0, 0];
 const _ch = { lp: [0, 0, 0], ln: [0, 0, 0], xn: [0, 0, 0], tag: '', glass: -1, piece: 0, exit: 0, exitTag: '' };
@@ -260,12 +269,14 @@ export class Army {
 
   /** Something on its way. `ghost`: the host's, shown here, that does nothing when it lands (the host's blast does). */
   launch(kind, by, x, y, z, dx, dy, dz, car = null, heli = null, target = null, ghost = false) {
-    const g = this.g, K = kind === 'missile' ? MISSILE : SHELL;
+    const g = this.g, K = KINDS[kind] || SHELL;
     const l = Math.hypot(dx, dy, dz) || 1;
-    const s = { kind, K, by, x, y, z, vx: dx / l * K.speed, vy: dy / l * K.speed, vz: dz / l * K.speed, t: 0, car, heli, target, ghost, idx: g.boxes.alloc() };
+    const s = { kind, K, by, x, y, z, x0: x, y0: y, z0: z, vx: dx / l * K.speed, vy: dy / l * K.speed, vz: dz / l * K.speed, t: 0, car, heli, target, ghost, what: null, idx: g.boxes.alloc() };
     g.boxes.colorHex(s.idx, K.col);
     this.shots.push(s);
-    if (!ghost) g.mp?.armyFx?.('pj', kind, x, y, z, s.vx, s.vy, s.vz, target);
+    // (a rocket is sent by whoever fired it, there or here: Weapons._rocket)
+    if (!ghost && kind !== 'rocket') g.mp?.armyFx?.('pj', kind, x, y, z, s.vx, s.vy, s.vz, target);
+    if (kind === 'rocket') this.stats.rockets = (this.stats.rockets || 0) + 1;
     return s;
   }
 
@@ -274,22 +285,25 @@ export class Army {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i], K = s.K;
       s.t += dt;
-      if (s.kind === 'missile') {
-        // faster and faster, steering for where it was sent; smoke behind it, and its flame
+      if (K.accel) {
+        // faster and faster (a missile steering for where it was sent); smoke behind it, and its flame
         const sp0 = Math.hypot(s.vx, s.vy, s.vz) || 1, sp1 = Math.min(K.top, sp0 + K.accel * dt);
         let ux = s.vx / sp0, uy = s.vy / sp0, uz = s.vz / sp0;
-        if (s.target) {
+        if (s.target && K.turn) {
           const ex = s.target[0] - s.x, ey = s.target[1] - s.y, ez = s.target[2] - s.z, el = Math.hypot(ex, ey, ez) || 1;
           const k = Math.min(1, dt * K.turn);
           ux += (ex / el - ux) * k; uy += (ey / el - uy) * k; uz += (ez / el - uz) * k;
           const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
         }
         s.vx = ux * sp1; s.vy = uy * sp1; s.vz = uz * sp1;
+        // (a rocket drops a little as it goes; its motor lights once it is clear of the tube)
+        if (K.drop) s.vy -= K.drop * dt;
         s.trailT = (s.trailT || 0) - dt;
-        if (s.trailT <= 0) {
+        if (s.trailT <= 0 && s.t >= (K.lit || 0)) {
+          const k = K.trail || 1;
           s.trailT = 0.025;
-          g.gore.puff('smoke', s.x - ux * 0.5, s.y - uy * 0.5, s.z - uz * 0.5, rand(0.35, 0.6), rand(1.4, 2.4), 0.76, 0.74, 0.7);
-          g.gore.puff('flash', s.x - ux * 0.55, s.y - uy * 0.55, s.z - uz * 0.55, 0.28, 0.04, 1, 0.75, 0.35);
+          g.gore.puff('smoke', s.x - ux * 0.5, s.y - uy * 0.5, s.z - uz * 0.5, rand(0.35, 0.6) * k, rand(1.4, 2.4), 0.76, 0.74, 0.7);
+          g.gore.puff('flash', s.x - ux * 0.55, s.y - uy * 0.55, s.z - uz * 0.55, 0.28 * k, 0.04, 1, 0.75, 0.35);
         }
         g.audio?.loop('missile' + s.idx, 'flame', s.x, s.y, s.z, 0.7);
       } else s.vy -= K.drop * dt;
@@ -312,7 +326,7 @@ export class Army {
   /** How far along its next step it meets something, or null. */
   _sweep(s, dx, dy, dz, len) {
     const g = this.g;
-    let far = len, hit = false;
+    let far = len, hit = false, what = null;
     const w = g.world.rayWorld(s.x, s.y, s.z, dx, dy, dz, far);
     if (w >= 0) { far = w; hit = true; }
     // the ground
@@ -328,22 +342,66 @@ export class Army {
       const cx = c.x - s.x, cz = c.z - s.z;
       if (cx * cx + cz * cz > (far + 7) ** 2) continue;
       const t = c.ray(s.x, s.y, s.z, dx, dy, dz, far, _ch);
-      if (t >= 0 && t < far) { far = t; hit = true; }
+      if (t >= 0 && t < far) { far = t; hit = true; what = { car: c }; }
     }
-    if (g.air && g.air.list.length) { const ah = g.air.ray(s.x, s.y, s.z, dx, dy, dz, far, s.heli); if (ah) { far = ah.t; hit = true; } }
+    if (g.air && g.air.list.length) { const ah = g.air.ray(s.x, s.y, s.z, dx, dy, dz, far, s.heli); if (ah) { far = ah.t; hit = true; what = { heli: ah.heli }; } }
     const ph = g.rayPeople(s.x, s.y, s.z, dx, dy, dz, far, s.by && s.by.removed === false ? s.by : null, 0.05);
-    if (ph && !(s.car && ph.human.car === s.car) && !(s.heli && ph.human.car === s.heli)) { far = ph.t; hit = true; }
+    if (ph && !(s.car && ph.human.car === s.car) && !(s.heli && ph.human.car === s.heli)) { far = ph.t; hit = true; what = { human: ph.human, part: ph.part }; }
+    s.what = hit ? what : null;
     return hit ? far : null;
   }
 
   /** It lands: a blast (the host's, on a server: here it only stops flying), a scorch on the ground. */
   _burst(s, x, y, z) {
-    const g = this.g;
-    if (s.ghost) return;
+    const g = this.g, K = s.K, rocket = s.kind === 'rocket';
+    // too close to the tube to have armed: it breaks on what it hit, and that is all
+    if (K.arm && Math.hypot(x - s.x0, y - s.y0, z - s.z0) < K.arm) { this._dud(s, x, y, z); return; }
+    // somebody else's rocket, shown here: the blast is only seen (their game does the harm)
+    if (s.ghost) { if (rocket) g.mp?.shared?._boom?.(x, y, z, K.power); return; }
     const T = g.traffic;
-    if (T) T.blast(x, y, z, s.K.power, s.by, null);
-    g.mp?.boomFx?.(x, y, z, s.K.power);
-    T?.scorch?.(x, y, z, 4);
+    if (T) T.blast(x, y, z, K.power, s.by, null, K.what);
+    if (rocket) this._heat(s, x, y, z);
+    else g.mp?.boomFx?.(x, y, z, K.power);
+    T?.scorch?.(x, y, z, rocket ? 3 : 4);
     this.stats.booms++;
+  }
+
+  /**
+   * A rocket's shaped charge, on what it struck square: a jet of metal through a car's side (it burns, and those in
+   * it are cut by what comes through), into a tank's armour, into a helicopter.
+   */
+  _heat(s, x, y, z) {
+    const g = this.g, w = s.what, by = s.by;
+    if (!w) return;
+    this.stats.heat = (this.stats.heat || 0) + 1;
+    if (w.car && !w.car.wreck) {
+      const c = w.car, tank = c.kind === 'tank';
+      c.damage(tank ? 40 : 75, by);
+      if (!tank && c.fire < 0 && !c.wreck) c.catchFire(by);
+      for (const h of c.seats) {
+        if (!h || h.removed || (tank && !chance(0.4))) continue;
+        for (let k = 0; k < (tank ? 1 : 2); k++) {
+          const part = (Math.random() * PART_COUNT) | 0;
+          if (h.gone[part]) continue;
+          const b = h.bodies[part];
+          h.hit({ part, type: 'bullet', power: rand(0.9, 1.6), point: [b.px, b.py, b.pz], dir: [b.px - x, 0, b.pz - z], impulse: 4, through: 0.1, hp: 25, attacker: by, weapon: 'shrapnel' });
+        }
+      }
+    }
+    if (w.heli && !w.heli.down) w.heli.hurt(75, by, x, y, z);
+  }
+
+  /** A rocket that hit something before it was armed: it breaks up there; a person it hit is hit hard by it. */
+  _dud(s, x, y, z) {
+    const g = this.g, w = s.what;
+    g.audio?.at('clang', x, y, z, 1);
+    g.gore.puff('smoke', x, y, z, 0.4, 0.8, 0.6, 0.58, 0.55);
+    for (let k = 0; k < 5 && g.voxels; k++) g.voxels.chip(x, y, z, rand(-3, 3), rand(1, 4), rand(-3, 3), BIT, BIT_COL, 0);
+    this.stats.duds = (this.stats.duds || 0) + 1;
+    if (s.ghost || !w) return;
+    if (w.human && !w.human.gone[w.part]) {
+      const h = w.human, b = h.bodies[w.part], sp = Math.hypot(s.vx, s.vy, s.vz) || 1;
+      h.hit({ part: w.part, type: 'blunt', power: 3.2, point: [x, y, z], dir: [s.vx / sp, s.vy / sp, s.vz / sp], impulse: 26, attacker: s.by, weapon: 'rpg7' });
+    } else if (w.car) w.car.damage(6, s.by);
   }
 }

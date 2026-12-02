@@ -3876,14 +3876,14 @@ if (want('Bots')) {
 head('Sniper and shotgun');
 if (want('Sniper and shotgun')) {
   await run(() => { V.stage(); const g = window.__game; g.player.reset(-54, -60, 0); g.camYaw = 0; g.camPitch = -0.05; g.advance(0.3); g.paused = true; });
-  const listed = await run(() => ['l16a1', 'mossberg'].map((k) => { const b = document.querySelector(`[data-spawn="${k}"]`); return b ? b.querySelector('b').textContent : null; }));
+  const listed = await run(() => ['l96a1', 'mossberg'].map((k) => { const b = document.querySelector(`[data-spawn="${k}"]`); return b ? b.querySelector('b').textContent : null; }));
   await t.page.click('#btn-menu');
-  await t.page.click('[data-spawn="l16a1"]');
+  await t.page.click('[data-spawn="l96a1"]');
   await t.page.click('[data-close="sandbox"]');
   const sn = await run(() => {
     const g = window.__game, p = g.player, W = g.weapons;
     g.paused = false; g.advance(0.5);
-    const it = W.items.find((i) => i.type === 'l16a1' && i.body);
+    const it = W.items.find((i) => i.type === 'l96a1' && i.body);
     if (!it) { g.paused = true; return { found: false }; }
     p.reset(it.body.px, it.body.pz - 0.6, 0); g.advance(0.3);
     W.pickUp(it); g.advance(1.2);
@@ -3902,8 +3902,8 @@ if (want('Sniper and shotgun')) {
     g.paused = true;
     return out;
   });
-  check('an L16A1 and a Mossberg 500 in the spawn menu', listed[0] === 'L16A1' && listed[1] === 'Mossberg 500', JSON.stringify(listed));
-  check('the L16A1: ten rounds; after every shot the bolt is worked, back and forward, and a long brass case flies out', sn.found && sn.held && sn.mag === 10 && sn.fired && sn.after.ammo === 9 && sn.after.action === 'bolt' && sn.bolt.back > 0.8 && sn.bolt.casings === 1 && sn.bolt.long, JSON.stringify(sn));
+  check('an L96A1 and a Mossberg 500 in the spawn menu', listed[0] === 'L96A1' && listed[1] === 'Mossberg 500', JSON.stringify(listed));
+  check('the L96A1: ten rounds; after every shot the bolt is worked, back and forward, and a long brass case flies out', sn.found && sn.held && sn.mag === 10 && sn.fired && sn.after.ammo === 9 && sn.after.action === 'bolt' && sn.bolt.back > 0.8 && sn.bolt.casings === 1 && sn.bolt.long, JSON.stringify(sn));
   check('and the trigger does nothing till the bolt is home; then it fires again', sn.blocked && sn.ready && sn.again && sn.ammo === 8, JSON.stringify({ blocked: sn.blocked, ready: sn.ready, again: sn.again, ammo: sn.ammo }));
   // the scope
   const sc = await run(() => {
@@ -3935,7 +3935,7 @@ if (want('Sniper and shotgun')) {
     const g = window.__game, p = g.player, W = g.weapons;
     g.paused = false;
     const res = {};
-    for (const [type, vest, k] of [['l16a1', 'medium', 'sniper'], ['mossberg', 'light', 'buck'], ['m1911', 'medium', 'pistol']]) {
+    for (const [type, vest, k] of [['l96a1', 'medium', 'sniper'], ['mossberg', 'light', 'buck'], ['m1911', 'medium', 'pistol']]) {
       const h = window.T.dummy(1, 0); h.reset(p.x + 3 + Object.keys(res).length * 2, p.z + 6, Math.PI); h.wearVest(vest); g.advance(0.3);
       const c = h.bodies[2], probe = W._make(type), D2 = probe.def;
       W.remove(probe);
@@ -3999,7 +3999,7 @@ if (want('Sniper and shotgun')) {
   const bots = await run(() => {
     const g = window.__game, B = g.bots, W = g.weapons, out = {};
     g.paused = false;
-    for (const [type, dist] of [['mossberg', 8], ['l16a1', 30]]) {
+    for (const [type, dist] of [['mossberg', 8], ['l96a1', 30]]) {
       B.clear(); for (const o of g.humans.slice()) if (!o.isPlayer) g.removeHuman(o);
       const b = B.spawn({ persona: 'camper' }); b.thinkT = 999;
       const h = b.h; g.advance(0.5); if (h.car) g.traffic.exit(h);
@@ -4015,7 +4015,7 @@ if (want('Sniper and shotgun')) {
     g.paused = true;
     return out;
   });
-  check('a bot fires either, and works the bolt or the pump after each shot', bots.mossberg.cycles >= 1 && bots.mossberg.wounds >= 1 && bots.l16a1.cycles >= 1 && bots.l16a1.wounds >= 1, JSON.stringify(bots));
+  check('a bot fires either, and works the bolt or the pump after each shot', bots.mossberg.cycles >= 1 && bots.mossberg.wounds >= 1 && bots.l96a1.cycles >= 1 && bots.l96a1.wounds >= 1, JSON.stringify(bots));
 }
 
 /* ------------------------- car chases and crime scenes ------------------------- */

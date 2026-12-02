@@ -668,6 +668,22 @@ export class Multiplayer {
         g.weapons?.ghostShot?.(r.h, t, m, d);
         return;
       }
+      case 'rkt': {
+        // somebody else's rocket: it flies here as it did for them, and bursts where it meets something (only to be seen)
+        const m = vec(e[2], 1e4), d = vec(e[3], 1.01);
+        if (!m || !d) return;
+        g.audio?.at('rpg', m[0], m[1], m[2], 1);
+        for (let k = 0; k < 6; k++) g.gore.puff('smoke', m[0] - d[0] * (1 + k * 0.45), m[1] - d[1] * (1 + k * 0.45), m[2] - d[2] * (1 + k * 0.45), 0.6 + k * 0.12, 2.6, 0.84, 0.82, 0.78);
+        g.army?.launch('rocket', r.h || null, m[0], m[1], m[2], d[0], d[1], d[2], null, null, null, true);
+        return;
+      }
+      case 'gnd': {
+        // somebody else's grenade, thrown: here it only flies, rolls and bursts
+        const m = vec(e[2], 1e4), v = vec(e[3], 60);
+        if (!m || !v) return;
+        g.grenades?.live(r.h || null, m[0], m[1], m[2], v[0], v[1], v[2], num(e[4], 0.5, 8, 3.6), true);
+        return;
+      }
       case 'pw': {
         const k = word(e[2]), m = vec(e[3], 500), d = vec(e[4], 1.01);
         if (!k || !m || !d || !r.h) return;
@@ -788,6 +804,9 @@ export class Multiplayer {
   }
   /** One of your arrows away: the others see it fly. */
   arrowFx(kind, m, v, weapon) { if (this.server) this._emit('arw', kind === 'bolt' ? 'bolt' : 'arrow', m.map(r2), v.map(r2), weapon); }
+  /** A rocket of yours (or, on the host, of one of its people) away; a grenade out of a hand: the others see it fly and burst (it hurts nobody there). */
+  rocketFx(m, d) { if (this.server) this._emit('rkt', m.map(r2), d.map(r3)); }
+  grenadeFx(m, v, fuse) { if (this.server) this._emit('gnd', m.map(r2), v.map(r2), r2(fuse)); }
   burnRemote(h, part, amount, who, weapon) {
     if (!h.remote || !this.server || !this._mine(who)) return;
     if (h.remote.npc != null) this._emit('nbr', h.remote.npc.toString(36), part, r2(amount), word(weapon) || 'flamethrower'); else this._emit('brn', h.remote.peer, part, r2(amount), word(weapon) || 'flamethrower');

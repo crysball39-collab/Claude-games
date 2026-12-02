@@ -191,6 +191,15 @@ export class Sound {
         this._t(d, t, 0.7, 1.6, 'sine', 58, 24); this._n(d, t, 0.06, 1.5, 'highpass', 1300); this._n(d, t, 1.1, 1.5, 'lowpass', 1600, 70, 0.6, 0.003);
         this._n(d, t + 0.1, 1.8, 0.45, 'lowpass', 380, 60, 0.5, 0.2);
         break;
+      // a rocket launcher: the booster's crack out of both ends of the tube, and the roar of the motor going away
+      case 'rpg':
+        this._n(d, t, 0.1, 1.45, 'highpass', 1500); this._t(d, t, 0.42, 1.3, 'sine', 82, 30); this._n(d, t, 0.6, 1.3, 'lowpass', 2600, 160, 0.6, 0.003);
+        this._n(d, t + 0.06, 1.1, 0.6, 'bandpass', 700, 2200, 0.9, 0.04); this._n(d, t + 0.1, 1.6, 0.34, 'lowpass', 500, 80, 0.5, 0.15);
+        break;
+      // a grenade: the ring and pin pulled out, the lever flying off, and the iron egg landing on something hard
+      case 'pin': this._n(d, t, 0.06, 0.35, 'bandpass', 3200, 2400, 3); this._t(d, t + 0.04, 0.25, 0.18, 'sine', 2600, 2550, 0.002); this._t(d, t + 0.04, 0.2, 0.1, 'sine', 3900, 3850, 0.002); break;
+      case 'lever': this._t(d, t, 0.3, 0.2, 'sine', 1700, 1650, 0.002); this._n(d, t, 0.03, 0.3, 'highpass', 3500); break;
+      case 'nadehit': this._t(d, t, 0.12, 0.3, 'triangle', 900, 700); this._n(d, t, 0.03, 0.4, 'bandpass', 2000, 1200, 2); break;
       case 'missile': this._n(d, t, 0.08, 0.9, 'highpass', 1800); this._n(d, t, 0.9, 0.7, 'bandpass', 900, 2400, 0.9, 0.02); this._n(d, t, 1.2, 0.45, 'lowpass', 700, 200, 0.7, 0.05); this._t(d, t, 0.3, 0.35, 'sine', 110, 50); break;
       // the string: a bow's twang and the hiss of the arrow leaving; a crossbow's snap; and where they land
       case 'bow': this._t(d, t, 0.2, 0.5, 'triangle', 230, 118); this._n(d, t, 0.05, 0.55, 'bandpass', 1500, 700, 1.5); this._n(d, t + 0.01, 0.22, 0.22, 'bandpass', 700, 1800, 1.2, 0.03); break;

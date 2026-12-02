@@ -22,6 +22,7 @@ import { Scenes } from './world/scenes.js';
 import { Fire } from './combat/fire.js';
 import { Frost } from './combat/frost.js';
 import { Arrows } from './combat/arrows.js';
+import { Grenades } from './combat/grenades.js';
 import { Air } from './world/heli.js';
 import { Army } from './world/army.js';
 import { Power } from './world/power.js';
@@ -104,6 +105,7 @@ export class Game {
     this.fire = new Fire(this);
     this.frost = new Frost(this);
     this.arrows = new Arrows(this);
+    this.grenades = new Grenades(this);
     this.air = new Air(this);
     this.army = new Army(this);
     this.power = new Power(this);
@@ -364,6 +366,7 @@ export class Game {
     for (const h of this.humans) h.late(dt);
     this.weapons?.late(dt);
     this.arrows.late(dt);
+    this.grenades.update(dt);
     this.voxels.update(dt);
     this.ropes.update(dt);
     this.grab.late(dt);
@@ -723,6 +726,7 @@ export class Game {
       this.fire.clear();
       this.frost.clear();
       this.arrows.clear();
+      this.grenades.clear();
       this.power.clear();
       for (const o of this.props.slice()) this.removeProp(o);
       this.voxels.clear();

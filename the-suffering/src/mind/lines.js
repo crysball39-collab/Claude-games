@@ -406,6 +406,7 @@ const MORE = {
   sawCarFire: ["That car's on fire!", "Look at the smoke! It's burning!", "Is somebody in it?!", "Stay back from it!", "Somebody call the fire department!", "It's gonna blow up!"],
   sawExplosion: ["WHAT WAS THAT?!", "Get down! GET DOWN!", "Oh my God, it exploded!", "Is anybody- was anybody near it?!", "It's raining glass!", "I can't hear- I can't hear anything!",
     "It just went up! It just WENT UP!", "Get away! There might be another one!"],
+  grenade: ["GRENADE!", "Grenade! RUN!", "Get away from it! GET AWAY!", "Oh God, that's a grenade!", "Get down! GET DOWN!", "Move! MOVE!", "Is that- RUN!"],
   hearExplosion: ["Was that a bomb?!", "What the hell was that?!", "That was an explosion!", "Something just blew up!", "Did you feel that?!", "Oh God. Oh God, what was that."],
   runOver: ["He ran them over! He RAN THEM OVER!", "Stop the car! STOP THE CAR!", "There's someone under the car!", "Oh God, the wheels-", "He drove right over them!"],
 };

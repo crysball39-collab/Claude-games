@@ -617,17 +617,20 @@ export class UI {
     $('#btn-drop').hidden = d.id === 'fists';
     $('#btn-holster').hidden = w.inventory.length === 0 || !!pl.cuffed;
     $('#holster-label').textContent = w.current >= 0 ? 'HOLSTER' : 'DRAW';
-    $('#crosshair').classList.toggle('gun', !!d.gun);
+    $('#crosshair').classList.toggle('gun', !!d.gun || !!d.grenade);
     this._label(); this.ammoChanged(); this.nearChanged();
   }
   ammoChanged() {
     const e = this.weapons.equipped, a = $('#ammo');
-    a.hidden = !(e && e.def.gun);
+    a.hidden = !(e && (e.def.gun || e.def.grenade));
     if (a.hidden) return;
-    // a bow: whether an arrow is on the string, and how far it is drawn
-    const t = e.def.hold === 'bow' ? (e.draw > 0 ? `DRAW ${Math.round(e.draw * 100)}%` : e.ammo > 0 ? 'NOCKED' : 'NOCKING') : `${e.ammo} / ${e.def.mag}`;
+    // a bow: whether an arrow is on the string, and how far it is drawn; grenades: how many are left, and how far
+    // back the arm is drawn for this one
+    const th = this.g.player.throwing;
+    const t = e.def.hold === 'bow' ? (e.draw > 0 ? `DRAW ${Math.round(e.draw * 100)}%` : e.ammo > 0 ? 'NOCKED' : 'NOCKING')
+      : e.def.grenade ? (th && th.item === e ? `THROW ${Math.round(th.k * 100)}%` : `${e.ammo} LEFT`) : `${e.ammo} / ${e.def.mag}`;
     if (a.textContent !== t) a.textContent = t;
-    a.classList.toggle('low', e.def.hold === 'bow' ? e.ammo <= 0 : e.ammo <= Math.ceil(e.def.mag * 0.2));
+    a.classList.toggle('low', e.def.hold === 'bow' ? e.ammo <= 0 : e.def.grenade ? e.ammo <= 1 : e.ammo <= Math.ceil(e.def.mag * 0.2));
   }
   nearChanged() {
     const n = this.weapons.near, c = this.weapons.nearCuffed, t = this.g.things && this.g.things.near, car = this.g.traffic && this.g.traffic.near, hl = this.g.air && this.g.air.near;
@@ -690,7 +693,7 @@ export class UI {
     if ((this.botT = (this.botT || 0) + dt) > 1) { this.botT = 0; if (!$('#abilities').hidden) this._botList(); }
     this.adminui?.update(dt);
     // a bow in the hands: its label follows the draw
-    { const e = this.weapons.equipped; if (e && e.def.hold === 'bow') this.ammoChanged(); }
+    { const e = this.weapons.equipped; if (e && (e.def.hold === 'bow' || e.def.grenade)) this.ammoChanged(); }
     // slow motion: the button lit, and the picture tinted at the edges as far as the city has slowed
     if (g.slowK !== this._slowShown) { this._slowShown = g.slowK; $('#slowfx').style.opacity = g.slowK.toFixed(3); }
     // looking through a scope: the scope's view over everything, and no crosshair of our own

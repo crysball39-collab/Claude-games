@@ -99,6 +99,15 @@ export const RELOAD = {
       [0.38, [0.62, 0.26, 0.82, 0.72]], [0.44, [1.78, 0.2, 0.55, 0.48]], [0.48, [1.38, 0.2, 0.66, 1.0]], [0.53, [1.78, 0.2, 0.55, 0.48]], [0.58, [1.38, 0.2, 0.66, 1.0]],
       [0.63, [1.78, 0.2, 0.55, 0.48]], [0.68, [1.38, 0.2, 0.66, 1.0]], [0.76, [0.62, 0.26, 0.82, 0.72]], [0.84, [0.32, 0.06, 1.18, 1.5]], [0.92, [0.36, 0.06, 1.24, 1.36]], [1, LA.magR]],
   },
+  /*
+   * A rocket launcher: the tube stood up in front, mouth high; the left hand goes back to the bag for the next rocket,
+   * brings it up to the mouth, feeds its tail in and pushes it home, and comes back down to the tube.
+   */
+  rocket: {
+    muzzle: true, rocket: true, right: [0.32, 0.22, 0.42, 1.5], tilt: 1.3, roll: 0.1, grab: 0.2, magIn: 0.7, magOut: 9, rackA: 9, rackB: 9,
+    left: [[0, LA.magR], [0.1, LA.pouch], [0.26, LA.pouch], [0.42, [1.55, 0.22, 0.62, 0.95]], [0.56, [1.78, 0.2, 0.55, 0.48]], [0.7, [1.78, 0.2, 0.55, 0.48]],
+      [0.84, [0.62, 0.26, 0.82, 0.72]], [1, LA.magR]],
+  },
 };
 const k = (t, o) => ({ t, o });
 /** How a blade is carried when nothing is happening. */
@@ -240,6 +249,23 @@ export const CLIPS = {
       k(0, { ...GUARD, shL: 2.8, shR: 2.8, shLOut: 0.3, shROut: 0.3, shLIn: 0, shRIn: 0, elL: 0.75, elR: 0.75, spineBend: -0.08 }),
       k(0.3, { ...GUARD, shL: 3.15, shR: 3.15, shLOut: 0.25, shROut: 0.25, shLIn: 0, shRIn: 0, elL: 0.9, elR: 0.9, spineBend: -0.35, rootZ: -0.08 }),
       k(0.48, { ...GUARD, shL: 1.55, shR: 1.55, shLOut: 0.15, shROut: 0.15, shLIn: 0.1, shRIn: 0.1, elL: 0.1, elR: 0.1, spineBend: 0.45, rootZ: 0.22 }),
+      k(1, GUARD),
+    ],
+  },
+
+  /*
+   * A grenade, overarm: the pin pulled with the other hand, the throwing arm drawn back behind the head with the body
+   * turned away (held there while FIRE is), then over, the body turning into it, and let go out in front.
+   */
+  grenadeThrow: {
+    label: 'THROW', dur: 0.9, hit: [0, 0], lunge: 0, reach: 1, power: 0, kind: 'blunt', holdAt: 0.34, release: 0.52, pin: 0.2,
+    keys: [
+      k(0, GUARD),
+      k(0.18, { ...GUARD, shL: 1.25, shLOut: 0.05, shLIn: 0.55, elL: 1.55, shR: 1.0, shROut: 0.1, shRIn: 0.35, elR: 1.9, spineTwist: -0.1 }),
+      k(0.3, { ...GUARD, shL: 1.5, shLOut: 0.12, shLIn: 0.05, elL: 0.25, shR: 2.55, shROut: 0.55, shRIn: -0.45, elR: 1.75, spineTwist: -0.6, waistTwist: -0.25, spineBend: -0.15, rootZ: -0.08 }),
+      k(0.34, { ...GUARD, shL: 1.5, shLOut: 0.12, shLIn: 0.05, elL: 0.25, shR: 2.6, shROut: 0.55, shRIn: -0.45, elR: 1.8, spineTwist: -0.62, waistTwist: -0.26, spineBend: -0.16, rootZ: -0.08 }),
+      k(0.52, { ...GUARD, shL: 0.35, shLOut: 0.1, shLIn: 0.2, elL: 1.2, shR: 1.95, shROut: 0.15, shRIn: 0.1, elR: 0.2, spineTwist: 0.45, waistTwist: 0.2, spineBend: 0.3, rootZ: 0.15 }),
+      k(0.7, { ...GUARD, shL: 0.3, shLOut: 0.1, shLIn: 0.2, elL: 1.1, shR: 0.75, shROut: 0.05, shRIn: 0.3, elR: 0.3, spineTwist: 0.5, waistTwist: 0.22, spineBend: 0.38, rootZ: 0.16 }),
       k(1, GUARD),
     ],
   },
@@ -689,6 +715,8 @@ export class Animator {
     const act = this.action;
     if (act) {
       act.t += dt * (this.speedUp || 1);
+      // (a throw drawn back and held there, for as long as it is: Weapons._windup)
+      if (act.hold != null && act.t > act.hold) act.t = act.hold;
       const c = act.clip, u = act.t / c.dur;
       if (u >= 1) this.action = null;
       else {

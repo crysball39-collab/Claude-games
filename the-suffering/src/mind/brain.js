@@ -20,7 +20,7 @@ const _a = [0, 0, 0], _r = [0, 0];
 const WORD = { m1911: 'gun', glock: 'gun', ak47: 'rifle', m4a1: 'rifle', ar15: 'rifle', musket: 'musket', arquebus: 'gun', blunderbuss: 'blunderbuss', knife: 'knife', machete: 'machete', sword: 'sword', crowbar: 'crowbar', taser: 'taser', flamethrower: 'flamethrower', frostthrower: 'frost thrower', bow: 'bow', crossbow: 'crossbow' };
 /** A real gun: anything that fires bullets. */
 const _door = [0, 0, 0], _door2 = [0, 0, 0];
-const isGun = (id) => id === 'm1911' || id === 'glock' || id === 'ak47' || id === 'm4a1' || id === 'ar15' || id === 'musket' || id === 'arquebus' || id === 'blunderbuss';
+const isGun = (id) => id === 'm1911' || id === 'glock' || id === 'ak47' || id === 'm4a1' || id === 'ar15' || id === 'l96a1' || id === 'mossberg' || id === 'rpg7' || id === 'f1' || id === 'musket' || id === 'arquebus' || id === 'blunderbuss';
 const NOKIT = [];
 const _w = [0, 0, 0];
 /** What a caller says once they have got through, by what they are calling about. */

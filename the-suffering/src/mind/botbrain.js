@@ -145,6 +145,16 @@ export class BotBrain extends Brain {
     const pl = this.plan;
     pl.t += dt;
     if (pl.action !== 'attack') { h.aimYaw = null; h.aimPitch = h.weapon && h.weapon.def.gun ? -0.85 : 0; }
+    // a grenade burning near it (anybody's, its own too): away from it before anything else, as a player would be
+    const gr = g.grenades?.near(h.x, h.z, 8);
+    if (gr && gr.t > 0.3 && !h.throwing) {
+      const dx = h.x - gr.body.px, dz = h.z - gr.body.pz, d = Math.hypot(dx, dz) || 1;
+      this._go(h.x + dx / d * 6, h.z + dz / d * 6, true, 1);
+      if (m) m.doing = 'running from a grenade';
+      this.fledGrenade = (this.fledGrenade || 0) + dt;
+      this._unstick(dt);
+      return;
+    }
     this._act(dt, pl);
     this._traffic(dt);
     this._unstick(dt);
@@ -242,11 +252,14 @@ export class BotBrain extends Brain {
   /* -------------------------------- fighting ------------------------------- */
 
   /** The best thing it has to fight with at this distance. */
-  _best(d) {
+  _best(d, vehicle = false) {
     const kit = (this.h.kit || NOKIT).filter(FIGHTS);
-    // (of its guns: the shotgun close in, the sniper rifle far off, anything else in between)
-    const guns = kit.filter((x) => x.def.gun && !x.def.taser && !x.def.flame && !x.def.frost);
-    const fit = (x) => (x.def.sniper ? (d > 30 ? 3 : 0) : x.def.pellets ? (d < 12 ? 3 : -1) : 1);
+    // (a grenade, for as long as it means to throw one: _attack)
+    if (this.nading > 0) { const n = kit.find((x) => x.def.grenade && x.ammo > 0); if (n) return n; }
+    // (of its guns: the shotgun close in, the sniper rifle far off, the rocket launcher at anything driven or flown or a
+    // long way off, and never at anybody close enough for the blast to reach it, anything else in between)
+    const guns = kit.filter((x) => x.def.gun && !x.def.taser && !x.def.flame && !x.def.frost && !(x.def.rocket && d < 12));
+    const fit = (x) => (x.def.rocket ? (vehicle ? 4 : d > 25 ? 2 : -1) : x.def.sniper ? (d > 30 ? 3 : 0) : x.def.pellets ? (d < 12 ? 3 : -1) : 1);
     const gun = guns.sort((a, b) => fit(b) - fit(a))[0] || null;
     const spray = kit.find((x) => (x.def.flame || x.def.frost) && x.ammo > 0) || null;
     const blade = kit.find((x) => x.def.melee) || null;
@@ -265,11 +278,27 @@ export class BotBrain extends Brain {
     const c = tgt ? null : T.bodies[T.gone[P.CHEST] ? P.PELVIS : P.CHEST];
     const tx = tgt ? tgt.x : T.x, tz = tgt ? tgt.z : T.z;
     const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz) || 1, yaw = Math.atan2(dx, dz);
-    const want = this._best(d);
+    // now and then, a grenade at somebody a throw away (not at a car going by, nor at anything in the air)
+    const nade = (h.kit || NOKIT).find((x) => x.def.grenade && x.ammo > 0);
+    this.nadeT = (this.nadeT ?? rand(2, 5)) - dt;
+    if (this.nading > 0) this.nading -= dt;
+    if (nade && !(this.nading > 0) && this.nadeT <= 0 && d > 8 && d < 22 && !(tgt && (tgt.heli || Math.hypot(tgt.vx || 0, tgt.vz || 0) > 4))) { this.nadeT = rand(7, 14); this.nading = 3; }
+    const want = this._best(d, !!tgt);
     if (want && h.weapon !== want && !h.swap && !h.reload && !h.anim.busy) W.draw(h, want);
     if (!want && h.weapon && !FIGHTS(h.weapon) && !h.swap) W.putAway(h);
     const w = h.weapon, gun = !!(w && w.def.gun && !w.def.flame && !w.def.frost), spray = !!(w && (w.def.flame || w.def.frost));
     const seen = this.m ? this.m.canSeeHuman(T) > 0 || d < 3 : true;
+    if (w && w.def.grenade) {
+      // drawn back and over at them, landing at their feet (where they are going to be)
+      h.intent.face = yaw; h.aimYaw = null;
+      if (h.throwing) { this.nading = Math.max(this.nading, 0.3); return; }
+      if (this.nading > 0 && seen && !h.swap && !h.anim.busy && g.time - (this.nadeAt ?? -9) > 2) {
+        const vx = tgt ? tgt.vx : T.vx || 0, vz = tgt ? tgt.vz : T.vz || 0;
+        if (W.npcThrow(h, [tx + vx * 0.8, (tgt ? tgt.y : T.y) + 0.1, tz + vz * 0.8])) { this.nadeAt = g.time; this.nading = 0.8; }
+      }
+      if (!seen) this._moveTo(tx, tz, true, dt);
+      return;
+    }
     if (spray) {
       // up close (it carries six or seven metres), and the stream on them
       const reach = (w.def.range || 6) - 1.5, aimY = c ? c.py : (tgt ? tgt.y + 0.8 : T.y + 1);
@@ -291,8 +320,11 @@ export class BotBrain extends Brain {
       if (seen && !h.reload && !h.swap) { h.aimYaw = yaw; h.aimPitch = Math.atan2(aimY - eye, d); this.aimT += dt; } else { h.aimYaw = null; h.aimPitch = -0.85; this.aimT = 0; }
       if (!seen || this.aimT < 0.45 || d > 45 || h.reload || h.swap) return;
       if (w.ammo <= 0 && !w.def.taser) { W.reloadFor(h); return; }
-      const vx = tgt ? tgt.vx : T.vx || 0, vz = tgt ? tgt.vz : T.vz || 0;
-      W.npcFire(h, [tx + vx * 0.08, aimY + rand(-0.12, 0.1), tz + vz * 0.08], this.bot.skill);
+      // (a rocket launcher is not fired at anybody near enough for its blast to come back: it backs off first)
+      if (w.def.rocket && d < 12) { this._go(h.x - dx / d * 4, h.z - dz / d * 4, true, 1); return; }
+      // (a rocket takes a moment to get there: it is sent where they will be)
+      const vx = tgt ? tgt.vx : T.vx || 0, vz = tgt ? tgt.vz : T.vz || 0, lead = w.def.rocket ? d / 130 : 0.08;
+      W.npcFire(h, [tx + vx * lead, aimY + rand(-0.12, 0.1), tz + vz * lead], this.bot.skill);
       return;
     }
     // close in, and hit them with whatever is in the hand

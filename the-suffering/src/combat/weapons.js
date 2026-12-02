@@ -29,6 +29,8 @@ const IRON = 0x3a3c40, WALNUT = 0x5e3a1e, OAK = 0x80542c, BRASS = 0xb08a3a, MATC
 const POLY = 0x232427, SLIDE = 0x2e3034;                           // a polymer frame and a matte steel slide
 const GREEN = 0x4f5a3a, GREEN2 = 0x434d31, SCOPE = 0x131416, LENS = 0x2f5f8f;   // a sniper's green stock, its scope, the glass
 const BLUED = 0x1d1f23, RECV = 0x2c2f34, SHELL_RED = 0xb3302a;    // a shotgun's blued barrel, its receiver, a red shell
+const OLIVE = 0x4d5233, OLIVE2 = 0x383d26, FUSE = 0x6c6e70;        // a grenade's olive body, the grooves in it, its fuse
+const TUBE = 0x2a2c27, WOODR = 0x8a5a2b, WARHEAD = 0x56603a, WARHEAD2 = 0x454c2e;   // a rocket launcher, its wooden guards, the rocket
 const tilt = (a) => [Math.sin(a / 2), 0, 0, Math.cos(a / 2)];
 
 /** Box lists: x, y, z, width, height, length, colour, [rotation], [is blade], [is the magazine]. Barrel or blade toward +Z. */
@@ -102,8 +104,8 @@ export const WEAPONS = {
    * the bolt is worked after every shot. AIM looks through the scope. Its rounds go through soft armour and through
    * people, and a S.W.A.T. plate stops one only some of the time
    */
-  l16a1: {
-    id: 'l16a1', name: 'L16A1', tag: 'L16A1', label: 'FIRE', hold: 'rifle', gun: true, mag: 10, auto: false, gap: 0.25, power: 3.1, hp: 96, impulse: 46, spread: 0.022, kick: 0.085,
+  l96a1: {
+    id: 'l96a1', name: 'L96A1', tag: 'L96A1', label: 'FIRE', hold: 'rifle', gun: true, mag: 10, auto: false, gap: 0.25, power: 3.1, hp: 96, impulse: 46, spread: 0.022, kick: 0.085,
     pierce: true, rifle: true, sniper: true, scope: 6, action: 'bolt', cycle: 0.95, slideTravel: 0.085,
     reload: 3.2, loud: 172, mass: 6.8, half: [0.035, 0.09, 0.68], centre: 0.2, fore: [0, -0.03, 0.27], grip: [0, -0.075, -0.1], muzzle: [0, 0.015, 0.905], sound: 'sniper',
     boxes: [[0, 0.012, 0, 0.04, 0.045, 0.26, BLACK], [0, -0.012, 0.28, 0.05, 0.05, 0.34, GREEN], [0, -0.035, -0.3, 0.045, 0.11, 0.3, GREEN, tilt(0.05)],
@@ -114,6 +116,36 @@ export const WEAPONS = {
       [0, 0.085, 0.226, 0.04, 0.04, 0.003, LENS], [0, -0.05, -0.04, 0.008, 0.012, 0.06, BLACK], [0.015, -0.045, 0.33, 0.008, 0.008, 0.2, BLACK], [-0.015, -0.045, 0.33, 0.008, 0.008, 0.2, BLACK],
       [0.034, 0.02, -0.055, 0.032, 0.012, 0.012, STEEL], [0, -0.062, 0.02, 0.03, 0.07, 0.08, MAG, null, 0, 1]],
     slide: 19, magSize: [0.015, 0.035, 0.04],
+  },
+  /*
+   * The F1: a fragmentation grenade, a ribbed olive egg with the fuse in its top, the lever down its side and the
+   * pin's ring. FIRE held pulls the pin and draws the arm back (the longer, the harder it goes); let go and it is
+   * thrown, the lever flying off it; three to four seconds later it bursts. Three to a pick up.
+   */
+  f1: {
+    id: 'f1', name: 'F1 grenade', tag: 'F1', label: 'THROW', hold: 'none', grenade: true, mag: 3, mass: 0.6, half: [0.028, 0.045, 0.028], centre: 0,
+    boxes: [[0, 0, 0, 0.05, 0.068, 0.05, OLIVE], [0, 0, 0, 0.056, 0.05, 0.044, OLIVE], [0, 0, 0, 0.044, 0.05, 0.056, OLIVE],
+      [0, 0.012, 0, 0.0575, 0.004, 0.0575, OLIVE2], [0, -0.012, 0, 0.0575, 0.004, 0.0575, OLIVE2], [0, 0, 0, 0.004, 0.064, 0.0585, OLIVE2], [0, 0, 0, 0.0585, 0.064, 0.004, OLIVE2],
+      [0, -0.036, 0, 0.026, 0.006, 0.026, OLIVE2], [0, 0.042, 0, 0.022, 0.022, 0.022, FUSE], [0, 0.056, 0, 0.014, 0.008, 0.014, FUSE],
+      [0.014, 0.03, 0, 0.004, 0.052, 0.012, FUSE], [-0.016, 0.048, 0, 0.003, 0.02, 0.02, STEEL]],
+  },
+  /*
+   * The RPG-7: a shoulder-fired tube with wooden guards round its middle, a pistol grip, an optical sight on its
+   * left and a flared exhaust at the back; the rocket's warhead sits in its mouth. FIRE sends the rocket off (a blast
+   * of flame and smoke out of the back, and anyone close behind it is caught by it); it flies, faster and faster,
+   * trailing smoke, and bursts on the first thing it meets, worst of all on a car it hits square. One at a time;
+   * RELOAD stands the tube up and feeds the next one into the front.
+   */
+  rpg7: {
+    id: 'rpg7', name: 'RPG-7', tag: 'RPG-7', label: 'FIRE', hold: 'rifle', reloadKind: 'rocket', gun: true, rocket: true, mag: 1, auto: false, gap: 0.8,
+    power: 1, hp: 0, impulse: 0, spread: 0.008, kick: 0.11, reload: 3.6, loud: 178, mass: 8, half: [0.05, 0.08, 0.72], centre: 0.14,
+    fore: [0, -0.035, 0.25], grip: [0, -0.078, 0.07], muzzle: [0, 0, 0.47], back: [0, 0, -0.6], sound: 'rpg',
+    boxes: [[0, 0, -0.02, 0.042, 0.042, 0.96, TUBE], [0, 0, 0.15, 0.064, 0.064, 0.2, WOODR], [0, 0, -0.12, 0.064, 0.064, 0.2, WOODR],
+      [0, 0, -0.5, 0.075, 0.075, 0.08, TUBE], [0, 0, -0.56, 0.095, 0.095, 0.05, TUBE],
+      [0, -0.068, 0.07, 0.026, 0.09, 0.034, TUBE, tilt(0.18)], [0, -0.034, 0.11, 0.008, 0.02, 0.045, TUBE], [0, -0.062, -0.06, 0.026, 0.08, 0.034, TUBE, tilt(0.18)],
+      [0.038, 0.035, 0, 0.024, 0.045, 0.13, SCOPE], [0.038, 0.035, 0.07, 0.03, 0.03, 0.02, LENS], [0, 0.03, 0.4, 0.006, 0.016, 0.006, TUBE],
+      [0, 0, 0.53, 0.05, 0.05, 0.14, WARHEAD2, null, 0, 1], [0, 0, 0.67, 0.085, 0.085, 0.16, WARHEAD, null, 0, 1], [0, 0, 0.785, 0.06, 0.06, 0.07, WARHEAD, null, 0, 1], [0, 0, 0.835, 0.022, 0.022, 0.05, STEEL, null, 0, 1]],
+    magSize: [0.0425, 0.0425, 0.26], magColor: WARHEAD,
   },
   /*
    * a pump-action twelve-gauge: nine pellets of buckshot to a shell, in a cone; the forend pumped back and forward after
@@ -344,6 +376,8 @@ export const MOUNT = {
   cuffs: { part: P.PELVIS, pos: [0.05, 0.03, -0.118], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },
   scanner: { part: P.PELVIS, pos: [-0.118, 0.03, 0.112], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },              // front of the right hip
   flashlight: { part: P.PELVIS, pos: [0.118, 0.03, 0.11], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },            // front of the left hip
+  f1: { part: P.PELVIS, pos: [0.13, 0.05, 0.05], q: [0, 0, 0, 1], reach: 'hip', dur: 0.35, word: 'belt' },                       // hung on the belt, at the left
+  rpg7: { part: P.CHEST, pos: [0.0, -0.02, -0.18], q: slantUp(0.6), reach: 'back', dur: 0.9, word: 'back' },                    // slung across the back
   syringe: { part: P.PELVIS, pos: [-0.17, 0.06, 0.08], q: [H, 0, 0, H], reach: 'hip', dur: 0.35, word: 'pocket' },            // in a pocket
   rope: { part: P.PELVIS, pos: [0.16, 0.0, -0.11], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },                  // a coil hung on the belt
   wire: { part: P.PELVIS, pos: [-0.16, 0.0, -0.11], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },
@@ -356,7 +390,7 @@ export const MOUNT = {
   blunderbuss: { part: P.CHEST, pos: [0.02, -0.03, -0.15], q: slantUp(0.58), reach: 'back', dur: 0.72, word: 'back' },
   sword: { part: P.PELVIS, pos: [0.2, 0.02, 0.0], q: [0.866, 0, 0, 0.5], reach: 'cross', dur: 0.6, word: 'scabbard' },        // on the left hip, point down and back
   crowbar: { part: P.PELVIS, pos: [-0.15, 0.02, -0.12], q: [H, 0, 0, H], reach: 'hip', dur: 0.48, word: 'belt' },              // hooked through the belt at the back
-  l16a1: { part: P.CHEST, pos: [0.02, -0.04, -0.16], q: slantUp(0.64), reach: 'back', dur: 0.85, word: 'back' },             // slung, the scope outward
+  l96a1: { part: P.CHEST, pos: [0.02, -0.04, -0.16], q: slantUp(0.64), reach: 'back', dur: 0.85, word: 'back' },             // slung, the scope outward
   mossberg: { part: P.CHEST, pos: [0.02, -0.03, -0.15], q: slantUp(0.6), reach: 'back', dur: 0.72, word: 'back' },
 };
 
@@ -843,7 +877,7 @@ export class Weapons {
   /** Lets go of what is in the hand. */
   drop() {
     const item = this.equipped, p = this.game.player;
-    if (!item) return;
+    if (!item || p.throwing) return;
     this.inventory.splice(this.current, 1);
     this.current = -1;
     this._release(item, p, true);
@@ -1229,6 +1263,7 @@ export class Weapons {
     if (h.weapon !== item || h.state !== ST.ANIM || !h.h.conscious || !h.h.armOk(-1)) { this._cancelReload(h); return; }
     r.t += dt;
     const u = r.t / r.dur, hand = h.bodies[P.HAND_L];
+    if (R.rocket) { this._rocketLoad(h, r, item, R, u, hand); return; }
     if (R.muzzle) { this._muzzleLoad(h, r, item, R, u, hand); return; }
     if (R.cycle) { this._cycle(h, r, item, R, u); return; }
     if (R.tube) { this._tube(h, r, item, R, u, hand); return; }
@@ -1294,6 +1329,23 @@ export class Weapons {
       h.reload = null; h.handFull = 0;
       if (item.cycled === false) this.cycleFor(h, item, 0.05);
     }
+  }
+
+  /**
+   * The next rocket into a launcher: the tube stood up in front, a rocket from the bag on the back, its tail fed into
+   * the mouth and pushed home (it shows in the mouth from then on), and the tube back up.
+   */
+  _rocketLoad(h, r, item, R, u, hand) {
+    const g = this.game, bx = g.boxes, s = h.scale, d = item.def;
+    if (!r.grab && u >= R.grab) { r.grab = true; if (h.h.armOk(1)) { h.handFull = 1; r.magIdx = bx.alloc(); bx.colorHex(r.magIdx, d.magColor || SHELL_RED); } g.audio?.at('pickup', h.x, h.y + 1, h.z, 0.35); }
+    if (!r.seated && u >= R.magIn) {
+      r.seated = true; item.ammo = d.mag; h.handFull = 0;
+      if (r.magIdx >= 0) { bx.release(r.magIdx); r.magIdx = -1; }
+      g.audio?.at('click', item.px, item.py, item.pz, 0.7);
+      if (h.isPlayer) g.ui?.ammoChanged();
+    }
+    if (r.magIdx >= 0) { const sz = d.magSize; bx.setOn(r.magIdx, hand.px, hand.py, hand.pz, hand.qx, hand.qy, hand.qz, hand.qw, -0.02 * s, -0.04 * s, 0.03 * s, sz[0] * 2, sz[2] * 2, sz[1] * 2); }
+    if (u >= 1) { h.reload = null; h.handFull = 0; }
   }
 
   /**
@@ -1428,6 +1480,7 @@ export class Weapons {
     }
     if (e.ammo <= 0) { g.audio?.at('click', h.x, h.y + 1.4, h.z, 0.5); e.cool = 0.4; this.reloadFor(h); return false; }
     if (d.action && e.cycled === false) { this.cycleFor(h, e); return false; }
+    if (d.rocket) { e.cool = d.gap * rand(2.5, 4); return this._rocket(h, e, aim, skill); }
     e.ammo--; e.cool = d.gap * rand(2.2, 4.5);
     if (d.lock) this._pan(h, e);
     const m = e.muzzleWorld || [h.x, h.y + 1.4 * h.scale, h.z];
@@ -1580,6 +1633,7 @@ export class Weapons {
       return true;
     }
     if (d.arrow) return this._shoot(p, e, 1);
+    if (d.rocket) return this._rocket(p, e);
     return this._discharge(p, e);
   }
 
@@ -1652,6 +1706,197 @@ export class Weapons {
     // the next arrow out of the quiver at once
     if (d.hold === 'bow' && e.ammo <= 0) this.reloadFor(h);
     return true;
+  }
+
+  /**
+   * FIRE on a grenade: the arm drawn back and, partway into it, the pin pulled with the other hand. The player's is
+   * held there for as long as FIRE is (the longer, the further it will go: Weapons._throws); anybody else's goes
+   * straight on over, at `aim` (npcThrow).
+   */
+  _windup(h, e) {
+    const g = this.game;
+    if (!e || !e.def.grenade || e.ammo <= 0 || h.throwing || h.swap || h.reload || h.anim.busy || h.cuffed || h.cuffing || h.car || h.state !== ST.ANIM || !h.h.armOk(-1)) return false;
+    if (!g.grenades || !h.anim.play('grenadeThrow')) return false;
+    const act = h.anim.action;
+    if (h.isPlayer) { act.hold = act.clip.dur * act.clip.holdAt; h.yaw += clamp(wrapAngle(g.camYaw - h.yaw), -1.2, 1.2); h.intent.face = g.camYaw; }
+    h.throwing = { item: e, k: 0.25, aim: null, pin: false };
+    return true;
+  }
+
+  /** Somebody other than the player throws the grenade in their hand at `aim` (a point). True once it has begun. */
+  npcThrow(h, aim) {
+    const e = h.weapon;
+    if (!e || !e.def.grenade || !this._windup(h, e)) return false;
+    h.throwing.aim = [aim[0], aim[1], aim[2]];
+    return true;
+  }
+
+  /**
+   * Every grenade throw going on, a frame of each: the pin out partway into the wind-up, the player's thrown further
+   * the longer it is held back, and away at the moment the arm comes over. Knocked down, out cold or the arm gone
+   * useless with the pin out, it falls from the hand, live; put off any other way (a car, a swap), the pin goes back.
+   */
+  _throws(dt) {
+    const g = this.game;
+    for (const h of g.humans) {
+      const th = h.throwing;
+      if (!th) continue;
+      const act = h.anim.action, mine = !!act && act.name === 'grenadeThrow';
+      if (h.removed || !mine || h.state !== ST.ANIM || !h.h.conscious || !h.h.armOk(-1) || h.weapon !== th.item || h.car || h.swap) {
+        h.throwing = null;
+        if (mine) h.anim.action = null;
+        const hurt = h.removed || h.state !== ST.ANIM || !h.h.conscious || !h.h.armOk(-1);
+        if (th.pin && hurt && !h.removed && th.item.ammo > 0) this._toss(h, th, true);
+        continue;
+      }
+      if (act.hold != null) th.k = Math.min(1, th.k + dt / 0.9);
+      if (h.isPlayer) h.intent.face = g.camYaw;
+      const u = act.t / act.clip.dur;
+      if (!th.pin && u >= act.clip.pin) { th.pin = true; g.audio?.at('pin', h.x, h.y + 1.4 * h.scale, h.z, 0.5); }
+      if (u >= act.clip.release) { h.throwing = null; this._toss(h, th, false); }
+    }
+  }
+
+  /**
+   * One grenade out of the hand, live: thrown (the player's along the crosshair, a little above it, harder the longer
+   * it was held back; anybody else's on the arc that brings it down on what they threw it at), or let fall.
+   */
+  _toss(h, th, dropped) {
+    const g = this.game, e = th.item, G = g.grenades;
+    if (!G || e.ammo <= 0) return false;
+    e.ammo--;
+    const hand = h.bodies[P.HAND_R], x = hand.px, y = hand.py, z = hand.pz;
+    let vx, vy, vz;
+    if (dropped) { vx = hand.vx * 0.4; vy = Math.min(0, hand.vy) * 0.4; vz = hand.vz * 0.4; }
+    else if (th.aim) {
+      const a = th.aim, d = Math.max(1.5, Math.hypot(a[0] - x, a[2] - z));
+      const v = clamp(Math.sqrt(9.81 * d * 1.15), 5, 19);
+      const dir = lob(x, y, z, a[0], a[1], a[2], v) || [(a[0] - x) / d * 0.7, 0.7, (a[2] - z) / d * 0.7];
+      vx = dir[0] * v + (h.vx || 0) * 0.5; vy = dir[1] * v; vz = dir[2] * v + (h.vz || 0) * 0.5;
+    } else {
+      const a = g.aim, v = 6 + 13 * th.k;
+      let dx = a.dx, dy = a.dy + 0.22, dz = a.dz;
+      const l = Math.hypot(dx, dy, dz) || 1;
+      vx = dx / l * v + (h.vx || 0) * 0.5; vy = dy / l * v; vz = dz / l * v + (h.vz || 0) * 0.5;
+    }
+    const fuse = rand(3.2, 4.2);
+    e.thrownT = g.time;
+    const gr = G.live(h, x, y, z, vx, vy, vz, fuse, false);
+    gr.body.skipIsland = h.island || null;
+    g.mp?.grenadeFx?.([x, y, z], [vx, vy, vz], fuse);
+    this.stats.grenades = (this.stats.grenades || 0) + 1;
+    if (dropped) { if (h.isPlayer) g.ui?.toast('You let go of it with the pin out!'); }
+    else {
+      g.audio?.at('whoosh', x, y, z, 0.3);
+      g.minds?.witness({ kind: 'shot', actor: h, weapon: e.def.id, x, y, z });
+    }
+    if (h.isPlayer) g.ui?.ammoChanged();
+    if (e.ammo <= 0) this._usedUp(h, e);
+    return true;
+  }
+
+  /** The last of something thrown: nothing left in the hand (and nothing to put away). */
+  _usedUp(h, e) {
+    if (h.isPlayer && this.inventory.includes(e)) this.current = -1;
+    this.remove(e);
+    if (h.isPlayer) this.game.ui?.weaponsChanged();
+  }
+
+  /**
+   * A rocket away: toward whatever the crosshair is on (the player's), or `aim` (anybody else's), held a touch high for
+   * the little it drops on the way. Out of the back of the tube, the back blast (_backblast). Not from a car seat.
+   */
+  _rocket(h, e, aim = null, skill = 0.6) {
+    const g = this.game, d = e.def, A = g.army;
+    if (!A || e.ammo <= 0) return false;
+    if (h.car) { if (h.isPlayer) { this.cool = 0.6; g.ui?.toast('Not in here: the back blast would fill the car.'); } return false; }
+    const m = e.muzzleWorld || [h.x, h.y + 1.45 * h.scale, h.z];
+    let tx, ty, tz;
+    if (aim) { tx = aim[0]; ty = aim[1]; tz = aim[2]; }
+    else {
+      const a = g.aim;
+      let far = 400;
+      const w = g.world.rayWorld(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far); if (w >= 0) far = w;
+      const ph = g.rayPeople(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, h, 0.02); if (ph) far = ph.t;
+      for (const o of g.props) { if (o.kind === 'weapon') continue; const t = o.vox ? o.vox.ray(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far) : rayBody(o.body, a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, null); if (t >= 0 && t < far) far = t; }
+      if (g.traffic) for (const c of g.traffic.cars) { const t = c.ray(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, _ch); if (t >= 0 && t < far) far = t; }
+      if (g.air && g.air.list.length) { const ah = g.air.ray(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, null); if (ah) far = ah.t; }
+      tx = a.ox + a.dx * far; ty = a.oy + a.dy * far; tz = a.oz + a.dz * far;
+    }
+    let dx = tx - m[0], dy = ty - m[1], dz = tz - m[2];
+    let l = Math.hypot(dx, dy, dz);
+    if (l < 0.7) { const a = g.aim; dx = h.isPlayer ? a.dx : Math.sin(h.yaw); dy = h.isPlayer ? a.dy : 0; dz = h.isPlayer ? a.dz : Math.cos(h.yaw); l = 1; }
+    // (it drops a little over a long way: about as much higher)
+    const tof = l / 135;
+    dy += 0.6 * tof * tof;
+    const sp = h.isPlayer ? d.spread * (h.speed > 2 ? 2.4 : 1) * (h.crouching ? 0.7 : 1) * (g.aiming ? 0.55 : 1)
+      : d.spread * 2 + (1 - skill) * 0.045 + clamp01(h.h.pain / 90) * 0.04 + (h.speed > 1 ? 0.02 : 0);
+    dx = dx / l + rand(-sp, sp); dy = dy / l + rand(-sp, sp); dz = dz / l + rand(-sp, sp);
+    l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+    e.ammo--;
+    // off from where its warhead sat in the mouth of the tube
+    const sx = m[0] + dx * 0.36, sy = m[1] + dy * 0.36, sz = m[2] + dz * 0.36;
+    A.launch('rocket', h, sx, sy, sz, dx, dy, dz, null, null, null);
+    g.mp?.rocketFx?.([sx, sy, sz], [dx, dy, dz]);
+    g.gore.puff('flash', sx, sy, sz, 0.5, 0.06, 1, 0.85, 0.55);
+    g.gore.puff('smoke', sx, sy, sz, 0.35, 0.9, 0.82, 0.8, 0.76);
+    this._backblast(h, e, dx, dy, dz);
+    h.anim.recoil = 1;
+    this.stats.rockets = (this.stats.rockets || 0) + 1;
+    if (h.isPlayer) {
+      this.cool = d.gap;
+      g.camPitch += d.kick * rand(0.8, 1.2); g.camYaw += d.kick * rand(-0.4, 0.4);
+      g.shake = Math.max(g.shake, 1.1);
+      g.audio?.play(d.sound, 1);
+      g.ui?.ammoChanged();
+    } else g.audio?.at(d.sound, m[0], m[1], m[2], 1);
+    g.minds?.noise(m[0], m[1], m[2], d.loud, 'gunshot', h);
+    g.minds?.witness({ kind: 'shot', actor: h, weapon: d.id, x: m[0], y: m[1], z: m[2] });
+    return true;
+  }
+
+  /**
+   * The back blast: flame and a great cloud of smoke and dust out of the back of the tube, the way the rocket did not
+   * go; anybody close behind it, in its cone and with nothing between, is thrown, struck and scalded by it.
+   */
+  _backblast(h, e, dx, dy, dz) {
+    const g = this.game, d = e.def, R = 5;
+    rotv(e.q, d.back[0], d.back[1], d.back[2], _a);
+    const bx = e.px + _a[0], by = e.py + _a[1], bz = e.pz + _a[2];
+    g.gore.puff('flash', bx - dx * 0.35, by - dy * 0.35, bz - dz * 0.35, 0.95, 0.1, 1, 0.75, 0.4);
+    for (let i = 0; i < 12; i++) {
+      const k = 0.3 + i * 0.32, w = 0.15 + k * 0.18;
+      g.gore.puff('smoke', bx - dx * k + rand(-w, w), by - dy * k + rand(-0.1, 0.3), bz - dz * k + rand(-w, w), rand(0.5, 0.85) + k * 0.16, rand(2.4, 3.8), 0.84, 0.82, 0.78);
+    }
+    // and off the ground under it, dust
+    const gy = groundHeight(bx, bz);
+    if (by - gy < 1.4) for (let i = 0; i < 4; i++) g.gore.puff('smoke', bx - dx * (1 + i * 0.6) + rand(-0.5, 0.5), gy + 0.2, bz - dz * (1 + i * 0.6) + rand(-0.5, 0.5), rand(0.7, 1.1), rand(2, 3), 0.62, 0.56, 0.48);
+    g.lights?.ask('point', bx, by, bz, 0xffa050, 30, 10, 0, -1, 0, 1);
+    for (const o of g.humans) {
+      if (o === h || o.removed || !o.h.alive) continue;
+      const c = o.bodies[P.CHEST], ox = c.px - bx, oy = c.py - by, oz = c.pz - bz, r = Math.hypot(ox, oy, oz);
+      if (r > R || r < 0.01) continue;
+      // (how nearly straight behind: nothing beyond about fifty degrees off it)
+      const behind = -(ox * dx + oy * dy + oz * dz) / r;
+      if (behind < 0.62) continue;
+      if (g.world.rayWorld(bx, by, bz, ox / r, oy / r, oz / r, r) >= 0) continue;
+      const f = (1 - r / R) * Math.min(1, (behind - 0.62) / 0.3);
+      if (f < 0.04) continue;
+      this.stats.backblast = (this.stats.backblast || 0) + 1;
+      const ux = ox / r, uy = oy / r, uz = oz / r;
+      if (!o.h.god && !o.puppet) {
+        if (f > 0.2 && o.state !== ST.RAGDOLL) o.toRagdoll();
+        if (o.state === ST.RAGDOLL) for (const b of o.bodies) { b.vx += ux * f * 9; b.vy += (0.3 + Math.max(0, uy)) * f * 5; b.vz += uz * f * 9; }
+      }
+      for (const part of [P.CHEST, P.HEAD, P.ABDOMEN]) {
+        if (o.gone[part]) continue;
+        const b = o.bodies[part];
+        o.hit({ part, type: 'blunt', power: f * 2.4 * rand(0.8, 1.2), point: [b.px - ux * 0.1, b.py, b.pz - uz * 0.1], dir: [ux, uy, uz], impulse: 0, attacker: h, weapon: d.id });
+        if (!o.puppet && !o.h.god) o.h.burn(part, f * 30 * rand(0.7, 1.2), true);
+      }
+      o.mind?.note('felt', 'blast', 'was caught by the back blast of a rocket launcher', 1);
+      if (o.isPlayer) g.shake = Math.max(g.shake, 1.6);
+    }
   }
 
   /** The priming in the pan going off: a spit of flame and a puff of smoke at the lock. */
@@ -1821,9 +2066,9 @@ export class Weapons {
   }
 
   /** Follows one round until it stops. */
-  _bullet(shooter, d, ox, oy, oz, dx, dy, dz, power, depth, inCar = null) {
+  _bullet(shooter, d, ox, oy, oz, dx, dy, dz, power, depth, inCar = null, range = 240) {
     const g = this.game;
-    let far = 240, what = 0, prop = null, car = null;
+    let far = range, what = 0, prop = null, car = null;
     const wn = this._wn || (this._wn = [0, 1, 0]);
     const w = g.world.rayWorld(ox, oy, oz, dx, dy, dz, far, wn);
     if (w >= 0) { far = w; what = 1; }
@@ -1879,11 +2124,13 @@ export class Weapons {
       }
       return;
     }
+    // (a piece of a grenade that went its whole way and met nothing: it has fallen somewhere, and that is all)
+    if (what === 0 && d.frag) return;
     if (what === 1) {
       g.gore.hole(hx, hy, hz, nx, ny, nz, false);
       g.gore.puff('smoke', hx + nx * 0.05, hy + ny * 0.05, hz + nz * 0.05, 0.3, 0.45, 0.8, 0.78, 0.74);
-      g.audio?.at(chance(0.3) ? 'ricochet' : 'impact', hx, hy, hz, 0.7);
-      g.minds?.noise(hx, hy, hz, 84, 'impact', shooter);
+      // (forty pieces of a grenade striking at once are one sound, the burst's)
+      if (!d.frag || chance(0.1)) { g.audio?.at(chance(0.3) ? 'ricochet' : 'impact', hx, hy, hz, 0.7); g.minds?.noise(hx, hy, hz, 84, 'impact', shooter); }
     } else if (what === 2 && prop.vox) {
       // cubes: the round takes out what it goes through, and may come out of the far side
       const v = prop.vox, wood = v.mat === 'wood';
@@ -2014,6 +2261,7 @@ export class Weapons {
       const def = this.def;
       if (p.swap) { this.queued = false; this.choice = -1; }
       else if (def.torch) { if (inp.pressed.attack) this.torch(this.equipped); }
+      else if (def.grenade) { if (inp.pressed.attack) this._windup(p, this.equipped); }
       else if (def.gun) {
         const pull = def.auto ? inp.down.attack : inp.pressed.attack || this.downQueued;
         this.downQueued = false;
@@ -2043,6 +2291,9 @@ export class Weapons {
       if (dr !== this.equipped || p.weapon !== dr || p.state !== ST.ANIM || p.car || p.reload || p.swap || g.doctor != null || !p.h.armOk(-1) || !p.h.armOk(1)) { dr.draw = 0; this.drawing = null; }
       else if (!inp.down.attack) { this.drawing = null; this._loose(p, dr); }
     }
+    // a grenade drawn back goes the moment the trigger is let go (Weapons._throws throws it)
+    { const act = p.anim.action; if (p.throwing && act && act.name === 'grenadeThrow' && act.hold != null && !inp.down.attack) act.hold = null; }
+    this._throws(dt);
     if (!p.anim.action) p.lowAim = 0;
     // every swing in progress, the player's and everybody else's
     for (const h of g.humans) if (h.anim.action && h.state === ST.ANIM) this._melee(h, dt);
@@ -2213,12 +2464,14 @@ export class Weapons {
       } else show = false;
       // (your own gun, when you are looking through its scope, is behind the lens)
       if (show && h === p && g.scoped && p.weapon === it) show = false;
+      // (a grenade just thrown: the hand is empty until the next is taken out)
+      if (show && d.grenade && it.thrownT != null && g.time - it.thrownT < 0.45) show = false;
       it.px = px; it.py = py; it.pz = pz;
       if (it.body) { it.q[0] = qx; it.q[1] = qy; it.q[2] = qz; it.q[3] = qw; }
       it.shown = show;
       for (let i = 0; i < d.boxes.length; i++) {
         const b = d.boxes[i];
-        if (!show || (b[9] && it.magOut)) { bx.hide(it.inst[i]); continue; }
+        if (!show || (b[9] && (it.magOut || (d.rocket && it.ammo <= 0)))) { bx.hide(it.inst[i]); continue; }
         // the slide, or the bolt handle, comes back when it is worked
         const back = it.slide && (i === d.slide || (d.pump && i === d.slide + 1)) ? it.slide * (d.slideTravel || 0.034) : 0;
         bx.setOn(it.inst[i], px, py, pz, qx, qy, qz, qw, b[0], b[1], b[2] - back, b[3], b[4], b[5], b[7] || null);

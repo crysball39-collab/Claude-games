@@ -86,7 +86,7 @@ it looks: the gun comes in to the chest, the empty magazine drops to the ground,
 hand fetches a full one from the belt and seats it, and the action is racked. You cannot
 fire until it is finished.
 
-**The L16A1 and the Mossberg 500.** The L16A1 is a bolt-action sniper rifle: a heavy
+**The L96A1 and the Mossberg 500.** The L96A1 is a bolt-action sniper rifle: a heavy
 barrel, a green thumbhole stock, a six-power scope and ten rounds of 7.62 in a box. After
 every shot the bolt is worked, the left hand going up to it, back and forward, and a long
 brass case flies out; the trigger does nothing till it is home. AIM with it looks through
@@ -101,6 +101,37 @@ pumped back and forward, the left hand on it, and a red hull flies out of the si
 feeds shells into the tube under the barrel one at a time, six in all; pull the trigger
 part-way through and it stops loading and fires what is in it (pumping first, if the
 chamber was empty).
+
+**The RPG-7.** A shoulder-fired tube with wooden guards, a pistol grip, an optical sight
+and a flared exhaust at the back, a rocket's olive warhead sitting in its mouth. FIRE sends
+the rocket at whatever the crosshair is on: its booster throws it out of the tube, its own
+motor lights a few metres out, and it goes faster and faster, trailing smoke, dropping a
+little over a long way (the launcher holds a touch high for it). It arms only some metres
+from the tube: closer than that it breaks on whatever it hits without going off, though a
+person it hits is hit very hard. Armed, it bursts on the first thing it meets, a blast like
+a car's, and its shaped charge does far more to whatever it strikes square: a car it hits
+burns and those inside are cut by what comes through, a tank takes it on its armour but
+not for long, a police helicopter comes down. Out of the back of the tube goes the back
+blast, a sheet of flame and a cloud of smoke and dust: anybody close behind it, within about
+fifty degrees of straight back and with nothing between, is thrown, struck and scalded. It
+cannot be fired from a car seat. One rocket at a time: RELOAD stands the tube up in front,
+the left hand fetches the next rocket from the bag on the back and feeds it into the mouth.
+Bots use it against anything driven or flown and against people a long way off, never at
+anybody close enough for the blast to come back.
+
+**F1 grenades.** A ribbed olive iron egg with the fuse in its top, the lever down its side
+and the pin's ring, three to a pick up. Hold FIRE: partway into drawing the arm back the
+other hand pulls the pin, and the arm stays back for as long as you hold it, the throw
+growing stronger the longer (the ammo box shows how far, THROW and a percentage); let go and
+the arm comes over and it is thrown along the crosshair, a little above it. A tap lobs it a
+few metres. The lever flies off as it leaves the hand, and three to four seconds later it
+bursts wherever it has got to (it bounces off walls and the ground and rolls): a small blast
+and over a hundred pieces of its body flying out every way, most of them low, each stopped by whatever is in its
+way, a wall, a car, a crate or a person, and striking whoever it reaches the way a round
+does, weaker the further it has gone. Knocked down, out cold or with the arm put out of use
+while the pin is out, you drop it live where you are. Anybody who sees one come down near
+them runs from it, shouting; a bot runs from one too, and throws its own now and then at
+somebody a throw away.
 
 **Aiming.** With a gun, a bow or a crossbow in your hand there is an AIM button over
 RELOAD (on a keyboard, hold the right mouse button or Q). It brings the gun up to your
@@ -368,9 +399,9 @@ crates, the wooden and the steel wall, the short and the large steel beam, a lig
 a floodlight and a generator, a car, a police car and a van; the rope, the wire, the
 light, medium and S.W.A.T. vests and helmets, handcuffs, a flashlight (FIRE turns it on
 and off; at night it throws a beam where you point it) and the poison syringe; the taser
-and eighteen weapons (fists aside: the knife, the machete, the sword, the crowbar, the
-M1911, the Glock-19, the AK-47, the M4A1, the AR-15, the L16A1, the Mossberg 500, the
-musket, the arquebus, the blunderbuss, the bow, the crossbow, the flamethrower and the
+and twenty weapons (fists aside: the knife, the machete, the sword, the crowbar, the
+M1911, the Glock-19, the AK-47, the M4A1, the AR-15, the L96A1, the Mossberg 500, the
+RPG-7, F1 grenades, the musket, the arquebus, the blunderbuss, the bow, the crossbow, the flamethrower and the
 frost thrower). It can clear away blood, bodies, objects or cars, or patch you up.
 
 **Bodies.** Every person is seventeen rigid parts on sixteen limited joints, driven by

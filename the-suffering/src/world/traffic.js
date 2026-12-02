@@ -1790,11 +1790,11 @@ export class Traffic {
    * burnt, struck by pieces, and the nearest of them torn apart; things are
    * thrown; other cars take it too, and may go up in turn.
    */
-  blast(x, y, z, power = 1, by = null, source = null) {
+  blast(x, y, z, power = 1, by = null, source = null, what = null) {
     const g = this.game, R = 9 * power;
     g.audio?.at('explosion', x, y, z, 1.2);
     g.minds?.noise(x, y, z, 140, 'explosion', by);
-    g.minds?.witness({ kind: 'explosion', x, y, z, by });
+    g.minds?.witness({ kind: 'explosion', x, y, z, by, what });
     this.scare(x, z, 70);
     const cam = Math.hypot(g.camX - x, g.camZ - z);
     g.shake = Math.max(g.shake, clamp(2.6 - cam / 14, 0.2, 2.6));

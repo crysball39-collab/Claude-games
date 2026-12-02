@@ -25,10 +25,10 @@ import { ST } from '../human/human.js';
 import { clamp, clamp01, rand, chance, wrapAngle } from '../core/util.js';
 
 const _e = [0, 0, 0], _g = [0, 0, 0], _t = [0, 0, 0];
-const WEAPON_WORD = { hulkpunch: 'enormous fist', hulksmash: 'fists, from above', tempest: 'flying slash', fingerpistol: 'bare finger', flame: 'fireball', swirl: 'ring of fire', leopard: 'leopard', claws: 'claws', fists: 'fists', knife: 'knife', machete: 'machete', sword: 'sword', crowbar: 'crowbar', m1911: 'pistol', glock: 'pistol', musket: 'musket', arquebus: 'matchlock', blunderbuss: 'blunderbuss', flamethrower: 'flamethrower', frostthrower: 'frost thrower', bow: 'bow', crossbow: 'crossbow', rope: 'rope', wire: 'live wire', ak47: 'rifle', m4a1: 'rifle', ar15: 'rifle', taser: 'taser', cuffs: 'pair of handcuffs', scanner: 'fingerprint scanner', syringe: 'syringe', car: 'car', carjack: 'bare hands', explosion: 'bomb', shrapnel: 'bomb', mg: 'machine gun', cannon: 'tank', missile: 'missile' };
-const WEAPON_FEAR = { hulkpunch: 99, hulksmash: 99, tempest: 90, fingerpistol: 72, flame: 96, swirl: 96, leopard: 99, claws: 92, fists: 22, knife: 60, machete: 76, sword: 80, crowbar: 55, m1911: 88, glock: 87, musket: 85, arquebus: 82, blunderbuss: 88, flamethrower: 98, frostthrower: 94, bow: 84, crossbow: 86, rope: 8, wire: 30, ak47: 94, m4a1: 95, ar15: 93, taser: 44, cuffs: 0, scanner: 0, syringe: 52, car: 80, carjack: 30, explosion: 99, shrapnel: 99, mg: 99, cannon: 99, missile: 99 };
+const WEAPON_WORD = { hulkpunch: 'enormous fist', hulksmash: 'fists, from above', tempest: 'flying slash', fingerpistol: 'bare finger', flame: 'fireball', swirl: 'ring of fire', leopard: 'leopard', claws: 'claws', fists: 'fists', knife: 'knife', machete: 'machete', sword: 'sword', crowbar: 'crowbar', m1911: 'pistol', glock: 'pistol', musket: 'musket', arquebus: 'matchlock', blunderbuss: 'blunderbuss', flamethrower: 'flamethrower', frostthrower: 'frost thrower', bow: 'bow', crossbow: 'crossbow', rope: 'rope', wire: 'live wire', ak47: 'rifle', m4a1: 'rifle', ar15: 'rifle', l96a1: 'rifle', mossberg: 'shotgun', rpg7: 'rocket launcher', f1: 'grenade', rocket: 'rocket', taser: 'taser', cuffs: 'pair of handcuffs', scanner: 'fingerprint scanner', syringe: 'syringe', car: 'car', carjack: 'bare hands', explosion: 'bomb', shrapnel: 'bomb', mg: 'machine gun', cannon: 'tank', missile: 'missile' };
+const WEAPON_FEAR = { hulkpunch: 99, hulksmash: 99, tempest: 90, fingerpistol: 72, flame: 96, swirl: 96, leopard: 99, claws: 92, fists: 22, knife: 60, machete: 76, sword: 80, crowbar: 55, m1911: 88, glock: 87, musket: 85, arquebus: 82, blunderbuss: 88, flamethrower: 98, frostthrower: 94, bow: 84, crossbow: 86, rope: 8, wire: 30, ak47: 94, m4a1: 95, ar15: 93, l96a1: 95, mossberg: 92, rpg7: 99, f1: 97, rocket: 99, taser: 44, cuffs: 0, scanner: 0, syringe: 52, car: 80, carjack: 30, explosion: 99, shrapnel: 99, mg: 99, cannon: 99, missile: 99 };
 /** Fires bullets. */
-export const isGun = (id) => id === 'm1911' || id === 'glock' || id === 'ak47' || id === 'm4a1' || id === 'ar15' || id === 'musket' || id === 'arquebus' || id === 'blunderbuss';
+export const isGun = (id) => id === 'm1911' || id === 'glock' || id === 'ak47' || id === 'm4a1' || id === 'ar15' || id === 'l96a1' || id === 'mossberg' || id === 'rpg7' || id === 'musket' || id === 'arquebus' || id === 'blunderbuss';
 /** Looses arrows (or bolts): a weapon from a distance, if not a gun. */
 export const isBow = (id) => id === 'bow' || id === 'crossbow';
 export const EMOTIONS = ['fear', 'anger', 'sadness', 'joy', 'surprise', 'boredom'];
@@ -361,10 +361,10 @@ export class Mind {
         if (A === h) return;
         const kn = this._know(A); kn.armed = ev.weapon;
         const sprays = ev.weapon === 'flamethrower' || ev.weapon === 'frostthrower';
-        this.note('saw', 'shot', ev.weapon === 'flamethrower' ? `saw ${this.name(A)} spraying fire from a flamethrower` : ev.weapon === 'frostthrower' ? `saw ${this.name(A)} spraying freezing mist from a frost thrower` : ev.weapon === 'bow' ? `saw ${this.name(A)} loose an arrow` : `saw ${this.name(A)} fire a ${WEAPON_WORD[ev.weapon]}`, 0.8, { o: A });
+        this.note('saw', 'shot', ev.weapon === 'flamethrower' ? `saw ${this.name(A)} spraying fire from a flamethrower` : ev.weapon === 'frostthrower' ? `saw ${this.name(A)} spraying freezing mist from a frost thrower` : ev.weapon === 'bow' ? `saw ${this.name(A)} loose an arrow` : ev.weapon === 'f1' ? `saw ${this.name(A)} throw a grenade` : `saw ${this.name(A)} fire a ${WEAPON_WORD[ev.weapon]}`, 0.8, { o: A });
         if (!A.officer) {
           kn.hostile = Math.max(kn.hostile, 0.8); kn.crime = Math.max(kn.crime, 2); kn.crimeT = this.game.time;
-          if (h.officer) { if (A.isPlayer && ev.weapon !== 'taser') this.game.police?.raise(STARS.shots, sprays ? `an officer saw you use a ${WEAPON_WORD[ev.weapon]}` : isBow(ev.weapon) ? `an officer saw you shoot a ${WEAPON_WORD[ev.weapon]}` : 'an officer saw you fire a gun', { x: A.x, z: A.z }, { kind: sprays ? 'menace' : 'shots', ...this._made(A, clarity) }); }
+          if (h.officer) { if (A.isPlayer && ev.weapon !== 'taser') this.game.police?.raise(STARS.shots, sprays ? `an officer saw you use a ${WEAPON_WORD[ev.weapon]}` : isBow(ev.weapon) ? `an officer saw you shoot a ${WEAPON_WORD[ev.weapon]}` : ev.weapon === 'f1' ? 'an officer saw you throw a grenade' : ev.weapon === 'rpg7' ? 'an officer saw you fire a rocket launcher' : 'an officer saw you fire a gun', { x: A.x, z: A.z }, { kind: sprays ? 'menace' : 'shots', ...this._made(A, clarity) }); }
           else if (ev.weapon !== 'taser') this._wantCall({ kind: sprays || isBow(ev.weapon) ? 'menace' : 'shots', x: ev.x, z: ev.z, suspect: A, look: this._made(A, clarity) });
         }
         if (h.officer && A.officer) break;
@@ -479,11 +479,21 @@ export class Mind {
         this.ask(w.d < 10 ? 'carFire' : 'sawCarFire', 76, null, rand(0.2, 0.8));
         break;
       case 'explosion':
-        this.note('saw', 'explosion', `saw a car blow up ${w.text}`, 1);
+        this.note('saw', 'explosion', `saw ${ev.what || 'a car blow up'} ${w.text}`, 1);
         this.stir('fear', 70 * k + 20); this.stir('surprise', 90);
         this._threaten(ev.by && ev.by.h ? ev.by : null, 85, ev.x, ev.z);
         this.startle = 1;
         this.ask('sawExplosion', 92, null, rand(0.4, 1.2));
+        break;
+      case 'grenade':
+        // a grenade come down near them, the fuse burning: away from it, now
+        if (w.d > 16) return;
+        this.note('saw', 'grenade', `saw a grenade land ${w.text}`, 1);
+        this.stir('fear', 80 * k + 15); this.stir('surprise', 70);
+        this._threaten(null, 96, ev.x, ev.z);
+        this.startle = 1;
+        this.lookAt = { x: ev.x, y: ev.y, z: ev.z, until: this.game.time + 1.5 };
+        this.ask('grenade', 96, null, rand(0.05, 0.3));
         break;
       case 'carhit':
         if (V === h) return;
