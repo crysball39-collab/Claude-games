@@ -471,7 +471,7 @@ export class Human {
       speed: sp, mx, mz, crouch: this.crouching ? 1 : 0, grounded: this.grounded || this.state !== ST.ANIM, vy: this.vy,
       hold: this.hold, draw: this.weapon && this.weapon.def.hold === 'bow' ? this.weapon.draw || 0 : 0, aimPitch: this.aimPitch, lookYaw: this.lookYaw, lookPitch: this.lookPitch, pose: this.pose,
       limp: lm, limpSide: this.h.legLimp(1) >= this.h.legLimp(-1) ? 1 : -1, lowAim: this.lowAim,
-      leanZ: this._leanZ || 0, leanX: this._leanX || 0,
+      leanZ: this._leanZ || 0, leanX: this._leanX || 0, seatTwist: this.car ? this.seatTwist || 0 : 0,
       reach: this.swap ? this.swap.reach : null, reachW: this.swap ? this.swap.w : 0, reload: this._reloadState(), stoop: this.stoop,
       liftL: this.footLift[0] / this.scale, liftR: this.footLift[1] / this.scale,
     });
@@ -1039,21 +1039,71 @@ export class Human {
     this.vx = car.vx; this.vz = car.vz; this.vy = 0; this.speed = 0; this.gait = 0; this.gvx = this.gvz = 0;
     this.grounded = true; this.crouching = false;
     const awake = h.alive && h.conscious;
+    // a gun out in the seat (yours, or that of somebody shooting from it): turned in the seat toward where it points,
+    // the gun hand out along the aim at arm's length, out of the window mostly; the driver keeps the other on the wheel
+    const it = this.weapon, d = it && it.def;
+    const gun = awake && !!d && d.gun && !d.flame && !d.frost && d.hold !== 'bow' && it.holder === this && !this.swap && !this.cuffed && (this.isPlayer || !!this.carShoot) && this.attached[P.HAND_R] && h.armOk(-1);
     this.pose.sit = 1;
-    this.pose.drive = awake && this.seat === 0 && car.drivable ? 1 : 0;
+    this.pose.drive = awake && this.seat === 0 && car.drivable && !gun ? 1 : 0;
     this.pose.slump = awake ? 0 : 1;
     this.pose.hurt = awake ? clamp01((h.pain - 28) / 50) : 0;
-    this.pose.cower = awake && this.seat > 0 && this.mind && this.mind.emo.fear > 70 ? 0.6 : 0;
-    this.hold = 'none';
+    this.pose.cower = awake && this.seat > 0 && !gun && this.mind && this.mind.emo.fear > 70 ? 0.6 : 0;
+    this.pose.gunner = gun ? 1 : 0;
+    this.hold = gun ? this.weaponHold() : 'none';
+    const aimYaw = gun ? (this.isPlayer ? this.game.camYaw : this.aimYaw ?? this.yaw) : this.yaw;
+    this.seatTwist = gun ? clamp(wrapAngle(aimYaw - this.yaw), -1.3, 1.3) : 0;
     this.footLift[0] = this.footLift[1] = 0;
     this._dt = dt || 1 / 60;
     this._solve(dt, this.x, this.y, this.z, this.yaw);
+    this._seatArms(dt, gun, car, aimYaw);
     if (this.blendDur > 0) {
       this.blend += dt;
       const w = smooth(this.blend / this.blendDur);
       this._apply(this._dt, w);
       if (w >= 1) this.blendDur = 0;
     } else this._apply(this._dt);
+  }
+
+  /**
+   * The arms of somebody shooting from a car seat: the gun hand out from the shoulder along the line of the aim (the
+   * gun itself is turned to that line where it is drawn, Weapons.late), and the other hand on the wheel if they are
+   * driving, along a long gun's stock (_fore), or with the gun hand on a pistol. Nothing, and nothing left over, when
+   * there is no gun out.
+   */
+  _seatArms(dt, gun, car, yaw) {
+    const R = this._seatR || (this._seatR = { x: 0, y: 0, z: 0, w: 1, rate: 10, ride: true });
+    const L = this._seatL || (this._seatL = { x: 0, y: 0, z: 0, w: 1, rate: 8, ride: true });
+    if (!gun) {
+      if (this.reachT[1] === R) this.reachT[1] = null;
+      if (this.reachT[0] === L || (this.reachT[0] && this.reachT[0].fore)) this.reachT[0] = null;
+      return;
+    }
+    const g = this.game, s = this.scale;
+    const pitch = clamp(this.isPlayer ? g.camPitch : this.aimPitch || 0, -0.6, 0.6);
+    const cp = Math.cos(pitch), fx = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
+    // the right shoulder, as posed
+    const o = P.CHEST * 4, q = this.quat;
+    qrot(q[o], q[o + 1], q[o + 2], q[o + 3], -0.17 * s, 0.14 * s, 0, _ra);
+    const sx = this.pos[P.CHEST * 3] + _ra[0], sy = this.pos[P.CHEST * 3 + 1] + _ra[1], sz = this.pos[P.CHEST * 3 + 2] + _ra[2];
+    const reach = 0.5 * s, rw = 1 - (this.anim.reloadW || 0);
+    R.x = sx + fx * reach; R.y = sy + fy * reach - 0.03 * s; R.z = sz + fz * reach; R.w = rw;
+    this.reachT[1] = R;
+    if (this.seat === 0 && car.drivable) {
+      // a hand at the top left of the wheel
+      const wa = car.wheelPivot ? car.wheelPivot.position : { x: 0.38, y: 0.92, z: 0.5 };
+      car.toWorld(wa.x + 0.15, wa.y + 0.06, wa.z - 0.04, _rb);
+      L.x = _rb[0]; L.y = _rb[1]; L.z = _rb[2]; L.w = 1;
+      this.reachT[0] = L;
+    } else if (this.weapon.def.fore && this.hold === 'rifle') {
+      if (this.reachT[0] === L) this.reachT[0] = null;
+      this._fore();
+    } else {
+      // both hands on a pistol: the left under the right, a little back along the line
+      const ix = -Math.cos(yaw), iz = Math.sin(yaw);
+      L.x = R.x - fx * 0.05 * s + ix * 0.03 * s; L.y = R.y - 0.035 * s; L.z = R.z - fz * 0.05 * s + iz * 0.03 * s; L.w = rw;
+      this.reachT[0] = L;
+    }
+    this._reach(dt);
   }
 
   /**

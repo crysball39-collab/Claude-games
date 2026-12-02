@@ -74,8 +74,10 @@ export class BotBrain extends Brain {
     if (action === 'explore' && !plan.x && !plan.z) { const s = this._sight(); plan.x = s.x; plan.z = s.z; plan.place = s.name; }
     this.plan = plan; this.combo = 0; this.aimT = 0; this.route = null;
     this.bot.lastDecision = { ...d, action, from, t: g.time };
-    // anything that needs its feet gets it out of what it is in first (an armed one can stay in to fight)
-    const inV = h.car, keep = action === 'exit_vehicle' || action === 'drive_to' || action === 'wait' || action === 'spawn' || action === 'look_at' || (action === 'attack' && inV && (inV.turretCfg || inV.kind === 'attack'));
+    // anything that needs its feet gets it out of what it is in first (an armed one can stay in to fight; so can one
+    // at the wheel of a car with a gun of its own, to shoot out of the window)
+    const ownGun = !!(h.kit || NOKIT).find((i) => i.def.gun && !i.def.flame && !i.def.frost && i.def.hold !== 'bow' && !i.def.taser);
+    const inV = h.car, keep = action === 'exit_vehicle' || action === 'drive_to' || action === 'wait' || action === 'spawn' || action === 'look_at' || (action === 'attack' && inV && (inV.turretCfg || inV.kind === 'attack' || (!inV.heli && ownGun && inV.seats[0] === h)));
     if (inV && !keep) this._leave();
     if (d.say && this.sayCool <= 0) this.say(d.say);
     const kit = h.kit || NOKIT;
@@ -389,10 +391,22 @@ export class BotBrain extends Brain {
         this.blindT = clear ? 0 : (this.blindT || 0) + dt;
         void C;
       }
+      // no gun on it, but one of its own: out of the window with that, from a little way off
+      const W = g.weapons, own = !armed && W.seatGun(h) ? (h.kit || []).find((i) => i.def.gun && !i.def.flame && !i.def.frost && i.def.hold !== 'bow' && !i.def.taser) : null;
+      const sees = own && d < 32 && g.world.lineClear(h.x, h.y + 1.3, h.z, fx, ty, fz);
+      if (sees) {
+        if (h.weapon !== own) { if (!h.swap && !h.reload) W.draw(h, own); }
+        else {
+          if (!h.carShoot) { h.carShoot = true; v.lowerWindow?.(v.windowFor(h.seat)); }
+          const hd = h.bodies[P.HEAD];
+          h.aimYaw = Math.atan2(fx - h.x, fz - h.z); h.aimPitch = Math.atan2(ty - hd.py, Math.hypot(fx - hd.px, fz - hd.pz));
+          if (own.cool <= 0 && (!this.carShotT || g.time > this.carShotT)) { this.carShotT = g.time + rand(0.35, 0.8); W.npcFire(h, [fx + (foe.vx || 0) * 0.1, ty, fz + (foe.vz || 0) * 0.1], this.bot.skill * 0.9); }
+        }
+      } else if (h.carShoot) { h.carShoot = false; h.aimYaw = null; }
       // closer, if it is far or out of sight; else stop and let the gun work (no gun: run them down, or get out and fight)
-      goal = d > (armed ? 30 : 4) || (armed && this.blindT > 1.5) ? { x: fx, z: fz } : null;
-      if (!armed && d < 8) { this._getOut(); return; }
-    }
+      goal = d > (armed ? 30 : sees ? 14 : 4) || (armed && this.blindT > 1.5) ? { x: fx, z: fz } : null;
+      if (!armed && !own && d < 8) { this._getOut(); return; }
+    } else if (h.carShoot) { h.carShoot = false; h.aimYaw = null; }
     if (goal) {
       if (!v.ai || !v.ai.goal || Math.hypot(v.ai.goal.x - goal.x, v.ai.goal.z - goal.z) > 6) {
         v.ai = { state: 'pursue', t: 0, stuck: 0, route: null, routeT: 0, wp: 0, rx: 0, rz: 0, goal: { x: goal.x, z: goal.z } };

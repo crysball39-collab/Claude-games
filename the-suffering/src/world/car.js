@@ -610,6 +610,8 @@ export class Car {
     const set = g.traffic && g.traffic.wheelSet;
     if (set) for (const [t, h, b] of this.wheelIdx) { set.tyres.release(t); set.hubs.release(h); g.boxes.release(b); }
     this.wheelIdx = [];
+    if (this.flatIdx) for (const i of this.flatIdx) if (i != null) g.boxes.release(i);
+    this.flatIdx = null;
   }
 
   /* ------------------------------ where it is ----------------------------- */
@@ -720,8 +722,63 @@ export class Car {
       out.exitTag = leave >= 0 ? planes[leave][4] : '';
       if (leave >= 0) { const q = planes[leave]; out.xn[0] = q[0]; out.xn[1] = q[1]; out.xn[2] = q[2]; }
     }
-    if (best >= 0) out.glass = this.glassAt(out.tag, out.lp);
+    if (best >= 0) { out.glass = this.glassAt(out.tag, out.lp); out.wheel = -1; }
+    // the tyres, each a short drum lying across the car (not a tank's road wheels, inside its tracks)
+    if (this.kind !== 'tank' && this.wheelPos) {
+      const W = (this.wheelW || 0.24) / 2;
+      for (let k = 0; k < this.wheelPos.length; k++) {
+        const wp = this.wheelPos[k], flat = this.flat && this.flat[k];
+        const R = this.wheelR[k] * (flat ? 0.8 : 1), cy = wp[1] - (flat ? this.wheelR[k] * 0.24 : 0);
+        const oy = o[1] - cy, oz = o[2] - wp[2];
+        let t = -1, nx = 0, ny = 0, nz = 0;
+        const A = d[1] * d[1] + d[2] * d[2];
+        if (A > 1e-9) {
+          const B = 2 * (oy * d[1] + oz * d[2]), C = oy * oy + oz * oz - R * R, disc = B * B - 4 * A * C;
+          if (disc >= 0) {
+            const t0 = (-B - Math.sqrt(disc)) / (2 * A);
+            if (t0 >= 0 && Math.abs(o[0] + d[0] * t0 - wp[0]) <= W) { t = t0; ny = (oy + d[1] * t0) / R; nz = (oz + d[2] * t0) / R; }
+          }
+        }
+        // (its flat faces, for a round coming at it from the side)
+        if (Math.abs(d[0]) > 1e-9) for (const sg of [1, -1]) {
+          if (d[0] * sg >= 0) continue;
+          const tc = (wp[0] + sg * W - o[0]) / d[0];
+          if (tc < 0 || (t >= 0 && tc >= t)) continue;
+          const yy = oy + d[1] * tc, zz = oz + d[2] * tc;
+          if (yy * yy + zz * zz <= R * R) { t = tc; nx = sg; ny = 0; nz = 0; }
+        }
+        if (t < 0 || t >= maxT || (best >= 0 && t >= best)) continue;
+        best = t;
+        out.lp[0] = o[0] + d[0] * t; out.lp[1] = o[1] + d[1] * t; out.lp[2] = o[2] + d[2] * t;
+        out.ln[0] = nx; out.ln[1] = ny; out.ln[2] = nz;
+        out.tag = 'tyre'; out.wheel = k; out.piece = -1; out.exit = t; out.exitTag = ''; out.glass = -1;
+      }
+    }
     return best;
+  }
+
+  /**
+   * A tyre goes: a round through it, or the spikes of a stinger. The car sits down on that wheel's rim, pulls toward
+   * it, slows, and slides more; at speed the rim throws sparks.
+   */
+  burstTyre(k, quiet = false) {
+    if (!this.wheelPos || k < 0 || k >= this.wheelPos.length || this.kind === 'tank') return false;
+    this.flat = this.flat || this.wheelPos.map(() => 0);
+    if (this.flat[k]) return false;
+    this.flat[k] = 1; this.flats = this.flat.reduce((s, v) => s + v, 0);
+    const wp = this.wheelPos[k];
+    this.wheelBend[k] = Math.max(this.wheelBend[k], 0.02);
+    // (a front tyre pulls the wheel round; a back one drags that corner)
+    this.pull = clamp(this.pull + (wp[0] > 0 ? 0.035 : -0.035) * (wp[2] > 0 ? 1 : 0.6), -0.14, 0.14);
+    const g = this.g;
+    this.toWorld(wp[0], wp[1] * 0.4, wp[2], _o);
+    if (!quiet) g.audio?.at('burst', _o[0], _o[1], _o[2], 0.85);
+    g.gore?.puff('smoke', _o[0], _o[1], _o[2], 0.18, 0.5, 0.25, 0.25, 0.25);
+    g.minds?.noise(_o[0], _o[1], _o[2], 88, 'impact', null);
+    // the rubber bulging out where it sits on the road
+    if (!this.flatIdx) this.flatIdx = [];
+    if (this.flatIdx[k] == null && g.boxes) { this.flatIdx[k] = g.boxes.alloc(); g.boxes.colorHex(this.flatIdx[k], 0x111113); }
+    return true;
   }
 
   /** How far along a ray that starts inside the car it is until it is out of it again (or 0 if it is not inside). */
@@ -803,6 +860,17 @@ export class Car {
     // the pieces: little bright cubes that rain down and lie there
     if (g.voxels) for (let k = 0; k < 12; k++) g.voxels.chip(_o[0] + rand(-0.3, 0.3), _o[1] + rand(-0.15, 0.15), _o[2] + rand(-0.3, 0.3), rand(-1.5, 1.5) + this.vx, rand(0, 1.5), rand(-1.5, 1.5) + this.vz, SHARD, SHARD_COL, 0);
   }
+  /** A window wound down (to put a gun out of): gone, without a sound or a piece of glass. */
+  lowerWindow(i) {
+    const w = this.windows && this.windows[i];
+    if (!w || w.broken) return;
+    w.broken = true; w.down = true;
+    const it = this._glassP.items[w.pane], col = this.glassMesh.geometry.attributes.color.array;
+    for (let k = 0; k < it.n; k++) col[(it.start + k) * 4 + 3] = 0;
+    this.glassMesh.geometry.attributes.color.needsUpdate = true;
+  }
+  /** The side window beside a seat (the driver's on the left, at the front). */
+  windowFor(seat) { return [2, 4, 3, 5][seat] ?? -1; }
   _tintPane(i, hex, alpha) {
     const w = this.windows[i], it = this._glassP.items[w.pane], col = this.glassMesh.geometry.attributes.color.array;
     _c.setHex(hex);
@@ -962,10 +1030,15 @@ export class Car {
         // the wheel's own turn: about Y for steering (and a bent one splayed), about X as it rolls
         _q1.setFromEuler(_e.set(this.spin, steer + bend * 0.6, bend * 0.5, 'YXZ'));
         _q2.copy(q).multiply(_q1);
-        this.toWorld(wp[0], wp[1] - this.wheelBend[k] * 0.1, wp[2], _o);
-        // tyre: a cylinder lying along X
+        const flat = this.flat && this.flat[k];
+        this.toWorld(wp[0], wp[1] - this.wheelBend[k] * 0.1 - (flat ? R * 0.24 : 0), wp[2], _o);
+        // tyre: a cylinder lying along X (a flat one sagging, and squashed out where it meets the road)
         _q3.copy(_q2).multiply(_qcyl);
-        set.tyres.set(ti, _o[0], _o[1], _o[2], _q3.x, _q3.y, _q3.z, _q3.w, R * 2, W, R * 2);
+        set.tyres.set(ti, _o[0], _o[1], _o[2], _q3.x, _q3.y, _q3.z, _q3.w, R * (flat ? 1.82 : 2), W * (flat ? 1.12 : 1), R * (flat ? 1.82 : 2));
+        if (flat && this.flatIdx && this.flatIdx[k] != null) {
+          this.toWorld(wp[0], 0.035, wp[2], _v1Arr);
+          g.boxes.set(this.flatIdx[k], _v1Arr[0], _v1Arr[1], _v1Arr[2], q.x, q.y, q.z, q.w, W * 1.25, 0.07, R * 1.45);
+        }
         // the hub on its outside face, and a bar across it so it can be seen to turn
         const side = left ? 1 : -1;
         _v1.set(side * (W * 0.52 + 0.001), 0, 0).applyQuaternion(_q2);
@@ -977,7 +1050,7 @@ export class Car {
   }
 }
 
-const _o = [0, 0, 0], _d = [0, 0, 0];
+const _o = [0, 0, 0], _d = [0, 0, 0], _v1Arr = [0, 0, 0];
 const SHARD = [0.024, 0.008, 0.024], SHARD_COL = [0.74, 0.82, 0.88];
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _qcyl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);

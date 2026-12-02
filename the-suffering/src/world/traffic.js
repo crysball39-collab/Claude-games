@@ -23,7 +23,7 @@
 import { Car, WheelSet, WHEEL_R, WHEELBASE, TRACK, carDecal, ARMY_KINDS } from './car.js';
 import { Boxes } from '../render/boxes.js';
 import { Body, Island } from '../physics/world.js';
-import { ROAD_W, LANE, KERB, ROADS, BASE, inBase, groundHeight } from './city.js';
+import { ROAD_W, LANE, KERB, ROADS, BASE, inBase, groundHeight, onRoad } from './city.js';
 import { CAR_PAINT } from './models.js';
 import { ST } from '../human/human.js';
 import { P, PART_COUNT } from '../human/rig.js';
@@ -57,7 +57,8 @@ export class Traffic {
     this.booms = [];                // explosions still lighting the street
     this.debris = [];
     this.crushT = new Map();
-    this.stats = { crashes: 0, explosions: 0, carjacks: 0, runOver: 0, windows: 0, shots: 0, smashed: 0 };
+    this.stingers = [];             // strips of spikes the police have laid across a road
+    this.stats = { crashes: 0, explosions: 0, carjacks: 0, runOver: 0, windows: 0, shots: 0, smashed: 0, stung: 0 };
     this.want = count;
     this._park();
     this.setCount(count);
@@ -154,6 +155,7 @@ export class Traffic {
       this.remove(c);
     }
     for (const d of this.debris.splice(0)) this._dropDebris(d);
+    for (const st of this.stingers.slice()) this.removeStinger(st);
     // the city's own parked cars come back
     for (const home of this.game.city.parked || []) {
       if (this.cars.some((c) => c.home === home)) continue;
@@ -168,6 +170,7 @@ export class Traffic {
   reset() {
     for (const c of this.cars.slice()) this.remove(c);
     for (const d of this.debris.splice(0)) this._dropDebris(d);
+    for (const st of this.stingers.slice()) this.removeStinger(st);
     this.booms.length = 0;
     this._park();
     this.setCount(this.want);
@@ -611,6 +614,8 @@ export class Traffic {
       const dd = Math.hypot((p.car || p).x - car.x, (p.car || p).z - car.z);
       const far = stopAt && car.unit !== 'armytruck' ? stopAt + 14 : 45;
       const crewed = car.seats[0] && !car.seats[0].isPlayer;
+      // (pulled up to box you in, and you are off again before its crew are out: after you)
+      if (car.boxing != null && crewed && p.car && Math.hypot(p.car.vx, p.car.vz) > 4 && car.seats.every((h, i) => i > 1 || h)) { a.state = 'pursue'; a.t = 0; car.quiet = false; a.route = null; car.boxing = null; if (a.tac) a.tac.mode = 'chase'; return; }
       if (a.t > (far < 45 ? 2 : 6) && dd > far && crewed && P.lastSeen && g.time - P.lastSeen.t < 6) { a.state = 'pursue'; a.t = 0; car.quiet = false; a.route = null; }
       // a jeep or a tank that cannot see you from where it stopped (a building between) goes round to another side of
       // wherever you are, and another, until its gun can
@@ -626,6 +631,14 @@ export class Traffic {
     // where to: you, where they know you are
     const fresh = P.lastSeen && g.time - P.lastSeen.t < 4;
     const you = p.car || p;
+    // you driving, in sight of this car, and they know it is you: a car chase, at you rather than after you (_hunt)
+    if (p.car && !p.car.heli && fresh && P.hunted && (car.unit === 'police' || car.unit === 'swatvan')) {
+      const dY = Math.hypot(p.car.x - car.x, p.car.z - car.z);
+      a.lineT = (a.lineT || 0) - dt;
+      if (a.lineT <= 0) { a.lineT = 0.3; a.line = dY < 70 && g.world.lineClear(car.x, 1.1, car.z, p.car.x, 1.1, p.car.z); }
+      if (a.line && dY < 70) { this._hunt(car, dt, halt); return; }
+    }
+    car.hunting = false;
     let tx = fresh || !P.lastSeen ? you.x : P.lastSeen.x, tz = fresh || !P.lastSeen ? you.z : P.lastSeen.z;
     if (a.flank) { const k = a.flank % 4; tx += [24, 0, -24, 0][k]; tz += [0, 24, 0, -24][k]; }
     a.routeT -= dt;
@@ -638,7 +651,8 @@ export class Traffic {
     // there: near you (on foot, or stopped in a car), or at the spot they were sent to
     const toYou = Math.hypot(you.x - car.x, you.z - car.z), end = R[R.length - 1];
     const toEnd = Math.hypot(end.x - car.x, end.z - car.z);
-    const youStopped = !p.car || Math.hypot(p.car.vx, p.car.vz) < 2.5;
+    // (stopped: not just slowed for a moment, by a corner, or by being spun round)
+    const youStopped = !p.car || (Math.hypot(p.car.vx, p.car.vz) < 2.5 && (p.car.stillT || 0) > 0.9);
     // (somewhere off the street, the nearest it can get on the street is as near as it gets)
     // (a jeep or a tank stops where it can fight, whether or not you have stopped, though not short of you where it
     // cannot see you once it has had to go looking; a truck stops near enough to unload)
@@ -700,6 +714,119 @@ export class Traffic {
     // stuck against something: back off, wheel the other way, and try again
     if (fwd < 0.6 && car.gas > 0) a.stuck += dt; else a.stuck = Math.max(0, a.stuck - dt * 2);
     if (a.stuck > 1.6) { a.state = 'back'; a.t = 0; a.steer = -Math.sign(car.steerIn || 1); a.route = null; }
+  }
+
+  /**
+   * A car chase, close behind somebody driving (you), in sight of them: the patrol car goes for your car, not for
+   * where you are going. Right behind you, it rams your back bumper; level with one of your back corners, it turns
+   * into it, the PIT: the back of your car is shoved sideways, its tyres let go (see _physics) and round it goes.
+   * Once you are stopped or crawling, each car that is after you takes a place round yours, behind, in front, at
+   * either side, and stops there, boxing you in, and its crew gets out. (The officer beside the driver leans out of
+   * the window and shoots at your tyres: Brain._carShoot.)
+   */
+  _hunt(car, dt, halt) {
+    const g = this.game, p = g.player, T = p.car, a = car.ai;
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), fwd = car.vx * fx + car.vz * fz;
+    const tfx = Math.sin(T.yaw), tfz = Math.cos(T.yaw), tlx = Math.cos(T.yaw), tlz = -Math.sin(T.yaw);
+    const tv = Math.hypot(T.vx, T.vz);
+    const rx = car.x - T.x, rz = car.z - T.z, along = rx * tfx + rz * tfz, side = rx * tlx + rz * tlz;
+    const dist = Math.hypot(rx, rz), sameWay = fx * tfx + fz * tfz;
+    const tac = a.tac || (a.tac = { mode: 'chase', t: 0, cool: rand(1, 2.5), side: 0, sideT: 0 });
+    tac.t += dt; tac.cool -= dt; tac.sideT -= dt;
+    // which side of you to come up on: one with road beside you (not the kerb, its lamp posts and trees), the one it
+    // is on already if both have; neither, and it comes straight up behind you
+    if (tac.sideT <= 0 && tac.mode !== 'pit') {
+      tac.sideT = 0.8;
+      const off = T.hw + car.hw + 0.5;
+      const clear = (sg) => [0.2, 1.0].every((e) => onRoad(T.x - tfx * T.hl * 0.5 + tlx * sg * (off + e), T.z - tfz * T.hl * 0.5 + tlz * sg * (off + e)));
+      const here = side >= 0 ? 1 : -1;
+      tac.side = clear(here) ? here : clear(-here) ? -here : 0;
+    }
+    const sideSign = tac.side || (side >= 0 ? 1 : -1);
+    a.stuck = a.stuck || 0;
+    car.hunting = true; car.siren = true;
+    let tx = T.x, tz = T.z, want = tv + 6, hard = false;
+    if (tv < 3.2 && dist < 30 && (T.stillT || 0) > 0.9) {
+      // you have stopped: a place round your car, and stop in it
+      const slot = this._boxSlot(car, T);
+      tx = slot.x; tz = slot.z;
+      const ds = Math.hypot(tx - car.x, tz - car.z);
+      want = clamp(ds * 0.8, 0, 11);
+      if (tac.mode !== 'box') { tac.mode = 'box'; tac.t = 0; }
+      // (there; or as near as it gets, the way to its place blocked; or pulled up hard against your car already)
+      if (ds < 1.8 || (ds < 5 && Math.abs(fwd) < 0.5 && tac.t > 1.5) || (dist < T.hl + car.hl + 1.6 && Math.abs(fwd) < 0.6 && tac.t > 1.2)) {
+        a.state = 'arrived'; a.t = 0; car.boxing = slot.k; halt();
+        this.stats.boxed = (this.stats.boxed || 0) + 1;
+        return;
+      }
+    } else if (tac.mode === 'pit') {
+      // turning in, hard, behind your back wheel: the back of your car is pushed round
+      tx = T.x - tfx * T.hl * 0.8 - tlx * sideSign * 0.7; tz = T.z - tfz * T.hl * 0.8 - tlz * sideSign * 0.7;
+      want = tv + 4; hard = true;
+      if (tac.t > 0.8 || dist > 9) { tac.mode = 'off'; tac.t = 0; }
+    } else if (tac.mode === 'off') {
+      // off again after a hit, to come back at it
+      tx = T.x - tfx * 9 + tlx * sideSign * 3; tz = T.z - tfz * 9 + tlz * sideSign * 3; want = Math.max(2, tv - 4);
+      if (tac.t > 1.1) { tac.mode = 'chase'; tac.t = 0; tac.cool = rand(1.5, 3.5); }
+    } else {
+      tac.mode = 'chase';
+      const nose = along + car.hl * sameWay, gap = Math.abs(side) - (T.hw + car.hw);
+      if (tac.side && Math.sign(side) === tac.side && tac.cool <= 0 && sameWay > 0.75 && tv > 5 && gap < 1.5 && nose > -T.hl * 1.15 && nose < T.hl * 0.1) {
+        tac.mode = 'pit'; tac.t = 0; tac.hit = false; this.stats.pits = (this.stats.pits || 0) + 1;
+      } else if (tac.cool <= 0 && Math.abs(side) < 1.6 && along < -T.hl && along > -T.hl - 9 && sameWay > 0.7) {
+        // right behind you: into your back bumper
+        tx = T.x - tfx * T.hl * 0.8 + T.vx * 0.25; tz = T.z - tfz * T.hl * 0.8 + T.vz * 0.25; want = tv + 6; hard = true;
+        if (dist < T.hl + car.hl + 0.5) { tac.mode = 'off'; tac.t = 0; this.stats.rams = (this.stats.rams || 0) + 1; }
+      } else if (!tac.side) {
+        // no room beside you: straight up behind
+        tx = T.x - tfx * (T.hl + car.hl + 1.5) + T.vx * 0.3; tz = T.z - tfz * (T.hl + car.hl + 1.5) + T.vz * 0.3;
+        want = tv + clamp(dist * 0.5, 1, 9);
+      } else {
+        // up beside one of your back corners, on the side there is road (a little ahead of where you are)
+        const off = T.hw + car.hw + 0.35;
+        tx = T.x - tfx * T.hl * 0.55 + tlx * sideSign * off + T.vx * 0.35;
+        tz = T.z - tfz * T.hl * 0.55 + tlz * sideSign * off + T.vz * 0.35;
+        want = tv + clamp(dist * 0.45, 1.5, 9);
+      }
+    }
+    const ang = wrapAngle(Math.atan2(tx - car.x, tz - car.z) - car.yaw);
+    car.steerIn = clamp(-ang * 2.8, -1, 1);
+    if (Math.abs(ang) > 1.3 && !hard) want = Math.min(want, 6);
+    want = Math.min(want, (UNIT_SPEED[car.unit] || 17) * 1.45);
+    car.hand = 0;
+    car.gas = fwd < want ? (hard ? 1 : Math.abs(ang) > 1.0 ? 0.6 : 1) : 0;
+    car.brake = fwd > want + 0.8 ? clamp01((fwd - want) / 3) : 0;
+    // stuck (against a wall, or against you): back off and come again
+    if (fwd < 0.6 && car.gas > 0 && tac.mode !== 'box') a.stuck += dt; else a.stuck = Math.max(0, a.stuck - dt * 2);
+    if (a.stuck > 1.4) { a.state = 'back'; a.t = 0; a.steer = -Math.sign(car.steerIn || 1); a.route = null; a.stuck = 0; }
+  }
+
+  /**
+   * A place round a car that has stopped, for one of the cars boxing it in: behind it, in front, at its left, at its
+   * right, whichever of those nobody else has taken is nearest (and on open ground).
+   */
+  _boxSlot(car, T) {
+    const B = this.box || (this.box = new Map());
+    if (this.boxFor !== T) { B.clear(); this.boxFor = T; }
+    const tfx = Math.sin(T.yaw), tfz = Math.cos(T.yaw), tlx = Math.cos(T.yaw), tlz = -Math.sin(T.yaw);
+    const slots = [[-(T.hl + car.hl + 0.9), 0], [T.hl + car.hl + 1.2, 0], [0, T.hw + car.hw + 0.8], [0, -(T.hw + car.hw + 0.8)]];
+    const at = (i) => ({ x: T.x + tfx * slots[i][0] + tlx * slots[i][1], z: T.z + tfz * slots[i][0] + tlz * slots[i][1], k: i });
+    let k = B.get(car);
+    if (k == null) {
+      const taken = new Set();
+      for (const [c, i] of B) if (c !== car && !c.removed && c.drivable) taken.add(i);
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < slots.length; i++) {
+        if (taken.has(i)) continue;
+        const q = at(i);
+        if (!this.game.city.isClear(q.x, q.z, 1.0)) continue;
+        const dd = Math.hypot(q.x - car.x, q.z - car.z);
+        if (dd < bd) { bd = dd; best = i; }
+      }
+      k = best >= 0 ? best : B.size % 4;
+      B.set(car, k);
+    }
+    return at(k);
   }
 
   /**
@@ -954,9 +1081,12 @@ export class Traffic {
     // a tank turns on its tracks (one driving forward, the other back): on the spot when it is stopped, more and more
     // like a car the faster it goes
     if (car.kind === 'tank' && !car.wreck) { const k = clamp01(1 - Math.abs(vf) / 6); wT = wT * (1 - k) - car.steerIn * 0.9 * k; }
-    car.w += (wT - car.w) * Math.min(1, h * (car.hand ? 4 : 11));
+    // (knocked round hard, by a car into its back corner say, the tyres let go for a moment and it slides round)
+    const skid = car.skidT > 0 ? clamp01(car.skidT / 0.5) : 0;
+    if (skid) car.skidT = Math.max(0, car.skidT - h);
+    car.w += (wT - car.w) * Math.min(1, h * (car.hand ? 4 : 11) * (1 - 0.88 * skid));
     // sideways: the tyres scrub it off, up to what they can hold; with the back wheels locked, not much
-    const lat = (car.hand ? grip * 0.3 : grip * 1.4) * h;
+    const lat = (car.hand ? grip * 0.3 : grip * 1.4) * h * (1 - 0.72 * skid);
     vs = vs > lat ? vs - lat : vs < -lat ? vs + lat : 0;
     car.slip = Math.abs(vs);
     car.vx = fx * vf + lx * vs; car.vz = fz * vf + lz * vs;
@@ -974,9 +1104,11 @@ export class Traffic {
     const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), lx = Math.cos(car.yaw), lz = -Math.sin(car.yaw);
     const hw = WHEELBASE / 2, ht = TRACK / 2;
     const at = (f, l) => groundHeight(car.x + fx * f + lx * l, car.z + fz * f + lz * l);
-    const FL = at(hw, ht), FR = at(hw, -ht), RL = at(-hw, ht), RR = at(-hw, -ht);
+    // (a corner on a flat tyre is down on its rim)
+    const fl = car.flat, rim = (k) => (fl && fl[k] ? 0.075 : 0);
+    const FL = at(hw, ht) - rim(0), FR = at(hw, -ht) - rim(1), RL = at(-hw, ht) - rim(2), RR = at(-hw, -ht) - rim(3);
     const front = (FL + FR) / 2, back = (RL + RR) / 2, left = (FL + RL) / 2, right = (FR + RR) / 2;
-    const y = (front + back) / 2 + (car.bump || 0) - (car.flats || 0) * 0.03;
+    const y = (front + back) / 2 + (car.bump || 0);
     car.y = damp(car.y, y, 20, dt);
     const dive = brake * clamp01(Math.abs(car.speed) / 6) * 0.025 - clamp01(car.thr || 0) * 0.012;
     const lean = clamp(car.w * car.speed * 0.006, -0.05, 0.05);
@@ -989,6 +1121,11 @@ export class Traffic {
     const g = this.game, d = car.seats[0];
     if (d && d.isPlayer) { /* the pedals are the player's: set by the game from the controls */ }
     else if (d && d.bot) { if (this._fit(d) && car.ai && car.ai.goal) this._toGoal(car, d, dt); else { car.gas = 0; car.steerIn = 0; car.brake = 1; } }
+    else if (d && this._fit(d) && car.unit === 'scene' && car.ai && car.ai.goal) {
+      // to a crime scene: there by the streets, lights going, and parked as near to it as the street gets
+      this._toGoal(car, d, dt);
+      car.siren = true; car.quiet = car.ai.state === 'arrived';
+    }
     else if (d && this._fit(d) && car.unit && car.ai && (car.ai.state === 'pursue' || car.ai.state === 'arrived' || car.ai.state === 'back')) this._pursue(car, d, dt);
     else if (d && this._fit(d)) this._ai(car, d, dt);
     else { car.gas = 0; car.steerIn = 0; car.brake = 0; if (Math.hypot(car.vx, car.vz) < 0.2 && !d) car.hand = 1; }
@@ -1001,9 +1138,22 @@ export class Traffic {
     for (let k = 0; k < n; k++) { this._physics(car, h); this._collide(car, h); }
     this._ground(car, dt, car.braking ? 1 : 0);
     car.place(dt);
+    // (how long it has been all but stopped: a car chase boxes in somebody who has stopped, not one slowed a moment)
+    car.stillT = sp < 3.2 ? (car.stillT || 0) + dt : 0;
     // stopped, with nobody at the wheel: it is parked again
     if (!d && sp < 0.05 && car.mode === 'loose') { car.mode = 'parked'; car.vx = car.vz = car.w = 0; car.hand = 1; }
     if (d && car.mode === 'parked') car.mode = 'loose';
+    // a wheel running on its rim: sparks off the road, and the sound of it
+    if (car.flats && sp > 4) {
+      for (let k = 0; k < car.flat.length; k++) {
+        if (!car.flat[k] || !chance(dt * (6 + sp * 0.8))) continue;
+        const wp = car.wheelPos[k];
+        car.toWorld(wp[0], 0.04, wp[2] - 0.1, _a);
+        g.gore.puff('flash', _a[0] + rand(-0.06, 0.06), _a[1], _a[2] + rand(-0.06, 0.06), rand(0.03, 0.07), 0.06, 1, rand(0.75, 0.9), 0.35);
+      }
+      car.rimT = (car.rimT || 0) - dt;
+      if (car.rimT <= 0) { car.rimT = rand(0.35, 0.6); g.audio?.at('screech', car.x, 0.4, car.z, clamp01(sp / 30) * 0.5); }
+    }
     // tyres squealing: braking hard, or sliding
     if ((car.slip > 2.2 && sp > 5) || (car.braking && sp > 9 && car.brake > 0.8)) {
       if (!car.screech) { car.screech = true; g.audio?.at('screech', car.x, 0.5, car.z, clamp01(sp / 14)); g.minds?.noise(car.x, 0.5, car.z, 94, 'screech', d || null); }
@@ -1176,24 +1326,49 @@ export class Traffic {
     a.x += c.nx * c.depth * share; a.z += c.nz * c.depth * share;
     if (!fixedB && !b.wreck) { b.x -= c.nx * c.depth * (1 - share); b.z -= c.nz * c.depth * (1 - share); }
     let j;
+    const aw0 = a.w || 0;
     if (fixedB) j = this._resolve(a, c, null, 0.15);
     else {
       j = this._resolve(a, c, b, 0.15, mb, b.vx, b.vz, b.w || 0);
       if (j > 0) {
         if (b.wreck) { b.body.applyImpulse(-c.nx * j, 0, -c.nz * j, c.px, b.body.py, c.pz); b.island.wake?.(); }
         else {
+          const w0 = b.w || 0;
           b.vx -= c.nx * j / mb; b.vz -= c.nz * j / mb; b.w -= j * this._rb / this._Ib;
           const tx = -c.nz, tz = c.nx;
           b.vx -= tx * this._jbt / mb; b.vz -= tz * this._jbt / mb; b.w -= this._jbt * this._rbt / this._Ib;
+          // knocked round hard (a car into its back corner): its tyres let go, and round it goes
+          const dw = Math.abs(b.w - w0);
+          if (dw > 0.35 && b.mode !== 'rail') b.skidT = Math.max(b.skidT || 0, clamp(dw * 0.9, 0.35, 1.3));
+          this._pitHit(a, b, c);
         }
       }
     }
+    if (j > 0 && Math.abs((a.w || 0) - aw0) > 0.35) a.skidT = Math.max(a.skidT || 0, clamp(Math.abs(a.w - aw0) * 0.9, 0.35, 1.3));
     if (j > 0) {
       // the closing speed at the point they met, shared out by weight: the lighter car takes more of it
       const s = -this._vn * 1.15, ka = fixedB ? 1 : mb / (ma + mb);
       this._impact(a, c.px, c.pz, -c.nx, -c.nz, s * ka, 'car', b);
       this._impact(b, c.px, c.pz, c.nx, c.nz, s * (1 - ka) + (fixedB ? s * 0.5 : 0), 'car', a);
     }
+  }
+
+  /**
+   * The PIT, landing: a patrol car turning into somebody's back corner on purpose (whichever of the two was moving
+   * when they touched) sends the back of their car right round, the nose toward the side it was hit from.
+   */
+  _pitHit(a, b, c) {
+    const pa = a.ai && a.ai.tac && a.ai.tac.mode === 'pit', pb = b.ai && b.ai.tac && b.ai.tac.mode === 'pit';
+    if (!pa && !pb) return;
+    const cop = pa ? a : b, car = pa ? b : a, tac = cop.ai.tac;
+    if (tac.hit || car.mode === 'rail' || car.wreck) return;
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), lx = Math.cos(car.yaw), lz = -Math.sin(car.yaw);
+    // (behind its middle, or it is not the PIT)
+    if ((c.px - car.x) * fx + (c.pz - car.z) * fz > 0) return;
+    tac.hit = true;
+    const sg = (cop.x - car.x) * lx + (cop.z - car.z) * lz >= 0 ? 1 : -1;
+    car.w += sg * 2.3; car.skidT = Math.max(car.skidT || 0, 1.6);
+    this.stats.pitHits = (this.stats.pitHits || 0) + 1;
   }
 
   /** Into a wall somebody put up: through it, if it is wood and the car is going fast enough. */
@@ -1380,6 +1555,13 @@ export class Traffic {
       return 0.92;
     }
     if (hit.glass === -2) return 1;          // through a window that is already gone
+    // a tyre: it goes, and the round stops in the rim
+    if (hit.tag === 'tyre') {
+      car.burstTyre(hit.wheel);
+      g.gore.puff('flash', wx, wy, wz, 0.14, 0.05, 1, 0.9, 0.6);
+      if (car.mode === 'rail') this.loosen(car);
+      return 0;
+    }
     // canvas: through it, hardly slowed; nothing there at all (the open back of a truck, the top of a jeep)
     if (hit.tag === 'canvas') { g.gore.puff('smoke', wx, wy, wz, 0.14, 0.3, 0.42, 0.41, 0.3); return 0.96; }
     if (hit.tag === 'open' || hit.tag === 'frame') return 1;
@@ -1402,16 +1584,10 @@ export class Traffic {
     if (engine) car.damage(2.6 * power * k, shooter);
     else if (tank) { car.damage(1.1 * power * k, shooter); if (car.hp < 70 && chance(0.06 * k)) car.catchFire(shooter); }
     else car.damage(0.35 * power, shooter);
-    // a tyre
+    // a round through the wheel arch into the tyre
     for (let w = 0; w < car.wheelPos.length; w++) {
       const wp = car.wheelPos[w];
-      if (Math.hypot(lp[0] - wp[0], lp[1] - wp[1], lp[2] - wp[2]) < car.wheelR[w] + 0.05 && !(car.flat && car.flat[w])) {
-        car.flat = car.flat || car.wheelPos.map(() => 0);
-        car.flat[w] = 1; car.flats = car.flat.reduce((s, v) => s + v, 0);
-        car.wheelBend[w] = Math.max(car.wheelBend[w], 0.02);
-        car.pull = clamp(car.pull + (wp[0] > 0 ? 0.03 : -0.03) * (wp[2] > 0 ? 1 : 0.5), -0.12, 0.12);
-        g.audio?.at('burst', wx, wy, wz, 0.5);
-      }
+      if (Math.hypot(lp[0] - wp[0], lp[1] - wp[1], lp[2] - wp[2]) < car.wheelR[w] * 0.85) car.burstTyre(w);
     }
     if (car.mode === 'rail' && car.hp < 30) this.loosen(car);
     // through the door skin, and on into whatever is inside
@@ -1751,8 +1927,64 @@ export class Traffic {
 
   /* -------------------------------- frame -------------------------------- */
 
+  /* ------------------------------- stingers -------------------------------- */
+
+  /**
+   * A stinger: a strip of spikes laid across a road at (x, z), `half` metres either side of the middle, the road
+   * running along `yaw`. Any tyre that rolls over it is gone (not a police car's: they know where they put it).
+   */
+  addStinger(x, z, yaw, half = 3.6) {
+    const B = this.game.boxes, st = { x, z, yaw, hw: half, hd: 0.17, idx: [], hits: 0, t: 0, pullT: 0 };
+    const base = B.alloc(); B.colorHex(base, 0x26272a); st.idx.push(base);
+    const n = Math.round(half * 4);
+    for (let i = 0; i < n; i++) { const k = B.alloc(); B.colorHex(k, 0xa3a7ad); st.idx.push(k); }
+    this._placeStinger(st);
+    this.stingers.push(st);
+    return st;
+  }
+  _placeStinger(st) {
+    const B = this.game.boxes, y = groundHeight(st.x, st.z);
+    const qy = Math.sin(st.yaw / 2), qw = Math.cos(st.yaw / 2), lx = Math.cos(st.yaw), lz = -Math.sin(st.yaw);
+    B.set(st.idx[0], st.x, y + 0.012, st.z, 0, qy, 0, qw, st.hw * 2, 0.024, 0.3);
+    const n = st.idx.length - 1;
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n * 2 - 1, fx = Math.sin(st.yaw), fz = Math.cos(st.yaw), off = i % 2 ? 0.07 : -0.07;
+      B.set(st.idx[i + 1], st.x + lx * u * st.hw + fx * off, y + 0.045, st.z + lz * u * st.hw + fz * off, 0, qy, 0, qw, 0.025, 0.07, 0.025);
+    }
+  }
+  removeStinger(st) {
+    const k = this.stingers.indexOf(st);
+    if (k < 0) return;
+    this.stingers.splice(k, 1);
+    for (const i of st.idx) this.game.boxes.release(i);
+    st.idx.length = 0;
+  }
+  _stingers(dt) {
+    for (const st of this.stingers.slice()) {
+      st.t += dt;
+      const fx = Math.sin(st.yaw), fz = Math.cos(st.yaw), lx = Math.cos(st.yaw), lz = -Math.sin(st.yaw);
+      for (const c of this.cars) {
+        if (c.unit || c.heli || c.wreck || !c.wheelPos || Math.hypot(c.vx, c.vz) < 0.8 || Math.hypot(c.x - st.x, c.z - st.z) > st.hw + 5) continue;
+        for (let k = 0; k < c.wheelPos.length; k++) {
+          if (c.flat && c.flat[k]) continue;
+          const wp = c.wheelPos[k];
+          c.toWorld(wp[0], 0, wp[2], _a);
+          const ex = _a[0] - st.x, ez = _a[2] - st.z;
+          if (Math.abs(ex * fx + ez * fz) < st.hd + 0.14 && Math.abs(ex * lx + ez * lz) < st.hw && c.burstTyre(k)) {
+            st.hits++; this.stats.stung++;
+            if (c.mode === 'rail') this.loosen(c);
+          }
+        }
+      }
+      // once it has had somebody, it is pulled back off the road
+      if (st.hits && !st.pullT) st.pullT = 2.5;
+      if (st.pullT && (st.pullT -= dt) <= 0) this.removeStinger(st);
+    }
+  }
+
   update(dt) {
     const g = this.game, J = g.city.junctions;
+    if (this.stingers.length) this._stingers(dt);
     for (const car of this.cars.slice()) {
       car.hitCool = Math.max(0, car.hitCool - dt);
       car.honk = Math.max(0, (car.honk || 0) - dt);

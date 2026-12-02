@@ -245,6 +245,12 @@ export const WEAPONS = {
     id: 'scanner', name: 'Fingerprint scanner', tag: 'Scanner', label: 'SCAN', hold: 'none', tool: true, scanner: true, mass: 0.3, half: [0.036, 0.013, 0.07], centre: 0,
     boxes: [[0, 0, 0, 0.072, 0.024, 0.136, 0x1e2024], [0, 0.0125, 0.025, 0.052, 0.003, 0.058, 0x2f6f9c], [0, 0.0125, -0.04, 0.034, 0.003, 0.024, 0x9aa3ab], [0, -0.004, 0.072, 0.05, 0.012, 0.012, 0x15171a]],
   },
+  /* a flashlight: held up and pointed where you look; FIRE turns it on and off (see Torches for its light) */
+  flashlight: {
+    id: 'flashlight', name: 'Flashlight', tag: 'Flashlight', label: 'LIGHT', hold: 'pistol', tool: true, torch: true, mass: 0.4,
+    half: [0.024, 0.024, 0.12], centre: 0, grip: [0, -0.012, -0.045], muzzle: [0, 0, 0.126],
+    boxes: [[0, 0, -0.035, 0.032, 0.032, 0.17, 0x17181b], [0, 0, 0.082, 0.047, 0.047, 0.07, 0x26282d], [0, 0, 0.12, 0.04, 0.04, 0.006, 0xfff3d2], [0, 0.019, -0.005, 0.012, 0.007, 0.022, 0x8a8e94]],
+  },
   helmet: {
     id: 'helmet', name: 'Light helmet', wear: 'helmet', mass: 1.2, half: [0.125, 0.085, 0.14], centre: 0,
     boxes: [[0, 0.03, 0, 0.24, 0.1, 0.26, VEST], [0, -0.04, -0.115, 0.24, 0.09, 0.03, VEST], [0.11, -0.03, -0.02, 0.022, 0.08, 0.19, VEST], [-0.11, -0.03, -0.02, 0.022, 0.08, 0.19, VEST], [0, 0, 0.14, 0.2, 0.02, 0.04, 0x1c1e22]],
@@ -337,6 +343,7 @@ export const MOUNT = {
   taser: { part: P.PELVIS, pos: [0.125, 0.035, 0.112], q: [H, 0, 0, H], reach: 'cross', dur: 0.5, word: 'holster' },      // cross-draw, front of the left hip
   cuffs: { part: P.PELVIS, pos: [0.05, 0.03, -0.118], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },
   scanner: { part: P.PELVIS, pos: [-0.118, 0.03, 0.112], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },              // front of the right hip
+  flashlight: { part: P.PELVIS, pos: [0.118, 0.03, 0.11], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },            // front of the left hip
   syringe: { part: P.PELVIS, pos: [-0.17, 0.06, 0.08], q: [H, 0, 0, H], reach: 'hip', dur: 0.35, word: 'pocket' },            // in a pocket
   rope: { part: P.PELVIS, pos: [0.16, 0.0, -0.11], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },                  // a coil hung on the belt
   wire: { part: P.PELVIS, pos: [-0.16, 0.0, -0.11], q: [H, 0, 0, H], reach: 'hip', dur: 0.4, word: 'belt' },
@@ -582,6 +589,51 @@ export class Weapons {
     kit.push(item);
     g.audio?.at('pickup', h.x, h.y + 1, h.z, 0.5);
     return true;
+  }
+
+  /**
+   * Whether this person can use a gun from where they sit: an ordinary seat in a car (not a helicopter's, not the
+   * wheel of something with a gun of its own, not a step, a bench or a hatch), awake, with a hand for it.
+   */
+  seatGun(h) {
+    const car = h.car;
+    if (!car || car.heli || h.cuffed || !h.h.alive || !h.h.conscious || !h.h.armOk(-1)) return false;
+    if (car.seatKind && car.seatKind[h.seat]) return false;
+    return !(car.turretCfg && h.seat === 0);
+  }
+
+  /** GUN, in a car: the gun out (the last one held, or the first one carried), or away again. */
+  carGun() {
+    const g = this.game, p = g.player;
+    if (!this.seatGun(p)) return false;
+    if (this.current >= 0) { this.lastItem = this.equipped; this.select(-1); return true; }
+    const ok = (it) => it && it.def.gun && !it.def.flame && !it.def.frost && it.def.hold !== 'bow' && !it.def.taser;
+    const it = ok(this.lastItem) && this.inventory.includes(this.lastItem) ? this.lastItem : this.inventory.find(ok);
+    if (!it) { g.ui?.toast('No gun to fire out of the window.', 2); return false; }
+    this.select(this.inventory.indexOf(it));
+    // the window beside the seat goes down
+    if (p.car.lowerWindow) p.car.lowerWindow(p.car.windowFor(p.seat));
+    return true;
+  }
+
+  /** A flashlight on, or off (`on` says which; otherwise the other way to how it is). */
+  torch(it, on = null) {
+    if (!it || !it.def.torch) return false;
+    const want = on == null ? !it.on : !!on;
+    if (want === !!it.on) return false;
+    it.on = want;
+    const h = it.holder, g = this.game;
+    if (h) g.audio?.at('click', h.x, h.y + 1.3, h.z, 0.35);
+    if (h && h.isPlayer) g.ui?.toast(want ? 'Flashlight on' : 'Flashlight off', 1.2);
+    return true;
+  }
+
+  /** The car a muzzle is inside, if it is fired from inside one (the round goes out through the far side of it). */
+  _carAround(h, m) {
+    const car = h && h.car;
+    if (!car || car.heli || !car.toLocal) return null;
+    car.toLocal(m[0], m[1], m[2], _a);
+    return Math.abs(_a[0]) < car.hw - 0.02 && Math.abs(_a[2]) < car.hl - 0.05 && _a[1] > 0.3 && _a[1] < car.cy + car.hy ? car : null;
   }
 
   select(i) {
@@ -1381,13 +1433,14 @@ export class Weapons {
     const m = e.muzzleWorld || [h.x, h.y + 1.4 * h.scale, h.z];
     let dx = aim[0] - m[0], dy = aim[1] - m[1], dz = aim[2] - m[2];
     let l = Math.hypot(dx, dy, dz) || 1;
-    const sp = d.spread * 2 + (1 - skill) * 0.075 + (h.speed > 1 ? 0.03 : 0) + clamp01(h.h.pain / 90) * 0.05 + (down ? 0.03 : 0);
+    // (from a moving car, the more so the faster it goes)
+    const sp = d.spread * 2 + (1 - skill) * 0.075 + (h.speed > 1 ? 0.03 : 0) + clamp01(h.h.pain / 90) * 0.05 + (down ? 0.03 : 0) + (h.car ? clamp01(Math.hypot(h.car.vx, h.car.vz) / 22) * 0.045 : 0);
     dx = dx / l + rand(-sp, sp); dy = dy / l + rand(-sp, sp) * 0.7; dz = dz / l + rand(-sp, sp);
     l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
     for (let i = 0, n = d.pellets || 1; i < n; i++) {
       let ex = dx, ey = dy, ez = dz;
       if (d.pelletSpread) { ex += rand(-1, 1) * d.pelletSpread; ey += rand(-1, 1) * d.pelletSpread; ez += rand(-1, 1) * d.pelletSpread; const k = Math.hypot(ex, ey, ez); ex /= k; ey /= k; ez /= k; }
-      this._bullet(h, d, m[0], m[1], m[2], ex, ey, ez, d.power, i ? 1 : 0);
+      this._bullet(h, d, m[0], m[1], m[2], ex, ey, ez, d.power, i ? 1 : 0, this._carAround(h, m));
     }
     h.anim.recoil = 1;
     this._muzzle(m, dx, dy, dz, d);
@@ -1621,6 +1674,14 @@ export class Weapons {
     const ph = g.rayPeople(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, p, 0.02);
     if (ph) far = ph.t;
     for (const o of g.props) { const t = o.vox ? o.vox.ray(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far) : rayBody(o.body, a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, null); if (t >= 0 && t < far) far = t; }
+    // (the crosshair on a car, a tyre say, is where on it the round goes: not your own, that you are shooting out of)
+    if (g.traffic) for (const c of g.traffic.cars) {
+      if (c === p.car) continue;
+      const ex = c.x - a.ox, ez = c.z - a.oz, al = ex * a.dx + ez * a.dz;
+      if (al < -3 || al > far + 3 || (ex - a.dx * al) ** 2 + (ez - a.dz * al) ** 2 > 12) continue;
+      const t = c.ray(a.ox, a.oy, a.oz, a.dx, a.dy, a.dz, far, _ch);
+      if (t >= 0 && t < far) far = t;
+    }
     const tx = a.ox + a.dx * far, ty = a.oy + a.dy * far, tz = a.oz + a.dz * far;
     const m = e.muzzleWorld || [p.x, p.y + 1.4, p.z];
     let dx = tx - m[0], dy = ty - m[1], dz = tz - m[2];
@@ -1635,7 +1696,7 @@ export class Weapons {
     for (let i = 0; i < n; i++) {
       let ex = dx, ey = dy, ez = dz;
       if (ps) { const r = Math.sqrt(Math.random()) * ps, th = rand(0, 6.283); ex += Math.cos(th) * r * dz; ey += Math.sin(th) * r; ez -= Math.cos(th) * r * dx; const k = Math.hypot(ex, ey, ez); ex /= k; ey /= k; ez /= k; }
-      this._bullet(p, d, m[0], m[1], m[2], ex, ey, ez, d.power, i ? 1 : 0);
+      this._bullet(p, d, m[0], m[1], m[2], ex, ey, ez, d.power, i ? 1 : 0, this._carAround(p, m));
     }
     g.mp?.gunFx(d.id, [m[0], m[1], m[2]], [dx, dy, dz]);
     // what the shooter feels and sees
@@ -1784,7 +1845,7 @@ export class Weapons {
       const ex = c.x - ox, ez = c.z - oz, along = ex * dx + ez * dz;
       if (along < -3 || along > far + 3 || (ex - dx * along) ** 2 + (ez - dz * along) ** 2 > 9) continue;
       const t = c.ray(ox, oy, oz, dx, dy, dz, far, _ch);
-      if (t >= 0 && t < far) { far = t; what = 3; car = c; _chHit.lp = _ch.lp.slice(); _chHit.ln = _ch.ln.slice(); _chHit.glass = _ch.glass; _chHit.tag = _ch.tag; }
+      if (t >= 0 && t < far) { far = t; what = 3; car = c; _chHit.lp = _ch.lp.slice(); _chHit.ln = _ch.ln.slice(); _chHit.glass = _ch.glass; _chHit.tag = _ch.tag; _chHit.wheel = _ch.wheel; }
     }
     // a helicopter (not the one the shooter is sitting in)
     let air = null;
@@ -1952,6 +2013,7 @@ export class Weapons {
     if (g.doctor == null && (p.state === ST.ANIM || downShot) && !p.car) {
       const def = this.def;
       if (p.swap) { this.queued = false; this.choice = -1; }
+      else if (def.torch) { if (inp.pressed.attack) this.torch(this.equipped); }
       else if (def.gun) {
         const pull = def.auto ? inp.down.attack : inp.pressed.attack || this.downQueued;
         this.downQueued = false;
@@ -1966,6 +2028,14 @@ export class Weapons {
         if (inp.pressed.drop && !p.cuffed) this.drop();
         if (inp.pressed.holster && !p.cuffed) this.holster();
       }
+    } else if (g.doctor == null && p.car && this.seatGun(p) && !p.swap) {
+      // in a car seat with a gun out: out of the window with it (the pedals and the wheel are the game's business)
+      const def = this.def;
+      if (def.gun && !def.flame && !def.frost && def.hold !== 'bow' && p.weapon === this.equipped) {
+        const pull = def.auto ? inp.down.attack : inp.pressed.attack;
+        if (pull) this.fire();
+      }
+      if (inp.pressed.reload) this.reload();
     }
     // a drawn bow goes the moment the trigger is let go; anything else that happens lets the string down
     const dr = this.drawing;
@@ -2098,8 +2168,8 @@ export class Weapons {
           if (!h.isPlayer) it.draw = it.ammo > 0 && !h.reload ? clamp01(1 - low * 2) : 0;
           rotv(it.q, d.muzzle[0], d.muzzle[1], d.muzzle[2], _a);
           it.muzzleWorld = [px + _a[0], py + _a[1], pz + _a[2]];
-        } else if (d.gun && (h.state === ST.ANIM || (h.state === ST.RAGDOLL && h.downAim && h.downAim.up > 0.05))) {
-          // a gun points where its owner is looking, whatever the wrist is doing (lying on the ground too)
+        } else if ((d.gun || d.torch) && (h.state === ST.ANIM || (h.state === ST.RAGDOLL && h.downAim && h.downAim.up > 0.05))) {
+          // a gun points where its owner is looking, whatever the wrist is doing (lying on the ground too); so does a flashlight
           const yaw = h.isPlayer ? g.camYaw : h.aimYaw ?? h.yaw;
           // (whatever is being done with it: a magazine changed, a bolt or a pump worked, shells fed into a tube)
           const rw = h.anim.reloadW, R = RELOAD[(h.reload && h.reload.item === it && h.reload.kind) || d.reloadKind || d.hold] || RELOAD.rifle, low = h.isPlayer ? 0 : h.gunLow || 0;

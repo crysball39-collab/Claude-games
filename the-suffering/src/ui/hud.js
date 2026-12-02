@@ -48,6 +48,8 @@ export class UI {
     inp.bind($('#btn-exit'), 'use');
     inp.bind($('#btn-vfire'), 'attack');
     inp.bind($('#btn-valt'), 'alt');
+    // in a car: your own gun out of the window, or away again
+    $('#btn-cgun').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); w.carGun(); });
     inp.bind($('#btn-up'), 'jump');
     inp.bind($('#btn-down'), 'crouch');
     inp.bind($('#btn-attack'), 'attack', {
@@ -493,16 +495,31 @@ export class UI {
     const was = this._wanted || 0;
     this._wanted = level;
     this._stars();
-    if (level > was) this.toast(`WANTED ${'\u2605'.repeat(level)} - ${why}`, 3.6);
+    // (hollow stars, and a word that they do not know who you are)
+    const P = this.g.police, hollow = P && !P.face;
+    if (level > was) this.toast(`WANTED ${(hollow ? '\u2606' : '\u2605').repeat(level)} - ${why}${hollow ? '. They do not know who you are' : ''}`, 3.6);
     else if (level > 0 && level < was) this.toast('They have lost sight of you. They are still looking.', 3);
     else if (level === 0 && was > 0 && why === 'lost') this.toast('The police have stopped looking for you.', 3);
   }
+
+  /** What the police know about you changed: your face, your car. */
+  knownChanged() { this._stars(); }
 
   _stars() {
     const P = this.g.police, n = P ? P.wanted : 0, box = $('#wanted');
     if (!box) return;
     box.querySelectorAll('b').forEach((b, i) => b.classList.toggle('on', i < n));
     box.classList.toggle('searching', n > 0 && !P.seen);
+    box.classList.toggle('hollow', n > 0 && !P.face);
+    // under the stars: the face they know, and the car they know you by (while you are in it)
+    const kb = $('#known');
+    if (kb) {
+      const p = this.g.player, who = n > 0 && !!P.face, car = n > 0 && !!P.car && !!p && p.car === P.car;
+      if (kb.hidden !== !n) kb.hidden = !n;
+      const w = kb.querySelector('.who'), c = kb.querySelector('.car');
+      if (w.classList.contains('on') !== who) w.classList.toggle('on', who);
+      if (c.classList.contains('on') !== car) c.classList.toggle('on', car);
+    }
     box.classList.toggle('lethal', n >= 2);
     box.classList.toggle('extreme', n >= 4);
     box.classList.toggle('army', n >= 6);
@@ -640,7 +657,7 @@ export class UI {
     $('#hud').classList.toggle('flying', heli);
     $('#drive').hidden = !on;
     // what there is to press: a gun's buttons; a helicopter's up and down (and no handbrake or horn on one)
-    $('#btn-vfire').hidden = !armed;
+    $('#btn-vfire').hidden = !armed && !this._gunOut;
     $('#btn-valt').hidden = !(attack || (car && car.kind === 'tank'));
     $('#btn-valt').firstElementChild.textContent = attack ? 'MISSILES' : 'MG';
     $('#btn-up').hidden = $('#btn-down').hidden = !heli;
@@ -698,9 +715,24 @@ export class UI {
         $('#speedo-v').textContent = sp;
         // (in the air: how high, instead of the gear)
         $('#speedo-g').textContent = car.heli ? Math.max(0, Math.round(car.y - groundHeight(car.x, car.z))) + ' M' : !car.drivable ? '!' : car.reversing ? 'R' : car.speed > 0.3 || car.gas > 0 ? 'D' : 'N';
+        // a gun of your own, out of the window: FIRE, the crosshair, and what is left in it
+        const W = this.weapons, e = W.equipped, out = !!(e && e.def.gun && p.weapon === e && W.seatGun(p));
+        const own = !car.heli && W.seatGun(p) && W.inventory.some((it) => it.def.gun && !it.def.flame && !it.def.frost && it.def.hold !== 'bow' && !it.def.taser);
+        $('#btn-cgun').hidden = !own && !out;
+        if (out !== this._gunOut) {
+          this._gunOut = out;
+          $('#hud').classList.toggle('gunout', out);
+          $('#btn-cgun').firstElementChild.textContent = out ? 'PUT AWAY' : 'GUN';
+          $('#btn-vfire').hidden = !$('#hud').classList.contains('armed') && !out;
+          $('#vgun').hidden = !out && !(car.kind === 'tank') && !(car.heli && car.kind === 'attack');
+        }
         // a tank's main gun, loading or loaded; an attack helicopter's missiles
         const vg = $('#vgun');
-        if (!vg.hidden) {
+        if (out) {
+          const t = `${(e.def.tag || e.def.name).toUpperCase()}  ${e.ammo} / ${e.def.mag}${p.reload ? '  RELOADING' : ''}`;
+          if (vg.textContent !== t) vg.textContent = t;
+          vg.classList.toggle('loading', e.ammo <= 0 || !!p.reload);
+        } else if (!vg.hidden) {
           const loading = car.heli ? (car.missT || 0) > 0 : (car.gunReload || 0) > 0;
           vg.textContent = car.heli ? (loading ? 'MISSILES LOADING' : 'MISSILES READY') : loading ? 'GUN LOADING' : 'GUN READY';
           vg.classList.toggle('loading', loading);

@@ -248,6 +248,18 @@ running for their life may get into an empty car and drive it away. Drivers who 
 or knocked out stay slumped in their seats, and can be pulled out. Wreckage is cleared
 from *Clean up -> Cars*. After dark, headlights light the road.
 
+**Shooting out of a car.** With a gun on you, GUN (in the driving controls; or the gun's
+number key) takes it out: the window beside you winds down, you turn in your seat, and the
+gun hand goes out of the window toward wherever you look; at the wheel, your other hand
+stays on it and you can still drive. FIRE shoots, the crosshair shows where, and the rounds
+left show under it; across the car, a round goes out through the far window (or the metal
+between them). PUT AWAY puts it back. People do the same: a police officer beside the
+driver in a chase, and a bot at the wheel with a gun of its own.
+
+**Tyres.** A round into a tyre (or through the wheel arch into it) bursts it, and so does a
+stinger. That corner of the car sits down on its rim, the car pulls toward it, slows, will
+not go as fast, slides more, and at speed the rim throws sparks off the road.
+
 **The city and the army base.** The city is five blocks by five: the park in the middle,
 the police station beside it, the car park, streets of shops and flats. East of it, past
 the last street, a walled army base, its gate in the wall facing the city with a barrier,
@@ -354,7 +366,8 @@ the wire comes off or is cut, or they fall clear of what they were touching.
 **The sandbox menu** spawns humans (one or five), police officers, a S.W.A.T. team,
 crates, the wooden and the steel wall, the short and the large steel beam, a light bulb,
 a floodlight and a generator, a car, a police car and a van; the rope, the wire, the
-light, medium and S.W.A.T. vests and helmets, handcuffs and the poison syringe; the taser
+light, medium and S.W.A.T. vests and helmets, handcuffs, a flashlight (FIRE turns it on
+and off; at night it throws a beam where you point it) and the poison syringe; the taser
 and eighteen weapons (fists aside: the knife, the machete, the sword, the crowbar, the
 M1911, the Glock-19, the AK-47, the M4A1, the AR-15, the L16A1, the Mossberg 500, the
 musket, the arquebus, the blunderbuss, the bow, the crossbow, the flamethrower and the
@@ -566,8 +579,8 @@ shared with.
 **The police.** The station is across the road from the far side of the park: a
 forecourt with two patrol cars, a lobby you can walk into with a front desk and a cell,
 and four officers, one at the desk, two at the door and one walking the beat. Each wears
-a vest and carries an M1911, a taser, a pair of handcuffs and a fingerprint scanner on
-their belt.
+a vest and carries an M1911, a taser, a pair of handcuffs, a fingerprint scanner and a
+flashlight on their belt.
 
 They know nothing they have not seen or been told. What they know about you is your
 *wanted level*, shown under your vitals: up to six stars.
@@ -580,8 +593,18 @@ They know nothing they have not seen or been told. What they know about you is y
   standing still does not stop them. It is the S.W.A.T. team that comes out of the
   station, and patrol cars come after you: two officers in each, lights and siren going,
   sent from somewhere you cannot see. They drive the streets to wherever you are (the
-  traffic slows and lets them by), follow you if you drive, and pull up when they reach
-  you or you stop; then both get out and come for you.
+  traffic slows and lets them by), and pull up when they reach you; then both get out
+  and come for you. Drive, and it is a car chase (one patrol car even at one star, and
+  one more on top of the others from two): a car that can see you goes for your car. Right
+  behind you, it rams your back bumper; level with one of your back corners (on whichever
+  side there is road, not the kerb), it turns into it, the PIT, and the back of your car
+  is shoved round and you spin. Stop, or be spun to a stop, and each car takes a place
+  round yours, behind, in front, at either side, boxing you in, and its crew get out. The
+  officer beside the driver leans out of the window and shoots at your tyres. And from
+  two stars there are road blocks: two patrol cars nose to nose across the street ahead
+  of you (further along it, or round the next corner), officers behind them (S.W.A.T.
+  from three stars) who stay there and open up as you come, and a stinger across the road
+  short of them that takes any tyre that rolls over it; then it is pulled away.
 - *Three stars*: you have killed an officer, or kept on. A police helicopter comes in
   high over the city and down to work. One kind circles you with two S.W.A.T. sitting in
   its open doors, and whichever door faces you shoots at you. The other finds somewhere
@@ -615,6 +638,22 @@ They know nothing they have not seen or been told. What they know about you is y
   burning. Every gun of theirs needs a moment to get on to you, and a building between
   you stops all of it.
 
+**Who you are.** Knowing what was done is not knowing who did it. Under the stars are two
+icons: a person, when they know who you are and what you look like, and a car, when you
+are in the car they know you by. A witness who saw it from across the street, in the
+dark, or through the glass of a car going past, cannot describe you: the stars go up all
+the same, but hollow, and an officer who walks past you takes you for anybody. Nobody
+arrests you, nothing shoots at you and the helicopter does not pick you out until they
+work out it is you: an officer sees you do something, a caller had a good look at you,
+your prints come up on a body, or an officer close by sees you with a weapon in your hand
+near where it happened. Seen doing it from a car, or seen getting into one or driving it
+while they know you, and they know the car: in it you are whoever is in that car, face
+or no face, and an officer who gets close enough to see you through the glass, or sees
+you get out, knows you from then on. In a car they do not know, only somebody close
+enough to see your face through the glass knows you; get out of the one they know where
+nobody sees you, and you are anybody again. A caller who only saw the car says so (a
+red sedan, a taxi); one who could not see who it was says that.
+
 Every crime they hear of while you are wanted is held against you, each one once however
 many saw it or rang in about it, and enough of it is another star: a second killing is a
 third star; killing an officer (a soldier is one too) is three stars at once; blowing up
@@ -626,10 +665,16 @@ the others by radio. Anybody else has to ring 911: a witness steps back, gets th
 out, and tells the station what happened, where, and, if they saw you do it, what you
 look like. Somebody who only comes across a body, or someone lying hurt, rings too, but
 cannot say who did it, and nobody comes looking for you. Officers are sent to every
-call. At a body they kneel and press a fingerprint scanner to the hands and skin, and if
+call: on foot if one is near, otherwise a patrol car, lights going, from a few streets
+away, that parks as near as the street gets. At a body they kneel and press a fingerprint
+scanner to the hands and skin, then one of them walks a ring of stakes round it and runs
+yellow crime scene tape from each to the next, and the two of them stand at the tape
+keeping people back for a while (a car driven through it, or you walking through it,
+snaps it); after dark they work by flashlight. If
 you touched the victim with your bare hands (a punch, a hand on them, taking something
 off them, handcuffing them), the prints are yours: one star, and every officer searches
 the city for you. A kick, a knife, a gun or a needle leaves nothing on the skin.
+(Prints are also how they learn who you are: the person icon comes on.)
 
 Officers who lose sight of you search where you were last seen, and more come out of the
 station while you are wanted. Out of their sight (the helicopter's included) for long

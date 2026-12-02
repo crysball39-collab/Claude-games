@@ -611,7 +611,7 @@ export class Heli {
     const g = this.g, p = g.player, A = g.army, Pz = g.police;
     const fitH = (h) => h && !h.removed && h.h.alive && h.h.conscious;
     const shooter = fitH(this.seats[1]) ? this.seats[1] : fitH(this.seats[0]) ? this.seats[0] : null;
-    const live = A && shooter && p && p.h.alive && Pz && Pz.wanted >= 2 && this.seen < 0.6;
+    const live = A && shooter && p && p.h.alive && Pz && Pz.wanted >= 2 && Pz.hunted && this.seen < 0.6;
     let yawT = 0, pitchT = -0.3, c = null;
     if (live) {
       c = p.car ? [p.car.x, p.car.y + 1, p.car.z] : [p.bodies[P0].px, p.bodies[P0].py, p.bodies[P0].pz];
@@ -1093,7 +1093,8 @@ export class Air {
     const near = p ? this.nearFor(p) : null;
     if (near !== this.near) { this.near = near; g.ui?.nearChanged(); }
     // whoever the police sent up there sees you, unless a building is between (not one you or a bot are flying)
-    if (!P || !p || !P.wanted) return;
+    // (only somebody they can tell is the one they want: see Police.hunted)
+    if (!P || !p || !P.hunted) return;
     const c = p.bodies[P0];
     for (const hl of this.list) {
       if (hl.down || hl.state === 'crash' || !hl.sent) continue;
@@ -1152,7 +1153,7 @@ export class Air {
     if (!K.gun) { if (m) m.doing = hl.state === 'dropping' ? 'about to go down the rope' : 'riding in the police helicopter, waiting to go down the ropes'; h.aimYaw = null; return; }
     if (m) m.doing = 'in the helicopter\'s open door, with a rifle';
     const Pz = g.police, p = g.player, W = g.weapons, e = h.weapon;
-    if (!Pz || !Pz.wanted || !p.h.alive || !e || !e.def.gun || hl.state === 'crash') { h.aimYaw = null; h.aimPitch = -0.4; brain.aimT = 0; return; }
+    if (!Pz || !Pz.hunted || !p.h.alive || !e || !e.def.gun || hl.state === 'crash') { h.aimYaw = null; h.aimPitch = -0.4; brain.aimT = 0; return; }
     const c = p.bodies[P0], head = h.bodies[P.HEAD];
     const ex = head.px, ey = head.py, ez = head.pz;
     const dx = c.px - ex, dy = c.py - ey, dz = c.pz - ez, d = Math.hypot(dx, dy, dz);

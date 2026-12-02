@@ -20,6 +20,11 @@
                   turret turns to you and whose gun fires shells that burst;
                   and soldiers on foot. The police hang back
 
+   Driving, you get a car chase: a patrol car even at one star (another on
+   top of the others from two), and from two stars road blocks across the
+   street ahead of you, two patrol cars nose to nose across it with officers
+   behind them and a stinger laid in front to take your tyres.
+
    Everything comes from somewhere you cannot see, a fair way off, and goes
    home the same way once it is over: whatever is out of your sight when you
    are no longer wanted is quietly taken away.
@@ -27,6 +32,9 @@
 import { ST } from '../human/human.js';
 import { rand, chance, pick, clamp } from '../core/util.js';
 import { ROADS, ROAD_W, LANE, groundHeight } from '../world/city.js';
+
+/** Seconds between road blocks, by the stars (none at one, or with the army out). */
+const BLOCK_GAP = [0, 0, 34, 28, 24, 18, 0];
 
 /**
  * By the stars: how many officers on foot from the station, how many patrol cars, helicopters, S.W.A.T. vans and
@@ -55,10 +63,11 @@ export class Response {
     this.P = police;
     this.g = police.g;
     this.reinT = 0;
-    this.t = { car: 0, heli: 0, van: 0, swat: 0, truck: 0, jeep: 0, tank: 0, attack: 0, troops: 0 };
+    this.t = { car: 0, heli: 0, van: 0, swat: 0, truck: 0, jeep: 0, tank: 0, attack: 0, troops: 0, block: 12 };
     this.level = 0;
     this.calmT = 0;
-    this.stats = { cars: 0, helis: 0, vans: 0, swat: 0, foot: 0, home: 0, trucks: 0, jeeps: 0, tanks: 0, attack: 0, troops: 0 };
+    this.block = null;               // the road block out ahead of you, if there is one
+    this.stats = { cars: 0, helis: 0, vans: 0, swat: 0, foot: 0, home: 0, trucks: 0, jeeps: 0, tanks: 0, attack: 0, troops: 0, blocks: 0 };
   }
 
   get cfg() { return LEVELS[this.P.wanted] || null; }
@@ -110,12 +119,20 @@ export class Response {
     // nobody is sent while there is no room for anybody (a test may close the city to newcomers)
     const room = g.maxPeople > 0;
 
+    // you in a car they know is yours: a car chase (patrol cars at one star too, one more from two)
+    const driving = !!(p.car && !p.car.heli && P.hunted);
     if (n && C && room) {
       const force = this.force, cap = C.cap;
+      const cars = (C.cars || 0) + (driving ? 1 : 0), carGap = (C.carGap || 26) * (driving ? 0.6 : 1);
       // on foot, from the station (at two stars and up it is S.W.A.T. who come out of it)
       this._station(dt, C, force);
+      // a road block across the street ahead of you
+      if (driving && BLOCK_GAP[n] && !this.block && this.t.block <= 0 && Math.hypot(p.car.vx, p.car.vz) > 5 && force + 3 <= cap + 2) {
+        this.t.block = BLOCK_GAP[n] * rand(0.8, 1.2);
+        if (this._roadblock()) this.stats.blocks++; else this.t.block = 3;
+      }
       if (force < cap) {
-        if (C.cars && this.t.car <= 0 && this.units('police') < C.cars) { this.t.car = C.carGap * rand(0.8, 1.2); if (this._car('police')) this.stats.cars++; }
+        if (cars && this.t.car <= 0 && this.units('police') < cars) { this.t.car = carGap * rand(0.8, 1.2); if (this._car('police')) this.stats.cars++; }
         else if (C.helis && this.t.heli <= 0 && this.units('heli') < C.helis) { this.t.heli = C.heliGap * rand(0.8, 1.2); if (this._heli()) this.stats.helis++; }
         else if (C.vans && this.t.van <= 0 && this.units('swatvan') < C.vans && force + 4 <= cap + 2) { this.t.van = C.vanGap * rand(0.8, 1.2); if (this._car('swatvan')) this.stats.vans++; }
         else if (C.swat && this.t.swat <= 0 && this._swatOnFoot() < C.swat) { this.t.swat = C.swatGap * rand(0.8, 1.2); if (this._swatTeam()) this.stats.swat++; }
@@ -163,8 +180,8 @@ export class Response {
    * A point on a street, in its right hand lane and facing along it, between `min` and `max` metres from you, out of
    * your sight if there is one, with no car on it. Null if there is nowhere.
    */
-  streetSpot(min = 45, max = 95, room = 9) {
-    const g = this.g, p = g.player, J = g.city.junctions, T = g.traffic;
+  streetSpot(min = 45, max = 95, room = 9, from = null) {
+    const g = this.g, p = from || g.player, J = g.city.junctions, T = g.traffic;
     const best = [];
     for (const a of J) for (const id of a.out) {
       const b = J[id];
@@ -278,6 +295,13 @@ export class Response {
   _home(dt) {
     const g = this.g, P = this.P, p = g.player, T = g.traffic;
     this.calmT = P.wanted ? 0 : this.calmT + dt;
+    // the road block, once you are well past it, or it is over, and nobody can see it go
+    const B = this.block;
+    if (B) {
+      B.t += dt;
+      const d = Math.hypot(B.x - p.x, B.z - p.z);
+      if ((P.wanted < 2 || d > 110 || B.t > 150) && d > 40 && !this._inSight(B.x, 1.2, B.z)) this.clearBlock();
+    }
     // the officers called in go back, once nobody is wanted and they are well away from you
     if (!P.wanted && this.calmT > 40) for (const o of [...P.extra]) {
       if (o.removed || !o.h.alive) { P.extra.delete(o); continue; }
@@ -291,6 +315,8 @@ export class Response {
       if (!c.unit) continue;
       // a unit nobody is in any more, or one sent for more stars than there are now, once you cannot see it
       const empty = !c.seats.some((h) => h && h.officer && h.h.alive);
+      // (a car somebody drove to a crime scene stays while its two are still about)
+      if (c.unit === 'scene' && g.humans.some((h) => h.sceneCall === c.scene && !h.removed && h.h.alive && !h.car)) continue;
       const done = (c.unit === 'police' && P.wanted < 2) || (c.unit === 'swatvan' && P.wanted < 4) || (c.army && P.wanted < 6);
       if (!(done && (this.calmT > 15 || P.wanted)) && !(empty && this.calmT > 30)) continue;
       const d = Math.hypot(c.x - p.x, c.z - p.z);
@@ -300,14 +326,113 @@ export class Response {
     }
   }
 
+  /* ----------------------------- crime scenes ----------------------------- */
+
+  /**
+   * A patrol car to a call (a body, somebody hurt, shots): two officers, from a street out of your sight a block or
+   * two from it, there with the lights going; they park, get out and deal with it (Brain._callout), and tape it off.
+   */
+  sceneCar(r) {
+    const g = this.g, T = g.traffic;
+    if (!T || !T.spawnUnit || g.maxPeople <= 0 || g.humans.length >= g.maxPeople - 2) return null;
+    const at = this.streetSpot(35, 90, 9, { x: r.x, z: r.z });
+    if (!at) return null;
+    const car = T.spawnUnit('police', at);
+    if (!car) return null;
+    car.unit = 'scene'; car.scene = r;
+    car.ai = { state: 'scene', goal: { x: r.x, z: r.z }, t: 0, stuck: 0 };
+    car.crew = car.seats.filter(Boolean);
+    for (const h of car.crew) { this.P.extra.add(h); h.sceneCall = r; }
+    this.stats.scenes = (this.stats.scenes || 0) + 1;
+    this.P.note('a patrol car sent to the scene');
+    return car;
+  }
+
+  /* ------------------------------ road blocks ----------------------------- */
+
+  /**
+   * Across the street ahead of you: further along this one if there is room, or round the junction ahead on the street
+   * that goes on most nearly the way you are going. Two patrol cars nose to nose across it, angled a little; two or
+   * three officers behind them (S.W.A.T. from three stars), who stay there; and a stinger across the road ten metres
+   * short of them. Null if there is nowhere for one.
+   */
+  _roadblock() {
+    const g = this.g, T = g.traffic, car = g.player.car;
+    if (!T || !car || !T.addStinger) return null;
+    const at = this._blockSpot(car);
+    if (!at) return null;
+    const { x, z, yaw } = at, fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
+    const cars = [];
+    for (const k of [-1, 1]) {
+      const c = T.spawnParked('police', x + lx * k * 2.25, z + lz * k * 2.25, yaw + Math.PI / 2 + k * 0.2);
+      c.unit = 'block'; c.siren = true; c.quiet = false;
+      cars.push(c);
+    }
+    const swat = this.P.wanted >= 3 && g.spawnSwat, cops = [];
+    for (const k of this.P.wanted >= 3 ? [-1.5, 0, 1.5] : [-1.3, 1.3]) {
+      const ox = x + fx * 3.4 + lx * k * 1.5, oz = z + fz * 3.4 + lz * k * 1.5;
+      const post = { x: ox, z: oz, yaw: yaw + Math.PI, kind: 'block' };
+      const h = swat ? g.spawnSwat(ox, oz, yaw + Math.PI, post) : g.spawnOfficer(ox, oz, yaw + Math.PI, post);
+      if (!h) continue;
+      h.blockTeam = true;
+      this.P.extra.add(h);
+      cops.push(h);
+    }
+    const stinger = T.addStinger(x - fx * 10.5, z - fz * 10.5, yaw, ROAD_W / 2 - 0.6);
+    this.block = { cars, cops, stinger, t: 0, x, z, yaw };
+    this.P.note('a road block');
+    return this.block;
+  }
+
+  /** Where a road block goes: the middle of a street ahead of you (see _roadblock), and which way the street runs. */
+  _blockSpot(car) {
+    const g = this.g, T = g.traffic, J = g.city.junctions;
+    const L = T._nearestLane(car.x, car.z, car.yaw);
+    if (!L || Math.abs(L.side) > 5) return null;
+    let a, b, s;
+    const left = L.len - L.s;
+    if (left > 62) { a = J[L.from]; b = J[L.to]; s = L.s + rand(44, Math.min(62, left - 8)); }
+    else {
+      const j = J[L.to];
+      let best = null, bd = 0.3;
+      for (const id of j.out) {
+        const n = J[id];
+        if (n === J[L.from]) continue;
+        const D = Math.hypot(n.x - j.x, n.z - j.z), dot = ((n.x - j.x) * L.dx + (n.z - j.z) * L.dz) / D;
+        if (dot > bd) { bd = dot; best = n; }
+      }
+      if (!best) return null;
+      a = j; b = best;
+      s = Math.min(Math.hypot(b.x - a.x, b.z - a.z) - ROAD_W - 8, rand(12, 24));
+      if (s < 6) return null;
+    }
+    const D = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / D, dz = (b.z - a.z) / D;
+    const x = a.x + dx * (ROAD_W / 2 + s), z = a.z + dz * (ROAD_W / 2 + s);
+    if (Math.hypot(x - car.x, z - car.z) < 30) return null;
+    if (T.cars.some((c) => c !== car && Math.hypot(c.x - x, c.z - z) < 7)) return null;
+    if (g.humans.some((h) => !h.isPlayer && Math.hypot(h.x - x, h.z - z) < 4)) return null;
+    return { x, z, yaw: Math.atan2(dx, dz) };
+  }
+
+  /** The road block taken down: its cars, its officers, its stinger. */
+  clearBlock() {
+    const B = this.block, g = this.g, T = g.traffic;
+    if (!B) return;
+    this.block = null;
+    for (const c of B.cars) if (T && T.cars.includes(c) && !c.seats.some((h) => h && h.isPlayer)) T.remove(c);
+    for (const h of B.cops) { if (!h.removed && !h.car) g.removeHuman(h); this.P.extra.delete(h); }
+    if (B.stinger && T) T.removeStinger(B.stinger);
+  }
+
   /** Everything sent, gone at once: for a fresh start (a respawn, a test). */
   reset() {
     const g = this.g, T = g.traffic;
+    this.clearBlock();
     if (T) for (const c of T.cars.slice()) if (c.unit) T.remove(c);
     if (T && this.thinned != null) { if (T.want === this.thinned) T.setCount(this.baseCars); this.thinned = null; }
     g.air?.clear();
     g.army?.clear();
-    this.t = { car: 0, heli: 0, van: 0, swat: 0, truck: 0, jeep: 0, tank: 0, attack: 0, troops: 0 };
+    this.t = { car: 0, heli: 0, van: 0, swat: 0, truck: 0, jeep: 0, tank: 0, attack: 0, troops: 0, block: 12 };
     this.level = 0; this.calmT = 0;
     if (this.basePeople && g.maxPeople === ARMY_PEOPLE) { g.maxPeople = this.basePeople; this.basePeople = 0; }
   }

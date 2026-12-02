@@ -258,8 +258,8 @@ export class Mind {
       this.stir('fear', 6);
       this._threaten(pl, 92);
       const kp = this._know(pl); kp.crime = Math.max(kp.crime, this.aimed > 1.4 ? 2.6 : 1.5); kp.crimeT = now;
-      if (h.officer && this.aimed > 1.4) g.police?.raise(STARS.officer, 'you pointed a gun at an officer', { x: pl.x, z: pl.z }, { kind: 'menace', key: 'aimedAt' + h.id });
-      else if (!h.officer && this.aimed > 1.4) this._wantCall({ kind: 'menace', x: pl.x, z: pl.z, suspect: pl });
+      if (h.officer && this.aimed > 1.4) g.police?.raise(STARS.officer, 'you pointed a gun at an officer', { x: pl.x, z: pl.z }, { kind: 'menace', key: 'aimedAt' + h.id, ...this._made(pl) });
+      else if (!h.officer && this.aimed > 1.4) this._wantCall({ kind: 'menace', x: pl.x, z: pl.z, suspect: pl, look: this._made(pl) });
     } else this.aimed = Math.max(0, this.aimed - 0.6);
 
     // blood on the ground underfoot
@@ -297,9 +297,24 @@ export class Mind {
     const cur = this.toCall;
     if (cur && ((STARS[cur.kind] || 0) > (STARS[info.kind] || 0) || (cur.suspect && !info.suspect))) return;
     info.key = key;
-    info.desc = info.suspect ? (info.suspect.isPlayer ? g.police.describe(info.suspect) : info.suspect.look.desc) : '';
+    // (somebody who could not make out the face cannot describe it; they may have seen the car)
+    const L = info.look;
+    info.desc = info.suspect ? (info.suspect.isPlayer ? (L && L.face === false ? '' : g.police.describe(info.suspect)) : info.suspect.look.desc) : '';
+    info.carDesc = L && L.car ? carWords(L.car) : '';
     this.toCall = info;
     this.callAt = Math.max(this.callAt, now + rand(1.2, 3.5));
+  }
+
+  /**
+   * What this person made out of the stranger they watched do something: their face (near enough, light enough, not
+   * behind the glass of a car going past), and the car round them. Only the stranger is anybody the police look for.
+   */
+  _made(o, clarity = 1, blind = false) {
+    const P = this.game.police;
+    if (!P || !o || !o.isPlayer) return {};
+    const L = P.lookAt(this.h, o, Math.hypot(o.x - this.h.x, o.z - this.h.z), clarity);
+    if (blind) L.face = false;
+    return L;
   }
 
   _threaten(src, level, x, z) {
@@ -334,8 +349,8 @@ export class Mind {
           this.culprit.set(V.id, A);
           const kind = isGun(ev.weapon) || isBow(ev.weapon) ? 'shooting' : ev.weapon === 'frostthrower' ? 'freezing' : ev.weapon === 'knife' || ev.weapon === 'machete' || ev.weapon === 'sword' || ev.weapon === 'tempest' || ev.weapon === 'fingerpistol' || ev.weapon === 'claws' || ev.weapon === 'leopard' ? 'stabbing' : ev.weapon === 'flame' || ev.weapon === 'swirl' ? 'burning' : ev.weapon === 'flamethrower' ? 'burning' : ev.weapon === 'wire' ? 'electrocution' : 'assault';
           // an officer who sees it is the police; anyone else has to ring them
-          if (h.officer) { if (A.isPlayer) this.game.police?.raise(STARS[kind] || 1, `an officer saw you ${kind === 'assault' ? 'attack someone' : kind === 'shooting' ? 'shoot someone' : kind === 'burning' ? 'set someone on fire' : kind === 'freezing' ? 'freeze someone' : kind === 'electrocution' ? 'electrocute someone' : 'cut someone'}`, { x: A.x, z: A.z }, { kind, victim: V }); }
-          else this._wantCall({ kind, x: ev.x, z: ev.z, victim: V, suspect: A });
+          if (h.officer) { if (A.isPlayer) this.game.police?.raise(STARS[kind] || 1, `an officer saw you ${kind === 'assault' ? 'attack someone' : kind === 'shooting' ? 'shoot someone' : kind === 'burning' ? 'set someone on fire' : kind === 'freezing' ? 'freeze someone' : kind === 'electrocution' ? 'electrocute someone' : 'cut someone'}`, { x: A.x, z: A.z }, { kind, victim: V, ...this._made(A, clarity) }); }
+          else this._wantCall({ kind, x: ev.x, z: ev.z, victim: V, suspect: A, look: this._made(A, clarity) });
         }
         if (h.officer && A.officer) break;
         this._threaten(A, sev * (0.45 + 0.55 * k) * (A.officer ? 0.6 : 1));
@@ -349,8 +364,8 @@ export class Mind {
         this.note('saw', 'shot', ev.weapon === 'flamethrower' ? `saw ${this.name(A)} spraying fire from a flamethrower` : ev.weapon === 'frostthrower' ? `saw ${this.name(A)} spraying freezing mist from a frost thrower` : ev.weapon === 'bow' ? `saw ${this.name(A)} loose an arrow` : `saw ${this.name(A)} fire a ${WEAPON_WORD[ev.weapon]}`, 0.8, { o: A });
         if (!A.officer) {
           kn.hostile = Math.max(kn.hostile, 0.8); kn.crime = Math.max(kn.crime, 2); kn.crimeT = this.game.time;
-          if (h.officer) { if (A.isPlayer && ev.weapon !== 'taser') this.game.police?.raise(STARS.shots, sprays ? `an officer saw you use a ${WEAPON_WORD[ev.weapon]}` : isBow(ev.weapon) ? `an officer saw you shoot a ${WEAPON_WORD[ev.weapon]}` : 'an officer saw you fire a gun', { x: A.x, z: A.z }, { kind: sprays ? 'menace' : 'shots' }); }
-          else if (ev.weapon !== 'taser') this._wantCall({ kind: sprays || isBow(ev.weapon) ? 'menace' : 'shots', x: ev.x, z: ev.z, suspect: A });
+          if (h.officer) { if (A.isPlayer && ev.weapon !== 'taser') this.game.police?.raise(STARS.shots, sprays ? `an officer saw you use a ${WEAPON_WORD[ev.weapon]}` : isBow(ev.weapon) ? `an officer saw you shoot a ${WEAPON_WORD[ev.weapon]}` : 'an officer saw you fire a gun', { x: A.x, z: A.z }, { kind: sprays ? 'menace' : 'shots', ...this._made(A, clarity) }); }
+          else if (ev.weapon !== 'taser') this._wantCall({ kind: sprays || isBow(ev.weapon) ? 'menace' : 'shots', x: ev.x, z: ev.z, suspect: A, look: this._made(A, clarity) });
         }
         if (h.officer && A.officer) break;
         this._threaten(A, 86 * (0.4 + 0.6 * k) * (A.officer ? 0.6 : 1));
@@ -383,7 +398,7 @@ export class Mind {
         if (!h.officer) this.ask('sawTied', 40, null, 0.6);
         const kn = this._know(A);
         if (!A.officer) { kn.crime = Math.max(kn.crime, 1.2); kn.crimeT = this.game.time; }
-        if (h.officer && A.isPlayer) this.game.police?.raise(STARS.assault, 'an officer saw you tie somebody up', { x: A.x, z: A.z }, { kind: 'assault', key: 'tied' + V.id });
+        if (h.officer && A.isPlayer) this.game.police?.raise(STARS.assault, 'an officer saw you tie somebody up', { x: A.x, z: A.z }, { kind: 'assault', key: 'tied' + V.id, ...this._made(A, clarity) });
         break;
       }
       case 'power': {
@@ -407,7 +422,7 @@ export class Mind {
         if (!h.officer) this.ask('sawDrag', 52, null, rand(0.4, 1.1));
         const kn = this._know(A);
         if (!A.officer) { kn.crime = Math.max(kn.crime, dead ? 2 : 1.2); kn.crimeT = this.game.time; }
-        if (h.officer && A.isPlayer && !A.officer) this.game.police?.raise(STARS.assault, 'an officer saw you dragging somebody', { x: A.x, z: A.z }, { kind: 'assault', key: 'dragged' + V.id });
+        if (h.officer && A.isPlayer && !A.officer) this.game.police?.raise(STARS.assault, 'an officer saw you dragging somebody', { x: A.x, z: A.z }, { kind: 'assault', key: 'dragged' + V.id, ...this._made(A, clarity) });
         break;
       }
       case 'cuff':
@@ -431,8 +446,8 @@ export class Mind {
             ka.crime = Math.max(ka.crime, 3); ka.crimeT = this.game.time;
             // it was seen to be them only if this person saw them do it
             const did = this.culprit.get(V.id) === A;
-            if (h.officer) { if (A.isPlayer && did) this.game.police?.raise(V.officer ? STARS.copKill : STARS.murder, V.officer ? 'an officer saw you kill an officer' : 'an officer saw you kill someone', { x: A.x, z: A.z }, { kind: V.officer ? 'copKill' : 'murder', victim: V }); }
-            else this._wantCall({ kind: did ? 'murder' : 'body', x: ev.x, z: ev.z, victim: V, suspect: did ? A : null });
+            if (h.officer) { if (A.isPlayer && did) this.game.police?.raise(V.officer ? STARS.copKill : STARS.murder, V.officer ? 'an officer saw you kill an officer' : 'an officer saw you kill someone', { x: A.x, z: A.z }, { kind: V.officer ? 'copKill' : 'murder', victim: V, ...this._made(A, clarity) }); }
+            else this._wantCall({ kind: did ? 'murder' : 'body', x: ev.x, z: ev.z, victim: V, suspect: did ? A : null, look: did ? this._made(A, clarity) : null });
           }
         } else if (!h.officer) this._wantCall({ kind: 'body', x: ev.x, z: ev.z, victim: V, suspect: null });
         this.stir('fear', 26 * k); this.stir('sadness', 38 * k); this.stir('surprise', 20 * k);
@@ -612,8 +627,8 @@ export class Mind {
       if (!attacker.officer) {
         const kind = type === 'bullet' || isBow(weapon) ? 'shooting' : type === 'stab' || type === 'cut' ? 'stabbing' : type === 'burn' ? 'burning' : type === 'cold' ? 'freezing' : 'assault';
         // an officer attacked is the police finding out for themselves; anyone else may ring them, later, and say who it was if they saw
-        if (h.officer) { if (attacker.isPlayer) this.game.police?.raise(type === 'blunt' && !weaponHurt(weapon) ? STARS.assault : STARS.officer, 'you attacked an officer', { x: attacker.x, z: attacker.z }, { kind: 'officer', victim: h }); }
-        else this._wantCall({ kind, x: h.x, z: h.z, victim: h, suspect: seen ? attacker : null, self: true });
+        if (h.officer) { if (attacker.isPlayer) this.game.police?.raise(type === 'blunt' && !weaponHurt(weapon) ? STARS.assault : STARS.officer, 'you attacked an officer', { x: attacker.x, z: attacker.z }, { kind: 'officer', victim: h, ...this._made(attacker, seen ? 1 : 0, !seen) }); }
+        else this._wantCall({ kind, x: h.x, z: h.z, victim: h, suspect: seen ? attacker : null, self: true, look: seen ? this._made(attacker) : null });
       }
     }
     const cat = attacker === 'a car' ? 'hitCar' : type === 'needle' ? 'injected' : type === 'burn' ? 'onFire' : type === 'cold' ? 'frozen' : vestTook === 'bullet' ? (armour === 'helmet' ? 'hitHelmet' : 'hitVest') : isHuman && !seen && chance(0.5) ? 'hitUnseen' : type === 'bullet' || isBow(weapon) ? 'hitShot' : type === 'stab' ? 'hitStab' : type === 'cut' ? 'hitCut' : 'hitBlunt';
@@ -736,6 +751,16 @@ function weaponHurt(w) { return !!w && w !== 'fists' && w !== 'taser'; }
 
 /** How much something matters with distance: all of it up close, a third at forty metres. */
 function falloff(d) { return clamp(1.1 - d / 45, 0.3, 1); }
+
+/** A car as somebody would describe it on the phone: "a red sedan", "a police car". */
+const PAINT_WORD = { 0xb8312b: 'red', 0x2d4f8c: 'blue', 0xd9d9d6: 'white', 0x1c1d20: 'black', 0x6b7076: 'grey', 0x2f6b4a: 'green', 0xe0b021: 'yellow', 0x7a2f55: 'purple', 0xc96a2a: 'orange', 0x3c8d94: 'teal', 0xf0f0ec: 'white' };
+export function carWords(car) {
+  if (!car) return '';
+  const kind = car.kind === 'police' ? 'police car' : car.kind === 'swatvan' ? 'black S.W.A.T. van' : car.kind === 'taxi' ? 'taxi' : car.kind === 'van' ? 'van' : car.kind === 'armytruck' ? 'army truck' : car.kind === 'gunjeep' ? 'army jeep' : car.kind === 'tank' ? 'tank' : 'sedan';
+  const c = car.kind === 'police' || car.kind === 'swatvan' || car.army || car.kind === 'taxi' ? '' : PAINT_WORD[car.paint] || '';
+  const w = (c ? c + ' ' : '') + kind;
+  return (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
+}
 
 function boneWord(id) {
   return ({ skull: 'skull', jaw: 'jaw', cspine: 'neck', clavL: 'collarbone', clavR: 'collarbone', ribsL: 'ribs', ribsR: 'ribs', sternum: 'breastbone', tspine: 'back', lspine: 'lower back', pelvis: 'hip',

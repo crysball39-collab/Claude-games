@@ -17,6 +17,8 @@ import { Ropes } from './world/ropes.js';
 import { Grab } from './combat/grab.js';
 import { Powers } from './combat/powers.js';
 import { Lights } from './render/lights.js';
+import { Torches } from './render/torches.js';
+import { Scenes } from './world/scenes.js';
 import { Fire } from './combat/fire.js';
 import { Frost } from './combat/frost.js';
 import { Arrows } from './combat/arrows.js';
@@ -97,6 +99,8 @@ export class Game {
     this.grab = new Grab(this);
     this.powers = new Powers(this);
     this.lights = new Lights(this);
+    this.torches = new Torches(this);
+    this.scenes = new Scenes(this);
     this.fire = new Fire(this);
     this.frost = new Frost(this);
     this.arrows = new Arrows(this);
@@ -188,7 +192,7 @@ export class Game {
   spawnOfficer(x, z, yaw = 0, post = null) {
     const h = this.spawnHuman(x, z, yaw, officerLook());
     h.wearVest('light', true);
-    for (const kit of ['m1911', 'taser', 'cuffs', 'scanner']) this.weapons?.give(h, kit);
+    for (const kit of ['m1911', 'taser', 'cuffs', 'scanner', 'flashlight']) this.weapons?.give(h, kit);
     if (h.brain) h.brain.post = post || { x, z, yaw, kind: 'spot' };
     return h;
   }
@@ -383,6 +387,7 @@ export class Game {
     this.power.update(dt);
     this.things.update(dt);
     this.fire.update(dt);
+    this.scenes.update(dt);
     this.frost.update(dt);
     this.gore.update(dt, this.camera);
     this.speech?.update(dt);
@@ -391,6 +396,7 @@ export class Game {
     this.audio?.listen(this.camPos.x, this.camPos.y, this.camPos.z, this.camYaw);
 
     this.daylight.update();
+    this.torches.update();
     this.lights.commit();
     this.boxes.commit(); this.crateBoxes.commit(); this.glass.commit(); this.faceQuads.commit(); this.under.commit();
     this.faces.flush(this.time);
@@ -489,7 +495,8 @@ export class Game {
     // the view swings round behind the car again when it is not being looked about with (not when it is what you aim)
     if (Math.abs(lx) + Math.abs(ly) > 1e-5) this.lookIdle = 0; else this.lookIdle = (this.lookIdle || 0) + dt;
     const sp = Math.hypot(car.vx, car.vz);
-    if (!armed && this.lookIdle > 1.1 && (sp > 1.5 || this.lookIdle > 3)) {
+    const gunOut = !!(p.weapon && p.weapon.def.gun && !car.heli);
+    if (!armed && !gunOut && this.lookIdle > 1.1 && (sp > 1.5 || this.lookIdle > 3)) {
       const want = car.reversing && sp > 1 ? car.yaw : car.yaw;
       this.camYaw = dampAngle(this.camYaw, want, 2.6, dt);
       if (!this.firstPerson) this.camPitch = damp(this.camPitch, -0.2, 2, dt);

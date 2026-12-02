@@ -362,6 +362,7 @@ export class Animator {
     this.lowAim = damp(this.lowAim, s.lowAim || 0, 12, dt);
     this.aim = damp(this.aim, s.aimPitch || 0, 14, dt);
     this.lookYaw = damp(this.lookYaw, clamp(s.lookYaw || 0, -1.25, 1.25), 7, dt);
+    this.seatTwist = damp(this.seatTwist || 0, clamp(s.seatTwist || 0, -1.3, 1.3), 8, dt);
     this.lookPitch = damp(this.lookPitch, clamp(s.lookPitch || 0, -0.7, 0.7), 7, dt);
 
     const g = this.run, m = this.moving, cr = this.crouch;
@@ -642,6 +643,8 @@ export class Animator {
       this._to(CH.waistBend, 0.05, a); this._to(CH.spineBend, 0.05, a); this._to(CH.waistSide, 0, a); this._to(CH.spineSide, 0, a);
       // hands in the lap (unless they are on a rifle, sitting in a helicopter's door)...
       const lap = a * (1 - W.gunner);
+      // (turned in the seat toward where a gun points out of it)
+      if (W.gunner > 0.01 && this.seatTwist) { const tw = this.seatTwist * W.gunner * a; ch[CH.spineTwist] += tw * 0.62; ch[CH.waistTwist] += tw * 0.3; ch[CH.neckTwist] -= tw * 0.2; }
       this._to(CH.shL, 0.5, lap); this._to(CH.shR, 0.5, lap); this._to(CH.elL, 1.05, lap); this._to(CH.elR, 1.05, lap);
       this._to(CH.shLOut, 0.06, lap); this._to(CH.shROut, 0.06, lap); this._to(CH.shLIn, 0.14, lap); this._to(CH.shRIn, 0.14, lap);
       // ...or on the wheel, at ten to two

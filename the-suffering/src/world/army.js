@@ -82,7 +82,7 @@ export class Army {
     const crew = !car.wreck && car.fire < 0 ? this.crewOf(car) : null;
     // what it is after: you, while you are wanted (and only a unit sent after you)
     let seen = false, tx = 0, ty = 0, tz = 0;
-    if (crew && car.unit && Pz && Pz.wanted >= 2 && p && p.h.alive && !p.removed) {
+    if (crew && car.unit && Pz && Pz.wanted >= 2 && Pz.hunted && p && p.h.alive && !p.removed) {
       if (p.car) { tx = p.car.x; ty = p.car.y + 1.0; tz = p.car.z; }
       else { const c = p.bodies[P.CHEST]; tx = c.px; ty = c.py; tz = c.pz; }
       car.turretPoint(0, 0, 0, _a, true);

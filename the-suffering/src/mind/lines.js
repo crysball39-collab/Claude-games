@@ -141,8 +141,14 @@ export const LINES = {
   callMurder: ["He killed someone. I watched him do it.", "Somebody just got killed. I saw it.", "They're dead. That guy killed them. I saw the whole thing."],
   callMenace: ["There's a guy pointing a gun at people.", "This guy's waving a gun around. He pointed it at me.", "A man with a gun. He's threatening people."],
   callDesc: ["It was {desc}. He went that way.", "Uh- {desc}. I didn't see his face really.", "{desc}. He's still around here somewhere.", "Yeah, {desc}. Please hurry."],
+  callCar: ["It was {desc}. They drove off that way.", "They were in {desc}. I couldn't see who was driving.", "{desc}. Went that way, fast.", "Somebody in {desc}. I didn't see the face."],
+  callNoFace: ["I couldn't see his face. It was too far.", "I didn't get a good look at him. I'm sorry.", "I don't know who it was. I couldn't see.", "It was too dark, I couldn't see who it was."],
 
   /* -------------------------------- the police -------------------------------- */
+  copTape: ["Let's get this taped off.", "Tape it off. Nobody comes in.", "I'll put the tape up.", "Crime scene. Get the tape.", "Okay, cordon this off."],
+  copScene: ["Step back, please. This is a crime scene.", "Stay behind the tape.", "Nothing to see. Move along.", "Back up. Behind the line.", "Keep back, folks."],
+  copTyres: ["Going for the tyres!", "Taking out his tyres!", "Hit the tyres!", "Shooting the tyres!"],
+  copPit: ["PIT him! PIT him!", "Spinning him out!", "Box him in!", "Block him in! Block him!"],
   copChallenge: ["Police! Drop the {weapon}!", "Drop it! Drop it now!", "Put the {weapon} down! Do it now!", "Police! Let me see your hands!", "Drop the {weapon} and step back!",
     "Last warning! Put it down!", "Weapon on the ground! NOW!", "Police! Don't move! Drop it!"],
   copHalt: ["Police! Stop right there!", "That's enough! Step away from them!", "Hey! Hands where I can see them!", "Stop! Don't make me draw on you!", "Back away! Now!",
@@ -305,6 +311,8 @@ const MORE = {
   callMurder: ["Someone's been killed. I saw it.", "He killed a man. Right in front of me.", "Somebody's dead. He did it."],
   callMenace: ["There's a man waving a weapon around.", "Some guy's threatening people.", "He's armed and he's scaring everyone."],
   callDesc: ["{desc}. Please hurry.", "It was {desc}. I didn't get a good look at the face.", "I think {desc}. Yeah."],
+  callCar: ["{desc}. That's all I saw.", "A car. {desc}. They took off.", "I only saw the car. {desc}."],
+  callNoFace: ["I didn't see who. Just that it happened.", "Too far away to see a face.", "I couldn't tell you what he looked like."],
   copChallenge: ["Put the {weapon} down, now!", "Drop it! Drop the {weapon}!", "Hands where I can see them!"],
   copHalt: ["Police! Stop right there!", "Don't move!", "Stay where you are!"],
   copFire: ["Shots fired! Shots fired!", "Suspect is armed!", "Taking fire!"],

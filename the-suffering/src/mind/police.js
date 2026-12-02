@@ -26,6 +26,18 @@
    Officers who lose sight of you search: around where you were last seen if
    that was recently, all over the city if they only have your prints. When
    none of them has seen you for long enough, a star goes out.
+
+   Knowing what was done is not knowing who did it. Somebody who saw it from
+   across the street, in the dark, or only saw a car drive off, cannot say
+   what you look like: the stars are there all the same, but hollow, and an
+   officer who walks past you does not know you from anybody. They know your
+   face once an officer has seen you do something, a caller had a good look
+   at you, your prints come up, or an officer gets a look at you while you
+   are in the car they are after or holding a weapon near where it happened.
+   They know your car if you were seen in it doing something, or seen
+   getting into it or driving it while they knew you: in it, you are
+   whoever is in that car, face or no face. In a car they do not know, an
+   officer has to be close enough to see your face through the glass.
    ========================================================================== */
 import { ST } from '../human/human.js';
 import { P } from '../human/rig.js';
@@ -64,6 +76,8 @@ export class Police {
     this.reinT = 0; this.lookT = 0; this.calmT = 0;
     this.extra = new Set();      // officers called in on top of the station's own
     this.why = '';
+    this.face = false;           // they know who you are and what you look like
+    this.car = null;             // the car they know you by
     this.heat = 0;               // what they hold against you (see HEAT)
     this.counted = new Map();    // each thing they hold against you, once: key -> when
     this.response = new Response(this);
@@ -106,7 +120,8 @@ export class Police {
       this.note(`call: ${WHAT[rep.kind] || rep.kind}${rep.suspect ? ', the caller saw who did it' : ''}`);
     }
     // a caller who saw you do it can tell them it was you, and where
-    if (info.suspect && info.suspect.isPlayer) this.raise(STARS[info.kind] || 1, `reported: ${WHAT[info.kind] || info.kind}`, { x: info.x, z: info.z }, { kind: info.kind, victim: info.victim });
+    // (and what they could make out of you: your face, if they had a good look at it; the car you were in)
+    if (info.suspect && info.suspect.isPlayer) this.raise(STARS[info.kind] || 1, `reported: ${WHAT[info.kind] || info.kind}`, { x: info.x, z: info.z }, { kind: info.kind, victim: info.victim, ...(info.look ? { face: !!info.look.face, car: info.look.car || null } : {}) });
     return rep;
   }
 
@@ -129,6 +144,10 @@ export class Police {
     if (!p || !p.h.alive) return;
     const was = this.wanted;
     if (info && info.kind) this._hold(info, where);
+    // whoever saw it saw you (unless they say they could not make you out), and whatever you were driving
+    const car = info && 'car' in info ? info.car : p.car;
+    if (car && !car.heli && !car.removed) this.knowCar(car, why);
+    if (!info || info.face !== false) this.identify(why, false);
     this.wanted = Math.max(this.wanted, Math.min(MAX_WANTED, Math.max(level, this.heatStars)));
     this.coolT = 0;
     if (where) this.lastSeen = { x: where.x, z: where.z, t: this.now };
@@ -140,6 +159,47 @@ export class Police {
       // everyone on the net hears it
       this._sync(true);
     }
+  }
+
+  /** They now know who you are: the stars fill in, and every officer knows you on sight. */
+  identify(why, sync = true) {
+    if (this.face || this.ignored) return;
+    const p = this.g.player;
+    if (!p || !p.h.alive) return;
+    this.face = true;
+    this.stats.identified = (this.stats.identified || 0) + 1;
+    this.note(`they know who you are: ${why}`);
+    if (this.wanted) this.g.ui?.toast('The police know who you are now.', 2.6);
+    this.g.ui?.knownChanged?.();
+    if (sync) this._sync(true);
+  }
+
+  /** They know the car you are in (or were in). */
+  knowCar(car, why = '') {
+    if (!car || car === this.car || car.heli || this.ignored) return;
+    this.car = car;
+    this.note(`they know your car: ${why}`);
+    this.g.ui?.knownChanged?.();
+  }
+
+  /**
+   * Whether the police can tell, right now, that you are the one they want: they know your face, or you are in the
+   * car they know. Otherwise they are looking for somebody, and you are anybody.
+   */
+  get hunted() {
+    if (!this.wanted) return false;
+    const p = this.g.player;
+    return this.face || (!!this.car && !!p && p.car === this.car);
+  }
+
+  /** What one of them makes out of somebody they are watching do something: their face, and the car round them. */
+  lookAt(watcher, o, d, clarity = 1) {
+    const g = this.g, dark = g.daylight ? (g.daylight.mode === 'night' ? 0.5 : g.daylight.mode === 'dusk' ? 0.78 : 1) : 1;
+    const car = o.car && !o.car.heli ? o.car : null;
+    let reach = (watcher && watcher.officer ? 26 : 16) * dark * clamp(clarity + 0.25, 0.3, 1);
+    // through the glass of a car (and less still if it is moving)
+    if (car) reach *= Math.hypot(car.vx, car.vz) > 4 ? 0.4 : 0.6;
+    return { face: d < reach, car: car && d < 48 ? car : null };
   }
 
   /** What they hold against you, as stars: three to six once there is enough of it (else none). */
@@ -213,7 +273,10 @@ export class Police {
   clear(why = 'lost') {
     const was = this.wanted;
     this.wanted = 0; this.coolT = 0; this.lastSeen = null; this.why = ''; this.heat = 0; this.counted.clear();
+    const knew = this.face || this.car;
+    this.face = false; this.car = null;
     if (was) { this.stats.cleared++; this.note(`clear: ${why}`); this.g.ui?.wantedChanged(0, why); }
+    if (knew) this.g.ui?.knownChanged?.();
     // nobody on the net is after you any more
     const p = this.g.player;
     for (const o of this.g.humans) {
@@ -223,6 +286,19 @@ export class Police {
       if (o.mind.threat && o.mind.threat.src === p) o.mind.threat = null;
       if (o.brain && o.brain.suspect === p) { o.brain.suspect = null; o.brain.sk = null; }
     }
+  }
+
+  /** What the officers had been told about you, gone: they cannot tell you from anybody now. */
+  _forget() {
+    const p = this.g.player;
+    for (const o of this.g.humans) {
+      if (!o.officer || !o.mind) continue;
+      const k = o.mind.known.get(p.id);
+      if (k) { k.crime = 0; k.hostile = 0; k.hurtMe = false; k.wanted = 0; }
+      if (o.mind.threat && o.mind.threat.src === p) o.mind.threat = null;
+      if (o.brain && o.brain.suspect === p) { o.brain.suspect = null; o.brain.sk = null; }
+    }
+    this.note('they cannot tell who you are');
   }
 
   /** Respawned: a new person, unknown to anyone. */
@@ -244,8 +320,9 @@ export class Police {
     this.note(hit ? 'prints: a match' : 'prints: nothing on file');
     if (hit) {
       this.stats.matches++;
-      // they know who it is; not where
-      this.raise(STARS.prints, 'your fingerprints were on the body', null, { kind: 'prints', victim });
+      // they know who it is (a name, and a photograph to go with it); not where
+      this.raise(STARS.prints, 'your fingerprints were on the body', null, { kind: 'prints', victim, car: null });
+      this.identify('your fingerprints');
       if (!this.wanted) return true;
       this.g.ui?.toast('The police found your fingerprints on the body. They are searching the city.', 4);
     }
@@ -287,18 +364,41 @@ export class Police {
     if (this.ignored && this.wanted) this.clear('ignored');
     if (!p.h.alive && this.wanted) this.clear('dead');
 
-    // can any officer see you?
+    // can any officer see you (and do they know it is you they are looking at)?
     this.lookT -= dt;
     if (this.lookT <= 0) {
       this.lookT = 0.25;
+      // out of the car they were after, in front of one of them: now they know who was in it
+      const inKnown = !!(this.car && p.car === this.car);
+      if (this._inKnown && !inKnown && this.wanted && !this.face && this.seen) this.identify('they saw you get out of the car');
+      this._inKnown = inKnown;
       this.seen = false; this.seenBy = null;
       if (this.wanted) {
+        const car = p.car && !p.car.heli ? p.car : null, armed = !!(p.weapon && !p.weapon.def.tool && !p.weapon.def.wear);
+        const ls = this.lastSeen, nearScene = !!ls && Math.hypot(p.x - ls.x, p.z - ls.z) < 40 && now - ls.t < 90;
         for (const o of g.humans) {
-          if (!o.officer || !o.mind || !o.h.alive || !o.h.conscious || o.removed) continue;
-          if (Math.hypot(o.x - p.x, o.z - p.z) > 46) continue;
-          if (o.mind.canSeeHuman(p) > 0.35) { this.spotted(o); break; }
+          if (!o.officer || !o.mind || !o.h.alive || !o.h.conscious || o.removed || o.puppet) continue;
+          const d = Math.hypot(o.x - p.x, o.z - p.z);
+          if (d > 46 || o.mind.canSeeHuman(p) <= 0.35) continue;
+          const look = this.lookAt(o, p, d);
+          if (this.face) {
+            // in a car they do not know, only somebody close enough to see your face through the glass knows you
+            if (car && car !== this.car && !look.face) continue;
+            if (car) this.knowCar(car, 'an officer saw you in it');
+          } else if (car && car === this.car) {
+            // the car they are after, with somebody in it; close up, that somebody is you
+            if (look.face && d < 12) this.identify('an officer got a look at you in the car');
+          } else if (armed && nearScene && look.face && d < 12) {
+            // a weapon in your hand, close by, near where it happened: you are who they were told about
+            this.identify('an officer saw you with a weapon near where it happened');
+          } else continue;
+          this.spotted(o); break;
         }
       }
+      // somebody they were after in a car, who is not in it any more and was not seen getting out: anybody again
+      const hunted = this.hunted;
+      if (this._hunted && !hunted) this._forget();
+      this._hunted = hunted;
     }
     if (this.wanted) {
       if (this.seen) this.coolT = 0;
@@ -329,6 +429,13 @@ export class Police {
         const d = Math.hypot(o.x - r.x, o.z - r.z);
         if (d < bd) { bd = d; best = o; }
       }
+      // nobody on foot near enough: a patrol car is sent (and its two take the call when they get there)
+      if ((!best || bd > 45) && !r.car && !g.mirror && this.response.sceneCar && now - (r.carT || -99) > 30) {
+        r.carT = now;
+        const car = this.response.sceneCar(r);
+        if (car) { r.car = car; continue; }
+      }
+      if (r.car && !r.car.removed && g.traffic && g.traffic.cars.includes(r.car) && now - r.carT < 90) continue;
       if (best) { r.assigned.push(best); best.brain.dispatch(r); }
     }
     this.reports = this.reports.filter((r) => r.status !== 'closed' || now - r.t < 400);
@@ -344,12 +451,13 @@ export class Police {
    * eyes they still know besides.)
    */
   _sync(fresh) {
-    const g = this.g, p = g.player, now = this.now;
+    const g = this.g, p = g.player, now = this.now, known = this.hunted;
     for (const o of g.humans) {
       if (!o.officer || !o.mind || !o.h.alive) continue;
       const k = o.mind._know(p, false);
-      k.wanted = this.wanted;
-      if (!this.wanted) continue;
+      // (somebody they cannot tell is you is not wanted, as far as anybody looking at them knows)
+      k.wanted = known ? this.wanted : 0;
+      if (!this.wanted || !known) continue;
       k.crime = Math.max(k.crime, this.wanted >= 2 ? 3 : 2);
       if (fresh) k.crimeT = now;
       if (this.lastSeen && now - k.last > 0.5) { k.x = this.lastSeen.x; k.z = this.lastSeen.z; }

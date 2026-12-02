@@ -14,7 +14,7 @@
 import { ST } from '../human/human.js';
 import { P } from '../human/rig.js';
 import { onRoad } from '../world/city.js';
-import { clamp, rand, chance, wrapAngle, pick } from '../core/util.js';
+import { clamp, rand, chance, wrapAngle, pick, TAU } from '../core/util.js';
 
 const _a = [0, 0, 0], _r = [0, 0];
 const WORD = { m1911: 'gun', glock: 'gun', ak47: 'rifle', m4a1: 'rifle', ar15: 'rifle', musket: 'musket', arquebus: 'gun', blunderbuss: 'blunderbuss', knife: 'knife', machete: 'machete', sword: 'sword', crowbar: 'crowbar', taser: 'taser', flamethrower: 'flamethrower', frostthrower: 'frost thrower', bow: 'bow', crossbow: 'crossbow' };
@@ -22,6 +22,7 @@ const WORD = { m1911: 'gun', glock: 'gun', ak47: 'rifle', m4a1: 'rifle', ar15: '
 const _door = [0, 0, 0], _door2 = [0, 0, 0];
 const isGun = (id) => id === 'm1911' || id === 'glock' || id === 'ak47' || id === 'm4a1' || id === 'ar15' || id === 'musket' || id === 'arquebus' || id === 'blunderbuss';
 const NOKIT = [];
+const _w = [0, 0, 0];
 /** What a caller says once they have got through, by what they are calling about. */
 const CALL_LINE = { body: 'callBody', assault: 'callAssault', stabbing: 'callStabbing', shooting: 'callShooting', shots: 'callShots', murder: 'callMurder', menace: 'callMenace', burning: 'callBurning', electrocution: 'callShock', freezing: 'callFreezing' };
 const WHAT_WORD = { body: 'a body', assault: 'an assault', stabbing: 'a stabbing', shooting: 'a shooting', shots: 'shots fired', murder: 'a killing', menace: 'a man with a weapon' };
@@ -192,8 +193,10 @@ export class Brain {
     if (t > 2.3 && this.callSaid < 1) { this.callSaid = 1; m.ask('call911', 84); }
     const sex = c.suspect && c.suspect.look ? c.suspect.look.sex : 'm';
     if (t > 5.2 && this.callSaid < 2) { this.callSaid = 2; m.ask(CALL_LINE[c.kind] || 'callBody', 84, { sex }); }
-    if (t > 8.8 && this.callSaid < 3 && c.desc) { this.callSaid = 3; m.ask('callDesc', 84, { desc: c.desc, sex }); }
-    if (t > (c.desc ? 12.2 : 9.4)) {
+    // who it was, as far as they could see: a description, the car, or that they could not see
+    const saw = c.desc ? 'callDesc' : c.carDesc ? 'callCar' : c.suspect && c.look && c.look.face === false ? 'callNoFace' : null;
+    if (t > 8.8 && this.callSaid < 3 && saw) { this.callSaid = 3; m.ask(saw, 84, { desc: c.desc || c.carDesc, sex }); }
+    if (t > (saw ? 12.2 : 9.4)) {
       g.police?.report(h, c);
       m.called.add(c.key);
       m.note('did', 'called', 'called the police and told them ' + (c.desc ? 'what happened and who did it' : 'what I found'), 0.6);
@@ -228,7 +231,8 @@ export class Brain {
     this.suspect = best; this.sk = bk;
     let t = m.threat;
     if (t && t.src && !best) { const k = m.known.get(t.src.id); if (t.src.officer || ((!k || k.crime < 0.9) && now - (k ? k.crimeT : 0) > 6)) { m.threat = null; t = null; } }
-    const Pz = this.g.police, desk = this.post && this.post.kind === 'desk';
+    // (behind the desk, or at a road block: they stay where they were put until there is somebody to deal with)
+    const Pz = this.g.police, desk = this.post && (this.post.kind === 'desk' || this.post.kind === 'block');
     const mode = best ? 'engage' : this.mode === 'escort' && this.detainee ? 'escort' : this.callout && this.callout.status !== 'closed' ? 'callout'
       : Pz && Pz.wanted && !desk ? 'search' : t && t.level > 30 ? 'respond' : 'post';
     if (mode !== this.mode) {
@@ -561,13 +565,18 @@ export class Brain {
     const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz);
     h.aimYaw = null; h.aimPitch = h.weapon && h.weapon.def.gun ? -0.85 : 0;
     const armed = r.kind === 'shooting' || r.kind === 'shots' || r.kind === 'murder' || r.kind === 'stabbing';
+    // (the prints already read by the other one: straight to the tape)
+    if (v && r.scanned && d < 12 && this._scene(dt, r, v, vp)) return;
     if (d > (v ? 1.15 : 3.5)) {
       m.doing = `on the way to ${WHAT_WORD[r.kind] || 'a call'}`;
-      // somebody with a gun or a blade may still be there: the pistol comes out on the way
-      if (armed && d < 35 && !h.weapon && !h.swap) { const pistol = kit.find((i) => i.type === 'm1911'); if (pistol) W.draw(h, pistol); }
+      // somebody with a gun or a blade may still be there: the pistol comes out on the way (after dark, otherwise,
+      // the flashlight)
+      if (armed && d < 35 && (!h.weapon || h.weapon.def.torch) && !h.swap) { const pistol = kit.find((i) => i.type === 'm1911'); if (pistol && h.weapon !== pistol) W.draw(h, pistol); }
+      else if (!armed) this._torch(true);
       this._walkTo(tx, tz, d > 6);
       return;
     }
+    if (h.weapon && h.weapon.def.torch && !r.scanned) this._torch(false);
     this.sceneT += dt;
     if (!v) {
       // nothing to examine: a look round, then back to it
@@ -597,9 +606,65 @@ export class Brain {
       }
       return;
     }
-    // done here: the scanner away, a moment over them, then back to it
+    // done here: the scanner away; the tape up round them and a while keeping people back; then back to it
     if (h.weapon === scanner && !h.swap) W.putAway(h);
-    if (this.sceneT > 2.5) { if (r.status !== 'identified') r.status = 'closed'; this.callout = null; this.saidScan = false; this._enter('post'); }
+    if (this._scene(dt, r, v, vp)) return;
+    if (this.sceneT > 2.5) { if (r.status !== 'identified') r.status = 'closed'; this.callout = null; this.saidScan = false; this._torch(false); this._enter('post'); }
+  }
+
+  /**
+   * Somebody dead or down at a call: whichever of the officers there gets to it first walks a ring of stakes round
+   * them and runs the tape (Scenes), the other keeping people back meanwhile; then both stand at the tape a while,
+   * facing out (with a flashlight, after dark). True while that is what this officer is doing.
+   */
+  _scene(dt, r, v, vp) {
+    const g = this.g, h = this.h, m = this.m, S = g.scenes;
+    if (!S || !v || (v.h.alive && v.state !== ST.RAGDOLL)) return false;
+    if (!r.scene || !S.list.includes(r.scene)) {
+      if (r.sceneDone) return false;
+      r.scene = S.plan(vp.px, vp.pz); r.scene.by = h; r.scene.victim = v;
+      m.ask('copTape', 52, null, rand(0.2, 0.8));
+    }
+    const sc = r.scene;
+    if (sc.by === h && !sc.done) {
+      const pt = sc.pts[sc.next];
+      m.doing = 'putting crime scene tape up round the body';
+      const d = Math.hypot(pt.x - h.x, pt.z - h.z);
+      // (something in the way of a stake, a car or the body: it goes in from wherever they have got to)
+      if (d < (this.stakeBest ?? 99) - 0.25) { this.stakeBest = d; this.stakeStall = 0; } else this.stakeStall = (this.stakeStall || 0) + dt;
+      if (d > 0.6 && this.stakeStall < 2.5) { this._walkTo(pt.x, pt.z, false); this.stakeT = 0; return true; }
+      if (d > 0.6) { pt.x = h.x + (pt.x - h.x) * 0.25; pt.z = h.z + (pt.z - h.z) * 0.25; }
+      h.intent.face = Math.atan2(pt.x - sc.x, pt.z - sc.z);
+      this.stakeT = (this.stakeT || 0) + dt;
+      if (this.stakeT > 0.7) { this.stakeT = 0; this.stakeBest = null; this.stakeStall = 0; S.stake(sc, sc.next); }
+      return true;
+    }
+    // at the tape, facing out, for a while
+    if (!this.guardUntil) { this.guardUntil = g.time + rand(45, 75); this.guardA = Math.atan2(h.z - sc.z, h.x - sc.x); }
+    if (g.time < this.guardUntil) {
+      const gx = sc.x + Math.cos(this.guardA) * (sc.r - 0.5), gz = sc.z + Math.sin(this.guardA) * (sc.r - 0.5);
+      m.doing = 'keeping people back from the crime scene tape';
+      // (the scanner away first: the flashlight, after dark, is what is wanted in the hand now)
+      if (h.weapon && h.weapon.def.scanner && !h.swap) g.weapons.putAway(h);
+      if (Math.hypot(gx - h.x, gz - h.z) > 0.7) this._walkTo(gx, gz, false);
+      else h.intent.face = Math.atan2(gx - sc.x, gz - sc.z);
+      this._torch(true);
+      if (this.sayT <= 0 && g.humans.some((o) => !o.officer && !o.isPlayer && !o.car && Math.hypot(o.x - sc.x, o.z - sc.z) < sc.r + 3)) { m.ask('copScene', 48); this.sayT = rand(8, 14); }
+      return true;
+    }
+    this.guardUntil = 0; r.sceneDone = true;
+    return false;
+  }
+
+  /** The flashlight out and on after dark (or away again): for a search, a call, a crime scene. */
+  _torch(on) {
+    const h = this.h, g = this.g, W = g.weapons, kit = h.kit || NOKIT, t = kit.find((i) => i.def.torch);
+    if (!t) return;
+    const dark = !!g.daylight && g.daylight.mode !== 'day';
+    if (on && dark) {
+      if (h.weapon === t) { W.torch(t, true); h.aimPitch = -0.32; }
+      else if (!h.weapon && !h.swap && !h.reload) W.draw(h, t);
+    } else if (h.weapon === t && !h.swap && !h.reload) { W.torch(t, false); W.putAway(h); }
   }
 
   /** The stranger is wanted and nobody can see them: go and look. */
@@ -611,7 +676,8 @@ export class Brain {
     // whatever they were holding for the last job goes back on the belt
     if (h.weapon && h.weapon.def.tool && !h.swap) { W.putAway(h); return; }
     // at two stars it is in the hand: the rifle if there is one
-    if (Pz.wanted >= 2 && !h.weapon && !h.swap && !h.reload) { const gun = kit.find((i) => i.def.rifle) || kit.find((i) => i.type === 'm1911'); if (gun) W.draw(h, gun); }
+    if (Pz.wanted >= 2 && (!h.weapon || h.weapon.def.torch) && !h.swap && !h.reload) { const gun = kit.find((i) => i.def.rifle) || kit.find((i) => i.type === 'm1911'); if (gun && h.weapon !== gun) W.draw(h, gun); }
+    else if (Pz.wanted < 2) this._torch(true);
     h.aimYaw = null; h.aimPitch = h.weapon && h.weapon.def.gun ? -0.85 : 0;
     if (!this.dest2 || this.lookT > rand(3.5, 5)) { this.dest2 = Pz.searchPoint(h); this.lookT = 0; this.look0 = h.yaw; }
     const d = Math.hypot(this.dest2.x - h.x, this.dest2.z - h.z);
@@ -878,6 +944,11 @@ export class Brain {
     }
     const there = car.ai && car.ai.state === 'arrived';
     const nobody = !car.seats[0] || !T._fit(car.seats[0]);
+    // in a car chase, close behind somebody driving: the one beside the driver shoots at their tyres from the window
+    const Pz = g.police, p = g.player;
+    const chase = !driver && !K && !there && car.hunting && Pz && Pz.hunted && Pz.wanted >= 2 && p && p.car && !p.car.heli && car.ai && car.ai.state === 'pursue';
+    if (chase) { this._carShoot(dt); m.doing = 'leaning out of the car window, shooting at the suspect\'s tyres'; return; }
+    if (h.carShoot) { h.carShoot = false; h.aimYaw = null; if (h.weapon && !h.swap && !h.reload) g.weapons.putAway(h); }
     m.doing = there ? 'getting out to deal with the suspect' : driver ? 'driving to the suspect, lights and siren going' : K && K.hang ? 'riding on the side of the van' : 'riding to the suspect, lights and siren going';
     if (!(there || nobody || !car.drivable) || sp > (K && K.hang ? 3.2 : 1.2)) { this.outT = null; return; }
     if (this.outT == null) this.outT = g.time + (K && K.hang ? rand(0, 0.25) : rand(0.25, 1.1));
@@ -885,7 +956,51 @@ export class Brain {
     this.outT = null;
     T.unseat(h);
     this.mode = 'post'; this.modeT = 0; this.decideT = 0;
+    // (sent to a call: on to it, on foot)
+    const r = h.sceneCall;
+    if (r && r.status !== 'closed') { if (!r.assigned.includes(h)) r.assigned.push(h); this.dispatch(r); return; }
     if (this.sayT <= 0 && chance(0.6)) { m.ask('copHalt', 60); this.sayT = rand(2, 4); }
+  }
+
+  /**
+   * Out of a car window with a pistol, in a chase: at the nearest of your tyres that is still up (a moment to aim,
+   * then a round now and then); from three stars, now and then at whoever is driving.
+   */
+  _carShoot(dt) {
+    const h = this.h, g = this.g, W = g.weapons, p = g.player, T = p.car, Pz = g.police;
+    const kit = h.kit || NOKIT, gun = kit.find((i) => i.type === 'm1911') || kit.find((i) => i.def.gun && !i.def.taser && !i.def.flame && !i.def.frost && i.def.hold !== 'bow');
+    if (!gun) return;
+    const d = Math.hypot(T.x - h.x, T.z - h.z);
+    if (d > 34) { h.carShoot = false; this.aimT = 0; return; }
+    if (h.weapon !== gun) { if (!h.swap && !h.reload) W.draw(h, gun); return; }
+    if (!h.carShoot) { h.carShoot = true; this.aimT = 0; h.car.lowerWindow?.(h.car.windowFor(h.seat)); }
+    if (!this.tyreT || g.time > this.tyreT) {
+      this.tyreT = g.time + rand(2, 4);
+      let best = -1, bd = Infinity;
+      for (let k = 0; k < T.wheelPos.length; k++) {
+        if (T.flat && T.flat[k]) continue;
+        const wp = T.wheelPos[k];
+        T.toWorld(wp[0], wp[1], wp[2], _w);
+        const dd = Math.hypot(_w[0] - h.x, _w[2] - h.z);
+        if (dd < bd) { bd = dd; best = k; }
+      }
+      this.tyre = best;
+      this.atDriver = Pz.wanted >= 3 && (best < 0 || chance(0.35));
+    }
+    let tx, ty, tz;
+    if (this.atDriver || this.tyre < 0 || this.tyre == null) { const c = p.bodies[P.CHEST]; tx = c.px; ty = c.py; tz = c.pz; }
+    else { const wp = T.wheelPos[this.tyre]; T.toWorld(wp[0] * 1.08, wp[1], wp[2], _w); tx = _w[0]; ty = _w[1]; tz = _w[2]; }
+    // (leading it a little: it is moving)
+    tx += T.vx * 0.08; tz += T.vz * 0.08;
+    const hd = h.bodies[P.HEAD];
+    h.aimYaw = Math.atan2(tx - h.x, tz - h.z);
+    h.aimPitch = Math.atan2(ty - hd.py, Math.hypot(tx - hd.px, tz - hd.pz));
+    this.aimT += dt;
+    if (this.aimT > 0.7 && gun.cool <= 0 && (!this.shotT || g.time > this.shotT)) {
+      this.shotT = g.time + rand(0.7, 1.5);
+      W.npcFire(h, [tx, ty, tz], this.skill * 0.8);
+      if (this.sayT <= 0 && chance(0.3)) { this.m.ask('copFire', 70); this.sayT = rand(4, 7); }
+    }
   }
 
   /** Running away, an empty car close by: get in it and drive. Returns true while that is the plan. */
