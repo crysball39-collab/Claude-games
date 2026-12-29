@@ -395,19 +395,19 @@ def proto_ball_animations():
                 "animation_length": 7.0,
                 "bones": {
                     "rightArm": {"rotation": [
-                        "q.is_first_person ? math.sin(q.anim_time * 1500) * 10 : (-85 + math.sin(q.anim_time * 1200) * 25)",
-                        "q.is_first_person ? 0 : 10", 0]},
+                        "v.is_first_person ? math.sin(q.anim_time * 1500) * 10 : (-85 + math.sin(q.anim_time * 1200) * 25)",
+                        "v.is_first_person ? 0 : 10", 0]},
                     "leftArm": {"rotation": [
-                        "q.is_first_person ? 0 : (-85 - math.sin(q.anim_time * 1200) * 25)",
-                        "q.is_first_person ? 0 : -10", 0]},
+                        "v.is_first_person ? 0 : (-85 - math.sin(q.anim_time * 1200) * 25)",
+                        "v.is_first_person ? 0 : -10", 0]},
                 },
             },
             "animation.zt.player.beam": {
                 "loop": False,
                 "animation_length": 5.5,
                 "bones": {
-                    "rightArm": {"rotation": ["q.is_first_person ? 0 : (-90 + q.target_x_rotation)", "q.is_first_person ? 0 : 8", 0]},
-                    "leftArm": {"rotation": ["q.is_first_person ? 0 : (-90 + q.target_x_rotation)", "q.is_first_person ? 0 : -8", 0]},
+                    "rightArm": {"rotation": ["v.is_first_person ? 0 : (-90 + q.target_x_rotation)", "v.is_first_person ? 0 : 8", 0]},
+                    "leftArm": {"rotation": ["v.is_first_person ? 0 : (-90 + q.target_x_rotation)", "v.is_first_person ? 0 : -8", 0]},
                 },
             },
             "animation.zt.player.reset": {

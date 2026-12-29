@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(__file__))
+import holdpose  # noqa: E402
 from geobuild import Geo, geometry_file  # noqa: E402
 from texlib import Canvas, Painter, to_image  # noqa: E402
 
@@ -317,16 +318,27 @@ def everest_icon():
 # Animations: the lance in hand, its rings turning; the player's poses for its abilities
 # =============================================================================
 FP = "c.is_first_person"
-AIM_X = "(v.is_first_person ? -90 : (-90 + q.target_x_rotation))"
-AIM_Y = "(v.is_first_person ? 0 : q.target_y_rotation)"
+GRIP, TIP = 0.5, 38                 # the fist's place on the lance, and its point (model pixels up it)
+FIST = holdpose.limb_end(holdpose.THIRD_ARM[0], holdpose.THIRD_ARM[1], 9.6, first=False)
+# in the player's own view it comes in from the lower right and points up ahead; others see it
+# couched at the player's side
+HELD = {
+    "first": holdpose.hold((10.5, -8.5, 16), (5, 12, 42), GRIP, TIP, True, twist=25, scale=0.8),
+    "third": holdpose.hold(FIST, [FIST[0], FIST[1] + 32, FIST[2] + 40], GRIP, TIP, False, scale=0.9),
+}
+AHEAD = ((8.5, -8, 9), (3.4, -3.2, 38))     # thrust out at what the player looks at (everest.js: TIP)
+
+
+def gesture(seconds, first, third, bodies=None, follow=False):
+    return holdpose.gesture(HELD, GRIP, TIP, seconds, first, third, bodies, follow)
 
 
 def animations():
     p = "animation.zt.everest."
+    rest = (None, None)
     return {
-        # held as a trident is
-        p + "first_person": {"loop": True, "bones": {"lance": {"position": [-7.0, -3.0, -2.0], "rotation": [152.0, -9.0, 25.0]}}},
-        p + "third_person": {"loop": True, "bones": {"lance": {"position": [1.5, -2.5, -10.5], "rotation": [97.0, -1.5, -49.0]}}},
+        p + "first_person": {"loop": True, "bones": {"lance": HELD["first"]}},
+        p + "third_person": {"loop": True, "bones": {"lance": HELD["third"]}},
         p + "spin": {"loop": True, "bones": {
             "ring0_spin": {"rotation": [0, "q.life_time * 90", 0]},
             "ring1_spin": {"rotation": [0, "-q.life_time * 120", 0]},
@@ -335,26 +347,21 @@ def animations():
             "tip": {"scale": "1 + math.sin(q.life_time * 300) * 0.06"},
         }},
         # Electro-Beam: the lance thrust out where the player looks, for seven seconds
-        p + "aim": {"animation_length": 7.0, "bones": {
-            "rightArm": {"rotation": [AIM_X, AIM_Y, 0]},
-            "leftArm": {"rotation": ["(v.is_first_person ? 0 : (-70 + q.target_x_rotation))", "(v.is_first_person ? 0 : 30)", 0]},
-        }},
+        p + "aim": gesture(7.0, [(0, *rest), (0.15, *AHEAD), (6.8, *AHEAD), (7.0, *rest)],
+                           [(0, *rest), (0.15, (-72, 0, 0), (0, 0, 1)), (6.8, (-72, 0, 0), (0, 0, 1)), (7.0, *rest)],
+                           {"leftArm": [(0, (0, 0, 0)), (0.15, (-55, 30, 0)), (6.8, (-55, 30, 0)), (7.0, (0, 0, 0))]}, follow=True),
         # Barrage: a thrust through each portal
-        p + "stab": {"animation_length": 0.35, "bones": {
-            "rightArm": {"rotation": {"0.0": [AIM_X, AIM_Y, 0], "0.12": ["%s - 15" % AIM_X, AIM_Y, 0], "0.35": [AIM_X, AIM_Y, 0]},
-                         "position": {"0.0": [0, 0, 0], "0.12": [0, 0, -3], "0.35": [0, 0, 0]}},
-        }},
+        p + "stab": gesture(0.35, [(0, *rest), (0.1, (7, -7, 20), (0, 0, 80)), (0.16, (7, -7, 20), (0, 0, 80)), (0.35, *rest)],
+                            [(0, *rest), (0.1, (-80, 0, 0), (0, 0.05, 1)), (0.16, (-80, 0, 0), (0, 0.05, 1)), (0.35, *rest)], follow=True),
         # Slam: up over the head and down into the floor
-        p + "slam": {"animation_length": 0.8, "bones": {
-            "rightArm": {"rotation": {"0.0": [0, 0, 0], "0.25": [-170, 0, 8], "0.42": [-30, 0, 0], "0.8": [0, 0, 0]}},
-            "leftArm": {"rotation": {"0.0": [0, 0, 0], "0.25": [-150, 0, -8], "0.42": [-35, 0, 0], "0.8": [0, 0, 0]}},
-            "body": {"rotation": {"0.0": [0, 0, 0], "0.25": [-6, 0, 0], "0.42": [12, 0, 0], "0.8": [0, 0, 0]}},
-        }},
+        p + "slam": gesture(0.8, [(0, *rest), (0.25, (9, 1, 15), (7, 40, 12)), (0.38, (6, -11, 22), (1, -26, 58)), (0.55, (6, -11, 22), (1, -26, 58)), (0.8, *rest)],
+                            [(0, *rest), (0.25, (-150, 0, 8), (0, 1, -0.35)), (0.38, (-28, 0, 0), (0, -0.75, 1)), (0.55, (-28, 0, 0), (0, -0.75, 1)), (0.8, *rest)],
+                            {"leftArm": [(0, (0, 0, 0)), (0.25, (-150, 0, -8)), (0.38, (-42, 0, 0)), (0.55, (-42, 0, 0)), (0.8, (0, 0, 0))],
+                             "body": [(0, (0, 0, 0)), (0.25, (-6, 0, 0)), (0.38, (14, 0, 0)), (0.55, (14, 0, 0)), (0.8, (0, 0, 0))]}),
         # Supernova: the lance held high for ten seconds while the ball grows over it
-        p + "raise": {"animation_length": 10.0, "bones": {
-            "rightArm": {"rotation": ["v.is_first_person ? -120 : -175", 0, "v.is_first_person ? 0 : 8"]},
-            "leftArm": {"rotation": ["v.is_first_person ? 0 : -160", 0, "v.is_first_person ? 0 : -10"]},
-        }},
+        p + "raise": gesture(10.0, [(0, *rest), (0.3, (8.5, -5, 17), (6, 40, 24)), (9.7, (8.5, -5, 17), (6, 40, 24)), (10.0, *rest)],
+                             [(0, *rest), (0.3, (-154, 0, 8), (0, 1, 0)), (9.7, (-154, 0, 8), (0, 1, 0)), (10.0, *rest)],
+                             {"leftArm": [(0, (0, 0, 0)), (0.3, (-160, 0, -10)), (9.7, (-160, 0, -10)), (10.0, (0, 0, 0))]}),
         # the portal opening and turning, the Supernova growing to fifty blocks across in ten seconds
         "animation.zt.everest_portal.turn": {"loop": True, "bones": {"portal": {
             "rotation": [0, 0, "q.life_time * 240"], "scale": "math.min(1, q.life_time * 4)"}}},

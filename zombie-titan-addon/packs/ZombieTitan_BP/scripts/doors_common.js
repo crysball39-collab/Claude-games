@@ -5,7 +5,7 @@
 // crucifix gets in the way), and gives the Guiding Light's advice after a death.
 import { EasingType, GameMode, InputPermissionCategory, ItemLockMode, ItemStack, system, world } from "@minecraft/server";
 import { perm, worldBox } from "./doors_build.js";
-import { isValid, isVulnerablePlayer, len, particle, sub } from "./util.js";
+import { actionbar, isValid, isVulnerablePlayer, len, particle, sub } from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
@@ -627,14 +627,7 @@ export function title(p, text, sub, stay = 40) {
   }
 }
 
-/** @param {Player} p */
-export function actionbar(p, text) {
-  try {
-    p.onScreenDisplay.setActionBar(text);
-  } catch {
-    /* ignore */
-  }
-}
+export { actionbar };
 
 export function sound(dim, id, location, volume = 1, pitch = 1) {
   try {

@@ -1,0 +1,42 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:attachable": {
+		"description": {
+			"identifier": "zt:gum_jet_pistol.hands",
+			"item": {
+				"zt:gum_jet_pistol": "query.owner_identifier == 'minecraft:player'",
+				"zt:gum_jet_bazooka": "query.owner_identifier == 'minecraft:player'",
+				"zt:gum_jet_gatling": "query.owner_identifier == 'minecraft:player'",
+				"zt:gum_jet_stamp": "query.owner_identifier == 'minecraft:player'",
+				"zt:gum_jet_rocket": "query.owner_identifier == 'minecraft:player'"
+			},
+			"materials": {
+				"default": "entity_alphatest",
+				"glow": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_gum_hands_jet"
+			},
+			"geometry": {
+				"default": "geometry.zt.gum_hands_jet"
+			},
+			"animations": {
+				"others_eyes": "animation.zt.gum.held_others_eyes",
+				"own_eyes": "animation.zt.gum.held_own_eyes"
+			},
+			"scripts": {
+				"animate": [
+					{
+						"others_eyes": "!c.is_first_person"
+					},
+					{
+						"own_eyes": "c.is_first_person"
+					}
+				]
+			},
+			"render_controllers": [
+				"controller.render.zt.gum_hands"
+			]
+		}
+	}
+}

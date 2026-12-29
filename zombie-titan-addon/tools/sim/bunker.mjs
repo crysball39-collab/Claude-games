@@ -34,7 +34,8 @@ function check(cond, msg) {
   }
 }
 const trace = (...a) => process.env.ZT_TRACE && console.log("    ..", ...a);
-const said = (from, re) => log.messages.slice(from).some((m) => re.test(m));
+// (a text too wide for one line is broken into two, the second starting in the color the first ends in)
+const said = (from, re) => log.messages.slice(from).some((m) => re.test(m.replace(/\n(§.)*/g, " ")));
 system.afterEvents.scriptEventReceive.fire({ id: "zt:natural_spawns", message: "off", sourceEntity: undefined });
 runTicks(1);
 const comp = (name) => sim.blockComponents.get(name);
@@ -304,7 +305,7 @@ const ada2 = ada.components["minecraft:equippable"].slots;
 ada2.Mainhand = new ItemStack(R.DETECTOR, 1);
 m0 = log.messages.length;
 runTicks(20);
-check(said(m0, /MEDIUM.*Bunker: §asealed.*outside: .*DANGER/) && said(m0, /NONE.*Reinforced bunker: §asealed.*outside: .*DANGER/), "the detector reads it off");
+check(said(m0, /MEDIUM.*Bunker: (§.)*sealed.*outside: .*DANGER/) && said(m0, /NONE.*Reinforced bunker: (§.)*sealed.*outside: .*DANGER/), "the detector reads it off");
 const dig = (x, y, z, by = ada) => {
   const perm = blockPerm(x, y, z, ow);
   setBlock(ow, x, y, z, "minecraft:air");

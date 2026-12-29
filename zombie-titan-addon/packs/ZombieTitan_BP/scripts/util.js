@@ -283,10 +283,39 @@ export function tell(dim, location, radius, text) {
   }
 }
 
+/** As much as fits on one line over the hotbar of a phone, between its touch buttons. */
+const BAR_WIDTH = 48;
+/** Breaks a text that's too wide for that into lines of about the same length, colors and all. @param {string} text @returns {string} */
+export function wrap(text) {
+  if (text.includes("\n")) return text.split("\n").map(wrap).join("\n");
+  const seen = (/** @type {string} */ t) => t.replace(/§./g, "").trim();
+  const full = seen(text).length;
+  if (full <= BAR_WIDTH) return text;
+  let best = -1;
+  let cost = Infinity;
+  for (let i = text.indexOf(" "); i >= 0; i = text.indexOf(" ", i + 1)) {
+    const a = seen(text.slice(0, i));
+    const b = seen(text.slice(i));
+    // near the middle, but rather after a sentence or before a bracket, and not between a name and what it is
+    const c = Math.abs(a.length - b.length) - (/[.!?,;]$/.test(a) || /^[(|-]/.test(b) ? 24 : 0) + (a.endsWith(":") ? 16 : 0)
+      + 4 * Math.max(0, Math.max(a.length, b.length) - BAR_WIDTH);
+    if (a && b && c < cost) {
+      cost = c;
+      best = i;
+    }
+  }
+  if (best < 0) return text;
+  const first = text.slice(0, best);
+  // (the second line starts in the color and style the first one ends in)
+  const codes = first.slice(first.lastIndexOf("§r") + 1);
+  const color = (codes.match(/§[0-9a-jm-qs-v]/g) ?? []).pop() ?? "";
+  const style = [...new Set(codes.match(/§[klo]/g) ?? [])].join("");
+  return wrap(first) + "\n" + wrap(color + style + text.slice(best + 1));
+}
 /** @param {Player} player @param {string} text */
 export function actionbar(player, text) {
   try {
-    player.onScreenDisplay.setActionBar(text);
+    player.onScreenDisplay.setActionBar(wrap(text));
   } catch {
     /* ignore */
   }

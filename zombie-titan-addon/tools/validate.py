@@ -296,6 +296,39 @@ def check_mobs():
     print("  mobs:", checked, "components of", len(docs), "entities; archers:", ", ".join(archers))
 
 
+# what a resource pack may bring beside the game's own: the game adds these to its own list, entry by entry
+ADDED_TO = {"manifest.json", "pack_icon.png", "blocks.json", "sounds.json", "sounds/sound_definitions.json", "textures/item_texture.json",
+            "textures/terrain_texture.json", "textures/flipbook_textures.json", "ui/hud_screen.json"}
+
+
+def check_untouched(vanilla_rp):
+    """Nothing of the game's own is replaced. A pack's copy of one of the game's files stays as it was
+    when the game moves on: the pack once carried the player's (entity/player.entity.json), and after
+    the update to 1.26.70 players were invisible and nothing they held was in their hand."""
+    def ident_ok(what, ident, where):
+        if ident.startswith("minecraft:") or not re.search(r"(^|[.:_])zt([.:_]|$)", ident):
+            problem(f"{os.path.relpath(where, RP)}: replaces the game's own {what} {ident}")
+    for p in glob.glob(os.path.join(RP, "entity", "*.json")):
+        ident_ok("entity", load(p)["minecraft:client_entity"]["description"]["identifier"], p)
+    for p in glob.glob(os.path.join(RP, "attachables", "*.json")):
+        ident_ok("attachable", load(p)["minecraft:attachable"]["description"]["identifier"], p)
+    for p in glob.glob(os.path.join(RP, "models", "**", "*.json"), recursive=True):
+        for g in load(p)["minecraft:geometry"]:
+            ident_ok("model", g["description"]["identifier"], p)
+    for folder, key in (("animations", "animations"), ("animation_controllers", "animation_controllers"), ("render_controllers", "render_controllers")):
+        for p in glob.glob(os.path.join(RP, folder, "*.json")):
+            for ident in load(p)[key]:
+                ident_ok(key[:-1].replace("_", " "), ident, p)
+    for p in glob.glob(os.path.join(RP, "**", "*"), recursive=True):
+        rel = os.path.relpath(p, RP).replace(os.sep, "/")
+        if os.path.isfile(p):
+            if vanilla_rp and rel not in ADDED_TO and not rel.startswith("texts/") and os.path.exists(os.path.join(vanilla_rp, rel)):
+                problem(f"{rel}: replaces the game's own file")
+            # (it's been switched off: always 0 since 1.26.70)
+            if p.endswith(".json") and re.search(r"\bq(uery)?\.is_first_person\b", open(p, encoding="utf-8").read()):
+                problem(f"{rel}: query.is_first_person no longer works; the player's own animations have v.is_first_person, attachables c.is_first_person")
+
+
 def main():
     # 1. everything parses
     for pack in (BP, RP):
@@ -339,6 +372,8 @@ def main():
     # charged-creeper swirl when bedrock-samples is at hand)
     vanilla_rp = os.path.abspath(os.path.join(sys.argv[1], "..", "..", "resource_pack")) if len(sys.argv) > 1 else None
 
+    check_untouched(vanilla_rp if vanilla_rp and os.path.isdir(vanilla_rp) else None)
+
     ours = ("/zt", "zombie_titan", "skeleton_titan", "creeper_titan", "spider_titan", "_minion", "titan_arrow", "proto_ball")
 
     def tex_exists(ref):
@@ -348,13 +383,14 @@ def main():
         # without bedrock-samples a vanilla texture (the player's skin, the charged-creeper swirl) can't be checked
         return not vanilla_rp and not any(o in ref for o in ours)
 
-    geos = set()
+    geos, geo_bones = set(), {}
     for p in glob.glob(os.path.join(RP, "models", "entity", "*.json")):
         for g in load(p)["minecraft:geometry"]:
             geos.add(g["description"]["identifier"])
-    anims = set()
+            geo_bones[g["description"]["identifier"]] = {b["name"].lower() for b in g.get("bones", [])}
+    anims = {}
     for p in glob.glob(os.path.join(RP, "animations", "*.json")):
-        anims |= set(load(p)["animations"].keys())
+        anims.update(load(p)["animations"])
     ctrls = set()
     for p in glob.glob(os.path.join(RP, "animation_controllers", "*.json")):
         ctrls |= set(load(p)["animation_controllers"].keys())
@@ -372,7 +408,7 @@ def main():
     for p in glob.glob(os.path.join(RP, "entity", "*.json")):
         d = load(p)["minecraft:client_entity"]["description"]
         ident = d["identifier"]
-        if ident not in bp_ids and not ident.startswith("minecraft:"):
+        if ident not in bp_ids:
             problem(f"client entity {ident} has no behaviour entity")
         for t in d.get("textures", {}).values():
             if not tex_exists(t):
@@ -381,8 +417,7 @@ def main():
             if g not in geos and not known_vanilla(g):
                 problem(f"{ident}: geometry {g} missing")
         for name, a in d.get("animations", {}).items():
-            # (an overridden vanilla entity, like the player, also names engine-internal animations)
-            if a not in anims and a not in ctrls and not known_vanilla(a) and not ident.startswith("minecraft:"):
+            if a not in anims and a not in ctrls and not known_vanilla(a):
                 problem(f"{ident}: animation {a} missing")
         for entry in d.get("animation_controllers", []):
             for a in entry.values():
@@ -642,6 +677,25 @@ def main():
         for t in d.get("textures", {}).values():
             if not t.startswith("textures/misc/") and not tex_exists(t):
                 problem(f"{os.path.basename(p)}: texture {t} missing")
+        bones = set()
+        for g in d.get("geometry", {}).values():
+            if g not in geos and not known_vanilla(g):
+                problem(f"{os.path.basename(p)}: geometry {g} missing")
+            bones |= geo_bones.get(g, set())
+        for name, a in d.get("animations", {}).items():
+            if a not in anims and a not in ctrls and not known_vanilla(a):
+                problem(f"{os.path.basename(p)}: animation {a} missing")
+            for bone in anims.get(a, {}).get("bones", {}):
+                if bone.lower() not in bones:
+                    problem(f"{os.path.basename(p)}: {a} moves {bone}, which its model doesn't have")
+        for entry in d.get("scripts", {}).get("animate", []):
+            for name in ([entry] if isinstance(entry, str) else entry):
+                if name not in d.get("animations", {}):
+                    problem(f"{os.path.basename(p)}: plays {name}, which it doesn't name")
+        for rc in d.get("render_controllers", []):
+            for name in ([rc] if isinstance(rc, str) else rc):
+                if name not in rcs and not known_vanilla(name):
+                    problem(f"{os.path.basename(p)}: render controller {name} missing")
         for it in list(d.get("item", {}).keys()) + [d["identifier"].split(".")[0]]:
             if it.startswith("zt:") and it not in item_ids:
                 problem(f"{os.path.basename(p)}: attaches to unknown item {it}")

@@ -190,7 +190,7 @@ check(ids(luffy).includes("zt:gum_jet_pistol") && !ids(luffy).includes("zt:gum_p
 check(items(luffy).every((i) => i.lockMode === "inventory" && i.keepOnDeath), "the Jet moves are locked in too");
 check(log.particles.includes("zt:gum_steam"), "steam pours off the skin");
 runTicks(60);
-check(animsSince(a, luffy).includes("animation.zt.gum.gear2_on"), "the pink skin keeps being shown to everyone");
+check(ids(luffy).filter((i) => i.startsWith("zt:gum_")).every((i) => i.startsWith("zt:gum_jet_") || i === "zt:gum_gear2"), "nothing but Jet moves to hold, which light the skin up pink");
 z = zombieAhead(luffy, 6);
 a = log.animations.length;
 use(luffy, "zt:gum_jet_pistol");
@@ -202,7 +202,7 @@ clearMobs();
 runTicks(1200);
 check(!luffy.getEffect("health_boost") && ids(luffy).includes("zt:gum_pistol") && !ids(luffy).includes("zt:gum_jet_pistol"),
   "after 60 seconds it wears off and the normal moves come back");
-check(log.animations.some(([id, x]) => id === luffy.id && x === "animation.zt.gum.gear2_off"), "the skin goes back to normal");
+check(!ids(luffy).some((i) => i.startsWith("zt:gum_jet_")), "and the skin goes back to normal");
 n = log.messages.length;
 use(luffy, "zt:gum_gear2");
 check(since(n).some((m) => m.includes("needs a rest")), "Gear 2 has to recharge");

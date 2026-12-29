@@ -23,6 +23,12 @@ const listeners = () => {
   };
 };
 
+// lines too wide for the action bar of a phone (its touch buttons cover the rest): a test that shows one fails
+const tooWide = new Set();
+process.on("exit", () => {
+  for (const line of tooWide) console.log("  FAIL  too wide for a phone's action bar (" + line.replace(/§./g, "").length + "): " + line);
+  if (tooWide.size) process.exitCode = 1;
+});
 export const log = { sounds: [], particles: [], particleAt: [], messages: [], commands: [], items: [], errors: [], explosions: [], animations: [], teleports: [] };
 
 export const GameMode = { Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator" };
@@ -1199,7 +1205,10 @@ export class Player extends Entity {
     this.components["minecraft:inventory"] = { container: new Container(36) };
     this.hud = "Reset";
     this.onScreenDisplay = {
-      setActionBar: (t) => log.messages.push("[actionbar] " + t),
+      setActionBar: (t) => {
+        log.messages.push("[actionbar] " + t);
+        for (const line of t.split("\n")) if (line.replace(/§./g, "").length > 48) tooWide.add(line);
+      },
       setTitle: (t, o) => log.messages.push("[title] " + t + (o?.subtitle ? " / " + o.subtitle : "")),
       setHudVisibility: (v) => {
         if (v !== "Hide" && v !== "Reset") throw new Error("bad hud visibility " + v);

@@ -9,24 +9,30 @@
 				"zt:gum_gatling": "query.owner_identifier == 'minecraft:player'",
 				"zt:gum_stamp": "query.owner_identifier == 'minecraft:player'",
 				"zt:gum_rocket": "query.owner_identifier == 'minecraft:player'",
-				"zt:gum_gear2": "query.owner_identifier == 'minecraft:player'",
-				"zt:gum_jet_pistol": "query.owner_identifier == 'minecraft:player'",
-				"zt:gum_jet_bazooka": "query.owner_identifier == 'minecraft:player'",
-				"zt:gum_jet_gatling": "query.owner_identifier == 'minecraft:player'",
-				"zt:gum_jet_stamp": "query.owner_identifier == 'minecraft:player'",
-				"zt:gum_jet_rocket": "query.owner_identifier == 'minecraft:player'"
+				"zt:gum_gear2": "query.owner_identifier == 'minecraft:player'"
 			},
 			"materials": {
-				"default": "entity_alphatest"
+				"default": "entity_alphatest",
+				"glow": "entity_beam_additive"
 			},
 			"textures": {
-				"default": "textures/items/zt_gum_pistol"
+				"default": "textures/entity/zt_gum_hands"
 			},
 			"geometry": {
-				"default": "geometry.zt.empty"
+				"default": "geometry.zt.gum_hands"
+			},
+			"animations": {
+				"others_eyes": "animation.zt.gum.held_others_eyes"
+			},
+			"scripts": {
+				"animate": [
+					{
+						"others_eyes": "!c.is_first_person"
+					}
+				]
 			},
 			"render_controllers": [
-				"controller.render.zt.bare_hands"
+				"controller.render.zt.gum_hands"
 			]
 		}
 	}

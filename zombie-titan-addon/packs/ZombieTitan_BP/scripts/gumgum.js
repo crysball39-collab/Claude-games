@@ -7,6 +7,7 @@
 //   Gum Gum Stamp    stretch a leg up, then slam it down: debris, a shockwave and a blast
 //   Gum Gum Rocket   stretch both arms out, grab what you look at (blocks or mobs) and fling yourself to it
 //   Gear 2           fist to the ground: pink steaming skin, more hearts, and Jet versions of every move
+//                    (the pink is drawn by the Jet moves themselves while one is held: gen_gum_data.py)
 // The fruit drops from 0.001% of the leaf blocks players break.
 import { EquipmentSlot, ItemLockMode, ItemStack, system, world } from "@minecraft/server";
 import * as FallGuard from "./fallguard.js";
@@ -57,7 +58,7 @@ const players = new Map();
 function stateOf(p) {
   let s = players.get(p.id);
   if (!s) {
-    s = { gear2Until: 0, gear2ReadyAt: 0, flagAt: 0, move: undefined, readyAt: {}, lastUse: -1, wet: false, wetTold: 0 };
+    s = { gear2Until: 0, gear2ReadyAt: 0, move: undefined, readyAt: {}, lastUse: -1, wet: false, wetTold: 0 };
     players.set(p.id, s);
   }
   return s;
@@ -545,7 +546,6 @@ function startGear2(p, s) {
   if (s.move) return;
   s.move = { kind: "gear2", t: 0, length: 28, hit: 16, jet: false, spec: {} };
   s.gear2Until = now + GEAR2_TICKS + 16;
-  s.flagAt = now + 40;
   play(p, "animation.zt.gum.gear2");
   U.sound(p.dimension, "zt.gum.stretch", p.location, 1, 0.6);
 }
@@ -591,7 +591,6 @@ function endGear2(p, s, recharge) {
     /* ignore */
   }
   swapItems(p, false);
-  play(p, "animation.zt.gum.gear2_off");
   try {
     if (recharge) p.startItemCooldown("zt_gum_gear2", GEAR2_RECHARGE);
   } catch {
@@ -666,11 +665,6 @@ function playerTick(p, s, tick) {
     else {
       if (tick % 4 === 0) U.particle(p.dimension, "zt:gum_steam", p.location);
       if (tick % 40 === 0) U.sound(p.dimension, "zt.gum.steam", p.location, 0.5, 1);
-      // keep the pink skin showing for everyone, also players who just arrived (never mid-move)
-      if (tick >= s.flagAt && !s.move) {
-        s.flagAt = tick + 40;
-        play(p, "animation.zt.gum.gear2_on");
-      }
     }
   }
   if (tick % 2 === 0) waterTick(p, s, tick);

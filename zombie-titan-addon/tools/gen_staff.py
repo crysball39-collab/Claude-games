@@ -22,6 +22,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
+import holdpose  # noqa: E402
 from geobuild import Geo, geometry_file  # noqa: E402
 from gen_crab_data import billboard, particle  # noqa: E402
 from gen_fallout_art import arrow_geometry, arrow_texture  # noqa: E402
@@ -294,40 +295,39 @@ def art():
 FP = "c.is_first_person"
 
 
-def both(first, third):
-    """A value for the player's own eyes, and one for everybody else's."""
-    return ["v.is_first_person ? %s : %s" % (a, b) if a != b else a for a, b in zip(first, third)]
+TOP = FOOT + ORB_OVER                       # the orb's middle
+# the staff's upper half in the lower right of the player's own view, its orb a little over the
+# middle; others see it carried upright beside them, its foot just off the floor
+HELD = {
+    "first": holdpose.hold((13.2, -14.5, 15), (10.5, 2.4, 18.5), GRIP, TOP, True, twist=20, scale=0.8),
+    "third": {"position": [0, -1.0, -1.5], "rotation": [28, 0, 0], "scale": 0.85},
+}
+REST = (None, None)
 
 
-NONE = (0, 0, 0)
-# (first person: how the staff moves from where it rests, worked out for the game's own hand; third:
-# the arm goes up, and the staff turns the other way in it, so that it stays upright)
-THRUST = {"rightArm": both(NONE, (-64, 0, 0)), "leftArm": both(NONE, (14, 0, -8)), "rightItem": both((18, -22.6, -29.3), (92, 0, 0))}
-RAISED = {"rightArm": both(NONE, (-140, 0, -20)), "leftArm": both(NONE, (-150, 0, 24)), "rightItem": both((20.4, -14.4, 15.4), (135, 0, -18))}
-
-
-def gesture(length, pose, moved, times):
-    """The player goes into a pose, holds it, and lets it go: times are when it's reached and left."""
-    into, leave = times
-    bones = {b: {"rotation": {"0.0": list(NONE), "%.2f" % into: v, "%.2f" % leave: v, "%.2f" % length: list(NONE)}} for b, v in pose.items()}
-    at = both(moved, NONE)
-    bones["rightItem"]["position"] = {"0.0": list(NONE), "%.2f" % into: at, "%.2f" % leave: at, "%.2f" % length: list(NONE)}
-    return {"animation_length": length, "bones": bones}
+def gesture(seconds, first, third, bodies=None):
+    return holdpose.gesture(HELD, GRIP, TOP, seconds, first, third, bodies)
 
 
 def animations():
     p = "animation.zt.staff."
     dump(RP, "animations/staff.animation.json", {"format_version": "1.10.0", "animations": {
-        p + "first_person": {"loop": True, "bones": {"staff": {"position": [2.4, 2.0, 3.9], "rotation": [119.4, 40.1, -8.3], "scale": 0.8}}},
-        p + "third_person": {"loop": True, "bones": {"staff": {"position": [0, -1.0, -1.5], "rotation": [28, 0, 0], "scale": 0.85}}},
+        p + "first_person": {"loop": True, "bones": {"staff": HELD["first"]}},
+        p + "third_person": {"loop": True, "bones": {"staff": HELD["third"]}},
         # the orb bobs and turns, its halo flickers, three motes go round it
         p + "float": {"loop": True, "bones": {
             "orb": {"position": [0, "math.sin(q.life_time * 150) * 0.4", 0], "rotation": ["math.sin(q.life_time * 45) * 18", "q.life_time * 70", 0]},
             "halo": {"rotation": ["q.life_time * 40", "-q.life_time * 130", "q.life_time * 25"], "scale": "1.0 + math.sin(q.life_time * 200) * 0.1"},
             "motes": {"rotation": ["math.sin(q.life_time * 90) * 14", "q.life_time * 190", 0]},
         }},
-        p + "cast": gesture(0.45, THRUST, (1.3, -1.2, -2.8), (0.08, 0.2)),
-        p + "summon": gesture(1.5, RAISED, (0.8, -2.4, -4.9), (0.25, 1.15)),
+        # Triple Blue Orbs: its head thrust at what the player looks at
+        p + "cast": gesture(0.45, [(0, *REST), (0.08, (9.5, -11, 14), (4, -2, 40)), (0.2, (9.5, -11, 14), (4, -2, 40)), (0.45, *REST)],
+                            [(0, *REST), (0.08, (-64, 0, 0), (0, 1, 0.7)), (0.2, (-64, 0, 0), (0, 1, 0.7)), (0.45, *REST)],
+                            {"leftArm": [(0, (0, 0, 0)), (0.08, (14, 0, -8)), (0.2, (14, 0, -8)), (0.45, (0, 0, 0))]}),
+        # Summon Undead Allies: held up over the head in both hands
+        p + "summon": gesture(1.5, [(0, *REST), (0.25, (8.5, -9, 20), (7.5, 40, 20)), (1.15, (8.5, -9, 20), (7.5, 40, 20)), (1.5, *REST)],
+                              [(0, *REST), (0.25, (-140, 0, -20), (0, 1, 0)), (1.15, (-140, 0, -20), (0, 1, 0)), (1.5, *REST)],
+                              {"leftArm": [(0, (0, 0, 0)), (0.25, (-150, 0, 24)), (1.15, (-150, 0, 24)), (1.5, (0, 0, 0))]}),
     }})
     dump(RP, "animation_controllers/staff.animation_controllers.json", {"format_version": "1.10.0", "animation_controllers": {
         "controller.animation.zt.staff.wield": {"initial_state": "first_person", "states": {

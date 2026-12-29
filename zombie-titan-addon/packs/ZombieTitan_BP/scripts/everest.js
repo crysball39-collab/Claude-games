@@ -156,12 +156,17 @@ function finish(p, s) {
   }
 }
 
-/** Where the lance's tip is: out ahead of the player's eyes, to the right a little. @param {Player} p */
+/** Where the lance's tip is as it's thrust out (as gen_everest.py's AHEAD has it): blocks ahead of the player's eyes, right and down. */
+const TIP = { ahead: 2.1, right: 0.22, down: 0.2 };
+/** @param {Player} p */
 function tip(p) {
   const head = p.getHeadLocation();
   const dir = p.getViewDirection();
   const right = U.rightOf(p.getRotation().y);
-  return { x: head.x + dir.x * 1.2 + right.x * 0.35, y: head.y - 0.25 + dir.y * 1.2, z: head.z + dir.z * 1.2 + right.z * 0.35 };
+  const out = (/** @type {number} */ d) => ({ x: head.x + dir.x * d + right.x * TIP.right, y: head.y - TIP.down + dir.y * d, z: head.z + dir.z * d + right.z * TIP.right });
+  // (not on the far side of a wall right before them)
+  const at = out(TIP.ahead);
+  return U.clearLine(p.dimension, head, at) ? at : out(0.3);
 }
 
 /** Living things Everest may hurt about a point. @param {import("@minecraft/server").Dimension} dim @param {Vector3} at @param {number} r @param {Player} p */

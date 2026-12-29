@@ -1,6 +1,6 @@
 # Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower
 
-**Version 1.13.0**
+**Version 1.13.1**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -45,7 +45,7 @@ appears in the world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.13.0*).
+   start with the version number (*Version 1.13.1*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -89,7 +89,10 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.13.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.13.1*.
+- If your own character is invisible, or things you hold float beside you, an old version of
+  the resource pack is still active, or another pack brings its own copy of the player's
+  file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
 
 ## The Zombie Titan
 
@@ -614,7 +617,7 @@ Each move recharges for a moment after you use it; the item shows the cooldown.
 ### Gear 2
 
 Use **Gear 2** and you press your fist to the ground.
-- Your skin turns **pink** and steam pours off you for 60 seconds.
+- Your skin glows **pink** (while you hold one of the moves) and steam pours off you for 60 seconds.
 - You get **10 extra hearts** and Speed.
 - Every move is replaced by its **Jet** version, which is faster and hits harder:
   Gum Gum Jet Pistol, Jet Bazooka, Jet Gatling, Jet Stamp and Jet Rocket.
@@ -630,9 +633,8 @@ Gum Gum moves count as your own hits on the titans. They can't hurt a Zombie Tit
 holding its sword, or a Skeleton or Creeper Titan that is standing. They **can**
 knock the Creeper Titan out when its head is down.
 
-**Note:** the pink skin and the stretching arms in first person come from a tweaked
-copy of the vanilla player model file. Another add-on that also changes the player
-model can clash with it.
+In first person the arms you see while holding a Gum Gum item are rubber arms drawn by the
+item itself, not your own skin. The pink skin shows while you hold a Jet move.
 
 ## Doors
 
@@ -1623,6 +1625,20 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.13.1** (your character is back)
+  - Fixed: since Minecraft 26.70 your own character was **invisible**, and the
+    **Necromancer's Staff** and **Everest** floated beside you instead of being in your hand.
+    The add-on carried its own copy of the game's player file, for the Gum Gum Fruit's
+    stretching arms, and that copy no longer fitted the game. It's gone: the add-on doesn't
+    replace any of the game's own files now.
+  - Changed: the Gum Gum moves draw their own rubber arms in first person, and Gear 2's pink
+    skin shows while you hold a Jet move.
+  - Fixed: **Everest's** abilities and the **Gum Gum** punches swung the wrong way in first
+    person. Everest is also held better: couched at your side, pointing ahead, and its beam
+    starts at its tip.
+  - Fixed: texts over the hotbar that were too wide for a phone, such as the staff's, ran
+    under the touch buttons. They now take two lines.
 
 - **1.13.0** (the Necromancer's Staff)
   - Fixed: the **Armored Skeletons** in the Dungeon Tower didn't shoot: they walked right
