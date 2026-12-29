@@ -1,0 +1,299 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:dungeon_rune",
+			"menu_category": {
+				"category": "none"
+			},
+			"states": {
+				"zt:floor": {
+					"values": {
+						"min": 0,
+						"max": 4
+					}
+				},
+				"zt:phase": {
+					"values": {
+						"min": 0,
+						"max": 2
+					}
+				}
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_dungeon_rune_side",
+					"render_method": "opaque"
+				},
+				"up": {
+					"texture": "zt_dungeon_rune_0_0",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:destructible_by_mining": false,
+			"minecraft:destructible_by_explosion": false,
+			"minecraft:light_emission": 9,
+			"minecraft:map_color": "#2f5fd0",
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible"
+			],
+			"minecraft:loot": "loot_tables/blocks/dungeon_rune.json"
+		},
+		"permutations": [
+			{
+				"condition": "q.block_state('zt:floor') == 0 && q.block_state('zt:phase') == 0",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_0_0",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 9
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 0 && q.block_state('zt:phase') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_0_1",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 12
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 0 && q.block_state('zt:phase') == 2",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_0_2",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 5
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 1 && q.block_state('zt:phase') == 0",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_1_0",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 9
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 1 && q.block_state('zt:phase') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_1_1",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 12
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 1 && q.block_state('zt:phase') == 2",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_1_2",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 5
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 2 && q.block_state('zt:phase') == 0",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_2_0",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 9
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 2 && q.block_state('zt:phase') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_2_1",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 12
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 2 && q.block_state('zt:phase') == 2",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_2_2",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 5
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 3 && q.block_state('zt:phase') == 0",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_3_0",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 9
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 3 && q.block_state('zt:phase') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_3_1",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 12
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 3 && q.block_state('zt:phase') == 2",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_3_2",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 5
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 4 && q.block_state('zt:phase') == 0",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_4_0",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 9
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 4 && q.block_state('zt:phase') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_4_1",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 12
+				}
+			},
+			{
+				"condition": "q.block_state('zt:floor') == 4 && q.block_state('zt:phase') == 2",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_dungeon_rune_side",
+							"render_method": "opaque"
+						},
+						"up": {
+							"texture": "zt_dungeon_rune_4_2",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:light_emission": 5
+				}
+			},
+			{
+				"condition": "q.block_state('zt:phase') == 2",
+				"components": {
+					"minecraft:destructible_by_mining": {
+						"seconds_to_destroy": 8
+					},
+					"minecraft:destructible_by_explosion": {
+						"explosion_resistance": 6
+					}
+				}
+			}
+		]
+	}
+}

@@ -1,0 +1,47 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:necromancer",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_necromancer"
+			},
+			"geometry": {
+				"default": "geometry.zt.necromancer"
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer"
+			],
+			"spawn_egg": {
+				"base_color": "#14111f",
+				"overlay_color": "#4a96ff"
+			},
+			"scripts": {
+				"animate": [
+					"idle",
+					"look",
+					"main",
+					"orb"
+				]
+			},
+			"animations": {
+				"idle": "animation.zt.necromancer.idle",
+				"cast": "animation.zt.necromancer.cast",
+				"summon": "animation.zt.necromancer.summon",
+				"vanish": "animation.zt.necromancer.vanish",
+				"appear": "animation.zt.necromancer.appear",
+				"laugh": "animation.zt.necromancer.laugh",
+				"look": "animation.common.look_at_target",
+				"main": "controller.animation.zt.necromancer.main",
+				"orb": "controller.animation.zt.necromancer.orb"
+			},
+			"particle_effects": {
+				"sparks": "zt:orb_sparks"
+			}
+		}
+	}
+}

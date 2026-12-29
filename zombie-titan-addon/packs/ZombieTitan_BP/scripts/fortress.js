@@ -144,7 +144,7 @@ export function wantsFortress(c) {
 }
 
 /** Things someone built (a fortress keeps clear of them, as a cavern does). */
-const BUILT = /^(minecraft:(.*planks|.*_fence|.*_fence_gate|.*_door|.*_trapdoor|chest|barrel|mob_spawner|trial_spawner|vault|rail|.*_rail|cobweb|web|deepslate_bricks|deepslate_tiles|polished_deepslate|reinforced_deepslate|tuff_bricks|polished_tuff|stone_bricks|mossy_stone_bricks|cobblestone|mossy_cobblestone|bookshelf|.*_wool|.*_bed|crafting_table|furnace|torch|lantern|.*_carpet|glass|.*_glass|end_portal_frame|.*copper.*)|zt:(glowshroom_planks|glowshroom_stairs|glowshroom_slab|glowshroom_fence|glowshroom_fence_gate|glowshroom_door|glowshroom_trapdoor|shroomed_bricks|shroomed_brick_wall|shroomed_altar|shroomy_crab_spawner))$/;
+const BUILT = /^(minecraft:(.*planks|.*_fence|.*_fence_gate|.*_door|.*_trapdoor|chest|barrel|mob_spawner|trial_spawner|vault|rail|.*_rail|cobweb|web|deepslate_bricks|deepslate_tiles|polished_deepslate|reinforced_deepslate|tuff_bricks|polished_tuff|stone_bricks|mossy_stone_bricks|cobblestone|mossy_cobblestone|bookshelf|.*_wool|.*_bed|crafting_table|furnace|torch|lantern|.*_carpet|glass|.*_glass|end_portal_frame|.*copper.*)|zt:(glowshroom_planks|glowshroom_stairs|glowshroom_slab|glowshroom_fence|glowshroom_fence_gate|glowshroom_door|glowshroom_trapdoor|shroomed_bricks|shroomed_brick_wall|shroomed_altar|shroomy_crab_spawner|(reinforced_)?(bunker_metal|bunker_tiling|blast_door)))$/;
 const TREE = /^zt:(glowshroom_log|mushed_spore_cap)$/;
 
 /** Fortresses waiting their turn, and when one may be tried again. */

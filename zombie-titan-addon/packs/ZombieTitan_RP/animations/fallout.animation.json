@@ -1,0 +1,29 @@
+{
+	"format_version": "1.10.0",
+	"animations": {
+		"animation.zt.radioactive_arrow.face": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"rotation": [
+						"q.property('zt:pitch')",
+						"(q.property('zt:yaw') - q.body_y_rotation)",
+						0
+					]
+				}
+			}
+		},
+		"animation.zt.radioactive_arrow.still": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"rotation": [
+						0,
+						0,
+						0
+					]
+				}
+			}
+		}
+	}
+}

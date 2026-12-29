@@ -8,8 +8,9 @@
 //
 // Also the biome's blocks: spore grass spreading over maroon dirt, the spore crop growing, bone
 // meal and hoes on them, and the Glowshroom door, trapdoor, fence gate, slab, button and pressure
-// plate (custom components registered at startup).
+// plate (custom components registered at startup). A bunker's Blast Doors open the same way.
 import { BlockPermutation, GameMode, system, world } from "@minecraft/server";
+import * as Shelter from "./shelter.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -30,6 +31,8 @@ export const CROP = "zt:spore_crop";
 export const ORE = "zt:glowite_ore";
 export const SLAB = "zt:glowshroom_slab";
 export const DOOR = "zt:glowshroom_door";
+/** Every door made of two blocks, one on the other. */
+const DOORS = [DOOR, ...Shelter.DOORS];
 export const TRAPDOOR = "zt:glowshroom_trapdoor";
 export const GATE = "zt:glowshroom_fence_gate";
 export const BUTTON = "zt:glowshroom_button";
@@ -346,7 +349,7 @@ function facing(p) {
 }
 const LEFT = { north: "west", west: "south", south: "east", east: "north" };
 
-/** Both halves of a Glowshroom door. @param {Block} b */
+/** Both halves of a door. @param {Block} b */
 function doorParts(b) {
   const part = st(b, "minecraft:multi_block_part") ?? 0;
   let other;
@@ -355,14 +358,26 @@ function doorParts(b) {
   } catch {
     other = undefined;
   }
-  return other && other.typeId === DOOR ? [b, other] : [b];
+  return other && other.typeId === b.typeId ? [b, other] : [b];
 }
 
 /** Opens (1) or closes (0) a door, trapdoor or gate. @param {Block} b @param {number} to */
 export function setOpen(b, to) {
   if (st(b, "zt:open") === to) return false;
-  const parts = b.typeId === DOOR ? doorParts(b) : [b];
+  const parts = DOORS.includes(b.typeId) ? doorParts(b) : [b];
   for (const part of parts) setState(part, "zt:open", to);
+  if (Shelter.DOORS.includes(b.typeId)) {
+    // (heavy steel: it swings with a groan, and shuts with a clang of its bolts)
+    const at = b.center();
+    const dim = b.dimension;
+    if (to) U.sound(dim, "zt.blast_door.open", at);
+    else {
+      U.sound(dim, "zt.blast_door.close", at);
+      system.runTimeout(() => U.sound(dim, "zt.blast_door.bolt", at), 5);
+    }
+    for (const part of parts) Shelter.changed(dim.id, part.location);
+    return true;
+  }
   U.sound(b.dimension, to ? "random.door_open" : "random.door_close", b.center(), 1, b.typeId === TRAPDOOR ? 1.1 : 0.95);
   return true;
 }
@@ -393,12 +408,12 @@ function pollPowered() {
     const dim = world.getDimension(w.dim);
     const b = blockAt(dim, w.at.x, w.at.y, w.at.z);
     if (!b) continue;
-    if (![DOOR, TRAPDOOR, GATE].includes(b.typeId)) {
+    if (![...DOORS, TRAPDOOR, GATE].includes(b.typeId)) {
       powered.delete(k);
       continue;
     }
     let power = 0;
-    for (const part of b.typeId === DOOR ? doorParts(b) : [b]) {
+    for (const part of DOORS.includes(b.typeId) ? doorParts(b) : [b]) {
       try {
         power = Math.max(power, part.getRedstonePower() ?? 0);
       } catch {
@@ -421,8 +436,9 @@ export function doorBeforePlace(ev) {
   if (!p) return;
   const d = DIR[/** @type {keyof typeof DIR} */ (LEFT[/** @type {keyof typeof LEFT} */ (facing(p))])];
   const b = ev.block;
+  const door = ev.permutationToPlace.type.id;
   const left = blockAt(b.dimension, b.x + d.x, b.y, b.z + d.z);
-  if (!left || left.typeId !== DOOR || st(left, "zt:hinge_right") !== 0) return;
+  if (!left || left.typeId !== door || st(left, "zt:hinge_right") !== 0) return;
   try {
     ev.permutationToPlace = ev.permutationToPlace.withState(/** @type {any} */ ("zt:hinge_right"), 1);
   } catch {
@@ -434,7 +450,7 @@ export function doorBeforePlace(ev) {
   system.run(() =>
     safe(() => {
       const top = blockAt(dim, at.x, at.y + 1, at.z);
-      if (top && top.typeId === DOOR && st(top, "zt:hinge_right") !== 1) setState(top, "zt:hinge_right", 1);
+      if (top && top.typeId === door && st(top, "zt:hinge_right") !== 1) setState(top, "zt:hinge_right", 1);
     }),
   );
 }
@@ -535,7 +551,7 @@ system.beforeEvents.startup.subscribe((ev) => {
 /** Natural blocks a cavern is carved out of. */
 const CARVE = /^minecraft:(stone|deepslate|tuff|granite|diorite|andesite|calcite|dirt|coarse_dirt|rooted_dirt|gravel|clay|smooth_basalt|basalt|dripstone_block|pointed_dripstone|amethyst_block|budding_amethyst|.*amethyst_bud|amethyst_cluster|glow_lichen|moss_block|moss_carpet|cave_vines.*|hanging_roots|azalea|flowering_azalea|big_dripleaf.*|small_dripleaf_block|spore_blossom|sculk|sculk_vein|.*_ore|infested_.*|obsidian|magma|lava|flowing_lava|water|flowing_water)$/;
 /** Blocks something was built of (an ancient city, a mineshaft, a trial chamber, a dungeon): a cavern leaves those alone. */
-const BUILT = /^minecraft:(.*planks|.*_fence|rail|.*_rail|web|cobweb|chest|mob_spawner|trial_spawner|vault|deepslate_bricks|deepslate_tiles|cracked_deepslate.*|chiseled_deepslate|polished_deepslate|reinforced_deepslate|tuff_bricks|polished_tuff|chiseled_tuff.*|.*copper.*|.*_wool|.*lantern|.*candle|stone_bricks|mossy_stone_bricks|cracked_stone_bricks|cobblestone|mossy_cobblestone|end_portal_frame|bookshelf|.*_door|iron_bars|sculk_shrieker|sculk_catalyst)$|^zt:(shroomed_bricks|shroomed_brick_wall|shroomed_altar|shroomy_crab_spawner)$/;
+const BUILT = /^minecraft:(.*planks|.*_fence|rail|.*_rail|web|cobweb|chest|mob_spawner|trial_spawner|vault|deepslate_bricks|deepslate_tiles|cracked_deepslate.*|chiseled_deepslate|polished_deepslate|reinforced_deepslate|tuff_bricks|polished_tuff|chiseled_tuff.*|.*copper.*|.*_wool|.*lantern|.*candle|stone_bricks|mossy_stone_bricks|cracked_stone_bricks|cobblestone|mossy_cobblestone|end_portal_frame|bookshelf|.*_door|iron_bars|sculk_shrieker|sculk_catalyst)$|^zt:(shroomed_bricks|shroomed_brick_wall|shroomed_altar|shroomy_crab_spawner|(reinforced_)?(bunker_metal|bunker_tiling|blast_door))$/;
 
 /** A small seeded random number generator. @param {number} seed */
 function rng(seed) {

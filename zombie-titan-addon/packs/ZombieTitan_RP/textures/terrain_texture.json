@@ -195,6 +195,84 @@
 		},
 		"zt_ash": {
 			"textures": "textures/blocks/zt_ash"
+		},
+		"zt_bunker_metal": {
+			"textures": "textures/blocks/zt_bunker_metal"
+		},
+		"zt_bunker_tiling": {
+			"textures": "textures/blocks/zt_bunker_tiling"
+		},
+		"zt_reinforced_bunker_metal": {
+			"textures": "textures/blocks/zt_reinforced_bunker_metal"
+		},
+		"zt_reinforced_bunker_tiling": {
+			"textures": "textures/blocks/zt_reinforced_bunker_tiling"
+		},
+		"zt_blast_door_bottom": {
+			"textures": "textures/blocks/zt_blast_door_bottom"
+		},
+		"zt_blast_door_top": {
+			"textures": "textures/blocks/zt_blast_door_top"
+		},
+		"zt_reinforced_blast_door_bottom": {
+			"textures": "textures/blocks/zt_reinforced_blast_door_bottom"
+		},
+		"zt_reinforced_blast_door_top": {
+			"textures": "textures/blocks/zt_reinforced_blast_door_top"
+		},
+		"zt_blast_door_wheel": {
+			"textures": "textures/blocks/zt_blast_door_wheel"
+		},
+		"zt_dungeon_rune_0_0": {
+			"textures": "textures/blocks/zt_dungeon_rune_0_0"
+		},
+		"zt_dungeon_rune_0_1": {
+			"textures": "textures/blocks/zt_dungeon_rune_0_1"
+		},
+		"zt_dungeon_rune_0_2": {
+			"textures": "textures/blocks/zt_dungeon_rune_0_2"
+		},
+		"zt_dungeon_rune_1_0": {
+			"textures": "textures/blocks/zt_dungeon_rune_1_0"
+		},
+		"zt_dungeon_rune_1_1": {
+			"textures": "textures/blocks/zt_dungeon_rune_1_1"
+		},
+		"zt_dungeon_rune_1_2": {
+			"textures": "textures/blocks/zt_dungeon_rune_1_2"
+		},
+		"zt_dungeon_rune_2_0": {
+			"textures": "textures/blocks/zt_dungeon_rune_2_0"
+		},
+		"zt_dungeon_rune_2_1": {
+			"textures": "textures/blocks/zt_dungeon_rune_2_1"
+		},
+		"zt_dungeon_rune_2_2": {
+			"textures": "textures/blocks/zt_dungeon_rune_2_2"
+		},
+		"zt_dungeon_rune_3_0": {
+			"textures": "textures/blocks/zt_dungeon_rune_3_0"
+		},
+		"zt_dungeon_rune_3_1": {
+			"textures": "textures/blocks/zt_dungeon_rune_3_1"
+		},
+		"zt_dungeon_rune_3_2": {
+			"textures": "textures/blocks/zt_dungeon_rune_3_2"
+		},
+		"zt_dungeon_rune_4_0": {
+			"textures": "textures/blocks/zt_dungeon_rune_4_0"
+		},
+		"zt_dungeon_rune_4_1": {
+			"textures": "textures/blocks/zt_dungeon_rune_4_1"
+		},
+		"zt_dungeon_rune_4_2": {
+			"textures": "textures/blocks/zt_dungeon_rune_4_2"
+		},
+		"zt_dungeon_rune_side": {
+			"textures": "textures/blocks/zt_dungeon_rune_side"
+		},
+		"zt_dungeon_gate": {
+			"textures": "textures/blocks/zt_dungeon_gate"
 		}
 	}
 }

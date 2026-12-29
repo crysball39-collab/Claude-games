@@ -177,6 +177,8 @@ zrule("shroomed_bricks", { h: 2, tool: "pickaxe", tier: 1 });
 zrule("shroomed_brick_wall", { h: 2, tool: "pickaxe", tier: 1, kind: "fence" });
 zrule("shroomed_altar", { h: -1, drop: null });
 zrule("shroomy_crab_spawner", { h: 5, tool: "pickaxe", drop: null });
+// (nobody's bunker is theirs to dig into; and nothing breaks a dungeon's runes and gates)
+zrule("(reinforced_)?(bunker_metal|bunker_tiling|blast_door)|dungeon_rune|dungeon_gate", { h: -1, drop: null });
 
 /** A block from a newer Minecraft that no rule names: plants and such are walked through, the rest is solid. */
 const PLANTISH = /(grass|fern|flower|blossom|bush|petals|sprout|roots$|lichen|sapling|propagule|seagrass|kelp|_coral$|coral_fan|pickle|moss_carpet|torch|_crop$|_stem$|_bud$|vine)/;

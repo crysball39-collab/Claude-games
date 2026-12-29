@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:blue_orb",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_blue_orb"
+			},
+			"geometry": {
+				"default": "geometry.zt.blue_orb"
+			},
+			"scripts": {
+				"animate": [
+					"controller"
+				]
+			},
+			"animations": {
+				"spin": "animation.zt.blue_orb.spin",
+				"controller": "controller.animation.zt.blue_orb"
+			},
+			"particle_effects": {
+				"trail": "zt:orb_trail"
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer"
+			]
+		}
+	}
+}

@@ -5233,6 +5233,351 @@
 					"pitch": 0.55
 				}
 			]
+		},
+		"zt.blast_door.open": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/block/iron_door/open1",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/block/iron_door/open2",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/block/iron_door/open3",
+					"volume": 1.0,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.blast_door.close": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/block/iron_door/close1",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/block/iron_door/close2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/block/iron_door/close3",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.blast_door.bolt": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 20.0,
+			"sounds": [
+				{
+					"name": "sounds/random/anvil_land",
+					"volume": 0.35,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.radioactive.shoot": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/random/bow",
+					"volume": 1.0,
+					"pitch": 0.75
+				}
+			]
+		},
+		"zt.radioactive.pierce": {
+			"category": "player",
+			"min_distance": 4.0,
+			"max_distance": 16.0,
+			"sounds": [
+				{
+					"name": "sounds/random/fizz",
+					"volume": 0.7,
+					"pitch": 1.5
+				}
+			]
+		},
+		"zt.radioactive.burst": {
+			"category": "hostile",
+			"min_distance": 12.0,
+			"max_distance": 48.0,
+			"sounds": [
+				{
+					"name": "sounds/random/fizz",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.necromancer.ambient": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/idle1",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/evocation_illager/idle2",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/evocation_illager/idle3",
+					"volume": 1.0,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.necromancer.hurt": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/hurt1",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/evocation_illager/hurt2",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.necromancer.death": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 64.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/death1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/evocation_illager/death2",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.necromancer.laugh": {
+			"category": "hostile",
+			"min_distance": 12.0,
+			"max_distance": 48.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/witch/celebrate",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/witch/ambient1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/witch/ambient4",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.necromancer.shoot": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/wither/shoot",
+					"volume": 0.6,
+					"pitch": 1.45
+				},
+				{
+					"name": "sounds/mob/evocation_illager/cast1",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/evocation_illager/cast2",
+					"volume": 1.0,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.necromancer.summon": {
+			"category": "hostile",
+			"min_distance": 10.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/prepare_summon",
+					"volume": 1.0,
+					"pitch": 0.65
+				}
+			]
+		},
+		"zt.necromancer.vanish": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/endermen/portal",
+					"volume": 0.8,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/endermen/portal2",
+					"volume": 0.8,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.blue_orb.burst": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/block/conduit/attack1",
+					"volume": 0.9,
+					"pitch": 1.25
+				},
+				{
+					"name": "sounds/block/conduit/attack2",
+					"volume": 0.9,
+					"pitch": 1.25
+				},
+				{
+					"name": "sounds/block/conduit/attack3",
+					"volume": 0.9,
+					"pitch": 1.25
+				}
+			]
+		},
+		"zt.dungeon.wake": {
+			"category": "block",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/activate",
+					"volume": 1.0,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.dungeon.rise": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/particle/soulspeed1",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/particle/soulspeed2",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/particle/soulspeed3",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/particle/soulspeed4",
+					"volume": 1.0,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.dungeon.gate": {
+			"category": "block",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/dig/chain1",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/dig/chain2",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/dig/chain3",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/dig/chain4",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.dungeon.gate_open": {
+			"category": "block",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/block/trial_spawner/open_shutter",
+					"volume": 1.0,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.dungeon.cleared": {
+			"category": "block",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/power1",
+					"volume": 1.0,
+					"pitch": 1.25
+				}
+			]
+		},
+		"zt.dungeon.sleep": {
+			"category": "block",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/deactivate",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
 		}
 	}
 }

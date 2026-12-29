@@ -420,6 +420,8 @@ export function setRedstone(dim, x, y, z, power) {
 }
 /** every block a script placed: "x,y,z" -> permutation ("n|x,y,z" in the Nether, "e|x,y,z" in the End) */
 export const placed = new Map();
+/** The kinds of block ever placed (a search for others needn't look). */
+const everPlaced = new Set();
 /** Blocks with water in them as well ("x,y,z", as placed). */
 export const waterlogged = new Set();
 function blockAt(dim, x, y, z) {
@@ -473,6 +475,7 @@ function placeBlock(dim, loc, perm) {
   waterlogged.delete(key);
   const before = placed.get(key)?.type.id;
   placed.set(key, perm);
+  everPlaced.add(perm.type.id);
   // a block entity goes with its block (a lit furnace keeps its contents)
   if (blockContainers.has(key) && before !== perm.type.id) {
     const sameKind = (a, b) => a && b && a.replace("lit_", "") === b.replace("lit_", "");
@@ -805,9 +808,9 @@ function badProperty(typeId, id, v) {
 }
 
 const PROJECTILES = new Set(["zt:proto_ball", "zt:titan_arrow", "zt:growth_serum", "minecraft:fireball", "minecraft:arrow", "minecraft:ender_pearl",
-  "minecraft:small_fireball", "zt:spore_arrow"]);
+  "minecraft:small_fireball", "zt:spore_arrow", "zt:radioactive_shot"]);
 /** Projectiles that fly straight and fade: how much they hurt (a Shroom Skeleton's arrow: nothing, it's swapped for a bullet). */
-const STRAIGHT = { "minecraft:small_fireball": 5, "zt:spore_arrow": 0 };
+const STRAIGHT = { "minecraft:small_fireball": 5, "zt:spore_arrow": 0, "zt:radioactive_shot": 0 };
 /**
  * Arrows (the Player tests): they fly, drop, stick in blocks and hurt what they hit. A blaze's
  * fireball flies straight (no gravity), burns what it hits for 5, sets it alight, and is gone.
@@ -1846,7 +1849,7 @@ class Dimension {
         continue;
       }
       const arrow = e.flying && ((sim.mobs && (e.typeId === "minecraft:arrow" || e.typeId === "minecraft:ender_pearl" || e.typeId === "minecraft:small_fireball")) ||
-        e.typeId === "zt:spore_arrow");
+        e.typeId === "zt:spore_arrow" || e.typeId === "zt:radioactive_shot");
       if (!arrow) {
         e.location.x += e.velocity.x;
         e.location.y += e.velocity.y;
@@ -1876,6 +1879,8 @@ class Dimension {
     if (opts.excludeFamilies) list = list.filter((e) => !opts.excludeFamilies.some((f) => FAMILIES[e.typeId]?.includes(f)));
     if (opts.families) list = list.filter((e) => opts.families.every((f) => FAMILIES[e.typeId]?.includes(f)));
     if (opts.excludeTypes) list = list.filter((e) => !opts.excludeTypes.includes(e.typeId));
+    if (opts.tags) list = list.filter((e) => opts.tags.every((t) => e.tags.has(t)));
+    if (opts.excludeTags) list = list.filter((e) => !opts.excludeTags.some((t) => e.tags.has(t)));
     if (opts.location && opts.volume) {
       const l = opts.location;
       const v = opts.volume;
@@ -1973,6 +1978,29 @@ class Dimension {
       return b;
     }
     return undefined;
+  }
+  /** Is there a block in a volume that passes the filter? */
+  containsBlock(volume, filter, allowUnloaded) {
+    const a = volume.from;
+    const b = volume.to;
+    if (Math.min(a.y, b.y) < this.heightRange.min || Math.max(a.y, b.y) >= this.heightRange.max) throw new Error("LocationOutOfWorldBoundaries");
+    if (!allowUnloaded && areaUnloaded(a, b)) throw new UnloadedChunksError("the area has unloaded chunks");
+    const inc = filter?.includeTypes ? new Set(filter.includeTypes) : undefined;
+    const exc = filter?.excludeTypes ? new Set(filter.excludeTypes) : undefined;
+    if (!inc && !exc) throw new Error("containsBlock needs a filter");
+    // (the pack's own blocks are only where something put them)
+    if (inc && [...inc].every((t) => t.startsWith("zt:") && !everPlaced.has(t))) return false;
+    sim.searched = (sim.searched ?? 0) + 1;
+    for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) {
+      for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) {
+        for (let z = Math.min(a.z, b.z); z <= Math.max(a.z, b.z); z++) {
+          if (chunkUnloaded(x, z)) continue;
+          const id = blockAt(this, x, y, z);
+          if ((!inc || inc.has(id)) && !exc?.has(id)) return true;
+        }
+      }
+    }
+    return false;
   }
   /** Every block in a volume that passes the filter (the game's ListBlockVolume, as an iterator). */
   getBlocks(volume, filter, allowUnloaded) {

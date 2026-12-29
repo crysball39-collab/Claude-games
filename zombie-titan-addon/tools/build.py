@@ -67,7 +67,13 @@ GENERATORS = (
     "gen_radiation_art.py",  # it borrows the radiation sign from gen_nuke_art.py
     "gen_nuke_anims.py",
     "gen_nuke_audio.py",
-    "gen_nuke_data.py",  # last: it adds to the texture lists, blocks.json, both sound files and the language files
+    "gen_nuke_data.py",  # it adds to the texture lists, blocks.json, both sound files and the language files
+    "gen_fallout_art.py",
+    "gen_fallout_data.py",  # after gen_nuke_data.py: it adds to the same files
+    "gen_tower.py",
+    "gen_tower_art.py",
+    "gen_tower_anims.py",
+    "gen_tower_data.py",  # after gen_fallout_data.py: it adds to the same files
 )
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")
 STAMP = (2026, 1, 1, 0, 0, 0)

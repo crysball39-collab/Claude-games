@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower
 
-**Version 1.11.0**
+**Version 1.12.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -27,19 +27,24 @@ bar. It also adds:
 - **Nukes**: the **Nuke Silo** and the **Missile Silo**, and **Little Boy**, **Fat Man** and
   the **Doomsday Missile**, launched at any x y z. Mushroom clouds, shockwaves that run
   out for thousands of blocks, a wasteland of **Ash** round a crater, and **radiation**:
-  the **Radiation Detector**, the **Hazmat** suit, and **Radiation Zombies**
+  the **Radiation Detector**, the **Hazmat** suit, **Radiation Zombies**, **Radioactive
+  Skeletons** and **Radioactive Creepers**. **Nuclear bunker** blocks and **blast doors**
+  come through a nuke and keep the radiation out
+- The **Dungeon Tower**: a new structure, found with `/locate structure`. Five floors of
+  armored undead, each harder than the last, and the **Necromancer** at the top
 
 Made for Minecraft Bedrock **1.26.50** on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
-Glowshroom blocks and the Shroom Fortress's blocks need 1.26.20 or newer, and the
-Glowshroom Door 1.26.40 or newer.
+Glowshroom blocks, the Shroom Fortress's blocks and the bunker blocks need 1.26.20 or
+newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The Dungeon Tower
+appears in the world on 1.21.120 or newer.
 
 ## Installing on Android
 
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.11.0*).
+   start with the version number (*Version 1.12.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -66,8 +71,13 @@ Glowshroom Door 1.26.40 or newer.
      Shroomed Brick Wall and the Shroomed Altar: in the Construction tab.
    - The **Nuke Silo**, the **Missile Silo**, **Little Boy**, **Fat Man** and the **Doomsday
      Missile**: in the Items tab. The **Radiation Detector** and the **Hazmat** suit: in the
-     Equipment tab. **Ash**: in the Nature tab. **Radiation Zombie**: with the other spawn
-     eggs.
+     Equipment tab. **Ash**: in the Nature tab. **Radiation Zombie**, **Radioactive
+     Skeleton** and **Radioactive Creeper**: with the other spawn eggs.
+   - **Nuclear Bunker Metal Blocks**, **Nuclear Bunker Tiling**, the **Nuclear Blast Doors**
+     (with the other doors) and their **Reinforced** versions: in the Construction tab.
+   - **Armored Zombie**, **Armored Skeleton** and **Necromancer**: with the other spawn eggs.
+     The **Dungeon Tower** isn't an item: find one with `/locate structure
+     zt:dungeon_tower` (see [The Dungeon Tower](#the-dungeon-tower)).
 
 If tapping the file does nothing, long-press it, choose **Open with**, and pick
 **Minecraft**.
@@ -77,7 +87,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.11.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.12.0*.
 
 ## The Zombie Titan
 
@@ -1277,8 +1287,8 @@ and sees the bomb falling.
   drawn nearer and smaller so it looks just as it should).
 - **Ash:** within 500 blocks of a nuke (200 of the missile) everything turns to **Ash**,
   from 8 blocks under the ground (24 near ground zero) up: the ground, trees, buildings.
-  Leaves, grass, flowers and plants burn away. Only air, water, lava, bedrock and the
-  game's unbreakable blocks are left. At ground zero there's a **crater**, lined with ash
+  Leaves, grass, flowers and plants burn away. Only air, water, lava, bedrock, the
+  game's unbreakable blocks and **bunker blocks** are left. At ground zero there's a **crater**, lined with ash
   (not for an air burst).
 - **Burning:** out to half the blast radius, leaves, grass, flowers and crops burn away,
   grass blocks turn to dirt, and glass shatters. To the edge of the blast radius, glass
@@ -1372,6 +1382,55 @@ sun and is immune to fire.
 It attacks players, villagers and golems, and drops Rotten Flesh (and sometimes Glowstone
 Dust). It has its own spawn egg.
 
+### Radioactive Skeletons and Radioactive Creepers
+
+They come the same way: a skeleton (or stray or bogged) or a creeper that **radiation
+kills** rises again, 3 times in 5, as a radioactive one. Each has its own spawn egg, 12
+hearts, and isn't hurt by radiation.
+
+- **Radioactive Skeleton**: its glowing green arrows do 2 hearts and **go straight through
+  a Hazmat suit**: whatever you wear, you have **High** radiation in you for 10 seconds
+  after each hit. A raised shield stops them, and so does a wall.
+- **Radioactive Creeper**: it blows up like a creeper, and leaves **High** radiation in
+  the air **10 blocks round** it, in a green cloud that hangs there for a minute. Get out
+  of it, or wear the whole Hazmat suit, which keeps it off.
+
+### Nuclear bunkers
+
+Six blocks make a bunker. **No nuke turns them to ash**, TNT, creepers and titans can't
+break them, and they **soak up radiation**:
+
+| | For | To take it back you need |
+|---|---|---|
+| **Nuclear Bunker Metal Block** | walls | an iron pickaxe or better |
+| **Nuclear Bunker Tiling** | ceilings and floors | an iron pickaxe or better |
+| **Nuclear Blast Door** | the way in (no windows) | an iron pickaxe or better |
+| **Reinforced** Metal Block, Tiling and Blast Door | the same, but stronger | a diamond pickaxe or better |
+
+Close yourself in with them on **every side**, floor and ceiling too:
+
+| Radiation outside | In a bunker | In a Reinforced bunker |
+|---|---|---|
+| **Low**, **Medium**, **High** | None | None |
+| **Extreme** | Low | None |
+| **DANGER** | Medium | **None** |
+
+(A Hazmat suit in a plain bunker keeps off the rest.)
+
+- **Holes let it in.** One missing block, an open door, or a block of anything else in the
+  wall (stone, glass, a wooden or iron door) and the bunker does nothing. That's what the
+  **blast doors** are for: they have no windows, and shut, they seal the wall.
+- **Hold a Radiation Detector** inside to check it, before a nuke or after: it says
+  *Bunker: sealed*, or *leaks at* X Y Z, and shows green motes where the hole is. Without
+  one you're still told when you're sealed in, or when radiation is getting in.
+- **When a nuke hits**, whoever is in a sealed bunker is spared the flash, the shockwave
+  and the ash, and so is everything in it: chests, beds, crafting tables.
+- For a **Reinforced** bunker to keep out everything, *all* of its walls, floor, ceiling and
+  doors have to be Reinforced. With one plain block among them it works like a plain one.
+- A bunker can have up to **20,000 blocks** of room, and reach 60 blocks from you to the
+  sides and 28 up and down. Anything bigger counts as outdoors.
+- A Radioactive Creeper that blows up **inside** leaves its cloud in there with you.
+
 ### Crafting (crafting table)
 
 ```
@@ -1389,13 +1448,92 @@ Doomsday Missile:
    .         Iron Block     .
   TNT           TNT        TNT
 Fire Charge  Redstone Block  Fire Charge
+
+8 Nuclear Bunker Metal Blocks:                 4 Nuclear Bunker Tiling:
+Iron Ingot    Smooth Stone  Iron Ingot         Metal Block  Metal Block
+Smooth Stone  Obsidian      Smooth Stone       Metal Block  Metal Block
+Iron Ingot    Smooth Stone  Iron Ingot         (and 1 Tiling makes 1 Metal Block again)
+
+3 Nuclear Blast Doors:                         8 Reinforced Metal Blocks (or Tiling):
+Metal Block  Metal Block                       Metal  Metal    Metal
+Metal Block  Metal Block                       Metal  Diamond  Metal
+Metal Block  Metal Block                       Metal  Metal    Metal
 ```
+
+Reinforced Tiling and Reinforced Blast Doors can also be made from Reinforced Metal
+Blocks, in the same shapes as the plain ones.
 
 ### Commands
 
 - `/scriptevent zt:nuke list` lists where the nukes went off.
 - `/scriptevent zt:nuke clear` forgets them all: the radiation is gone at once (the ash
   stays).
+
+## The Dungeon Tower
+
+A round tower of dark stone, 27 blocks across and nearly 70 high, with blue soul fires, a
+pointed roof and a great blue orb over it. It has **five floors**, and the way up from each
+stays shut until you've beaten what's on it.
+
+### Finding one
+
+- **`/locate structure zt:dungeon_tower`** gives the nearest one's coordinates (cheats have
+  to be on).
+- They stand in most land biomes of the Overworld: plains, forests, taiga, savanna, deserts,
+  snowy plains, jungles, badlands, meadows, cherry groves and pale gardens, about one to
+  every 450 by 450 blocks where those are.
+- **They only appear in land nobody has been to yet.** In a world you've already played in,
+  go far enough out for Minecraft to make new land. `/locate` can point at a place that was
+  made before you updated, with no tower on it: go farther.
+- To have one right where you are: **`/place structure zt:dungeon_tower`**.
+
+### The floors
+
+A blue **rune** in the middle of each floor shows how its fight stands. Walk up to it and the
+fight begins: blue circles open in the floor, and **armored undead** climb out of them, wave
+after wave. When the last one falls the **gate** before the stairs crumbles, a **chest**
+appears on the rune, and you get experience.
+
+| Floor | Their armor | Waves | Chest |
+|---|---|---|---|
+| **1. The Guardroom** | leather, stone weapons | 2 (3 undead each) | iron, food, arrows |
+| **2. The Crypt** | chainmail, stone and iron weapons | 2 (4 each) | golden apple, iron |
+| **3. The Armory** | iron, iron weapons, better bows | 3 (4 to 5) | enchanted iron gear, diamonds |
+| **4. The Library** | diamond, iron and diamond weapons | 3 (5 to 6) | diamonds, golden apples, enchanted diamond gear |
+| **5. The Necromancer's Chamber** | netherite | 2 guards and **the Necromancer** | diamonds, Netherite Scrap, an enchanted Diamond Chestplate and more |
+
+- **Armored Zombies** (12 hearts) carry swords and axes; **Armored Skeletons** (10 hearts)
+  shoot. Always a helmet and a chestplate, often leggings and boots. They don't burn in the
+  sun, and they never hurt each other.
+- **More players** meet more of them: half as many again for each one more, up to two and a
+  half times as many.
+- **Leave a floor** for 10 seconds (or die) and its fight is called off. It starts over when
+  someone comes back. Floors you've won stay won.
+- The floors go in order. In **Peaceful** the runes sleep.
+- A floor's rune and gate can't be broken until you've won it. A nuke turns the whole tower
+  to ash.
+
+### The Necromancer
+
+A robed skeleton with **150 health** (75 hearts) and a boss bar, who floats over the floor
+with a **black staff**, a **blue orb** hanging at its tip.
+
+- **Blue orbs.** He thrusts the staff out and shoots one at you: 3 hearts. They fly straight,
+  so step aside, and a raised shield stops them.
+- **He summons the undead.** He raises the staff, blue circles open on the floor, and 2 or 3
+  armored undead climb out of them (never more than 6 at a time). You get no loot for those.
+- **He won't be cornered.** Stay right on top of him for a second and he vanishes in a burst
+  of blue souls and is back across the room (every 8 seconds at most). He does it too when
+  he can't see anyone.
+- **At half health** he laughs, shoots faster and **three orbs at a time**, and summons 3 or
+  4 undead at once, more often and better armored.
+- **When he dies** his orb bursts, everything he summoned falls apart, and he leaves a **Totem
+  of Undying**, 2 to 4 diamonds, 3 to 6 emeralds, bones and a lot of experience.
+
+**Tips:** bring a shield and a bow, and keep a pillar between you and the skeletons. Kill what
+he summons before he can summon more.
+
+His spawn egg calls him up anywhere, and he fights the same way there.
 
 ## Building from source
 
@@ -1414,12 +1552,17 @@ and the nukes' sounds (the siren, the launch, the whistle, the blast, the rumble
 doors and the Geiger counter) by `tools/gen_nuke_audio.py`. They are encoded with `ffmpeg`
 (libvorbis). Without ffmpeg, the build keeps the existing files.
 
+The Dungeon Tower is built block by block by `tools/gen_tower.py`, which writes the
+structure file and the world generation files that place it (a jigsaw structure, its set
+and its template pool).
+
 Development checks:
 
 - **Schema validation.** Checks the packs against Mojang's JSON schemas from
   [bedrock-samples](https://github.com/Mojang/bedrock-samples):
   `python3 tools/validate.py <bedrock-samples>/metadata/json_schemas`
-  (needs `pip install jsonschema`).
+  (needs `pip install jsonschema`). It also reads the Dungeon Tower's structure file and
+  checks its blocks and states, and that the world generation files fit together.
 - **Simulation.** Runs the behaviour pack scripts against a mock of the
   `@minecraft/server`, `@minecraft/server-ui` and `@minecraft/server-net` APIs:
   `node tools/sim/run.mjs`. The Player tests play whole games: `botcraft` from
@@ -1434,7 +1577,10 @@ Development checks:
   spawners and chest; `crabulon` the summoning, Crabulon's attacks, its rage, its
   leaving and its death; `everest` the lance's four abilities; `nukes` the silos, the
   launch, the blast, the clouds, the ash and the fallout with its detector, suit and
-  Radiation Zombies.
+  Radiation Zombies; `bunker` the Radioactive Skeleton and Creeper, the bunker blocks and
+  doors, what leaks and what doesn't, and nuking a bunker; `tower` the Dungeon Tower, from
+  its real structure file, turned all four ways: whether every floor can be reached and is
+  lit, the whole climb, and the Necromancer.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -1445,6 +1591,22 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.12.0** (the Dungeon Tower and nuclear bunkers)
+  - New: the **Dungeon Tower**, a structure in newly made land, found with `/locate
+    structure zt:dungeon_tower`. Five floors of **Armored Zombies** and **Armored
+    Skeletons**, from leather to netherite, with a gate to open and a chest to win on each.
+  - New: the **Necromancer**, the miniboss on the fifth floor: 150 health, blue orbs from
+    his black staff, armored undead he summons, and a way of vanishing when he's cornered.
+  - New: **Radioactive Skeletons**, whose arrows go through a Hazmat suit and leave High
+    radiation in you, and **Radioactive Creepers**, which leave High radiation 10 blocks
+    round where they blow up.
+  - New: **Nuclear Bunker Metal Blocks**, **Nuclear Bunker Tiling** and **Nuclear Blast
+    Doors**, and **Reinforced** versions of each. Nukes don't turn them to ash. A sealed
+    bunker soaks up most of the radiation, a Reinforced one all of it, DANGER too. Holes
+    let it in; the Radiation Detector shows where.
+  - Changed: candles, cobwebs and the open half of a slab no longer stop the add-on's own
+    bullets.
 
 - **1.11.0** (Ambush)
   - Fixed: at door 100, the lever's cutscene went on until the Figure had walked all the

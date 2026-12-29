@@ -245,3 +245,29 @@ entity.zt:radiation_zombie.name=Radiation Zombie
 item.spawn_egg.entity.zt:radiation_zombie.name=Spawn Radiation Zombie
 entity.zt:radiation_spit.name=Radiation Spit
 ## nukes end
+## fallout begin
+entity.zt:radioactive_skeleton.name=Radioactive Skeleton
+entity.zt:radioactive_creeper.name=Radioactive Creeper
+entity.zt:radioactive_shot.name=Radioactive Arrow
+entity.zt:radioactive_arrow.name=Radioactive Arrow
+item.spawn_egg.entity.zt:radioactive_skeleton.name=Spawn Radioactive Skeleton
+item.spawn_egg.entity.zt:radioactive_creeper.name=Spawn Radioactive Creeper
+tile.zt:bunker_metal.name=Nuclear Bunker Metal Block
+tile.zt:bunker_tiling.name=Nuclear Bunker Tiling
+tile.zt:reinforced_bunker_metal.name=Reinforced Nuclear Bunker Metal Block
+tile.zt:reinforced_bunker_tiling.name=Reinforced Nuclear Bunker Tiling
+tile.zt:blast_door.name=Nuclear Blast Door
+tile.zt:reinforced_blast_door.name=Reinforced Nuclear Blast Door
+## fallout end
+## tower begin
+entity.zt:armored_zombie.name=Armored Zombie
+entity.zt:armored_skeleton.name=Armored Skeleton
+entity.zt:necromancer.name=Necromancer
+entity.zt:necromancer_corpse.name=Necromancer
+entity.zt:blue_orb.name=Blue Orb
+item.spawn_egg.entity.zt:armored_zombie.name=Spawn Armored Zombie
+item.spawn_egg.entity.zt:armored_skeleton.name=Spawn Armored Skeleton
+item.spawn_egg.entity.zt:necromancer.name=Spawn Necromancer
+tile.zt:dungeon_rune.name=Dungeon Rune
+tile.zt:dungeon_gate.name=Dungeon Gate
+## tower end

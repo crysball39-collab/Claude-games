@@ -1,0 +1,29 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:reinforced_bunker_tiling_from_metal"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"MM",
+			"MM"
+		],
+		"key": {
+			"M": {
+				"item": "zt:reinforced_bunker_metal"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:reinforced_bunker_metal"
+			}
+		],
+		"result": {
+			"item": "zt:reinforced_bunker_tiling",
+			"count": 4
+		}
+	}
+}

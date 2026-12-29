@@ -271,6 +271,12 @@
 		},
 		"zt_hazmat_boots": {
 			"textures": "textures/items/zt_hazmat_boots"
+		},
+		"zt_blast_door": {
+			"textures": "textures/items/zt_blast_door"
+		},
+		"zt_reinforced_blast_door": {
+			"textures": "textures/items/zt_reinforced_blast_door"
 		}
 	}
 }

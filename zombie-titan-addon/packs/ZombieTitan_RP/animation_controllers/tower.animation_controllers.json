@@ -1,0 +1,185 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.necromancer.main": {
+			"initial_state": "rest",
+			"states": {
+				"rest": {
+					"transitions": [
+						{
+							"cast": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 3"
+						},
+						{
+							"appear": "q.property('zt:anim') == 4"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 5"
+						}
+					],
+					"blend_transition": 0.1
+				},
+				"cast": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 3"
+						},
+						{
+							"appear": "q.property('zt:anim') == 4"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 5"
+						}
+					],
+					"blend_transition": 0.1,
+					"animations": [
+						"cast"
+					]
+				},
+				"summon": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"cast": "q.property('zt:anim') == 1"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 3"
+						},
+						{
+							"appear": "q.property('zt:anim') == 4"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 5"
+						}
+					],
+					"blend_transition": 0.1,
+					"animations": [
+						"summon"
+					]
+				},
+				"vanish": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"cast": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"appear": "q.property('zt:anim') == 4"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 5"
+						}
+					],
+					"blend_transition": 0.1,
+					"animations": [
+						"vanish"
+					]
+				},
+				"appear": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"cast": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 3"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 5"
+						}
+					],
+					"blend_transition": 0.1,
+					"animations": [
+						"appear"
+					]
+				},
+				"laugh": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"cast": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 3"
+						},
+						{
+							"appear": "q.property('zt:anim') == 4"
+						}
+					],
+					"blend_transition": 0.1,
+					"animations": [
+						"laugh"
+					]
+				}
+			}
+		},
+		"controller.animation.zt.necromancer.orb": {
+			"initial_state": "lit",
+			"states": {
+				"lit": {
+					"particle_effects": [
+						{
+							"effect": "sparks",
+							"locator": "orb"
+						}
+					],
+					"transitions": [
+						{
+							"dark": "q.property('zt:anim') == 3"
+						}
+					]
+				},
+				"dark": {
+					"transitions": [
+						{
+							"lit": "q.property('zt:anim') != 3"
+						}
+					]
+				}
+			}
+		},
+		"controller.animation.zt.blue_orb": {
+			"initial_state": "default",
+			"states": {
+				"default": {
+					"animations": [
+						"spin"
+					],
+					"particle_effects": [
+						{
+							"effect": "trail"
+						}
+					]
+				}
+			}
+		}
+	}
+}

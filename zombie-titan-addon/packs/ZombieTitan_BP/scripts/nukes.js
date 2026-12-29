@@ -12,10 +12,12 @@
 // blocks of a nuke (200 of the missile) everything turns to ash round a crater; out to half the
 // blast's reach leaves, grass and flowers burn away and glass shatters, and glass shatters to
 // its edge. What isn't loaded when it goes off changes when it is (each chunk once: the sites
-// remember which). radiation.js reads the sites for the fallout.
+// remember which). A bunker's blocks stand through all of it, and so does everything in one that's
+// sealed (shelter.js). radiation.js reads the sites for the fallout.
 import { BlockTypes, BlockVolume, GameMode, ItemStack, MolangVariableMap, system, world } from "@minecraft/server";
 import { ActionFormData, MessageFormData, ModalFormData } from "@minecraft/server-ui";
 import * as Doors from "./doors_common.js";
+import * as Shelter from "./shelter.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -842,8 +844,18 @@ export function detonate(kind, dim, at, onGround = false) {
   return site;
 }
 
+/** Is something in a sealed bunker? Neither the flash nor the shockwave gets in. @param {Dimension} dim @param {Entity} e */
+function bunkered(dim, e) {
+  try {
+    return !!Shelter.sealedNow(dim, e.getHeadLocation());
+  } catch {
+    return false;
+  }
+}
+
 /** @param {Player} p @param {number} d @param {Payload} spec @param {Site} site @param {Vector3} eye */
 function flash(p, d, spec, site, eye) {
+  if (bunkered(p.dimension, p)) return;
   const k = Math.max(0, 1 - d / (spec.blast * 2));
   Doors.fade(p, 0.05, 0.1 + 0.9 * k, 0.8 + 2.5 * k, { red: 1, green: 1, blue: 0.94 });
   if (d < spec.blast) {
@@ -861,7 +873,7 @@ function flash(p, d, spec, site, eye) {
 function shockMob(e, d, b) {
   if (!U.isValid(e)) return;
   const dmg = blastDamage(b.spec, d);
-  if (dmg <= 0) return;
+  if (dmg <= 0 || bunkered(b.dim, e)) return;
   U.hurt(e, dmg, undefined, "blockExplosion");
   const away = U.sub(e.location, b.at);
   const k = 1 - d / b.spec.blast;
@@ -879,6 +891,16 @@ function shockPlayer(p, d, b) {
   const spec = b.spec;
   const away = U.sub(p.location, b.at);
   const f = Math.hypot(away.x, away.z) || 1;
+  if (bunkered(b.dim, p)) {
+    // (sealed in a bunker, it's a shudder in the floor and a rumble through the walls)
+    shake(p, d <= spec.blast ? 0.4 + 0.8 * (1 - d / spec.blast) : 0.15, 2.5);
+    try {
+      p.playSound("zt.nuke.rumble", { volume: d <= spec.blast ? 0.6 : 0.3, pitch: 0.6 });
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
   if (d <= spec.blast) {
     const k = 1 - d / spec.blast;
     const vulnerable = U.isVulnerablePlayer(p);
@@ -1183,8 +1205,8 @@ const FOLIAGE = /_leaves$|_leaves_flowered$|_sapling$|_tulip$|_carpet$|_torch$|^
 const AQUATIC = /^minecraft:(kelp|seagrass|sea_pickle)$|_coral$|_coral_fan$|_coral_wall_fan$/;
 const GLASS = /glass/;
 const GRASSY = /^minecraft:(grass_block|mycelium|podzol)$/;
-/** What a blast leaves be: air and liquids, and what can't be broken. */
-const KEEP = /^minecraft:(air|cave_air|void_air|water|flowing_water|lava|flowing_lava|bedrock|barrier|command_block|chain_command_block|repeating_command_block|structure_block|structure_void|jigsaw|light_block.*|allow|deny|border_block|end_portal|end_portal_frame|end_gateway|portal|reinforced_deepslate|invisible_bedrock|moving_block|bubble_column)$|^zt:(ash|shroomed_altar)$/;
+/** What a blast leaves be: air and liquids, what can't be broken, and what bunkers are built of. */
+const KEEP = /^minecraft:(air|cave_air|void_air|water|flowing_water|lava|flowing_lava|bedrock|barrier|command_block|chain_command_block|repeating_command_block|structure_block|structure_void|jigsaw|light_block.*|allow|deny|border_block|end_portal|end_portal_frame|end_gateway|portal|reinforced_deepslate|invisible_bedrock|moving_block|bubble_column)$|^zt:(ash|shroomed_altar|(reinforced_)?(bunker_metal|bunker_tiling|blast_door))$/;
 /** @type {{ foliage: string[], aquatic: string[], glass: string[], grassy: string[], keep: string[] } | undefined} */
 let lists;
 function blockLists() {
@@ -1202,19 +1224,65 @@ function blockLists() {
     grassy: all.filter((id) => GRASSY.test(id)),
     keep: all.filter((id) => KEEP.test(id)),
   };
-  // (whatever the game lists, air, water, lava and bedrock are never made ash)
-  for (const id of ["minecraft:air", "minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava", "minecraft:bedrock", ASH]) {
+  // (whatever the game lists, air, water, lava, bedrock and a bunker's shell are never made ash)
+  for (const id of ["minecraft:air", "minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava", "minecraft:bedrock", ASH,
+    ...Shelter.SHELL]) {
     if (!lists.keep.includes(id)) lists.keep.push(id);
   }
   return lists;
 }
 
 /**
- * Fills a column of the world, from y0 to y1, in pieces the game allows.
+ * What a blast can't reach in the chunk being seen to, the insides of its sealed bunkers: for
+ * each column that has some (x + 16 * z), spans of height. @type {{ x: number, z: number, spans: Map<number, number[][]> } | undefined}
+ */
+let spared;
+/**
+ * Fills part of the chunk being seen to, but for what's spared.
  * @param {Dimension} dim @param {number} x @param {number} z @param {number} w @param {number} h @param {number} y0 @param {number} y1
  * @param {string} block @param {import("@minecraft/server").BlockFilter} [filter]
  */
 function fill(dim, x, z, w, h, y0, y1, block, filter) {
+  if (!spared) return fillBox(dim, x, z, w, h, y0, y1, block, filter);
+  // rectangles of columns with the same spans, a row at a time, joined to the row before when they match
+  /** @type {{ x: number, z: number, w: number, h: number, spans: number[][] | undefined, key: string }[]} */
+  const done = [];
+  /** @type {typeof done} */
+  let above = [];
+  for (let j = 0; j < h; j++) {
+    /** @type {typeof done} */
+    const row = [];
+    for (let i = 0; i < w; i++) {
+      const spans = spared.spans.get(x + i - spared.x + 16 * (z + j - spared.z));
+      const key = spans ? JSON.stringify(spans) : "";
+      const last = row[row.length - 1];
+      if (last && last.key === key) last.w++;
+      else row.push({ x: x + i, z: z + j, w: 1, h: 1, spans, key });
+    }
+    for (let k = 0; k < row.length; k++) {
+      const up = above.find((a) => a.x === row[k].x && a.w === row[k].w && a.key === row[k].key);
+      if (up) {
+        up.h++;
+        row[k] = up;
+      } else done.push(row[k]);
+    }
+    above = row;
+  }
+  for (const b of done) {
+    let y = Math.floor(y0);
+    for (const [from, to] of b.spans ?? []) {
+      if (from > y) fillBox(dim, b.x, b.z, b.w, b.h, y, Math.min(from - 1, y1), block, filter);
+      y = Math.max(y, to + 1);
+    }
+    fillBox(dim, b.x, b.z, b.w, b.h, y, y1, block, filter);
+  }
+}
+/**
+ * Fills a column of the world, from y0 to y1, in pieces the game allows.
+ * @param {Dimension} dim @param {number} x @param {number} z @param {number} w @param {number} h @param {number} y0 @param {number} y1
+ * @param {string} block @param {import("@minecraft/server").BlockFilter} [filter]
+ */
+function fillBox(dim, x, z, w, h, y0, y1, block, filter) {
   const r = dim.heightRange;
   y0 = Math.max(r.min, Math.floor(y0));
   y1 = Math.min(r.max - 1, Math.floor(y1));
@@ -1326,11 +1394,16 @@ function processChunk(s, cx, cz) {
   const zNear = zone(nearest);
   const zFar = zone(Math.max(...corners));
   try {
+    // (the inside of a sealed bunker is spared)
+    const spans = zNear ? Shelter.interiors(dim, x0, z0, Math.min(lo, s.g ?? lo) - spec.depth - CFG.ashDepth - 32, top) : undefined;
+    spared = spans && { x: x0, z: z0, spans };
     if (zNear === zFar && zNear !== 4) apply(zNear, x0, z0, 16);
     else for (let i = 0; i < 16; i += 4) for (let j = 0; j < 16; j += 4) apply(zone(dist(x0 + i, z0 + j, 4)), x0 + i, z0 + j, 4);
   } catch (err) {
     if (err instanceof Error && /unloaded/i.test(err.name + err.message)) return "unloaded";
     console.warn("[Titans] nuke: " + err);
+  } finally {
+    spared = undefined;
   }
   // mobs that weren't loaded when the shockwave went by
   if (U.nowTick() - s.t > (2 * spec.blast) / CFG.wave + 40) {
@@ -1339,7 +1412,7 @@ function processChunk(s, cx, cz) {
       for (const e of dim.getEntities({ location: { x: x0, y: r.min, z: z0 }, volume: { x: 16, y: r.max - r.min, z: 16 },
         excludeFamilies: ["inanimate"], excludeTypes: ["minecraft:player"] })) {
         const d = Math.hypot(e.location.x - s.x, e.location.z - s.z);
-        if (d <= spec.blast) U.hurt(e, blastDamage(spec, d), undefined, "blockExplosion");
+        if (d <= spec.blast && !bunkered(dim, e)) U.hurt(e, blastDamage(spec, d), undefined, "blockExplosion");
       }
     } catch {
       /* ignore */

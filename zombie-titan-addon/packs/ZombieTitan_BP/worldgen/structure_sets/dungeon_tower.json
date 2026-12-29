@@ -1,0 +1,21 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:structure_set": {
+		"description": {
+			"identifier": "zt:dungeon_tower"
+		},
+		"placement": {
+			"type": "minecraft:random_spread",
+			"salt": 418230597,
+			"separation": 10,
+			"spacing": 28,
+			"spread_type": "linear"
+		},
+		"structures": [
+			{
+				"structure": "zt:dungeon_tower",
+				"weight": 1
+			}
+		]
+	}
+}

@@ -1,0 +1,33 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:reinforced_bunker_tiling"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"TTT",
+			"TDT",
+			"TTT"
+		],
+		"key": {
+			"T": {
+				"item": "zt:bunker_tiling"
+			},
+			"D": {
+				"item": "minecraft:diamond"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:bunker_tiling"
+			}
+		],
+		"result": {
+			"item": "zt:reinforced_bunker_tiling",
+			"count": 8
+		}
+	}
+}

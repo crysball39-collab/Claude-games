@@ -1,0 +1,30 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:blast_door"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"MM",
+			"MM",
+			"MM"
+		],
+		"key": {
+			"M": {
+				"item": "zt:bunker_metal"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:bunker_metal"
+			}
+		],
+		"result": {
+			"item": "zt:blast_door",
+			"count": 3
+		}
+	}
+}

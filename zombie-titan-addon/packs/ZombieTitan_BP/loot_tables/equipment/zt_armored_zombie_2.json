@@ -1,0 +1,76 @@
+{
+	"pools": [
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "item",
+					"name": "minecraft:chainmail_helmet",
+					"weight": 1
+				}
+			]
+		},
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "item",
+					"name": "minecraft:chainmail_chestplate",
+					"weight": 1
+				}
+			]
+		},
+		{
+			"rolls": 1,
+			"conditions": [
+				{
+					"condition": "random_chance",
+					"chance": 0.35
+				}
+			],
+			"entries": [
+				{
+					"type": "item",
+					"name": "minecraft:chainmail_leggings",
+					"weight": 1
+				}
+			]
+		},
+		{
+			"rolls": 1,
+			"conditions": [
+				{
+					"condition": "random_chance",
+					"chance": 0.35
+				}
+			],
+			"entries": [
+				{
+					"type": "item",
+					"name": "minecraft:chainmail_boots",
+					"weight": 1
+				}
+			]
+		},
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "item",
+					"name": "minecraft:stone_sword",
+					"weight": 1
+				},
+				{
+					"type": "item",
+					"name": "minecraft:iron_sword",
+					"weight": 2
+				},
+				{
+					"type": "item",
+					"name": "minecraft:iron_axe",
+					"weight": 1
+				}
+			]
+		}
+	]
+}

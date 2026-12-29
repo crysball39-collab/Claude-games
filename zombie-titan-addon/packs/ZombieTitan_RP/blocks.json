@@ -155,5 +155,29 @@
 	},
 	"zt:ash": {
 		"sound": "sand"
+	},
+	"zt:bunker_metal": {
+		"sound": "metal"
+	},
+	"zt:bunker_tiling": {
+		"sound": "deepslate_bricks"
+	},
+	"zt:reinforced_bunker_metal": {
+		"sound": "netherite"
+	},
+	"zt:reinforced_bunker_tiling": {
+		"sound": "heavy_core"
+	},
+	"zt:blast_door": {
+		"sound": "metal"
+	},
+	"zt:reinforced_blast_door": {
+		"sound": "netherite"
+	},
+	"zt:dungeon_rune": {
+		"sound": "deepslate_bricks"
+	},
+	"zt:dungeon_gate": {
+		"sound": "chain"
 	}
 }

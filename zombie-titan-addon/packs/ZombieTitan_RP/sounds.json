@@ -251,6 +251,94 @@
 						"pitch": 0.8
 					}
 				}
+			},
+			"zt:radioactive_skeleton": {
+				"volume": 1.0,
+				"pitch": [
+					0.6,
+					0.75
+				],
+				"events": {
+					"ambient": "mob.skeleton.say",
+					"hurt": {
+						"sound": "mob.skeleton.hurt",
+						"volume": 0.7
+					},
+					"death": "mob.skeleton.death",
+					"step": {
+						"sound": "mob.skeleton.step",
+						"volume": 0.6,
+						"pitch": 0.8
+					}
+				}
+			},
+			"zt:radioactive_creeper": {
+				"volume": 1.0,
+				"pitch": [
+					0.6,
+					0.8
+				],
+				"events": {
+					"hurt": "mob.creeper.say",
+					"death": "mob.creeper.death",
+					"fuse": {
+						"sound": "random.fuse",
+						"volume": 1.0,
+						"pitch": 0.4
+					}
+				}
+			},
+			"zt:armored_zombie": {
+				"volume": 1.0,
+				"pitch": [
+					0.6,
+					0.75
+				],
+				"events": {
+					"ambient": "mob.zombie.say",
+					"hurt": "mob.zombie.hurt",
+					"death": "mob.zombie.death",
+					"step": {
+						"sound": "step.chain",
+						"volume": 0.25,
+						"pitch": 0.8
+					}
+				}
+			},
+			"zt:armored_skeleton": {
+				"volume": 1.0,
+				"pitch": [
+					0.65,
+					0.8
+				],
+				"events": {
+					"ambient": "mob.skeleton.say",
+					"hurt": {
+						"sound": "mob.skeleton.hurt",
+						"volume": 0.7
+					},
+					"death": "mob.skeleton.death",
+					"step": {
+						"sound": "step.chain",
+						"volume": 0.25,
+						"pitch": 1.0
+					}
+				}
+			},
+			"zt:necromancer": {
+				"volume": 1.0,
+				"pitch": [
+					0.95,
+					1.05
+				],
+				"events": {
+					"ambient": "zt.necromancer.ambient",
+					"hurt": "zt.necromancer.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
 			}
 		}
 	}

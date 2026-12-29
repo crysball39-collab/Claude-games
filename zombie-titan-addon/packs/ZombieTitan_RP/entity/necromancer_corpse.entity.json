@@ -1,0 +1,29 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:necromancer_corpse",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_necromancer"
+			},
+			"geometry": {
+				"default": "geometry.zt.necromancer"
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer"
+			],
+			"scripts": {
+				"animate": [
+					"death"
+				]
+			},
+			"animations": {
+				"death": "animation.zt.necromancer.death"
+			}
+		}
+	}
+}

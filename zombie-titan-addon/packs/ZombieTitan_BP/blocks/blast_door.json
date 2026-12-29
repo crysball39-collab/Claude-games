@@ -1,0 +1,289 @@
+{
+	"format_version": "1.26.40",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:blast_door",
+			"menu_category": {
+				"category": "construction",
+				"group": "minecraft:itemGroup.name.door"
+			},
+			"states": {
+				"zt:open": {
+					"values": {
+						"min": 0,
+						"max": 1
+					}
+				},
+				"zt:hinge_right": {
+					"values": {
+						"min": 0,
+						"max": 1
+					}
+				}
+			},
+			"traits": {
+				"minecraft:placement_direction": {
+					"enabled_states": [
+						"minecraft:cardinal_direction"
+					]
+				},
+				"minecraft:multi_block": {
+					"enabled_states": [
+						"minecraft:multi_block_part"
+					],
+					"parts": 2,
+					"direction": "up"
+				}
+			}
+		},
+		"components": {
+			"minecraft:geometry": {
+				"identifier": "geometry.zt.blast_door",
+				"bone_visibility": {
+					"closed": "q.block_state('zt:open') == 0",
+					"open_l": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 0",
+					"open_r": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 1",
+					"closed_wheel_0": "q.block_state('zt:open') == 0 && q.block_state('minecraft:multi_block_part') == 0",
+					"closed_wheel_1": "q.block_state('zt:open') == 0 && q.block_state('minecraft:multi_block_part') == 1",
+					"open_l_wheel_0": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 0 && q.block_state('minecraft:multi_block_part') == 0",
+					"open_l_wheel_1": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 0 && q.block_state('minecraft:multi_block_part') == 1",
+					"open_r_wheel_0": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 1 && q.block_state('minecraft:multi_block_part') == 0",
+					"open_r_wheel_1": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 1 && q.block_state('minecraft:multi_block_part') == 1"
+				}
+			},
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_blast_door_bottom",
+					"render_method": "opaque"
+				},
+				"wheel": {
+					"texture": "zt_blast_door_wheel",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:collision_box": {
+				"origin": [
+					-8,
+					0,
+					4
+				],
+				"size": [
+					16,
+					16,
+					4
+				]
+			},
+			"minecraft:selection_box": {
+				"origin": [
+					-8,
+					0,
+					4
+				],
+				"size": [
+					16,
+					16,
+					4
+				]
+			},
+			"minecraft:light_dampening": 0,
+			"minecraft:redstone_consumer": {
+				"min_power": 1
+			},
+			"minecraft:map_color": "#707c84",
+			"minecraft:loot": "loot_tables/blocks/blast_door.json",
+			"zt:door": {},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 12
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 1200
+			},
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible",
+				"minecraft:iron_tier_destructible"
+			]
+		},
+		"permutations": [
+			{
+				"condition": "q.block_state('minecraft:cardinal_direction') == 'north'",
+				"components": {
+					"minecraft:transformation": {
+						"rotation": [
+							0,
+							0,
+							0
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('minecraft:cardinal_direction') == 'west'",
+				"components": {
+					"minecraft:transformation": {
+						"rotation": [
+							0,
+							90,
+							0
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('minecraft:cardinal_direction') == 'south'",
+				"components": {
+					"minecraft:transformation": {
+						"rotation": [
+							0,
+							180,
+							0
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('minecraft:cardinal_direction') == 'east'",
+				"components": {
+					"minecraft:transformation": {
+						"rotation": [
+							0,
+							270,
+							0
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:open') == 0 && q.block_state('zt:hinge_right') == 0",
+				"components": {
+					"minecraft:collision_box": {
+						"origin": [
+							-8,
+							0,
+							4
+						],
+						"size": [
+							16,
+							16,
+							4
+						]
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							4
+						],
+						"size": [
+							16,
+							16,
+							4
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:open') == 0 && q.block_state('zt:hinge_right') == 1",
+				"components": {
+					"minecraft:collision_box": {
+						"origin": [
+							-8,
+							0,
+							4
+						],
+						"size": [
+							16,
+							16,
+							4
+						]
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							4
+						],
+						"size": [
+							16,
+							16,
+							4
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 0",
+				"components": {
+					"minecraft:collision_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							4,
+							16,
+							16
+						]
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							4,
+							16,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:open') == 1 && q.block_state('zt:hinge_right') == 1",
+				"components": {
+					"minecraft:collision_box": {
+						"origin": [
+							4,
+							0,
+							-8
+						],
+						"size": [
+							4,
+							16,
+							16
+						]
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							4,
+							0,
+							-8
+						],
+						"size": [
+							4,
+							16,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('minecraft:multi_block_part') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_blast_door_top",
+							"render_method": "opaque"
+						},
+						"wheel": {
+							"texture": "zt_blast_door_wheel",
+							"render_method": "opaque"
+						}
+					},
+					"minecraft:loot": "loot_tables/blocks/blast_door_top.json"
+				}
+			}
+		]
+	}
+}

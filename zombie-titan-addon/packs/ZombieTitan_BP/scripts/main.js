@@ -1,6 +1,6 @@
 // Titans add-on: wires game events to the titan, minion and item logic, the Players, Glowite
-// and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, and the nukes and their
-// fallout.
+// and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
+// fallout, bunkers, and the Dungeon Tower.
 import { system, world } from "@minecraft/server";
 import * as Bot from "./bot.js";
 import * as Chat from "./bot_chat.js";
@@ -24,12 +24,15 @@ import * as Glow from "./glowshroom.js";
 import * as Glowite from "./glowite.js";
 import * as Gum from "./gumgum.js";
 import { minionTick } from "./minions.js";
+import * as Necro from "./necromancer.js";
 import * as Nukes from "./nukes.js";
 import * as Obsidian from "./obsidian.js";
 import * as Radiation from "./radiation.js";
 import * as Serum from "./serum.js";
+import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
 import * as Titan from "./titan.js";
+import * as Tower from "./tower.js";
 
 /**
  * @template T
@@ -52,6 +55,8 @@ world.afterEvents.entitySpawn.subscribe(
     if (Titan.isTitan(type)) Titan.onTitanSpawned(entity, cause);
     else if (type === Bot.TYPE) Bot.onSpawn(entity, cause);
     else if (type === Shroom.ARROW) Shroom.onArrowSpawned(entity);
+    else if (type === Radiation.SHOT) Radiation.onShot(entity);
+    else if (type === Necro.TYPE) Necro.onSpawn(entity, cause);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
   }),
 );
@@ -66,7 +71,7 @@ world.afterEvents.entityDie.subscribe(
       BotWorld.remember("dragon", "minecraft:the_end", { x: 0, y: 64, z: 0 }, { dead: true }, 300);
       Bot.onDragonDied();
     }
-    // (a zombie radiation killed may rise again)
+    // (what radiation killed may rise again)
     Radiation.onDeath(deadEntity, damageSource);
   }),
 );
@@ -86,6 +91,7 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe(
 world.afterEvents.playerPlaceBlock.subscribe(
   safe(({ block, dimension }) => {
     BotSkills.playerPlaced.add(BotSkills.placedKey(dimension, block.location));
+    Shelter.changed(dimension.id, block.location);
     Sense.soundAt(Bot.live(), dimension, block.location, "place");
   }),
 );
@@ -98,10 +104,15 @@ world.afterEvents.playerInteractWithBlock.subscribe(
 );
 world.afterEvents.explosion.subscribe(
   safe((ev) => {
-    const at = ev.getImpactedBlocks()[0]?.location ?? ev.source?.location;
+    Radiation.onExplosion(ev.dimension, ev.source);
+    const gone = ev.getImpactedBlocks();
+    for (const b of gone) Shelter.changed(ev.dimension.id, b.location);
+    const at = gone[0]?.location ?? ev.source?.location;
     if (at) Sense.soundAt(Bot.live(), ev.dimension, at, "explosion");
   }),
 );
+// (what blew up is still there to be asked where it stood)
+world.beforeEvents.explosion.subscribe(safe((ev) => Radiation.onExplosion(ev.dimension, ev.source)));
 
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => Titan.onTitanDied(deadEntity, damageSource)),
@@ -111,6 +122,14 @@ world.afterEvents.entityDie.subscribe(
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => Crabulon.onDied(deadEntity, damageSource)),
   { entityTypes: [Crabulon.BOSS] },
+);
+
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity, damageSource }) => {
+    Tower.onBossDied(deadEntity.id);
+    Necro.onDied(deadEntity, damageSource);
+  }),
+  { entityTypes: [Necro.TYPE] },
 );
 
 world.afterEvents.entityHurt.subscribe(
@@ -160,6 +179,7 @@ function projectileHit(ev, hit) {
   }
   if (type === Serum.SERUM) Serum.onSerumHit(ev.dimension, ev.location, hit, ev.source);
   else if (type === Shroom.ARROW) Shroom.onArrowHit(ev.dimension, ev.location);
+  else if (type === Radiation.SHOT) Radiation.onShotHit(ev.dimension, ev.location, hit);
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
   if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
     Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
@@ -234,6 +254,7 @@ world.afterEvents.playerBreakBlock.subscribe(
     Gum.onBlockBroken(player, brokenBlockPermutation.type.id, block.location);
     const dim = player.dimension;
     BotSkills.playerPlaced.delete(BotSkills.placedKey(dim, block.location));
+    Shelter.changed(dim.id, block.location);
     Sense.soundAt(Bot.live(), dim, block.location, "break", player);
   }),
 );
@@ -276,6 +297,7 @@ world.afterEvents.playerLeave.subscribe(
     Everest.forgetPlayer(playerId);
     Nukes.forgetPlayer(playerId);
     Radiation.forgetPlayer(playerId);
+    Tower.forgetPlayer(playerId);
     doorsUsedAt.delete(playerId);
   }),
 );
@@ -353,5 +375,11 @@ system.runInterval(() => {
     Radiation.radiationTick(tick);
   } catch (err) {
     console.warn("[Titans] nukes: " + err);
+  }
+  try {
+    Tower.towerTick(tick);
+    Necro.necromancerTick(tick);
+  } catch (err) {
+    console.warn("[Titans] tower: " + err);
   }
 }, 1);

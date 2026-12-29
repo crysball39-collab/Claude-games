@@ -13,6 +13,7 @@ import { system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
+import * as Sense from "./bot_senses.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -119,7 +120,7 @@ function remember(bot, who, text) {
 function onEvent(bot, ev, now) {
   switch (ev.kind) {
     case "saw":
-      if (ev.typeId === "minecraft:creeper" && now - (bot.saidCreeper ?? 0) > 1200) {
+      if (Sense.CREEPERS.has(ev.typeId) && now - (bot.saidCreeper ?? 0) > 1200) {
         let d = 99;
         try {
           d = B.dist(ev.entity.location, bot.entity.location);

@@ -10,6 +10,7 @@ import glob
 import json
 import os
 import re
+import struct
 import sys
 
 from jsonschema import Draft7Validator
@@ -85,22 +86,160 @@ def vanilla_ids(schema_dir):
     return ids
 
 
-def duplicate_one_of(err):
-    """Mojang's Block Descriptor schema lists the same alternative twice in a oneOf, so every
-    object descriptor "is valid under each of" them. That is a schema bug, not a pack error."""
-    if err.validator != "oneOf" or "is valid under each of" not in err.message:
+def ambiguous(err):
+    """Some alternatives in Mojang's schemas overlap: a Block Descriptor lists the same one twice, and
+    any filter passes both as a test and as a group. What fits more than one of a oneOf is no error of
+    the pack's; nor is what fits an alternative but for such a thing further in."""
+    if err.validator != "oneOf":
         return False
-    alts = [json.dumps(a, sort_keys=True) for a in err.validator_value]
-    return len(set(alts)) < len(alts)
+    if "is valid under each of" in err.message:
+        return True
+    tried = {}
+    for e in err.context:
+        tried.setdefault(e.schema_path[0], []).append(e)
+    return any(all(ambiguous(e) for e in errs) for errs in tried.values())
 
 
 def validate(registry, schema_id, instance, label):
     v = Draft7Validator({"$ref": "https://schemas.local" + schema_id}, registry=registry)
-    errs = [e for e in v.iter_errors(instance) if not duplicate_one_of(e)]
+    errs = [e for e in v.iter_errors(instance) if not ambiguous(e)]
     errs.sort(key=lambda e: list(e.path))
     for e in errs[:12]:
         problem(f"{label}: {'/'.join(map(str, e.path))}: {e.message[:200]}")
     return not errs
+
+
+def read_nbt(path):
+    """A little-endian NBT file (a .mcstructure), as plain values."""
+    data = open(path, "rb").read()
+    at = 0
+
+    def num(fmt):
+        nonlocal at
+        v = struct.unpack_from("<" + fmt, data, at)[0]
+        at += struct.calcsize("<" + fmt)
+        return v
+
+    def string():
+        nonlocal at
+        n = num("H")
+        at += n
+        return data[at - n:at].decode("utf-8")
+
+    def value(tag):
+        nonlocal at
+        if tag in (1, 2, 3, 4, 5, 6):
+            return num("bhiqfd"[tag - 1])
+        if tag == 8:
+            return string()
+        if tag == 9:
+            kind, n = num("b"), num("i")
+            if kind == 3:                      # (long lists of ints: the blocks themselves)
+                at += 4 * n
+                return list(struct.unpack_from("<%di" % n, data, at - 4 * n))
+            return [value(kind) for _ in range(n)]
+        if tag == 10:
+            out = {}
+            while (t := num("b")) != 0:
+                name = string()
+                out[name] = value(t)
+            return out
+        raise ValueError("NBT tag %d" % tag)
+    tag = num("b")
+    string()
+    return value(tag)
+
+
+def block_states(schema_dir):
+    """Every block's states and the values they take: the game's own (from bedrock-samples) and ours."""
+    known = {}
+    vanilla = os.path.join(schema_dir, "..", "vanilladata_modules", "mojang-blocks.json")
+    if os.path.exists(vanilla):
+        d = json.load(open(vanilla))
+        values = {}
+        for prop in d["block_properties"]:
+            values.setdefault(prop["name"], []).extend(v["value"] for v in prop["values"])
+        for b in d["data_items"]:
+            known[b["name"]] = {q["name"]: values[q["name"]] for q in b["properties"]}
+    for p in glob.glob(os.path.join(BP, "blocks", "*.json")):
+        desc = load(p)["minecraft:block"]["description"]
+        known[desc["identifier"]] = {k: list(range(v["values"]["min"], v["values"]["max"] + 1)) if isinstance(v, dict) else v
+                                     for k, v in desc.get("states", {}).items()}
+    return known
+
+
+def check_worldgen(reg, schema_dir):
+    """The structures the world generator places: their files, and every block of their templates."""
+    kinds = (("structures", "minecraft:jigsaw", "/client_server/world/1.21.20/JigsawStructure.json"),
+             ("structure_sets", "minecraft:structure_set", "/client_server/world/1.21.20/Structure%20Set.json"),
+             ("template_pools", "minecraft:template_pool", "/server/world/1.21.20/Template%20Pool.json"))
+    found = {}
+    for folder, key, schema in kinds:
+        found[folder] = {}
+        for p in sorted(glob.glob(os.path.join(BP, "worldgen", folder, "*.json"))):
+            body = load(p)[key]
+            label = "worldgen/%s/%s" % (folder, os.path.basename(p))
+            ok = validate(reg, schema, body, label)
+            print(" ", label, "ok" if ok else "")
+            found[folder][body["description"]["identifier"]] = body
+    pools, structures = found["template_pools"], found["structures"]
+
+    # (the schemas let these two through whatever they say)
+    def filters_ok(f):
+        if isinstance(f, list):
+            return bool(f) and all(map(filters_ok, f))
+        if "test" in f:
+            return f["test"] == "has_biome_tag" and isinstance(f.get("value"), str) and f.get("operator", "==") in ("==", "!=", "equals", "not")
+        return len(f) == 1 and next(iter(f)) in ("all_of", "any_of", "none_of") and filters_ok(next(iter(f.values())))
+    for ident, body in pools.items():
+        for e in body["elements"]:
+            if e["element"]["element_type"] == "minecraft:single_pool_element":
+                validate(reg, "/server/world/1.21.20/SinglePoolElement.json", e["element"], f"template pool {ident}")
+    for ident, body in structures.items():
+        if not filters_ok(body["biome_filters"]):
+            problem(f"structure {ident}: its biome_filters make no sense")
+        if body["start_pool"] not in pools:
+            problem(f"structure {ident} starts from unknown pool {body['start_pool']}")
+        if not any(ident == s["structure"] for sets in found["structure_sets"].values() for s in sets["structures"]):
+            problem(f"structure {ident} is in no structure set: it would never generate")
+    for ident, body in found["structure_sets"].items():
+        for s in body["structures"]:
+            if s["structure"] not in structures:
+                problem(f"structure set {ident} places unknown structure {s['structure']}")
+    placed = {"structures/" + e["element"]["location"] + ".mcstructure" for body in pools.values() for e in body["elements"] if "location" in e["element"]}
+    for rel in sorted(placed):
+        if not os.path.exists(os.path.join(BP, rel)):
+            problem(f"no template {rel}")
+    known = block_states(schema_dir)
+    for p in sorted(glob.glob(os.path.join(BP, "structures", "**", "*.mcstructure"), recursive=True)):
+        rel, before = os.path.relpath(p, BP), len(problems)
+        d = read_nbt(p)
+        w, h, l = d["size"]
+        blocks, over = d["structure"]["block_indices"]
+        palette = d["structure"]["palette"]["default"]["block_palette"]
+        if len(blocks) != w * h * l or len(over) != w * h * l:
+            problem(f"{rel}: {len(blocks)} blocks for a size of {w} x {h} x {l}")
+        if min(blocks) < -1 or max(blocks) >= len(palette):
+            problem(f"{rel}: a block outside its palette")
+        for b in palette:
+            if b["name"] not in known:
+                problem(f"{rel}: unknown block {b['name']}")
+                continue
+            states = known[b["name"]]
+            for k, v in b["states"].items():
+                if k not in states:
+                    problem(f"{rel}: {b['name']} has no state {k}")
+                elif v not in states[k]:
+                    problem(f"{rel}: {b['name']}: {k} is never {v!r}")
+            for k in states:
+                if k not in b["states"]:
+                    problem(f"{rel}: {b['name']} lacks its state {k}")
+        for at, extra in d["structure"]["palette"]["default"]["block_position_data"].items():
+            x, y, z = int(at) // (h * l), int(at) // l % h, int(at) % l
+            e = extra["block_entity_data"]
+            if (e["x"], e["y"], e["z"]) != (x, y, z) or palette[blocks[int(at)]]["name"] != "minecraft:jigsaw":
+                problem(f"{rel}: data for a block that isn't at {x}, {y}, {z}")
+        print("  template", rel, "ok" if len(problems) == before else "")
 
 
 def main():
@@ -132,6 +271,7 @@ def main():
             d = load(p)
             ok = validate(reg, "/client/particles/1.21.10/Particle%20Effect%20Data.json", d["particle_effect"], os.path.basename(p))
             print("  particle", os.path.basename(p), "ok" if ok else "")
+        check_worldgen(reg, sys.argv[1])
 
     print("cross references")
     vanilla = vanilla_ids(sys.argv[1]) if len(sys.argv) > 1 else None

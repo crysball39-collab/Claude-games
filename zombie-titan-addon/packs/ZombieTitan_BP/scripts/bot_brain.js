@@ -238,11 +238,11 @@ function flee(bot) {
   const unarmed = !weapon || D.toolInfo(weapon).damage < 4;
   // a creeper coming at it when it's too hurt (or has nothing) to fight it: away, out of its range
   if (hp <= 8 || unarmed) {
-    const boom = Sense.seenWhere(bot, (s) => s.typeId === m("creeper") && B.dist(s.entity.location, bot.entity.location) < 6, 40);
+    const boom = Sense.seenWhere(bot, (s) => Sense.CREEPERS.has(s.typeId) && B.dist(s.entity.location, bot.entity.location) < 6, 40);
     if (boom.length) return { name: "flee", prio: PRIO.flee, ttl: 200, gen: () => C.flee(bot, boom.map((s) => s.entity.location), 12) };
   }
   if (unarmed && hp < 18) {
-    const after = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !C.RANGED.has(s.typeId) && s.typeId !== "minecraft:creeper" &&
+    const after = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !C.RANGED.has(s.typeId) && !Sense.CREEPERS.has(s.typeId) &&
       /zombie|husk|drowned|spider|skeleton|stray|vindicator|piglin_brute|zoglin|hoglin/.test(s.typeId) && B.dist(s.entity.location, bot.entity.location) < 8, 40);
     if (after.length) return { name: "flee", prio: PRIO.flee, ttl: 300, gen: () => C.flee(bot, after.map((s) => s.entity.location), 24) };
   }
@@ -299,7 +299,7 @@ export function target(bot, now) {
   const seen = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !Sense.DREAD.has(s.typeId) && s.typeId !== "minecraft:ender_dragon" &&
     ok(s.entity) && B.dist(s.entity.location, l) < (weak || (shy && C.RANGED.has(s.typeId)) ? 3.5 : C.RANGED.has(s.typeId) ? 18 : 12), 60);
   // a creeper is for hitting and backing off, unless it's hurt
-  const pick = seen.find((s) => s.typeId !== "minecraft:creeper" || B.health(bot) > 8);
+  const pick = seen.find((s) => !Sense.CREEPERS.has(s.typeId) || B.health(bot) > 8);
   return pick?.entity;
 }
 /** @param {any} bot @param {number} now @returns {Offer | undefined} */

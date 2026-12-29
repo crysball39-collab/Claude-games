@@ -117,6 +117,8 @@ export function bodySize(e) {
       return { r: 4.5, h: 6.5 };
     case "zt:shroomy_crab":
       return { r: 0.45, h: 0.6 };
+    case "zt:necromancer":
+      return { r: 0.45, h: 2.3 };
     case "minecraft:ender_dragon":
       return { r: 6, h: 6 };
     case "minecraft:wither":
@@ -323,6 +325,8 @@ export function softBlockTypes() {
   return softTypes;
 }
 
+/** Plants and other thin things that don't count as ground. */
+const THIN = /grass$|fern|flower|tulip|poppy|dandelion|orchid|allium|bluet|daisy|torch|sapling|carpet|snow_layer|rail|button|lever|sign|banner|pressure_plate|bush|petals|wildflowers|leaf_litter/;
 const LEAFY = /leaves|_log$|mushroom_block|mushroom_stem|mangrove_roots|vine|bamboo|cactus/;
 
 /**
@@ -346,8 +350,55 @@ export function groundY(dim, x, z, fromY, maxDown = 48) {
     if (PASS_THROUGH.has(id) || LEAFY.test(id)) continue;
     if (b.isAir || b.isLiquid) continue;
     // ignore thin plants etc.
-    if (/grass$|fern|flower|tulip|poppy|dandelion|orchid|allium|bluet|daisy|torch|sapling|carpet|snow_layer|rail|button|lever|sign|banner|pressure_plate|bush|petals|wildflowers|leaf_litter/.test(id)) continue;
+    if (THIN.test(id)) continue;
     return y + 1;
+  }
+  return undefined;
+}
+
+/** What nobody stands on squarely: half blocks, and what lies about on a floor. */
+const NO_FLOOR = /_slab$|candle$|carpet$|fire$|lantern$|cactus|trapdoor|door$|web$|magma|leaves/;
+
+/**
+ * May something two blocks tall stand in a cell: a whole block under it, and nothing in its way?
+ * @param {Dimension} dim @param {number} x @param {number} y @param {number} z
+ */
+export function standable(dim, x, y, z) {
+  try {
+    const under = dim.getBlock({ x, y: y - 1, z });
+    if (!under || under.isAir || under.isLiquid || NO_FLOOR.test(under.typeId) || THIN.test(under.typeId)) return false;
+    for (let h = 0; h < 2; h++) {
+      const b = dim.getBlock({ x, y: y + h, z });
+      if (!b || (!b.isAir && !/grass$|fern$|flower|tulip|poppy|dandelion|orchid|allium|bluet|daisy|snow_layer|petals|leaf_litter/.test(b.typeId))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A free place to stand, picked at random: between r0 and r1 blocks from a middle, at its height
+ * or up to `span` blocks over or under it. Undefined when none turned up.
+ * @param {Dimension} dim @param {Vector3} mid @param {number} r0 @param {number} r1
+ * @param {{ span?: number, tries?: number, ok?: (at: Vector3) => boolean }} [opts] ok: what else it must be
+ * @returns {Vector3 | undefined}
+ */
+export function freeSpot(dim, mid, r0, r1, opts = {}) {
+  const base = Math.floor(mid.y);
+  const span = opts.span ?? 0;
+  for (let n = opts.tries ?? 40; n > 0; n--) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(rand(r0 * r0, r1 * r1));        // (evenly over the ring, not crowded round its middle)
+    const x = Math.floor(mid.x + Math.cos(a) * r);
+    const z = Math.floor(mid.z + Math.sin(a) * r);
+    for (let k = 0; k <= span * 2; k++) {
+      const y = base + (k % 2 ? (k + 1) / 2 : -k / 2);
+      if (!standable(dim, x, y, z)) continue;
+      const at = { x: x + 0.5, y, z: z + 0.5 };
+      if (!opts.ok || opts.ok(at)) return at;
+      break;
+    }
   }
   return undefined;
 }

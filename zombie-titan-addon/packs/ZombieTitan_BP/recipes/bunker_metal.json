@@ -1,0 +1,36 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:bunker_metal"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"ISI",
+			"SOS",
+			"ISI"
+		],
+		"key": {
+			"I": {
+				"item": "minecraft:iron_ingot"
+			},
+			"S": {
+				"item": "minecraft:smooth_stone"
+			},
+			"O": {
+				"item": "minecraft:obsidian"
+			}
+		},
+		"unlock": [
+			{
+				"item": "minecraft:iron_ingot"
+			}
+		],
+		"result": {
+			"item": "zt:bunker_metal",
+			"count": 8
+		}
+	}
+}

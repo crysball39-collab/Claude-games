@@ -269,11 +269,11 @@ runTicks(20);
 check(state(D.x, D.y, D.z, "zt:open") === 0, "and shuts when the power goes");
 player.rotation = { x: 0, y: 180 };
 ev = { block: block(D.x + 1, D.y, D.z), dimension: ow, face: "Up", player, cancel: false,
-  permutationToPlace: { withState: (k, v) => ({ placedWith: [k, v] }) } };
+  permutationToPlace: { type: { id: Glow.DOOR }, withState: (k, v) => ({ placedWith: [k, v] }) } };
 comp("zt:door").beforeOnPlayerPlace(ev);
 check(ev.permutationToPlace?.placedWith?.[0] === "zt:hinge_right" && ev.permutationToPlace.placedWith[1] === 1,
   "a door put beside another makes a double door (hinged on the other side)");
-ev = { block: block(D.x + 5, D.y, D.z), dimension: ow, face: "Up", player, cancel: false, permutationToPlace: { withState: () => "changed" } };
+ev = { block: block(D.x + 5, D.y, D.z), dimension: ow, face: "Up", player, cancel: false, permutationToPlace: { type: { id: Glow.DOOR }, withState: () => "changed" } };
 comp("zt:door").beforeOnPlayerPlace(ev);
 check(typeof ev.permutationToPlace === "object", "a door on its own keeps its hinge on the left");
 

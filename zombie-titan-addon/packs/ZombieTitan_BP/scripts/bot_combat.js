@@ -7,6 +7,7 @@ import { system } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
+import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -15,7 +16,8 @@ import * as S from "./bot_skills.js";
 export const REACH = 3;
 /** Mobs that fight from a distance (a shield is worth raising). */
 export const RANGED = new Set(["minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:pillager", "minecraft:blaze",
-  "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "zt:skeleton_minion", "zt:shroom_skeleton"]);
+  "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "zt:skeleton_minion", "zt:shroom_skeleton",
+  "zt:radioactive_skeleton", "zt:armored_skeleton", "zt:necromancer"]);
 /** Mobs a sword can't reach: bow work. */
 export const FLYING = new Set(["minecraft:ghast", "minecraft:phantom", "minecraft:ender_dragon", "minecraft:ender_crystal"]);
 const UNDEAD = /zombie|husk|drowned|skeleton|stray|wither|phantom|zoglin|bogged|zombified/;
@@ -26,7 +28,7 @@ const SIZE = {
   "minecraft:ender_dragon": [4, 4], "minecraft:slime": [1, 2], "minecraft:magma_cube": [1, 2], "minecraft:chicken": [0.2, 0.7],
   "minecraft:pig": [0.45, 0.9], "minecraft:cow": [0.45, 1.3], "minecraft:sheep": [0.45, 1.3], "minecraft:ender_crystal": [1, 2],
   "minecraft:hoglin": [0.7, 1.4], "minecraft:silverfish": [0.2, 0.3], "minecraft:endermite": [0.2, 0.3], "minecraft:wolf": [0.3, 0.8],
-  "minecraft:rabbit": [0.2, 0.5], "minecraft:creeper": [0.3, 1.7], "minecraft:iron_golem": [0.7, 2.9], "minecraft:ravager": [1, 2.2],
+  "minecraft:rabbit": [0.2, 0.5], "minecraft:creeper": [0.3, 1.7], "zt:radioactive_creeper": [0.3, 1.7], "minecraft:iron_golem": [0.7, 2.9], "minecraft:ravager": [1, 2.2],
 };
 /** Experience a player gets for a kill. */
 export function killXp(typeId) {
@@ -387,7 +389,7 @@ export function* fight(bot, t, o = {}) {
         if (tHp !== undefined && tHp0 !== undefined && tHp >= tHp0) return "lost";
       }
       // a creeper creeping up on it while it fights something else: that first
-      if (t.typeId !== "minecraft:creeper") {
+      if (!Sense.CREEPERS.has(t.typeId)) {
         const boom = creeperNear(bot, 4.5);
         if (boom) {
           t = boom;
@@ -404,7 +406,7 @@ export function* fight(bot, t, o = {}) {
       const d = B.dist(B.eye(bot), nearestPoint(t, B.eye(bot)));
       if (d > (o.giveUp ?? 24) || t.dimension.id !== bot.entity.dimension.id) return "lost";
       B.lookAt(bot, c, 6, 5);
-      const creeper = t.typeId === "minecraft:creeper";
+      const creeper = Sense.CREEPERS.has(t.typeId);
       // a creeper lights its fuse when it gets within about three blocks, and it goes off a
       // second and a half later unless what it's after gets more than six or seven away. So:
       // one blow as it comes in (it knocks it back), then away out of its range, and again
@@ -504,7 +506,7 @@ export function* fight(bot, t, o = {}) {
           const p = B.blockPos(t.location);
           const air = FLYING.has(t.typeId) || t.typeId === "minecraft:blaze" || c.y - l.y > 2.5;
           const r = yield* S.plan(bot, air ? { x: p.x, z: p.z, r: 2.5 } : { ...p, r: 1.5 }, { maxNodes: 700, noPlace: true });
-          const watch = t.typeId === "minecraft:creeper" ? undefined : () => !!creeperNear(bot, 4.5);
+          const watch = Sense.CREEPERS.has(t.typeId) ? undefined : () => !!creeperNear(bot, 4.5);
           if (r.path.length) yield* S.follow(bot, r.path.slice(0, 4), { speed: "sprint", interrupt: watch });
           else if (++stuck > 60) return "lost";
           if (r.path.length) stuck = 0;
@@ -561,7 +563,7 @@ export function* fight(bot, t, o = {}) {
 /** The nearest creeper within r blocks. @param {any} bot @param {number} r @returns {Entity | undefined} */
 function creeperNear(bot, r) {
   try {
-    const near = bot.entity.dimension.getEntities({ type: "minecraft:creeper", location: bot.entity.location, maxDistance: r }).filter(alive);
+    const near = [...Sense.CREEPERS].flatMap((type) => bot.entity.dimension.getEntities({ type, location: bot.entity.location, maxDistance: r })).filter(alive);
     near.sort((a, b) => B.dist(a.location, bot.entity.location) - B.dist(b.location, bot.entity.location));
     return near[0];
   } catch {
@@ -583,7 +585,7 @@ function closeBy(bot, t) {
   }
   return out;
 }
-const HOSTILE_MELEE = /^minecraft:(zombie|husk|drowned|zombie_villager|zombie_villager_v2|spider|cave_spider|creeper|vindicator|piglin_brute|zoglin|hoglin|wither_skeleton|silverfish|endermite|slime|magma_cube)$|^zt:(.*_minion|shroom_zombie)$/;
+const HOSTILE_MELEE = /^minecraft:(zombie|husk|drowned|zombie_villager|zombie_villager_v2|spider|cave_spider|creeper|vindicator|piglin_brute|zoglin|hoglin|wither_skeleton|silverfish|endermite|slime|magma_cube)$|^zt:(.*_minion|shroom_zombie|radiation_zombie|radioactive_creeper|armored_zombie)$/;
 
 /**
  * A spot a few blocks away from some threats it can get to on foot: straight away from them if
