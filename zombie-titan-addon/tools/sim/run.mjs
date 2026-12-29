@@ -13,11 +13,12 @@ import { fileURLToPath } from "node:url";
 // the Doors levels place many kinds of blocks: build them with older block lists too
 // (glowite: the ore, furnace, armor, the Glowshroom caverns, their blocks, mobs and berries;
 // crabs: the caverns' ponds and the Shroomy Crabs; bunker: the radioactive mobs, the bunker
-// blocks and doors; tower: the Dungeon Tower from its real structure file, and the Necromancer)
+// blocks and doors; tower: the Dungeon Tower from its real structure file, and the Necromancer;
+// staff: his staff in a player's hands, the undead it raises, and every archer's aim)
 // (the Players: bot is its senses, chat and menus; botpath getting about; botcraft a game from
 // nothing; botstations the blocks it uses; botend the way to the dragon; botai the AI bridge)
 const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
-  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower"];
+  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "zt-sim-"));
@@ -80,6 +81,10 @@ for (const f of readdirSync(entitiesDir).filter((n) => n.endsWith(".json"))) {
     collision: comps["minecraft:collision_box"],
     sensor: [comps["minecraft:damage_sensor"]?.triggers ?? []].flat(),
     inventory: comps["minecraft:inventory"]?.inventory_size,
+    // (a mob that can be tamed, and the components each event gives)
+    tameable: comps["minecraft:tameable"],
+    adds: Object.fromEntries(Object.entries(ent.events ?? {}).map(([k, v]) =>
+      [k, (v.add?.component_groups ?? []).flatMap((g) => Object.keys(ent.component_groups?.[g] ?? {}))])),
   };
 }
 writeFileSync(join(work, "entities.json"), JSON.stringify(entities));

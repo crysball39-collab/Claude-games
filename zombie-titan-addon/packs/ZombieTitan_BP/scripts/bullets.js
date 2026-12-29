@@ -2,9 +2,10 @@
 // bursts on the first solid block, or hits the first thing in its way that it may hurt (the
 // hostile ones: players and anything not of the Glowshroom Biome; the friendly ones: hostile
 // mobs; a Radiation Zombie's spit, a Radioactive Skeleton's arrows and the Necromancer's orbs:
-// players and anything not a monster), for damage credited to whoever fired it. Some of them a
-// raised shield stops. (Doing it here rather than with the game's projectiles makes sure every
-// hit lands and is counted the same way everywhere.)
+// players and anything not a monster; and what a player's staff or its undead allies loose: what
+// staff.js says), for damage credited to whoever fired it. Some of them a raised shield stops.
+// (Doing it here rather than with the game's projectiles makes sure every hit lands and is
+// counted the same way everywhere.)
 import { EquipmentSlot, system } from "@minecraft/server";
 import * as U from "./util.js";
 
@@ -19,27 +20,33 @@ export const SPIT = "zt:radiation_spit";
 /** A Radioactive Skeleton's arrow (radiation.js) and the Necromancer's orb (necromancer.js): the same. */
 export const ARROW = "zt:radioactive_arrow";
 export const ORB = "zt:blue_orb";
+/** An undead ally's arrow (staff.js). */
+export const SOUL = "zt:soul_arrow";
 /** The monsters' own: they spare each other. */
 const MONSTROUS = new Set([SPIT, ARROW, ORB]);
 /** How long a bullet flies before it fades (ticks). */
 const LIFE = 80;
 /** Things a bullet flies through. */
 const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate)$/;
-const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|nuke_rocket|mushroom_cloud)$/;
+const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|soul_shot|soul_arrow|nuke_rocket|mushroom_cloud)$/;
 /** Hostile by family, but not to be shot unless they start it. */
 const NEUTRAL = new Set(["minecraft:enderman", "minecraft:zombie_pigman", "minecraft:piglin"]);
+
+/** What the monsters' archers go for of their own accord. */
+const PREY = new Set(["minecraft:player", "zt:player", "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:villager", "minecraft:villager_v2",
+  "minecraft:wandering_trader", "zt:ally_zombie", "zt:ally_skeleton"]);
 
 /** The bullets in flight: entity id -> what it is and where it's going. */
 const live = new Map();
 
 /**
  * Fires a bullet.
- * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW or ORB @param {Vector3} at @param {Vector3} dir (unit)
+ * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB or SOUL @param {Vector3} at @param {Vector3} dir (unit)
  * @param {number} speed blocks a tick @param {Entity | undefined} owner credited with what it hits
  * @param {number} damage
- * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean }} [extra]
- *   what more a hit does, the burst it makes and its sound, whether a raised shield stops it, and
- *   whether it points the way it flies
+ * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean, hits?: (e: Entity) => boolean }} [extra]
+ *   what more a hit does, the burst it makes and its sound, whether a raised shield stops it,
+ *   whether it points the way it flies, and whom it may hit (if not whomever its kind does)
  */
 export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   let e;
@@ -58,6 +65,7 @@ export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   }
   live.set(e.id, {
     e, dim, type, damage, owner, ownerId: owner?.id, ownerType: owner?.typeId, onHit: extra.onHit, pop: extra.pop, bang: extra.bang, blockable: extra.blockable,
+    hits: extra.hits,
     pos: { x: at.x, y: at.y, z: at.z }, vel: { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed }, until: system.currentTick + LIFE,
   });
   return e;
@@ -78,7 +86,7 @@ function target(b, t) {
       return false;
     }
   };
-  if (t.typeId === "minecraft:player") return b.type !== FRIENDLY && U.isVulnerablePlayer(/** @type {any} */ (t));
+  if (t.typeId === "minecraft:player") return (b.hits ? b.hits(t) : b.type !== FRIENDLY) && U.isVulnerablePlayer(/** @type {any} */ (t));
   if (b.type === FRIENDLY) return is("monster") && !NEUTRAL.has(t.typeId);
   // (a hostile bullet spares the Glowshroom Biome's own)
   let alive = false;
@@ -87,8 +95,47 @@ function target(b, t) {
   } catch {
     alive = false;
   }
-  if (MONSTROUS.has(b.type)) return alive && !is("monster") && !is("inanimate");
-  return alive && !is("shroom") && !is("inanimate");
+  if (!alive || is("inanimate")) return false;
+  if (b.hits) return b.hits(t);
+  return !is(MONSTROUS.has(b.type) ? "monster" : "shroom");
+}
+
+/**
+ * Which way a mob's shot is to fly, once it's swapped for a bullet. The game aims an arrow over its
+ * mark, for it drops on the way; bullets don't. So it goes right at what it was loosed at: whatever it
+ * may hit that's nearest its line, as seen from above (or nearest, if it isn't moving yet).
+ * @param {Dimension} dim @param {string} type @param {Vector3} at @param {Vector3} v the shot's velocity @param {Entity | undefined} owner
+ * @param {{ likely?: (e: Entity) => boolean, hits?: (e: Entity) => boolean }} [who] what it's most likely aimed at (if not at
+ *   what monsters go for), and what it may hit (as for `fire`)
+ * @returns {Vector3 | undefined} a direction: the shot's own if there's nothing by its line, and none if it had none
+ */
+export function aimed(dim, type, at, v, owner, who = {}) {
+  const b = { type, ownerId: owner?.id, hits: who.hits };
+  const likely = who.likely ?? ((/** @type {Entity} */ e) => PREY.has(e.typeId));
+  const moving = Math.hypot(v.x, v.z) > 0.05;
+  const zero = { x: 0, y: 0, z: 0 };
+  /** @type {{ e: Entity, off: number }[]} */
+  const marks = [];
+  /** @type {Entity[]} */
+  let near = [];
+  try {
+    near = dim.getEntities({ location: at, maxDistance: 24 });
+  } catch {
+    near = [];
+  }
+  for (const e of near) {
+    if (!target(b, e)) continue;
+    const to = U.sub(U.centerOf(e), at);
+    // degrees off its line, or blocks away (something unlikely must be three times as near)
+    const off = (moving ? Math.abs(U.wrapDeg(U.yawTo(zero, to) - U.yawTo(zero, v))) : U.len(to)) * (likely(e) ? 1 : 3);
+    if (off < (moving ? 15 : 24)) marks.push({ e, off });
+  }
+  marks.sort((x, y) => x.off - y.off);
+  const mark = marks.find((m) => U.clearLine(dim, at, U.centerOf(m.e))) ?? marks[0];
+  if (!mark) return U.len(v) > 0.05 ? U.norm(v) : undefined;
+  // (a bow's never quite true)
+  const d = U.norm(U.sub(U.centerOf(mark.e), at));
+  return U.norm({ x: d.x + U.rand(-0.03, 0.03), y: d.y + U.rand(-0.02, 0.02), z: d.z + U.rand(-0.03, 0.03) });
 }
 
 /** @param {any} b @param {Vector3} at */

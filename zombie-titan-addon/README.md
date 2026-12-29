@@ -1,6 +1,6 @@
 # Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower
 
-**Version 1.12.0**
+**Version 1.13.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -31,7 +31,8 @@ bar. It also adds:
   Skeletons** and **Radioactive Creepers**. **Nuclear bunker** blocks and **blast doors**
   come through a nuke and keep the radiation out
 - The **Dungeon Tower**: a new structure, found with `/locate structure`. Five floors of
-  armored undead, each harder than the last, and the **Necromancer** at the top
+  armored undead, each harder than the last, and the **Necromancer** at the top. Beat him
+  for the **Necromancer's Staff**: three blue orbs at a time, or undead who fight for you
 
 Made for Minecraft Bedrock **1.26.50** on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
@@ -44,7 +45,7 @@ appears in the world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.12.0*).
+   start with the version number (*Version 1.13.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -76,6 +77,7 @@ appears in the world on 1.21.120 or newer.
    - **Nuclear Bunker Metal Blocks**, **Nuclear Bunker Tiling**, the **Nuclear Blast Doors**
      (with the other doors) and their **Reinforced** versions: in the Construction tab.
    - **Armored Zombie**, **Armored Skeleton** and **Necromancer**: with the other spawn eggs.
+     The **Necromancer's Staff**: in the Equipment tab.
      The **Dungeon Tower** isn't an item: find one with `/locate structure
      zt:dungeon_tower` (see [The Dungeon Tower](#the-dungeon-tower)).
 
@@ -87,7 +89,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.12.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.13.0*.
 
 ## The Zombie Titan
 
@@ -234,9 +236,10 @@ summons minions.
 
 ### Minions
 
-Skeleton minions shoot arrows for the titan. They come in the same four types as
-zombie minions: Loyalist, Priest, Zealot and Templar. There is a spawn egg for
-them too.
+Skeleton minions shoot arrows for the titan, from up to 15 to 20 blocks away. They come in
+the same four types as zombie minions: Loyalist, Priest, Zealot and Templar. A Zealot
+doesn't leap at you as a zombie one does: it springs back when you get close, and goes on
+shooting. There is a spawn egg for them too.
 
 ### Death and loot
 
@@ -1527,13 +1530,39 @@ with a **black staff**, a **blue orb** hanging at its tip.
   he can't see anyone.
 - **At half health** he laughs, shoots faster and **three orbs at a time**, and summons 3 or
   4 undead at once, more often and better armored.
-- **When he dies** his orb bursts, everything he summoned falls apart, and he leaves a **Totem
-  of Undying**, 2 to 4 diamonds, 3 to 6 emeralds, bones and a lot of experience.
+- **When he dies** his orb bursts, everything he summoned falls apart, and he leaves **his
+  staff** (see below), a **Totem of Undying**, 2 to 4 diamonds, 3 to 6 emeralds, bones and a
+  lot of experience.
 
 **Tips:** bring a shield and a bow, and keep a pillar between you and the skeletons. Kill what
 he summons before he can summon more.
 
 His spawn egg calls him up anywhere, and he fights the same way there.
+
+### The Necromancer's Staff
+
+He always drops it. It never wears out, and fire and lava don't harm it. Hold it and:
+
+- **Crouch** to switch between its two abilities. The screen shows which one you're on, and
+  the staff remembers it.
+- **Use** it (tap and hold, or right click) to cast.
+
+| Ability | What it does | Rest |
+|---|---|---|
+| **Triple Blue Orbs** | three blue orbs fan out from the staff, **10 damage** (5 hearts) each. The middle one goes for what's under your crosshair; right up close, all three hit | 1 second |
+| **Summon Undead Allies** | four blue circles open round you, and **two zombies with swords and two skeletons with bows** climb out and fight for you for **a minute** | 40 seconds |
+
+- The two rest on their own: you can shoot orbs while the summoning recharges.
+- **Your allies** wear the Necromancer's black hood and cape and carry your name. They follow
+  you, go for any monster that comes near, for whatever hurts you, and for whatever you hit.
+  Get too far ahead and they appear beside you.
+- Zombie Allies have 20 hearts, Skeleton Allies 15. You can't hurt them, nor they you. They
+  leave no loot.
+- You can have **8 at most**: call up more and the oldest crumble. They also crumble when you
+  die, leave the world or go to another dimension.
+- Neither ability harms players, villagers, golems, pets or allies. Allies leave Endermen and
+  piglins alone unless it comes to a fight, and the swordsmen keep away from Creepers.
+- It does 5 damage as a club.
 
 ## Building from source
 
@@ -1562,7 +1591,9 @@ Development checks:
   [bedrock-samples](https://github.com/Mojang/bedrock-samples):
   `python3 tools/validate.py <bedrock-samples>/metadata/json_schemas`
   (needs `pip install jsonschema`). It also reads the Dungeon Tower's structure file and
-  checks its blocks and states, and that the world generation files fit together.
+  checks its blocks and states, and that the world generation files fit together. And it
+  checks every mob's file against the fields its format knows (`tools/known_fields.json`,
+  made by `tools/gen_known_fields.py`): the game ignores the ones it doesn't without a word.
 - **Simulation.** Runs the behaviour pack scripts against a mock of the
   `@minecraft/server`, `@minecraft/server-ui` and `@minecraft/server-net` APIs:
   `node tools/sim/run.mjs`. The Player tests play whole games: `botcraft` from
@@ -1580,7 +1611,8 @@ Development checks:
   Radiation Zombies; `bunker` the Radioactive Skeleton and Creeper, the bunker blocks and
   doors, what leaks and what doesn't, and nuking a bunker; `tower` the Dungeon Tower, from
   its real structure file, turned all four ways: whether every floor can be reached and is
-  lit, the whole climb, and the Necromancer.
+  lit, the whole climb, and the Necromancer; `staff` his staff's two abilities, the undead
+  it raises, and whether the archers' arrows hit what they're aimed at.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -1591,6 +1623,20 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.13.0** (the Necromancer's Staff)
+  - Fixed: the **Armored Skeletons** in the Dungeon Tower didn't shoot: they walked right
+    into you. Their files gave their bows' reach by a name that Minecraft only knows in newer
+    files, so their reach was nothing. **Shroom Skeletons**, **Radioactive Skeletons** and the
+    **Skeleton Titan's minions** (all four types) had the same fault, and are fixed too.
+  - Fixed: skeleton **Zealots** leapt at you like the zombie ones. They now spring back when
+    you're close, and go on shooting.
+  - New: the **Necromancer** drops the **Necromancer's Staff**, with two abilities: **Triple
+    Blue Orbs** and **Summon Undead Allies**. Crouch to switch.
+  - Changed: the Necromancer, the tower's undead, and Radioactive Skeletons and Creepers go
+    for your undead allies too.
+  - Changed: the shots of Shroom Skeletons and Radioactive Skeletons head straight for whoever
+    they were aimed at.
 
 - **1.12.0** (the Dungeon Tower and nuclear bunkers)
   - New: the **Dungeon Tower**, a structure in newly made land, found with `/locate

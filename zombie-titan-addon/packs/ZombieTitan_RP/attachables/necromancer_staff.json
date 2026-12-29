@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:attachable": {
+		"description": {
+			"identifier": "zt:necromancer_staff",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_necromancer_staff"
+			},
+			"geometry": {
+				"default": "geometry.zt.necromancer_staff"
+			},
+			"animations": {
+				"wield": "controller.animation.zt.staff.wield",
+				"first_person": "animation.zt.staff.first_person",
+				"third_person": "animation.zt.staff.third_person",
+				"float": "animation.zt.staff.float"
+			},
+			"scripts": {
+				"animate": [
+					"wield",
+					"float"
+				]
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer"
+			]
+		}
+	}
+}

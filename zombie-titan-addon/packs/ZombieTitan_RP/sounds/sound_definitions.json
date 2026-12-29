@@ -5578,6 +5578,64 @@
 					"pitch": 0.6
 				}
 			]
+		},
+		"zt.staff.switch": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/power1",
+					"volume": 0.4,
+					"pitch": 1.7
+				}
+			]
+		},
+		"zt.staff.ready": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/activate",
+					"volume": 0.4,
+					"pitch": 1.5
+				}
+			]
+		},
+		"zt.staff.shoot": {
+			"category": "player",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/wither/shoot",
+					"volume": 0.4,
+					"pitch": 1.7
+				},
+				{
+					"name": "sounds/mob/evocation_illager/cast1",
+					"volume": 0.9,
+					"pitch": 1.1
+				},
+				{
+					"name": "sounds/mob/evocation_illager/cast2",
+					"volume": 0.9,
+					"pitch": 1.1
+				}
+			]
+		},
+		"zt.staff.summon": {
+			"category": "player",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/prepare_summon",
+					"volume": 0.9,
+					"pitch": 0.85
+				}
+			]
 		}
 	}
 }

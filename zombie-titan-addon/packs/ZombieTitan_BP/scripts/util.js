@@ -403,6 +403,18 @@ export function freeSpot(dim, mid, r0, r1, opts = {}) {
   return undefined;
 }
 
+/** Is there a clear line between two points? @param {Dimension} dim @param {Vector3} a @param {Vector3} b */
+export function clearLine(dim, a, b) {
+  const d = sub(b, a);
+  const l = len(d);
+  if (l < 0.5) return true;
+  try {
+    return !dim.getBlockFromRay(a, norm(d), { maxDistance: l - 0.3, includePassableBlocks: false, includeLiquidBlocks: false });
+  } catch {
+    return false;
+  }
+}
+
 /** @param {Dimension} dim @param {number} y */
 export function inWorld(dim, y) {
   const r = dim.heightRange;

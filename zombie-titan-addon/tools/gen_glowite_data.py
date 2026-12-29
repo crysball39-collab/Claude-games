@@ -955,6 +955,14 @@ def spore_arrow():
     }}
 
 
+def bow_attack(shortest, longest, reach, priority=3):
+    """A bow: a shot every `shortest` to `longest` seconds at what it's after, once that's within
+    `reach` blocks and in sight. (These are the names format 1.21.90 knows. The newer ones,
+    attack_range and an attack_interval of {min, max}, mean nothing in a file of this format: the
+    reach is then 0, and the archer walks right into you and never shoots.)"""
+    return {"priority": priority, "attack_interval_min": shortest, "attack_interval_max": longest, "attack_radius": reach}
+
+
 def mobs():
     zombie = mob_common(24, "loot_tables/entities/shroom_zombie.json", ["zombie", "shroom_zombie"])
     zombie.update({
@@ -967,10 +975,9 @@ def mobs():
     skeleton = mob_common(22, "loot_tables/entities/shroom_skeleton.json", ["skeleton", "shroom_skeleton"])
     skeleton.update({
         "minecraft:movement": {"value": 0.25},
-        "minecraft:shooter": {"def": "zt:spore_arrow"},
+        "minecraft:shooter": {"def": "zt:spore_arrow", "sound": "bow"},
         "minecraft:equipment": {"table": "loot_tables/entities/shroom_skeleton_gear.json"},
-        "minecraft:behavior.ranged_attack": {"priority": 3, "attack_interval": {"min": 1.5, "max": 2.5},
-                                             "attack_range": {"min": 0.0, "max": 16.0}},
+        "minecraft:behavior.ranged_attack": bow_attack(1.5, 2.5, 16.0),
     })
     dump(BP, "entities/shroom_skeleton.json", {"format_version": ENTITY_FORMAT, "minecraft:entity": {
         "description": {"identifier": "zt:shroom_skeleton", "is_spawnable": True, "is_summonable": True, "spawn_category": "monster"},

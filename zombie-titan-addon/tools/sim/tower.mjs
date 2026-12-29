@@ -499,8 +499,9 @@ check(!him.isValid && shown(from, /The Necromancer has fallen to §fAnn/) && ow.
 runTicks(2);
 check(phase(4) === 2, "the last rune burns out");
 runTicks(N.DEATH.burst);
-const left = log.items.slice(things).map(([id, n]) => `${n} ${id.slice(10)}`);
-check(left.some((s) => s === "1 totem_of_undying") && left.some((s) => /diamond/.test(s)), `his orb bursts and he leaves ${left.join(", ")}`);
+const left = log.items.slice(things).map(([id, n]) => `${n} ${id.replace("minecraft:", "")}`);
+check(left.filter((s) => s === "1 zt:necromancer_staff").length === 1 && left.some((s) => s === "1 totem_of_undying") && left.some((s) => /diamond/.test(s)),
+  `his orb bursts and he leaves ${left.join(", ")}`);
 runTicks(30);
 check(lot.every((e) => !e.isValid) && undead().length === 0 && ow.getEntities({ type: N.CORPSE }).length === 0, "the dead he raised fall apart, and he's dust");
 check(ann.xp === wasXp + 250 + N.CFG.xp, `experience for him and for the tower (${ann.xp - wasXp})`);

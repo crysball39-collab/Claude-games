@@ -33,9 +33,9 @@ export const CFG = {
   cooldown: [160, 200, 80, 1200],
 };
 
-/** Never hurt by Everest: players and the Players, pets, villagers and golems. */
+/** Never hurt by Everest: players and the Players, pets, villagers and golems, a staff's undead allies. */
 const SPARED = new Set(["minecraft:player", "zt:player", "minecraft:villager", "minecraft:villager_v2", "minecraft:wandering_trader",
-  "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand"]);
+  "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "zt:ally_zombie", "zt:ally_skeleton"]);
 /** @param {Entity} e */
 export function spared(e) {
   if (SPARED.has(e.typeId)) return true;

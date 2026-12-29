@@ -40,8 +40,8 @@ const REGEN_TICKS = 100;
 const NEUTRAL = new Set(["minecraft:enderman", "minecraft:zombie_pigman", "minecraft:piglin"]);
 
 /**
- * A Shroom Skeleton loosed its bow: the arrow becomes a spore bullet flying the same way (at
- * the nearest player it could be aiming at, if the arrow hasn't picked up its speed yet).
+ * A Shroom Skeleton loosed its bow: the arrow becomes a spore bullet, flying at whomever it was
+ * loosed at.
  * @param {Entity} arrow
  */
 export function onArrowSpawned(arrow) {
@@ -61,18 +61,8 @@ export function onArrowSpawned(arrow) {
   } catch {
     /* ignore */
   }
-  let dir = U.len(v) > 0.05 ? U.norm(v) : undefined;
-  if (!dir) {
-    const from = owner && U.isValid(owner) ? owner.location : at;
-    let aim;
-    try {
-      aim = dim.getPlayers({ location: from, maxDistance: 24 }).filter((p) => U.isVulnerablePlayer(p))[0];
-    } catch {
-      aim = undefined;
-    }
-    if (!aim) return;
-    dir = U.norm(U.sub(U.centerOf(aim), at));
-  }
+  const dir = Bullets.aimed(dim, BULLET, at, v, owner);
+  if (!dir) return;
   Bullets.fire(dim, BULLET, at, dir, BULLET_SPEED * 1.2, owner && U.isValid(owner) ? owner : undefined, BULLET_DAMAGE);
 }
 

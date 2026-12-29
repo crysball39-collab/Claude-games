@@ -271,3 +271,10 @@ item.spawn_egg.entity.zt:necromancer.name=Spawn Necromancer
 tile.zt:dungeon_rune.name=Dungeon Rune
 tile.zt:dungeon_gate.name=Dungeon Gate
 ## tower end
+## staff begin
+item.zt:necromancer_staff.name=Necromancer's Staff
+entity.zt:ally_zombie.name=Zombie Ally
+entity.zt:ally_skeleton.name=Skeleton Ally
+entity.zt:soul_shot.name=Soul Arrow
+entity.zt:soul_arrow.name=Soul Arrow
+## staff end

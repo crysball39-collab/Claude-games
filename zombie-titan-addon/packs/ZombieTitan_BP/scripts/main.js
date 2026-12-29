@@ -1,6 +1,6 @@
 // Titans add-on: wires game events to the titan, minion and item logic, the Players, Glowite
 // and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
-// fallout, bunkers, and the Dungeon Tower.
+// fallout, bunkers, the Dungeon Tower, and the Necromancer's Staff.
 import { system, world } from "@minecraft/server";
 import * as Bot from "./bot.js";
 import * as Chat from "./bot_chat.js";
@@ -31,6 +31,7 @@ import * as Radiation from "./radiation.js";
 import * as Serum from "./serum.js";
 import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
+import * as Staff from "./staff.js";
 import * as Titan from "./titan.js";
 import * as Tower from "./tower.js";
 
@@ -56,6 +57,7 @@ world.afterEvents.entitySpawn.subscribe(
     else if (type === Bot.TYPE) Bot.onSpawn(entity, cause);
     else if (type === Shroom.ARROW) Shroom.onArrowSpawned(entity);
     else if (type === Radiation.SHOT) Radiation.onShot(entity);
+    else if (type === Staff.SHOT) Staff.onShot(entity);
     else if (type === Necro.TYPE) Necro.onSpawn(entity, cause);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
   }),
@@ -153,6 +155,7 @@ world.afterEvents.entityDie.subscribe(
     Doors.onPlayerDeath(p);
     Shroom.forget(p.id);
     Radiation.onPlayerDeath(p.id);
+    Staff.onPlayerDeath(p.id);
   }),
   { entityTypes: ["minecraft:player"] },
 );
@@ -180,6 +183,7 @@ function projectileHit(ev, hit) {
   if (type === Serum.SERUM) Serum.onSerumHit(ev.dimension, ev.location, hit, ev.source);
   else if (type === Shroom.ARROW) Shroom.onArrowHit(ev.dimension, ev.location);
   else if (type === Radiation.SHOT) Radiation.onShotHit(ev.dimension, ev.location, hit);
+  else if (type === Staff.SHOT) Staff.onShotHit(ev.dimension, ev.location, hit, ev.source);
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
   if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
     Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
@@ -214,6 +218,7 @@ function itemUsed({ source, itemStack }) {
   } else if (id === DF.ITEM) DF.onUse(source);
   else if (id === Obsidian.SWORD) Obsidian.onUse(source);
   else if (id === Everest.ITEM) Everest.onUse(source);
+  else if (id === Staff.ITEM) Staff.onUse(source);
   else if (id === Radiation.DETECTOR) {
     const now = system.currentTick;
     if (now - (doorsUsedAt.get(source.id) ?? -99) < 10) return;
@@ -298,6 +303,7 @@ world.afterEvents.playerLeave.subscribe(
     Nukes.forgetPlayer(playerId);
     Radiation.forgetPlayer(playerId);
     Tower.forgetPlayer(playerId);
+    Staff.forgetPlayer(playerId);
     doorsUsedAt.delete(playerId);
   }),
 );
@@ -379,6 +385,7 @@ system.runInterval(() => {
   try {
     Tower.towerTick(tick);
     Necro.necromancerTick(tick);
+    Staff.staffTick(tick);
   } catch (err) {
     console.warn("[Titans] tower: " + err);
   }

@@ -277,6 +277,9 @@
 		},
 		"zt_reinforced_blast_door": {
 			"textures": "textures/items/zt_reinforced_blast_door"
+		},
+		"zt_necromancer_staff": {
+			"textures": "textures/items/zt_necromancer_staff"
 		}
 	}
 }

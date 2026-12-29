@@ -119,21 +119,17 @@
 				"priority": 9
 			},
 			"minecraft:shooter": {
-				"def": "zt:spore_arrow"
+				"def": "zt:spore_arrow",
+				"sound": "bow"
 			},
 			"minecraft:equipment": {
 				"table": "loot_tables/entities/shroom_skeleton_gear.json"
 			},
 			"minecraft:behavior.ranged_attack": {
 				"priority": 3,
-				"attack_interval": {
-					"min": 1.5,
-					"max": 2.5
-				},
-				"attack_range": {
-					"min": 0.0,
-					"max": 16.0
-				}
+				"attack_interval_min": 1.5,
+				"attack_interval_max": 2.5,
+				"attack_radius": 16.0
 			}
 		},
 		"events": {}

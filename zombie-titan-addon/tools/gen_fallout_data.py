@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from gen_crab_data import billboard, particle, pickaxe_pool, with_instance  # noqa: E402
-from gen_glowite_data import (DOOR_FORMAT, PICK, block, box, bs, client_mob, cube, fade, full, geo,  # noqa: E402
+from gen_glowite_data import (DOOR_FORMAT, PICK, block, bow_attack, box, bs, client_mob, cube, fade, full, geo,  # noqa: E402
                               loot, mat, rotations, shaped, state)
 from gen_nuke_data import (ENTITY_FORMAT, SMOKE, drifting, dump, event, int_prop, is_family, item,  # noqa: E402
                            load)
@@ -41,8 +41,8 @@ def rare_drop(name, chance):
 
 
 def walker(health, families, table, speed, xp, height=1.9, width=0.6):
-    """What every walking monster here has: it chases players (and golems and villagers), and
-    neither the sun nor fire harms the ones that glow."""
+    """What every walking monster here has: it chases players (and golems, villagers, and the undead
+    a player's staff calls up), and neither the sun nor fire harms the ones that glow."""
     return {
         "minecraft:type_family": {"family": families + ["monster", "mob"]},
         "minecraft:health": {"value": health, "max": health},
@@ -64,7 +64,7 @@ def walker(health, families, table, speed, xp, height=1.9, width=0.6):
         "minecraft:behavior.hurt_by_target": {"priority": 1},
         "minecraft:behavior.nearest_attackable_target": {
             "priority": 2, "must_see": True, "reselect_targets": True, "within_radius": 25, "entity_types": [
-                {"filters": {"any_of": [is_family("player"), is_family("irongolem"), is_family("snowgolem")]}, "max_dist": 35},
+                {"filters": {"any_of": [is_family(f) for f in ("player", "irongolem", "snowgolem", "undead_ally")]}, "max_dist": 35},
                 {"filters": {"any_of": [is_family("villager"), is_family("wandering_trader")]}, "max_dist": 35}]},
         "minecraft:behavior.random_stroll": {"priority": 7, "speed_multiplier": 1.0},
         "minecraft:behavior.look_at_player": {"priority": 8, "look_distance": 8},
@@ -90,7 +90,7 @@ def bow_shot(ident, families, power=1.6):
     }}
 
 
-BOW_ATTACK = {"priority": 3, "attack_interval": {"min": 1.5, "max": 2.5}, "attack_range": {"min": 0.0, "max": 16.0}}
+BOW_ATTACK = bow_attack(1.5, 2.5, 16.0)
 
 
 def skeleton():

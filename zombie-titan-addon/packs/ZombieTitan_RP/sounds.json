@@ -339,6 +339,42 @@
 						"volume": 0.0
 					}
 				}
+			},
+			"zt:ally_zombie": {
+				"volume": 0.6,
+				"pitch": [
+					0.55,
+					0.7
+				],
+				"events": {
+					"ambient": "mob.zombie.say",
+					"hurt": "mob.zombie.hurt",
+					"death": "mob.zombie.death",
+					"step": {
+						"sound": "mob.zombie.step",
+						"volume": 0.2
+					}
+				}
+			},
+			"zt:ally_skeleton": {
+				"volume": 0.6,
+				"pitch": [
+					0.6,
+					0.75
+				],
+				"events": {
+					"ambient": "mob.skeleton.say",
+					"hurt": {
+						"sound": "mob.skeleton.hurt",
+						"volume": 0.5
+					},
+					"death": "mob.skeleton.death",
+					"step": {
+						"sound": "mob.skeleton.step",
+						"volume": 0.4,
+						"pitch": 0.9
+					}
+				}
 			}
 		}
 	}

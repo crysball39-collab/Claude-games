@@ -448,7 +448,7 @@ arrow.components["minecraft:projectile"].shoot({ x: 1.5, y: 0, z: 0 });
 runTicks(1);
 const shot = Bullets.flying().find((b) => b.owner === skel);
 check(!arrow.valid && !!shot && shot.type === Shroom.BULLET, "a Shroom Skeleton's arrow turns into a spore bullet");
-check(!!shot && shot.vel.x > 1 && Math.abs(shot.vel.z) < 1e-6, "flying the way the bow aimed");
+check(!!shot && shot.vel.x > 1 && Math.abs(shot.vel.z / shot.vel.x) < 0.05, "flying the way the bow aimed (give or take a couple of degrees)");
 runTicks(12);
 check(Math.abs(hp.currentValue - (20 - Shroom.BULLET_DAMAGE)) < 1e-6, `and hits the player for ${20 - hp.currentValue} (2 hearts)`);
 check(skel.angryAt === undefined, "the skeleton isn't hit by its own bullet");

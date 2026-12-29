@@ -4,7 +4,9 @@
     python3 tools/validate.py path/to/bedrock-samples/metadata/json_schemas
 
 Also checks that every file parses, that textures/geometry/animations/sounds
-referenced between files exist, and that manifests line up.
+referenced between files exist, that the mobs use only fields their format knows
+(tools/known_fields.json, from gen_known_fields.py) and their archers can reach
+somebody, and that manifests line up.
 """
 import glob
 import json
@@ -242,6 +244,58 @@ def check_worldgen(reg, schema_dir):
         print("  template", rel, "ok" if len(problems) == before else "")
 
 
+def names_in(value):
+    """The name of every field written in a component, however far down."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield k
+            yield from names_in(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from names_in(v)
+
+
+# (a filter can stand in almost any component, and the documentation doesn't list its fields there)
+FILTER_FIELDS = {"test", "subject", "operator", "value", "domain", "all_of", "any_of", "none_of", "filters"}
+
+
+def check_mobs():
+    """The game passes over a field its format doesn't know without a word, and the mob does something
+    else than it was meant to: so every field has to be one that format knows. And an archer needs a
+    reach, a time between shots and something to shoot, or it walks into you and never does."""
+    book = json.load(open(os.path.join(ROOT, "tools", "known_fields.json")))
+    known = {k: set(v) | FILTER_FIELDS for k, v in book["components"].items()}
+    docs = {os.path.basename(p)[:-5]: load(p) for p in sorted(glob.glob(os.path.join(BP, "entities", "*.json")))}
+    shots = {d["minecraft:entity"]["description"]["identifier"] for d in docs.values() if "minecraft:projectile" in d["minecraft:entity"]["components"]}
+    archers, checked = [], 0
+    for name, d in docs.items():
+        if d["format_version"] != book["format"]:
+            problem(f"{name}: format {d['format_version']}, but known_fields.json is of {book['format']}")
+        entity = d["minecraft:entity"]
+        whole = entity["components"]
+        for where, comps in [("", whole)] + [(f" ({g})", c) for g, c in entity.get("component_groups", {}).items()]:
+            for k, v in comps.items():
+                checked += 1
+                if k not in known:
+                    problem(f"{name}{where}: format {book['format']} knows no component {k}")
+                    continue
+                for f in sorted(set(names_in(v)) - known[k]):
+                    problem(f"{name}{where}: {k} has no field {f} in format {book['format']}")
+            bow = comps.get("minecraft:behavior.ranged_attack")
+            if bow is None:
+                continue
+            archers.append(name + where)
+            if not bow.get("attack_radius", 0) > 0:
+                problem(f"{name}{where}: its bow has no reach (attack_radius): it would walk into you and never shoot")
+            low, high = (bow.get("attack_interval", bow.get("attack_interval_" + end, 0)) for end in ("min", "max"))
+            if not (isinstance(low, (int, float)) and isinstance(high, (int, float)) and 0 < low <= high):
+                problem(f"{name}{where}: no sensible time between its shots ({low!r} to {high!r})")
+            shot = {**whole, **comps}.get("minecraft:shooter", {}).get("def", "")
+            if not shot.startswith("minecraft:") and shot not in shots:
+                problem(f"{name}{where}: shoots {shot!r}, which is no projectile")
+    print("  mobs:", checked, "components of", len(docs), "entities; archers:", ", ".join(archers))
+
+
 def main():
     # 1. everything parses
     for pack in (BP, RP):
@@ -273,6 +327,8 @@ def main():
             print("  particle", os.path.basename(p), "ok" if ok else "")
         check_worldgen(reg, sys.argv[1])
 
+    print("fields")
+    check_mobs()
     print("cross references")
     vanilla = vanilla_ids(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -482,6 +538,8 @@ def main():
                "zt:crab_cutscene",
                # where the nukes went off and the ones on their way; a silo's target; the nukes' command
                "zt:nuke_sites", "zt:nuke_flights", "zt:target", "zt:nuke",
+               # which of its abilities a player's Necromancer's Staff is on
+               "zt:staff_mode",
                # script events to and from the Player AI Bridge pack
                "zt:ai_ping", "zt:ai_pong", "zt:ai_request", "zt:ai_reply"}
     for pid in set(re.findall(r'"(zt:[a-z_]*[a-z])"', scripts)):  # (ids built from a prefix like "zt:gum_" skipped)

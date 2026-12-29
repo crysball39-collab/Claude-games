@@ -1,7 +1,7 @@
 // Titan minions, zombie, skeleton, creeper, spider and silverfish alike (Java Titans mod tiers):
 //   Loyalist - fights for its titan
 //   Priest   - heals nearby injured allies, including the titan
-//   Zealot   - fast and strong, leaps at its prey
+//   Zealot   - fast and strong, leaps at its prey (a skeleton leaps back from it, and goes on shooting)
 //   Templar  - the strongest; brings lightning down on the titan's enemies
 import { system, world } from "@minecraft/server";
 import { MINION_IDS, TITAN_IDS } from "./titan.js";
@@ -14,6 +14,10 @@ import * as U from "./util.js";
 const PRIEST = 1;
 const ZEALOT = 2;
 const TEMPLAR = 3;
+/** The one that fights with a bow. */
+const ARCHER = "zt:skeleton_minion";
+/** How close its prey comes before an archer leaps back from it. */
+const TOO_CLOSE = 6;
 /** @type {Map<string, {next: number, cast: number}>} */
 const minions = new Map();
 
@@ -114,8 +118,12 @@ function tickMinion(m, tick) {
     if (!target) return;
     const d = U.sub(target.location, loc);
     const l = Math.sqrt(d.x * d.x + d.z * d.z) || 1;
+    // (an archer has no business at your throat: it springs back out of reach)
+    const archer = m.typeId === ARCHER;
+    if (archer && l > TOO_CLOSE) return;
+    const push = archer ? -0.8 : 0.9;
     try {
-      m.applyImpulse({ x: (d.x / l) * 0.9, y: 0.55, z: (d.z / l) * 0.9 });
+      m.applyImpulse({ x: (d.x / l) * push, y: archer ? 0.4 : 0.55, z: (d.z / l) * push });
     } catch {
       /* ignore */
     }

@@ -278,6 +278,28 @@ def armored_skeleton():
 # =============================================================================
 # The Necromancer
 # =============================================================================
+ORB_OVER = 5.6                         # how far over the foot of its claws a staff's orb floats (its middle)
+
+
+def staff_cubes(g, ax, az, base, foot, belt):
+    """His staff, upright on an axis: the shaft from `base` up to `foot`, where its claws spring, and
+    a collar round it at `belt`. (The parts it's made of: shaft, ferrule, collar, claw, claw_tip.)"""
+    cubes = [g.cube("shaft", (ax - 0.5, base, az - 0.5)), g.cube("ferrule", (ax - 1, base - 0.6, az - 1)),
+             g.cube("collar", (ax - 1, belt, az - 1), inflate=-0.2), g.cube("collar", (ax - 1, foot - 1.8, az - 1), inflate=0.15)]
+    # four claws open round the orb and close over it, never touching it
+    spread, length, bend = 34, 5, 26
+    r1, y1 = 0.8 + length * math.sin(math.radians(spread)), foot + length * math.cos(math.radians(spread))
+    for ux, uz in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        def lean(a):
+            """Leaning out by an angle (a negative one: in)."""
+            return (-a * uz, 0, a * ux)
+        px, pz = ax + 0.8 * ux, az + 0.8 * uz
+        cubes.append(g.cube("claw", (px - 0.5, foot, pz - 0.5), rotation=lean(spread), pivot=(px, foot, pz)))
+        qx, qz = ax + r1 * ux, az + r1 * uz
+        cubes.append(g.cube("claw_tip", (qx - 0.5, y1 - 0.2, qz - 0.5), rotation=lean(-bend), pivot=(qx, y1, qz)))
+    return cubes
+
+
 def necromancer_geometry():
     """About 2.2 blocks tall (his staff 2.6), facing north. The robe is all there is of him below
     the chest: it hangs a hand over the floor. The staff is upright when his arm hangs down; the
@@ -347,21 +369,8 @@ def necromancer_geometry():
         g.cube("sleeve", (-8, 17, -2)), g.cube("bell", (-9, 11.4, -3)), g.cube("hand", (-7.5, 9.4, -1.5)),
         g.cube("finger", (-7.6, 8.2, -1.6)), g.cube("finger", (-6.4, 8, -1.7)), g.cube("finger", (-5.4, 8.4, -1.4))])
     ax, az, foot = -6, -1.9, 33                                          # the staff's axis, and where its claws spring from
-    staff = [g.cube("shaft", (ax - 0.5, 1, az - 0.5)), g.cube("ferrule", (ax - 1, 0.4, az - 1)),
-             g.cube("collar", (ax - 1, 14, az - 1), inflate=-0.2), g.cube("collar", (ax - 1, 31.2, az - 1), inflate=0.15)]
-    # four claws open round the orb and close over it, never touching it
-    spread, length, bend = 34, 5, 26
-    r1, y1 = 0.8 + length * math.sin(math.radians(spread)), foot + length * math.cos(math.radians(spread))
-    for ux, uz in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-        def lean(a):
-            """Leaning out by an angle (a negative one: in)."""
-            return (-a * uz, 0, a * ux)
-        px, pz = ax + 0.8 * ux, az + 0.8 * uz
-        staff.append(g.cube("claw", (px - 0.5, foot, pz - 0.5), rotation=lean(spread), pivot=(px, foot, pz)))
-        qx, qz = ax + r1 * ux, az + r1 * uz
-        staff.append(g.cube("claw_tip", (qx - 0.5, y1 - 0.2, qz - 0.5), rotation=lean(-bend), pivot=(qx, y1, qz)))
-    g.bone("staff", "rightArm", (ax, 10.5, 0), cubes=staff)
-    oy = 38.6                                                            # the orb's middle
+    g.bone("staff", "rightArm", (ax, 10.5, 0), cubes=staff_cubes(g, ax, az, 1, foot, 14))
+    oy = foot + ORB_OVER                                                 # the orb's middle
     orb_bone = g.bone("orb", "staff", (ax, oy, az), cubes=[g.cube("orb", (ax - 2, oy - 2, az - 2))])
     orb_bone["locators"] = {"orb": [ax, oy, az]}                         # (where its sparks fly from)
     g.bone("halo", "orb", (ax, oy, az), cubes=[g.cube("halo", (ax - 3, oy - 3, az - 3))])
@@ -534,7 +543,13 @@ def necromancer_texture(g):
                 c.px(x + xx, y + yy, ROBE_EDGE[1])
     x, y, w, h = g.faces("hood", S)["bottom"]
     c.rect(x + 2 * S, y, w - 4 * S, h, CLEAR)
-    # the staff: black, its claws edged with steel, blue light in its joints
+    staff_skin(c, p, g, S)
+    return c
+
+
+def staff_skin(c, p, g, S):
+    """The staff: black, its claws edged with steel, blue light in its joints; and the orb, its halo
+    and the motes that circle it."""
     for part in ("shaft", "claw", "claw_tip", "collar", "ferrule"):
         for side, (x, y, w, h) in g.faces(part, S).items():
             if w >= 1 and h >= 1:
@@ -556,7 +571,6 @@ def necromancer_texture(g):
     halo_skin(c, g, "halo", S)
     for side, (x, y, w, h) in g.faces("mote", S).items():
         c.rect(x, y, w, h, GLOW_HOT)
-    return c
 
 
 def orb_skin(c, g, part, S):

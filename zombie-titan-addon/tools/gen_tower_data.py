@@ -134,7 +134,7 @@ def armored(kind):
             "minecraft:behavior.melee_box_attack": {"priority": 3, "speed_multiplier": 1.05, "track_target": True},
         })
     else:
-        c.update({"minecraft:shooter": {"def": "minecraft:arrow"}, "minecraft:behavior.ranged_attack": BOW_ATTACK})
+        c.update({"minecraft:shooter": {"def": "minecraft:arrow", "sound": "bow"}, "minecraft:behavior.ranged_attack": BOW_ATTACK})
     names = ["zt:tier_%d" % (t + 1) for t in range(TIERS)]
     groups = {n: {
         "minecraft:variant": {"value": t + 1},

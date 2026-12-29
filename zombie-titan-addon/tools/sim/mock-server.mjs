@@ -648,6 +648,29 @@ class Projectile {
   }
 }
 
+/** A mob that can be tamed: to whom it is, and the event that taming it triggers. */
+class Tameable extends Component {
+  constructor(entity, def) {
+    super(entity);
+    this.entity = entity;
+    this.def = def;
+    this.tamedToPlayerId = undefined;
+  }
+  get isTamed() {
+    return this.tamedToPlayerId !== undefined;
+  }
+  get tamedToPlayer() {
+    return world.getAllPlayers().find((p) => p.id === this.tamedToPlayerId);
+  }
+  tame(player) {
+    if (player?.typeId !== "minecraft:player") throw new Error("only a player can tame");
+    if (this.isTamed) return false;
+    this.tamedToPlayerId = player.id;
+    if (this.def.tame_event?.event) this.entity.triggerEvent(this.def.tame_event.event);
+    return true;
+  }
+}
+
 class Equippable extends Component {
   constructor(owner) {
     super(owner);
@@ -808,9 +831,9 @@ function badProperty(typeId, id, v) {
 }
 
 const PROJECTILES = new Set(["zt:proto_ball", "zt:titan_arrow", "zt:growth_serum", "minecraft:fireball", "minecraft:arrow", "minecraft:ender_pearl",
-  "minecraft:small_fireball", "zt:spore_arrow", "zt:radioactive_shot"]);
+  "minecraft:small_fireball", "zt:spore_arrow", "zt:radioactive_shot", "zt:soul_shot"]);
 /** Projectiles that fly straight and fade: how much they hurt (a Shroom Skeleton's arrow: nothing, it's swapped for a bullet). */
-const STRAIGHT = { "minecraft:small_fireball": 5, "zt:spore_arrow": 0, "zt:radioactive_shot": 0 };
+const STRAIGHT = { "minecraft:small_fireball": 5, "zt:spore_arrow": 0, "zt:radioactive_shot": 0, "zt:soul_shot": 0 };
 /**
  * Arrows (the Player tests): they fly, drop, stick in blocks and hurt what they hit. A blaze's
  * fireball flies straight (no gravity), burns what it hits for 5, sets it alight, and is gone.
@@ -879,6 +902,7 @@ export class Entity {
     if (ENTITIES[typeId]?.inventory) {
       this.components["minecraft:inventory"] = { container: new Container(ENTITIES[typeId].inventory), inventorySize: ENTITIES[typeId].inventory };
     }
+    if (ENTITIES[typeId]?.tameable) this.components["minecraft:tameable"] = new Tameable(this, ENTITIES[typeId].tameable);
     if (HEALTH[typeId] && typeId !== "minecraft:player") this.components["minecraft:equippable"] = new Equippable(this);
     if (typeId === "minecraft:villager_v2" && !this.components["minecraft:variant"]) this.components["minecraft:variant"] = { value: 0 };
     this.tags = new Set();
@@ -966,6 +990,7 @@ export class Entity {
     const def = ENTITIES[this.typeId];
     if (def && !def.events.includes(id)) throw new Error(`${this.typeId} has no event ${id}`);
     this.events.push(id);
+    if (def?.adds?.[id]?.includes("minecraft:is_tamed")) this.components["minecraft:is_tamed"] = {};
     world.afterEvents.dataDrivenEntityTrigger.fire({ entity: this, eventId: id, getModifiers: () => [] });
   }
   getComponent(id) {
@@ -1849,7 +1874,7 @@ class Dimension {
         continue;
       }
       const arrow = e.flying && ((sim.mobs && (e.typeId === "minecraft:arrow" || e.typeId === "minecraft:ender_pearl" || e.typeId === "minecraft:small_fireball")) ||
-        e.typeId === "zt:spore_arrow" || e.typeId === "zt:radioactive_shot");
+        e.typeId === "zt:spore_arrow" || e.typeId === "zt:radioactive_shot" || e.typeId === "zt:soul_shot");
       if (!arrow) {
         e.location.x += e.velocity.x;
         e.location.y += e.velocity.y;

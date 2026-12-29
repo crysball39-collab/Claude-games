@@ -24,6 +24,8 @@ export const CORPSE = "zt:necromancer_corpse";
 export const ZOMBIE = "zt:armored_zombie";
 export const SKELETON = "zt:armored_skeleton";
 export const RUNE = "zt:dungeon_rune";
+/** What he leaves behind (staff.js): his staff. */
+export const STAFF = "zt:necromancer_staff";
 export const HP = 150;
 /** What fights for a tower's floor carries the first tag, what he summoned the second. */
 export const TOWER_TAG = "zt_tower";
@@ -93,6 +95,11 @@ function dress(e, type, tier) {
   const armor = ARMOR[tier - 1];
   const wants = [["slot.armor.head", armor + "_helmet"], ["slot.armor.chest", armor + "_chestplate"]];
   if (type === SKELETON) wants.push(["slot.weapon.mainhand", "bow"]);
+  equip(e, wants);
+}
+
+/** Puts on a mob whatever of these the game didn't. @param {Entity} e @param {string[][]} wants pairs: a slot, an item */
+export function equip(e, wants) {
   for (const [slot, item] of wants) {
     try {
       if (e.runCommand(`testfor @s[hasitem={item=${item},location=${slot}}]`).successCount > 0) continue;
@@ -254,33 +261,24 @@ function finish(s, rest = 10) {
   trigger(s.e, "zt:rest");
 }
 
-/** Is there a clear line between two points? @param {Dimension} dim @param {Vector3} a @param {Vector3} b */
-function clear(dim, a, b) {
-  const d = U.sub(b, a);
-  const l = U.len(d);
-  if (l < 0.5) return true;
-  try {
-    return !dim.getBlockFromRay(a, U.norm(d), { maxDistance: l - 0.3, includePassableBlocks: false, includeLiquidBlocks: false });
-  } catch {
-    return false;
-  }
-}
 /** Where his orb floats, when he stands at a place. @param {Vector3} l */
 const orbOver = (l) => ({ x: l.x, y: l.y + 2.3, z: l.z });
 
-/** Whom he's after: the nearest he can see, or else the nearest: players, the Players, golems. @param {State} s @param {Vector3} l */
+/** Whom he's after: the nearest he can see, or else the nearest: players, the Players, golems, a staff's undead. @param {State} s @param {Vector3} l */
 function choose(s, l) {
   const dim = s.e.dimension;
   /** @type {Entity[]} */
   let all = [];
   try {
     all = dim.getPlayers({ location: l, maxDistance: CFG.sight }).filter((p) => U.isVulnerablePlayer(p));
-    for (const type of ["zt:player", "minecraft:iron_golem", "minecraft:snow_golem"]) all.push(...dim.getEntities({ type, location: l, maxDistance: CFG.sight }));
+    for (const type of ["zt:player", "minecraft:iron_golem", "minecraft:snow_golem", "zt:ally_zombie", "zt:ally_skeleton"]) {
+      all.push(...dim.getEntities({ type, location: l, maxDistance: CFG.sight }));
+    }
   } catch {
     all = [];
   }
   const near = all.filter((e) => U.isValid(e) && health(e) > 0).map((e) => ({ e, d: U.len(U.sub(e.location, l)) })).sort((a, b) => a.d - b.d);
-  const seen = near.slice(0, 5).find((c) => clear(dim, orbOver(l), U.centerOf(c.e)));
+  const seen = near.slice(0, 5).find((c) => U.clearLine(dim, orbOver(l), U.centerOf(c.e)));
   s.sees = !!seen;
   s.foe = (seen ?? near[0])?.e;
 }
@@ -301,7 +299,7 @@ function refuge(s, l) {
       if (U.dist2D(at, l) < 2) return false;
       if (!foe) return true;
       if (U.dist2D(at, foe) < (strict ? CFG.blinkMin : CFG.near + 0.5)) return false;
-      return !strict || !eye || clear(dim, orbOver(at), eye);
+      return !strict || !eye || U.clearLine(dim, orbOver(at), eye);
     };
     const at = s.home ? U.freeSpot(dim, { x: s.home.x + 0.5, y: s.home.y + 1, z: s.home.z + 0.5 }, 0, CHAMBER, { ok }) :
       U.freeSpot(dim, foe ?? l, CFG.blinkMin, CFG.blinkMax, { ok, span: 4 });
@@ -329,7 +327,7 @@ function shoot(s) {
   const yaw = U.yawTo(l, aim);
   // from the staff's tip, thrust out before him (short of whoever's right in front of him, and of a wall)
   let ahead = Math.max(0.3, Math.min(2.2, U.dist2D(l, aim) - 0.8));
-  while (ahead > 0.3 && !clear(e.dimension, orbOver(l), U.offsetFrom(l, yaw, ahead + 0.3, -0.3, 2.2))) ahead = Math.max(0.3, ahead - 0.5);
+  while (ahead > 0.3 && !U.clearLine(e.dimension, orbOver(l), U.offsetFrom(l, yaw, ahead + 0.3, -0.3, 2.2))) ahead = Math.max(0.3, ahead - 0.5);
   const from = U.offsetFrom(l, yaw, ahead, -0.3, 2.2);
   // (low, he aims a little ahead of someone running)
   if (s.low) {
@@ -525,16 +523,17 @@ export function onDied(dead, source) {
   }
 }
 
-/** What he leaves: a Totem of Undying, diamonds and emeralds, and experience. @param {Dimension} dim @param {Vector3} at @param {Entity | undefined} killer */
+/** What he leaves: his staff, a Totem of Undying, diamonds and emeralds, and experience. @param {Dimension} dim @param {Vector3} at @param {Entity | undefined} killer */
 function loot(dim, at, killer) {
   try {
     if (!world.gameRules.doMobLoot) return;
   } catch {
     /* ignore */
   }
-  for (const [id, n] of /** @type {Array<[string, number]>} */ ([["totem_of_undying", 1], ["diamond", U.randInt(2, 4)], ["emerald", U.randInt(3, 6)], ["bone", U.randInt(2, 5)]])) {
+  for (const [id, n] of /** @type {Array<[string, number]>} */ ([[STAFF, 1], ["minecraft:totem_of_undying", 1], ["minecraft:diamond", U.randInt(2, 4)],
+    ["minecraft:emerald", U.randInt(3, 6)], ["minecraft:bone", U.randInt(2, 5)]])) {
     try {
-      const it = dim.spawnItem(new ItemStack("minecraft:" + id, n), { x: at.x, y: at.y + 1, z: at.z });
+      const it = dim.spawnItem(new ItemStack(id, n), { x: at.x, y: at.y + 1, z: at.z });
       it.applyImpulse({ x: U.rand(-0.12, 0.12), y: 0.25, z: U.rand(-0.12, 0.12) });
     } catch {
       /* ignore */

@@ -638,9 +638,8 @@ function zombiesTick(tick) {
 // Radioactive Skeletons and Creepers
 // =============================================================================================
 /**
- * A Radioactive Skeleton loosed its bow: the shot becomes an arrow flown from here, the same way
- * (at the nearest player it could be aiming at, if it hasn't picked up its speed yet). A raised
- * shield stops it; a Hazmat suit doesn't.
+ * A Radioactive Skeleton loosed its bow: the shot becomes an arrow flown from here, at whomever it
+ * was loosed at. A raised shield stops it; a Hazmat suit doesn't.
  * @param {Entity} shot
  */
 export function onShot(shot) {
@@ -660,19 +659,8 @@ export function onShot(shot) {
   } catch {
     /* ignore */
   }
-  let dir = U.len(v) > 0.05 ? U.norm(v) : undefined;
-  if (!dir) {
-    const from = owner && U.isValid(owner) ? owner.location : at;
-    let aim;
-    try {
-      aim = dim.getPlayers({ location: from, maxDistance: 24 }).filter((p) => U.isVulnerablePlayer(p))
-        .sort((a, b) => U.len(U.sub(a.location, from)) - U.len(U.sub(b.location, from)))[0];
-    } catch {
-      aim = undefined;
-    }
-    if (!aim) return;
-    dir = U.norm(U.sub(U.centerOf(aim), at));
-  }
+  const dir = Bullets.aimed(dim, ARROW, at, v, owner);
+  if (!dir) return;
   U.sound(dim, "zt.radioactive.shoot", at);
   Bullets.fire(dim, ARROW, at, dir, CFG.arrow.speed, owner && U.isValid(owner) ? owner : undefined, CFG.arrow.damage,
     { pop: "zt:radiation_splash", blockable: true, points: true, onHit: pierce });
