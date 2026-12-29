@@ -1,0 +1,56 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:jigsaw": {
+		"description": {
+			"identifier": "zt:dread_tower"
+		},
+		"biome_filters": [
+			{
+				"any_of": [
+					{
+						"test": "has_biome_tag",
+						"operator": "==",
+						"value": "ice_plains"
+					},
+					{
+						"test": "has_biome_tag",
+						"operator": "==",
+						"value": "ice"
+					},
+					{
+						"test": "has_biome_tag",
+						"operator": "==",
+						"value": "grove"
+					},
+					{
+						"all_of": [
+							{
+								"test": "has_biome_tag",
+								"operator": "==",
+								"value": "taiga"
+							},
+							{
+								"test": "has_biome_tag",
+								"operator": "==",
+								"value": "cold"
+							}
+						]
+					}
+				]
+			}
+		],
+		"step": "surface_structures",
+		"terrain_adaptation": "beard_thin",
+		"start_pool": "zt:dread_tower",
+		"max_depth": 1,
+		"max_distance_from_center": 116,
+		"start_height": {
+			"type": "constant",
+			"value": {
+				"absolute": 0
+			}
+		},
+		"heightmap_projection": "world_surface",
+		"liquid_settings": "ignore_waterlogging"
+	}
+}

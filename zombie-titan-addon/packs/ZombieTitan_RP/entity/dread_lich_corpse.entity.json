@@ -1,0 +1,29 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:dread_lich_corpse",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"geometry": {
+				"default": "geometry.zt.dread_lich"
+			},
+			"textures": {
+				"default": "textures/entity/zt_dread_lich_rage"
+			},
+			"scripts": {
+				"animate": [
+					"death"
+				]
+			},
+			"animations": {
+				"death": "animation.zt.dread_lich.death"
+			},
+			"render_controllers": [
+				"controller.render.zt.dread_lich_corpse"
+			]
+		}
+	}
+}

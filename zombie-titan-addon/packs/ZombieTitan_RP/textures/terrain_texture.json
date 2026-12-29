@@ -273,6 +273,129 @@
 		},
 		"zt_dungeon_gate": {
 			"textures": "textures/blocks/zt_dungeon_gate"
+		},
+		"zt_dread_bricks": {
+			"textures": "textures/blocks/zt_dread_bricks"
+		},
+		"zt_cracked_dread_bricks": {
+			"textures": "textures/blocks/zt_cracked_dread_bricks"
+		},
+		"zt_rotten_dread_bricks": {
+			"textures": "textures/blocks/zt_rotten_dread_bricks"
+		},
+		"zt_dread_light": {
+			"textures": "textures/blocks/zt_dread_light"
+		},
+		"zt_dread_fire": {
+			"textures": "textures/blocks/zt_dread_fire"
+		},
+		"zt_dread_lantern": {
+			"textures": "textures/blocks/zt_dread_lantern"
+		},
+		"zt_dread_brazier": {
+			"textures": "textures/blocks/zt_dread_brazier"
+		},
+		"zt_dread_glass": {
+			"textures": "textures/blocks/zt_dread_glass"
+		},
+		"zt_dread_cloth": {
+			"textures": "textures/blocks/zt_dread_cloth"
+		},
+		"zt_dread_rune_side": {
+			"textures": "textures/blocks/zt_dread_rune_side"
+		},
+		"zt_dread_gate": {
+			"textures": "textures/blocks/zt_dread_gate"
+		},
+		"zt_dread_rune_0_0": {
+			"textures": "textures/blocks/zt_dread_rune_0_0"
+		},
+		"zt_dread_rune_0_1": {
+			"textures": "textures/blocks/zt_dread_rune_0_1"
+		},
+		"zt_dread_rune_0_2": {
+			"textures": "textures/blocks/zt_dread_rune_0_2"
+		},
+		"zt_dread_rune_1_0": {
+			"textures": "textures/blocks/zt_dread_rune_1_0"
+		},
+		"zt_dread_rune_1_1": {
+			"textures": "textures/blocks/zt_dread_rune_1_1"
+		},
+		"zt_dread_rune_1_2": {
+			"textures": "textures/blocks/zt_dread_rune_1_2"
+		},
+		"zt_dread_rune_2_0": {
+			"textures": "textures/blocks/zt_dread_rune_2_0"
+		},
+		"zt_dread_rune_2_1": {
+			"textures": "textures/blocks/zt_dread_rune_2_1"
+		},
+		"zt_dread_rune_2_2": {
+			"textures": "textures/blocks/zt_dread_rune_2_2"
+		},
+		"zt_dread_rune_3_0": {
+			"textures": "textures/blocks/zt_dread_rune_3_0"
+		},
+		"zt_dread_rune_3_1": {
+			"textures": "textures/blocks/zt_dread_rune_3_1"
+		},
+		"zt_dread_rune_3_2": {
+			"textures": "textures/blocks/zt_dread_rune_3_2"
+		},
+		"zt_dread_rune_4_0": {
+			"textures": "textures/blocks/zt_dread_rune_4_0"
+		},
+		"zt_dread_rune_4_1": {
+			"textures": "textures/blocks/zt_dread_rune_4_1"
+		},
+		"zt_dread_rune_4_2": {
+			"textures": "textures/blocks/zt_dread_rune_4_2"
+		},
+		"zt_dread_rune_5_0": {
+			"textures": "textures/blocks/zt_dread_rune_5_0"
+		},
+		"zt_dread_rune_5_1": {
+			"textures": "textures/blocks/zt_dread_rune_5_1"
+		},
+		"zt_dread_rune_5_2": {
+			"textures": "textures/blocks/zt_dread_rune_5_2"
+		},
+		"zt_dread_rune_6_0": {
+			"textures": "textures/blocks/zt_dread_rune_6_0"
+		},
+		"zt_dread_rune_6_1": {
+			"textures": "textures/blocks/zt_dread_rune_6_1"
+		},
+		"zt_dread_rune_6_2": {
+			"textures": "textures/blocks/zt_dread_rune_6_2"
+		},
+		"zt_dread_rune_7_0": {
+			"textures": "textures/blocks/zt_dread_rune_7_0"
+		},
+		"zt_dread_rune_7_1": {
+			"textures": "textures/blocks/zt_dread_rune_7_1"
+		},
+		"zt_dread_rune_7_2": {
+			"textures": "textures/blocks/zt_dread_rune_7_2"
+		},
+		"zt_dread_rune_8_0": {
+			"textures": "textures/blocks/zt_dread_rune_8_0"
+		},
+		"zt_dread_rune_8_1": {
+			"textures": "textures/blocks/zt_dread_rune_8_1"
+		},
+		"zt_dread_rune_8_2": {
+			"textures": "textures/blocks/zt_dread_rune_8_2"
+		},
+		"zt_dread_rune_9_0": {
+			"textures": "textures/blocks/zt_dread_rune_9_0"
+		},
+		"zt_dread_rune_9_1": {
+			"textures": "textures/blocks/zt_dread_rune_9_1"
+		},
+		"zt_dread_rune_9_2": {
+			"textures": "textures/blocks/zt_dread_rune_9_2"
 		}
 	}
 }

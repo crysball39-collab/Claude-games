@@ -378,13 +378,14 @@ FRIENDS = ("player", "undead_ally", "villager", "wandering_trader", "irongolem",
 LET_BE = ("enderman", "zombie_pigman", "piglin", "warden", "zt_figure", "zt_seek")
 
 
-def ally(kind):
-    zombie = kind == "zombie"
-    gear = "loot_tables/equipment/zt_ally_%s.json" % kind
+def loyal(ident, health, fights, gear=None, wary=(), speed=0.3, **body):
+    """One of a staff's dead. It's tame to whoever raised it (as a wolf is): it follows them, and
+    fights whatever hurts it, whatever hurts them, whatever they hurt, and any monster near by.
+    fights: the components it does it with; gear: the loot table of what it holds; wary: families it
+    keeps away from; body: how tall and how wide it is."""
     fair = {"all_of": [isnt(f) for f in FRIENDS]}
-    # (a swordsman keeps away from creepers)
-    prey = {"all_of": [is_family("monster")] + [isnt(f) for f in LET_BE + (("creeper",) if zombie else ())]}
-    c = walker(40 if zombie else 30, [], "loot_tables/entities/dungeon_nothing.json", 0.3, 0)
+    prey = {"all_of": [is_family("monster")] + [isnt(f) for f in LET_BE + tuple(wary)]}
+    c = walker(health, [], "loot_tables/entities/dungeon_nothing.json", speed, 0, **body)
     for gone in ("minecraft:despawn", "minecraft:experience_reward"):
         del c[gone]
     c.update({
@@ -392,8 +393,8 @@ def ally(kind):
         "minecraft:type_family": {"family": ["undead_ally", "undead", "mob"]},
         "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "total_supply": 15, "suffocate_time": 0},
         "minecraft:fire_immune": {},
-        "minecraft:equipment": {"table": gear, "slot_drop_chance": [{"slot": "slot.weapon.mainhand", "drop_chance": 0.0}]},
-        # staff.js tames each to whoever raised it, the moment it's up. (Something has to be named here
+        **({"minecraft:equipment": {"table": gear, "slot_drop_chance": [{"slot": "slot.weapon.mainhand", "drop_chance": 0.0}]}} if gear else {}),
+        # allies.js tames each to whoever raised it, the moment it's up. (Something has to be named here
         # that would do it by hand; not the staff, for it'd be used up)
         "minecraft:tameable": {"probability": 1.0, "tame_items": "bone", "tame_event": {"event": "zt:bind", "target": "self"}},
         "minecraft:damage_sensor": {"triggers": [
@@ -406,12 +407,8 @@ def ally(kind):
         "minecraft:behavior.random_look_around": {"priority": 10},
         # (they're gone long before this, unless the script has lost sight of them)
         "minecraft:timer": {"looping": False, "time": 100, "time_down_event": {"event": "zt:fade"}},
+        **fights,
     })
-    if zombie:
-        c.update({"minecraft:attack": {"damage": 5},
-                  "minecraft:behavior.melee_box_attack": {"priority": 5, "speed_multiplier": 1.2, "track_target": True}})
-    else:
-        c.update({"minecraft:shooter": {"def": SHOT, "sound": "bow"}, "minecraft:behavior.ranged_attack": bow_attack(1.2, 2.0, 16.0, 5)})
     bound = {
         "minecraft:is_tamed": {},
         "minecraft:behavior.teleport_to_owner": {"priority": 1, "filters": {"all_of": [
@@ -420,19 +417,39 @@ def ally(kind):
         "minecraft:behavior.owner_hurt_target": {"priority": 2, "entity_types": [{"filters": fair, "max_dist": 32}]},
         "minecraft:behavior.follow_owner": {"priority": 6, "speed_multiplier": 1.2, "start_distance": 8, "stop_distance": 3},
     }
-    dump(BP, "entities/ally_%s.json" % kind, {"format_version": ENTITY_FORMAT, "minecraft:entity": {
-        "description": {"identifier": "zt:ally_" + kind, "is_spawnable": False, "is_summonable": True},
+    dump(BP, "entities/%s.json" % ident.split(":")[1], {"format_version": ENTITY_FORMAT, "minecraft:entity": {
+        "description": {"identifier": ident, "is_spawnable": False, "is_summonable": True},
         "component_groups": {"zt:bound": bound, "zt:fade": {"minecraft:instant_despawn": {}}},
         "components": c,
         "events": {"zt:bind": {"add": {"component_groups": ["zt:bound"]}}, "zt:fade": {"add": {"component_groups": ["zt:fade"]}}},
     }})
-    dump(BP, gear, {"pools": [{"rolls": 1, "entries": [one("iron_sword" if zombie else "bow")]}]})
-    # (they stand and swing as people do: the tower's own come at you with both arms out)
-    looks = client_mob("zt:ally_" + kind, "zt_ally_" + kind, "geometry.zt.ally_" + kind, ("#14111f", "#4a96ff"),
-                       {} if zombie else {"skeleton_attack": "animation.skeleton.attack"},
-                       [] if zombie else [{"skeleton_attack": "controller.animation.skeleton.attack"}])
+
+
+def swords(damage):
+    return {"minecraft:attack": {"damage": damage},
+            "minecraft:behavior.melee_box_attack": {"priority": 5, "speed_multiplier": 1.2, "track_target": True}}
+
+
+def bows():
+    """(What it looses, allies.js makes an arrow of its own of.)"""
+    return {"minecraft:shooter": {"def": SHOT, "sound": "bow"}, "minecraft:behavior.ranged_attack": bow_attack(1.2, 2.0, 16.0, 5)}
+
+
+def looks_of(ident, texture, geometry, colors, archer):
+    """(They stand and swing as people do: the tower's own come at you with both arms out.)"""
+    looks = client_mob(ident, texture, geometry, colors, {"skeleton_attack": "animation.skeleton.attack"} if archer else {},
+                       [{"skeleton_attack": "controller.animation.skeleton.attack"}] if archer else [])
     del looks["minecraft:client_entity"]["description"]["spawn_egg"]
-    dump(RP, "entity/ally_%s.entity.json" % kind, looks)
+    dump(RP, "entity/%s.entity.json" % ident.split(":")[1], looks)
+
+
+def ally(kind):
+    zombie = kind == "zombie"
+    gear = "loot_tables/equipment/zt_ally_%s.json" % kind
+    # (a swordsman keeps away from creepers)
+    loyal("zt:ally_" + kind, 40 if zombie else 30, swords(5) if zombie else bows(), gear, ("creeper",) if zombie else ())
+    dump(BP, gear, {"pools": [{"rolls": 1, "entries": [one("iron_sword" if zombie else "bow")]}]})
+    looks_of("zt:ally_" + kind, "zt_ally_" + kind, "geometry.zt.ally_" + kind, ("#14111f", "#4a96ff"), not zombie)
 
 
 def arrows():

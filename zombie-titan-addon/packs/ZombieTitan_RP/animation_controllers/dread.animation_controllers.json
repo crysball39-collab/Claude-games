@@ -1,0 +1,369 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.dread_lich.main": {
+			"initial_state": "rest",
+			"states": {
+				"rest": {
+					"transitions": [
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"shoot": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"shoot"
+					]
+				},
+				"summon": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"summon"
+					]
+				},
+				"slam": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"slam"
+					]
+				},
+				"spin": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.35,
+					"animations": [
+						"spin"
+					]
+				},
+				"vanish": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"vanish"
+					]
+				},
+				"appear": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"appear"
+					]
+				},
+				"laugh": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"roar": "q.property('zt:anim') == 8"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"laugh"
+					]
+				},
+				"roar": {
+					"transitions": [
+						{
+							"rest": "q.property('zt:anim') == 0"
+						},
+						{
+							"shoot": "q.property('zt:anim') == 1"
+						},
+						{
+							"summon": "q.property('zt:anim') == 2"
+						},
+						{
+							"slam": "q.property('zt:anim') == 3"
+						},
+						{
+							"spin": "q.property('zt:anim') == 4"
+						},
+						{
+							"vanish": "q.property('zt:anim') == 5"
+						},
+						{
+							"appear": "q.property('zt:anim') == 6"
+						},
+						{
+							"laugh": "q.property('zt:anim') == 7"
+						}
+					],
+					"blend_transition": 0.12,
+					"animations": [
+						"roar"
+					]
+				}
+			}
+		},
+		"controller.animation.zt.dread_lich.phase": {
+			"initial_state": "first",
+			"states": {
+				"first": {
+					"transitions": [
+						{
+							"second": "q.property('zt:phase') == 1"
+						}
+					],
+					"blend_transition": 0.5
+				},
+				"second": {
+					"animations": [
+						"rage"
+					],
+					"particle_effects": [
+						{
+							"effect": "embers",
+							"locator": "tail"
+						}
+					],
+					"transitions": [
+						{
+							"first": "q.property('zt:phase') != 1"
+						}
+					],
+					"blend_transition": 0.5
+				}
+			}
+		},
+		"controller.animation.zt.dread_lich.orb": {
+			"initial_state": "lit",
+			"states": {
+				"lit": {
+					"particle_effects": [
+						{
+							"effect": "sparks",
+							"locator": "orb"
+						},
+						{
+							"effect": "mist",
+							"locator": "tail"
+						}
+					],
+					"transitions": [
+						{
+							"dark": "q.property('zt:anim') == 5"
+						}
+					]
+				},
+				"dark": {
+					"transitions": [
+						{
+							"lit": "!(q.property('zt:anim') == 5)"
+						}
+					]
+				}
+			}
+		},
+		"controller.animation.zt.dread_orb": {
+			"initial_state": "default",
+			"states": {
+				"default": {
+					"animations": [
+						"spin"
+					],
+					"particle_effects": [
+						{
+							"effect": "trail"
+						}
+					]
+				}
+			}
+		}
+	}
+}

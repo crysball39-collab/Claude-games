@@ -1,0 +1,28 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:dread_cloth",
+			"menu_category": {
+				"category": "construction"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_dread_cloth",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:map_color": "#12552f",
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 0.8
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 0.8
+			},
+			"minecraft:loot": "loot_tables/blocks/dread_cloth.json"
+		}
+	}
+}

@@ -1,0 +1,59 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:dread_lantern",
+			"menu_category": {
+				"category": "construction"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "geometry.zt.dread_lantern",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_dread_lantern",
+					"render_method": "alpha_test",
+					"face_dimming": false,
+					"ambient_occlusion": 0
+				}
+			},
+			"minecraft:collision_box": {
+				"origin": [
+					-3.5,
+					0,
+					-3.5
+				],
+				"size": [
+					7,
+					16,
+					7
+				]
+			},
+			"minecraft:selection_box": {
+				"origin": [
+					-3.5,
+					0,
+					-3.5
+				],
+				"size": [
+					7,
+					16,
+					7
+				]
+			},
+			"minecraft:light_emission": 15,
+			"minecraft:light_dampening": 0,
+			"minecraft:map_color": "#34d862",
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 1.2
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 3.5
+			},
+			"minecraft:loot": "loot_tables/blocks/dread_lantern.json",
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible"
+			]
+		}
+	}
+}

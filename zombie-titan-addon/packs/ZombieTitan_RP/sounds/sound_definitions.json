@@ -5636,6 +5636,288 @@
 					"pitch": 0.85
 				}
 			]
+		},
+		"zt.lich.ambient": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 36.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/wither/idle1",
+					"volume": 0.7,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/wither/idle2",
+					"volume": 0.7,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/wither/idle3",
+					"volume": 0.7,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/wither/idle4",
+					"volume": 0.7,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/evocation_illager/idle1",
+					"volume": 1.0,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/evocation_illager/idle3",
+					"volume": 1.0,
+					"pitch": 0.4
+				}
+			]
+		},
+		"zt.lich.hurt": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/stray/hurt1",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/stray/hurt2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/stray/hurt3",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/stray/hurt4",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.lich.death": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 96.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/wither/death",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.lich.laugh": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 64.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/witch/celebrate",
+					"volume": 1.0,
+					"pitch": 0.36
+				}
+			]
+		},
+		"zt.lich.roar": {
+			"category": "hostile",
+			"min_distance": 20.0,
+			"max_distance": 80.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/roar_1",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/roar_2",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/roar_3",
+					"volume": 1.0,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.lich.shoot": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/wither/shoot",
+					"volume": 0.6,
+					"pitch": 1.05
+				}
+			]
+		},
+		"zt.lich.summon": {
+			"category": "hostile",
+			"min_distance": 12.0,
+			"max_distance": 48.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/prepare_summon",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.lich.vanish": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 36.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/endermen/portal",
+					"volume": 0.9,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/endermen/portal2",
+					"volume": 0.9,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.lich.lift": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/breeze/inhale1",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/breeze/inhale2",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.lich.slam": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 64.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_ground_heavy",
+					"volume": 1.0,
+					"pitch": 0.75
+				}
+			]
+		},
+		"zt.lich.surge": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/evocation_illager/fangs",
+					"volume": 0.8,
+					"pitch": 0.65
+				}
+			]
+		},
+		"zt.lich.whirl": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 36.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/breeze/whirl1",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/breeze/whirl2",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/breeze/whirl3",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/breeze/whirl4",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/breeze/whirl5",
+					"volume": 1.0,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.dread_orb.burst": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/block/conduit/attack1",
+					"volume": 1.0,
+					"pitch": 0.85
+				},
+				{
+					"name": "sounds/block/conduit/attack2",
+					"volume": 1.0,
+					"pitch": 0.85
+				},
+				{
+					"name": "sounds/block/conduit/attack3",
+					"volume": 1.0,
+					"pitch": 0.85
+				}
+			]
+		},
+		"zt.dread.fire": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/fire/ignite",
+					"volume": 1.0,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.dreaded.switch": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/power1",
+					"volume": 0.4,
+					"pitch": 0.9
+				}
+			]
+		},
+		"zt.dreaded.ready": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/activate",
+					"volume": 0.4,
+					"pitch": 0.9
+				}
+			]
 		}
 	}
 }

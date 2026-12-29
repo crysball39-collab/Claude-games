@@ -36,5 +36,51 @@
 			6,
 			7
 		]
+	},
+	{
+		"flipbook_texture": "textures/blocks/zt_dread_light",
+		"atlas_tile": "zt_dread_light",
+		"ticks_per_frame": 3,
+		"frames": [
+			0,
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8,
+			9,
+			10,
+			11,
+			12,
+			13,
+			14,
+			15
+		]
+	},
+	{
+		"flipbook_texture": "textures/blocks/zt_dread_fire",
+		"atlas_tile": "zt_dread_fire",
+		"ticks_per_frame": 2,
+		"frames": [
+			0,
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8,
+			9,
+			10,
+			11,
+			12,
+			13,
+			14,
+			15
+		]
 	}
 ]

@@ -119,6 +119,11 @@ export function bodySize(e) {
       return { r: 0.45, h: 0.6 };
     case "zt:necromancer":
       return { r: 0.45, h: 2.3 };
+    case "zt:dread_lich":
+      return { r: 0.6, h: 3.5 };
+    case "zt:dread_knight":
+    case "zt:dread_ally_knight":
+      return { r: 0.55, h: 2.5 };
     case "minecraft:ender_dragon":
       return { r: 6, h: 6 };
     case "minecraft:wither":
@@ -385,8 +390,26 @@ export function groundY(dim, x, z, fromY, maxDown = 48) {
   return undefined;
 }
 
+/**
+ * Where something flat has to be drawn to be seen on the floor at a place: over the snow or the carpet there, not under it.
+ * @param {Dimension} dim @param {Vector3} at @param {number} [over] how far above that
+ * @returns {Vector3}
+ */
+export function onFloor(dim, at, over = 0.06) {
+  let y = at.y;
+  try {
+    const cell = Math.floor(at.y + 0.01);
+    const b = dim.getBlock({ x: Math.floor(at.x), y: cell, z: Math.floor(at.z) });
+    if (b?.typeId === "minecraft:snow_layer") y = Math.max(y, cell + (Number(b.permutation.getState("height") ?? 0) + 1) / 8);
+    else if (b && /carpet$/.test(b.typeId)) y = Math.max(y, cell + 1 / 16);
+  } catch {
+    /* as it is */
+  }
+  return { x: at.x, y: y + over, z: at.z };
+}
+
 /** What nobody stands on squarely: half blocks, and what lies about on a floor. */
-const NO_FLOOR = /_slab$|candle$|carpet$|fire$|lantern$|cactus|trapdoor|door$|web$|magma|leaves/;
+const NO_FLOOR = /_slab$|candle$|carpet$|fire$|lantern$|brazier$|cactus|trapdoor|door$|web$|magma|leaves/;
 
 /**
  * May something two blocks tall stand in a cell: a whole block under it, and nothing in its way?
@@ -442,6 +465,37 @@ export function clearLine(dim, a, b) {
   } catch {
     return false;
   }
+}
+
+/** A place before a player's eyes: so far ahead, to their right, and up, as they see it. @param {Player} p @param {number} ahead @param {number} right @param {number} up */
+export function beforeEyes(p, ahead, right, up) {
+  const head = p.getHeadLocation();
+  const f = norm(p.getViewDirection());
+  const r = rightOf(p.getRotation().y);
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x };
+  return { x: head.x + f.x * ahead + r.x * right + u.x * up, y: head.y + f.y * ahead + r.y * right + u.y * up, z: head.z + f.z * ahead + r.z * right + u.z * up };
+}
+
+/**
+ * What's shot off something held to one side goes for what's under the crosshair: where it starts, and which way it flies.
+ * @param {Player} p @param {Vector3} from where it's held @param {(e: Entity) => boolean} hits what it may hit @param {number} [far]
+ */
+export function aimFrom(p, from, hits, far = 32) {
+  const dim = p.dimension;
+  const head = p.getHeadLocation();
+  const look = norm(p.getViewDirection());
+  let reach = far;
+  try {
+    const wall = p.getBlockFromViewDirection({ maxDistance: reach, includePassableBlocks: false, includeLiquidBlocks: false });
+    if (wall) reach = Math.min(reach, len(sub({ x: wall.block.x + 0.5, y: wall.block.y + 0.5, z: wall.block.z + 0.5 }, head)));
+    for (const h of p.getEntitiesFromViewDirection({ maxDistance: reach })) if (hits(h.entity)) reach = Math.min(reach, h.distance + 0.4);
+  } catch {
+    /* straight ahead, then */
+  }
+  // (with a wall or a monster right before them, it starts from their eyes)
+  let start = from;
+  if (reach < 1.7 || !clearLine(dim, head, from)) start = add(head, scale(look, 0.3));
+  return { from: start, dir: norm(sub(add(head, scale(look, Math.max(3, reach))), start)) };
 }
 
 /** @param {Dimension} dim @param {number} y */

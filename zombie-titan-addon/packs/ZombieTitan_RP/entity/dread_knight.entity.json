@@ -1,0 +1,35 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:dread_knight",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/zt_dread_knight"
+			},
+			"geometry": {
+				"default": "geometry.zt.dread_knight"
+			},
+			"spawn_egg": {
+				"base_color": "#1b2021",
+				"overlay_color": "#3ee870"
+			},
+			"scripts": {
+				"scale": "1.25",
+				"animate": [
+					"move",
+					"look"
+				]
+			},
+			"animations": {
+				"move": "animation.zt.dread_knight.move",
+				"look": "animation.common.look_at_target"
+			},
+			"render_controllers": [
+				"controller.render.zt.glowite_default"
+			]
+		}
+	}
+}

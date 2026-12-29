@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:attachable": {
+		"description": {
+			"identifier": "zt:dreaded_staff",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_dreaded_staff"
+			},
+			"geometry": {
+				"default": "geometry.zt.dreaded_staff"
+			},
+			"animations": {
+				"wield": "controller.animation.zt.staff.wield",
+				"first_person": "animation.zt.dreaded.first_person",
+				"third_person": "animation.zt.dreaded.third_person",
+				"float": "animation.zt.dreaded.float"
+			},
+			"scripts": {
+				"animate": [
+					"wield",
+					"float"
+				]
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer"
+			]
+		}
+	}
+}

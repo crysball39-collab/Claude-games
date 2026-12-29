@@ -1,0 +1,18 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:template_pool": {
+		"description": {
+			"identifier": "zt:dread_tower"
+		},
+		"elements": [
+			{
+				"element": {
+					"element_type": "minecraft:single_pool_element",
+					"location": "zt/dread_tower",
+					"projection": "rigid"
+				},
+				"weight": 1
+			}
+		]
+	}
+}

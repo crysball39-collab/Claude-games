@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower
 
-**Version 1.13.1**
+**Version 1.14.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -33,19 +33,23 @@ bar. It also adds:
 - The **Dungeon Tower**: a new structure, found with `/locate structure`. Five floors of
   armored undead, each harder than the last, and the **Necromancer** at the top. Beat him
   for the **Necromancer's Staff**: three blue orbs at a time, or undead who fight for you
+- The **Dread Tower**: ten floors, rotted through, out in the snow. Undead in better armor on
+  every one, **Dread Knights** from the fourth, the Necromancer on the fifth, and on the tenth
+  the **Dread Lich**: 500 health, four attacks and a second phase. He leaves **the Dreaded
+  Staff**, which does everything he did
 
-Made for Minecraft Bedrock **1.26.50** on Android. It works on 1.21.90 and newer and
+Made for the current Minecraft Bedrock (**26.71**) on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
 Glowshroom blocks, the Shroom Fortress's blocks and the bunker blocks need 1.26.20 or
-newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The Dungeon Tower
-appears in the world on 1.21.120 or newer.
+newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The two towers
+appear in the world on 1.21.120 or newer.
 
 ## Installing on Android
 
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.13.1*).
+   start with the version number (*Version 1.14.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -78,8 +82,12 @@ appears in the world on 1.21.120 or newer.
      (with the other doors) and their **Reinforced** versions: in the Construction tab.
    - **Armored Zombie**, **Armored Skeleton** and **Necromancer**: with the other spawn eggs.
      The **Necromancer's Staff**: in the Equipment tab.
-     The **Dungeon Tower** isn't an item: find one with `/locate structure
-     zt:dungeon_tower` (see [The Dungeon Tower](#the-dungeon-tower)).
+   - **Dread Zombie**, **Dread Skeleton**, **Dread Knight** and **Dread Lich**: with the other
+     spawn eggs. **The Dreaded Staff**: in the Equipment tab. The Dread Tower's bricks, glass,
+     cloth, carpet, lanterns, braziers and lights: in the Construction tab.
+   - The **Dungeon Tower** and the **Dread Tower** aren't items: find them with `/locate
+     structure zt:dungeon_tower` and `/locate structure zt:dread_tower` (see
+     [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)).
 
 If tapping the file does nothing, long-press it, choose **Open with**, and pick
 **Minecraft**.
@@ -89,7 +97,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.13.1*.
+  that Zombie Titan BP is active and that its description says *Version 1.14.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -1484,9 +1492,10 @@ stays shut until you've beaten what's on it.
 
 - **`/locate structure zt:dungeon_tower`** gives the nearest one's coordinates (cheats have
   to be on).
-- They stand in most land biomes of the Overworld: plains, forests, taiga, savanna, deserts,
-  snowy plains, jungles, badlands, meadows, cherry groves and pale gardens, about one to
-  every 450 by 450 blocks where those are.
+- They stand in most land biomes of the Overworld where it doesn't snow: plains, forests,
+  taiga, savanna, deserts, jungles, badlands, meadows, cherry groves and pale gardens, about
+  one to every 450 by 450 blocks where those are. (Out in the snow stand the
+  [Dread Towers](#the-dread-tower).)
 - **They only appear in land nobody has been to yet.** In a world you've already played in,
   go far enough out for Minecraft to make new land. `/locate` can point at a place that was
   made before you updated, with no tower on it: go farther.
@@ -1566,6 +1575,95 @@ He always drops it. It never wears out, and fire and lava don't harm it. Hold it
   piglins alone unless it comes to a fight, and the swordsmen keep away from Creepers.
 - It does 5 damage as a club.
 
+## The Dread Tower
+
+A tower of black and green brick, rotted through: 33 blocks across and over 100 high, its walls
+broken and overgrown, roots round the outside, a skull over the door, and eight great claws
+of bone (two have snapped off) closing over a green orb at the top. It has **ten floors**.
+
+### Finding one
+
+- **`/locate structure zt:dread_tower`** gives the nearest one's coordinates (cheats have to
+  be on).
+- They stand **only where it snows**: snowy plains, ice spikes, snowy taiga, and snowy groves
+  and mountains, about one to every 400 by 400 blocks there.
+- **They only appear in land nobody has been to yet**, and snow can be far off. If `/locate`
+  finds nothing, first go somewhere snowy: `/locate biome ice_plains` (or `cold_taiga`), then
+  look for the tower from there. It can point at a place that was made before you updated,
+  with no tower on it: go farther.
+- To have one right where you are: **`/place structure zt:dread_tower`**.
+
+### The floors
+
+They work like the Dungeon Tower's: walk up to the green **rune** in the middle and the fight
+begins, wave after wave. Win it and the **gate** before the stairs crumbles and a **chest**
+appears. Every floor's undead are better armored than the last, and there are more of them.
+
+| Floor | Their armor | Waves | Chest |
+|---|---|---|---|
+| **1. The Rotten Gate** | chainmail, some leather | 2 (4, then 5) | iron, a golden apple |
+| **2. The Webbed Hall** | chainmail | 2 (5, 6) | golden apples, iron, enchanted iron gear |
+| **3. The Ossuary** | iron and chainmail, most of them archers | 2 (6, 7) | diamonds, golden apples, bone blocks |
+| **4. The Rusted Armory** | iron, and the first **Dread Knight** | 2 (6, 7) | iron blocks, diamonds, enchanted gear |
+| **5. The Necromancer's Sanctum** | enchanted iron | 4 guards and **the Necromancer** | diamonds, Netherite Scrap, golden apples |
+| **6. The Withered Garden** | diamond and iron | 2 (7, 8) | diamonds, golden apples |
+| **7. The Plague Ward** | diamond | 2 (8, 8) | diamonds, Netherite Scrap |
+| **8. The Forbidden Library** | enchanted diamond | 2 (9, 10) | diamonds, Netherite Scrap, high enchantments |
+| **9. The Hall of the Dread Knights** | enchanted netherite, six Dread Knights | 3 (8, 8, 7) | diamond blocks, a Netherite Ingot |
+| **10. The Throne of the Dread Lich** | | **the Dread Lich** | diamond blocks, Netherite Ingots, Enchanted Golden Apples, an enchanted Netherite Chestplate and more |
+
+- **Dread Zombies** have 12 hearts, **Dread Skeletons** 10. **Dread Knights** are half as big
+  again: 25 hearts, a greatsword that takes 5 and a half, hard to knock back, but slow.
+- The Necromancer is the one from the Dungeon Tower, with his attacks and his staff. Here his
+  guards wear enchanted iron.
+- More players meet more of them, up to 18 at once. Leave a floor for 10 seconds and its
+  fight starts over; floors you've won stay won.
+
+### The Dread Lich
+
+A lich in a robe of green and gold, crowned, with **500 health** (250 hearts) and a boss bar. He
+has no legs: he floats. In his hand is a **big black staff** with a **green orb** in its claws.
+He turns between four attacks:
+
+| Attack | What he does | What to do |
+|---|---|---|
+| **Triple orb shots** | shoots three times running, three green orbs each time: 4 hearts apiece | keep moving sideways, or raise a shield |
+| **Summon Undead** | green circles open, and 3 or 4 undead in diamond climb out (7 at a time at most) | kill them before he can call more |
+| **Ground slam** | rises, and drives his staff into the floor: **four surges of green energy** tear along the ground, one straight at you: 6 hearts | step aside, or jump as it reaches you. A wall stops it |
+| **Staff spin** | comes down on the floor and **spins his staff**, slowly after you for 6 seconds, in a **ring of green flames**: 2 and a half hearts a hit, and you catch **green fire** | walk away: he's slower than you. **Water** puts the fire out, **Fire Resistance** halves it |
+
+- **At half health** comes his **second phase**. He roars (nothing hurts him for those 3
+  seconds), throws you back and bursts into flames. He's bigger and half as fast again, and so
+  is all he does: the orbs do 5 and a half hearts and **burst wide**; a **Dread Knight** comes
+  with his undead; four **more surges** run out between the first four, for 8 hearts; and the
+  ring of flames is wider and burns longer.
+- Stay right on top of him and in the end he vanishes, and is back across the hall. He does it
+  too when he can't see anyone. He can't be got out of his hall.
+- **When he dies** the fire inside him bursts out, and he leaves **the Dreaded Staff**, a
+  **Totem of Undying**, 1 or 2 Netherite Ingots, 5 to 9 diamonds, 6 to 12 emeralds, bones and
+  a great deal of experience.
+
+His spawn egg calls him up anywhere, and he fights the same way there.
+
+### The Dreaded Staff
+
+He always drops it. Like the Necromancer's, it never wears out and nothing burns it. **Crouch**
+to switch between its four abilities (the screen shows which one you're on), and **use** it (tap
+and hold, or right click) to cast.
+
+| Ability | What it does | Rest |
+|---|---|---|
+| **Triple Orb Shots** | three times running, three big green orbs: **12 damage** (6 hearts) each, and they hurt whatever's near where they burst | 2.5 seconds |
+| **Summon Undead** | five green circles open round you, and a **Dread Knight**, two zombies and two skeletons climb out and fight for you for **75 seconds** | 45 seconds |
+| **Ground Slam** | your staff strikes the ground, and **four surges** run out 18 blocks, one the way you face: **24 damage** (12 hearts) | 7 seconds |
+| **Staff Spin** | you whirl it round for 5 seconds, and a **ring of green flames** 4 blocks out goes with you: **9 damage** about twice a second, and what it hits burns green | 15 seconds |
+
+- You can walk while you whirl it. Put the staff away and it stops.
+- **Your allies** follow you and fight like the Necromancer's Staff's do. The knight has 45
+  hearts and hits for 13, the zombies 25 hearts, the skeletons 20. You can have 10 at most.
+- None of it harms players, villagers, golems, pets or allies.
+- It does 9 damage as a club.
+
 ## Building from source
 
 The models, textures, animations, particles, sound definitions and the obsidian
@@ -1583,17 +1681,18 @@ and the nukes' sounds (the siren, the launch, the whistle, the blast, the rumble
 doors and the Geiger counter) by `tools/gen_nuke_audio.py`. They are encoded with `ffmpeg`
 (libvorbis). Without ffmpeg, the build keeps the existing files.
 
-The Dungeon Tower is built block by block by `tools/gen_tower.py`, which writes the
-structure file and the world generation files that place it (a jigsaw structure, its set
-and its template pool).
+The Dungeon Tower is built block by block by `tools/gen_tower.py`, and the Dread Tower by
+`tools/gen_dread.py`. They write the structure files and the world generation files that place
+them (a jigsaw structure, its set and its template pool each); `tools/towerkit.py` is what they
+share.
 
 Development checks:
 
 - **Schema validation.** Checks the packs against Mojang's JSON schemas from
   [bedrock-samples](https://github.com/Mojang/bedrock-samples):
   `python3 tools/validate.py <bedrock-samples>/metadata/json_schemas`
-  (needs `pip install jsonschema`). It also reads the Dungeon Tower's structure file and
-  checks its blocks and states, and that the world generation files fit together. And it
+  (needs `pip install jsonschema`). It also reads the towers' structure files and
+  checks their blocks and states, and that the world generation files fit together. And it
   checks every mob's file against the fields its format knows (`tools/known_fields.json`,
   made by `tools/gen_known_fields.py`): the game ignores the ones it doesn't without a word.
 - **Simulation.** Runs the behaviour pack scripts against a mock of the
@@ -1614,7 +1713,10 @@ Development checks:
   doors, what leaks and what doesn't, and nuking a bunker; `tower` the Dungeon Tower, from
   its real structure file, turned all four ways: whether every floor can be reached and is
   lit, the whole climb, and the Necromancer; `staff` his staff's two abilities, the undead
-  it raises, and whether the archers' arrows hit what they're aimed at.
+  it raises, and whether the archers' arrows hit what they're aimed at; `dread` the Dread
+  Tower in the same way (and that it only grows in biomes where it snows), its ten floors, and
+  the Dread Lich, each of his attacks in both phases, in the snow that lies in his hall;
+  `dreaded` the staff he leaves.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -1625,6 +1727,21 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.14.0** (the Dread Tower)
+  - New: the **Dread Tower**, a rotted tower of ten floors, only in snowy biomes, found with
+    `/locate structure zt:dread_tower`. **Dread Zombies**, **Dread Skeletons** and **Dread
+    Knights**, better armored on every floor, and the **Necromancer** on the fifth.
+  - New: the **Dread Lich**, the boss on the tenth floor: 500 health, no legs, green robes and a
+    big black staff. Triple orb shots, undead he summons, a slam that sends four surges along
+    the ground, and a staff spin with a ring of green flames. At half health his second phase
+    makes all of it faster, stronger and bigger.
+  - New: **the Dreaded Staff**, which he drops, with four abilities: Triple Orb Shots, Summon
+    Undead, Ground Slam and Staff Spin.
+  - New: nine building blocks from the tower: Dread Bricks (whole, cracked and rotten), glass,
+    cloth, carpet, lanterns, braziers and lights.
+  - Changed: Dungeon Towers no longer appear in snowy plains and snowy taiga: that's where the
+    Dread Towers are. (Those already standing stay.)
 
 - **1.13.1** (your character is back)
   - Fixed: since Minecraft 26.70 your own character was **invisible**, and the

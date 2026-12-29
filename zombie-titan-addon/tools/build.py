@@ -75,6 +75,11 @@ GENERATORS = (
     "gen_tower_anims.py",
     "gen_tower_data.py",  # after gen_fallout_data.py: it adds to the same files
     "gen_staff.py",  # after the tower's: it borrows from them, and adds to the same files
+    "gen_dread.py",
+    "gen_dread_art.py",
+    "gen_dread_anims.py",
+    "gen_dread_data.py",  # after gen_tower_data.py: it borrows from it, and adds to the same files
+    "gen_dread_staff.py",  # after gen_staff.py and the Dread Tower's: it borrows from them, and adds to the same files
 )
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")
 STAMP = (2026, 1, 1, 0, 0, 0)

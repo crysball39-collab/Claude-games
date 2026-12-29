@@ -179,5 +179,38 @@
 	},
 	"zt:dungeon_gate": {
 		"sound": "chain"
+	},
+	"zt:dread_bricks": {
+		"sound": "deepslate_bricks"
+	},
+	"zt:cracked_dread_bricks": {
+		"sound": "deepslate_bricks"
+	},
+	"zt:rotten_dread_bricks": {
+		"sound": "mud_bricks"
+	},
+	"zt:dread_light": {
+		"sound": "froglight"
+	},
+	"zt:dread_lantern": {
+		"sound": "lantern"
+	},
+	"zt:dread_brazier": {
+		"sound": "metal"
+	},
+	"zt:dread_glass": {
+		"sound": "glass"
+	},
+	"zt:dread_cloth": {
+		"sound": "cloth"
+	},
+	"zt:dread_carpet": {
+		"sound": "cloth"
+	},
+	"zt:dread_rune": {
+		"sound": "deepslate_bricks"
+	},
+	"zt:dread_gate": {
+		"sound": "chain"
 	}
 }

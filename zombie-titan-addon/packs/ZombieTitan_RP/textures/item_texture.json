@@ -280,6 +280,9 @@
 		},
 		"zt_necromancer_staff": {
 			"textures": "textures/items/zt_necromancer_staff"
+		},
+		"zt_dreaded_staff": {
+			"textures": "textures/items/zt_dreaded_staff"
 		}
 	}
 }

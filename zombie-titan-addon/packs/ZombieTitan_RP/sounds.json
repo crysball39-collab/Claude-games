@@ -375,6 +375,136 @@
 						"pitch": 0.9
 					}
 				}
+			},
+			"zt:dread_zombie": {
+				"volume": 1.0,
+				"pitch": [
+					0.5,
+					0.65
+				],
+				"events": {
+					"ambient": "mob.zombie.say",
+					"hurt": "mob.zombie.hurt",
+					"death": "mob.zombie.death",
+					"step": {
+						"sound": "step.chain",
+						"volume": 0.25,
+						"pitch": 0.75
+					}
+				}
+			},
+			"zt:dread_skeleton": {
+				"volume": 1.0,
+				"pitch": [
+					0.5,
+					0.65
+				],
+				"events": {
+					"ambient": "mob.stray.ambient",
+					"hurt": {
+						"sound": "mob.stray.hurt",
+						"volume": 0.7
+					},
+					"death": "mob.stray.death",
+					"step": {
+						"sound": "step.chain",
+						"volume": 0.25,
+						"pitch": 0.95
+					}
+				}
+			},
+			"zt:dread_knight": {
+				"volume": 1.0,
+				"pitch": [
+					0.4,
+					0.5
+				],
+				"events": {
+					"ambient": "mob.zombie.say",
+					"hurt": {
+						"sound": "mob.irongolem.hit",
+						"volume": 0.8,
+						"pitch": 0.8
+					},
+					"death": "mob.zombie.death",
+					"step": {
+						"sound": "mob.irongolem.walk",
+						"volume": 0.5,
+						"pitch": 0.9
+					}
+				}
+			},
+			"zt:dread_lich": {
+				"volume": 1.0,
+				"pitch": [
+					0.95,
+					1.05
+				],
+				"events": {
+					"ambient": "zt.lich.ambient",
+					"hurt": "zt.lich.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
+			},
+			"zt:dread_ally_zombie": {
+				"volume": 0.6,
+				"pitch": [
+					0.5,
+					0.62
+				],
+				"events": {
+					"ambient": "mob.zombie.say",
+					"hurt": "mob.zombie.hurt",
+					"death": "mob.zombie.death",
+					"step": {
+						"sound": "mob.zombie.step",
+						"volume": 0.2
+					}
+				}
+			},
+			"zt:dread_ally_skeleton": {
+				"volume": 0.6,
+				"pitch": [
+					0.5,
+					0.62
+				],
+				"events": {
+					"ambient": "mob.stray.ambient",
+					"hurt": {
+						"sound": "mob.stray.hurt",
+						"volume": 0.5
+					},
+					"death": "mob.stray.death",
+					"step": {
+						"sound": "mob.skeleton.step",
+						"volume": 0.4,
+						"pitch": 0.8
+					}
+				}
+			},
+			"zt:dread_ally_knight": {
+				"volume": 0.7,
+				"pitch": [
+					0.42,
+					0.5
+				],
+				"events": {
+					"ambient": "mob.zombie.say",
+					"hurt": {
+						"sound": "mob.irongolem.hit",
+						"volume": 0.7,
+						"pitch": 0.85
+					},
+					"death": "mob.zombie.death",
+					"step": {
+						"sound": "mob.irongolem.walk",
+						"volume": 0.4,
+						"pitch": 0.95
+					}
+				}
 			}
 		}
 	}

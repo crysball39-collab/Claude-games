@@ -35,7 +35,8 @@ export const CFG = {
 
 /** Never hurt by Everest: players and the Players, pets, villagers and golems, a staff's undead allies. */
 const SPARED = new Set(["minecraft:player", "zt:player", "minecraft:villager", "minecraft:villager_v2", "minecraft:wandering_trader",
-  "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "zt:ally_zombie", "zt:ally_skeleton"]);
+  "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "zt:ally_zombie", "zt:ally_skeleton",
+  "zt:dread_ally_zombie", "zt:dread_ally_skeleton", "zt:dread_ally_knight"]);
 /** @param {Entity} e */
 export function spared(e) {
   if (SPARED.has(e.typeId)) return true;

@@ -1,0 +1,56 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:dread_lich",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"geometry": {
+				"default": "geometry.zt.dread_lich"
+			},
+			"textures": {
+				"default": "textures/entity/zt_dread_lich",
+				"rage": "textures/entity/zt_dread_lich_rage"
+			},
+			"spawn_egg": {
+				"base_color": "#0c3a20",
+				"overlay_color": "#7dff9a"
+			},
+			"scripts": {
+				"animate": [
+					"idle",
+					"look",
+					"main",
+					"phase",
+					"orb"
+				]
+			},
+			"animations": {
+				"idle": "animation.zt.dread_lich.idle",
+				"rage": "animation.zt.dread_lich.rage",
+				"shoot": "animation.zt.dread_lich.shoot",
+				"summon": "animation.zt.dread_lich.summon",
+				"slam": "animation.zt.dread_lich.slam",
+				"spin": "animation.zt.dread_lich.spin",
+				"vanish": "animation.zt.dread_lich.vanish",
+				"appear": "animation.zt.dread_lich.appear",
+				"laugh": "animation.zt.dread_lich.laugh",
+				"roar": "animation.zt.dread_lich.roar",
+				"look": "animation.common.look_at_target",
+				"main": "controller.animation.zt.dread_lich.main",
+				"phase": "controller.animation.zt.dread_lich.phase",
+				"orb": "controller.animation.zt.dread_lich.orb"
+			},
+			"particle_effects": {
+				"sparks": "zt:dread_sparks",
+				"mist": "zt:dread_mist",
+				"embers": "zt:dread_embers"
+			},
+			"render_controllers": [
+				"controller.render.zt.dread_lich"
+			]
+		}
+	}
+}

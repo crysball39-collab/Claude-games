@@ -1,0 +1,53 @@
+{
+	"format_version": "1.8.0",
+	"render_controllers": {
+		"controller.render.zt.dread_lich": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.default",
+						"Texture.rage"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				},
+				{
+					"mist": "Material.halo"
+				},
+				{
+					"soul_glow": "Material.halo"
+				}
+			],
+			"textures": [
+				"Array.skins[q.property('zt:phase')]"
+			]
+		},
+		"controller.render.zt.dread_lich_corpse": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				},
+				{
+					"mist": "Material.halo"
+				},
+				{
+					"soul_glow": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		}
+	}
+}

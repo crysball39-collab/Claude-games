@@ -278,3 +278,32 @@ entity.zt:ally_skeleton.name=Skeleton Ally
 entity.zt:soul_shot.name=Soul Arrow
 entity.zt:soul_arrow.name=Soul Arrow
 ## staff end
+## dread begin
+entity.zt:dread_zombie.name=Dread Zombie
+entity.zt:dread_skeleton.name=Dread Skeleton
+entity.zt:dread_knight.name=Dread Knight
+entity.zt:dread_lich.name=The Dread Lich
+entity.zt:dread_lich_corpse.name=The Dread Lich
+entity.zt:dread_orb.name=Dread Orb
+item.spawn_egg.entity.zt:dread_zombie.name=Spawn Dread Zombie
+item.spawn_egg.entity.zt:dread_skeleton.name=Spawn Dread Skeleton
+item.spawn_egg.entity.zt:dread_knight.name=Spawn Dread Knight
+item.spawn_egg.entity.zt:dread_lich.name=Spawn Dread Lich
+tile.zt:dread_bricks.name=Dread Bricks
+tile.zt:cracked_dread_bricks.name=Cracked Dread Bricks
+tile.zt:rotten_dread_bricks.name=Rotten Dread Bricks
+tile.zt:dread_light.name=Dread Light
+tile.zt:dread_lantern.name=Dread Lantern
+tile.zt:dread_brazier.name=Dread Brazier
+tile.zt:dread_glass.name=Dread Glass
+tile.zt:dread_cloth.name=Dread Cloth
+tile.zt:dread_carpet.name=Dread Carpet
+tile.zt:dread_rune.name=Dread Rune
+tile.zt:dread_gate.name=Dread Gate
+## dread end
+## dreaded_staff begin
+item.zt:dreaded_staff.name=The Dreaded Staff
+entity.zt:dread_ally_zombie.name=Dread Zombie Ally
+entity.zt:dread_ally_skeleton.name=Dread Skeleton Ally
+entity.zt:dread_ally_knight.name=Dread Knight Ally
+## dreaded_staff end

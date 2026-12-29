@@ -1,0 +1,309 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:dread_lich",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"spawn_category": "monster",
+			"properties": {
+				"zt:anim": {
+					"type": "int",
+					"range": [
+						0,
+						8
+					],
+					"default": 0,
+					"client_sync": true
+				},
+				"zt:ward": {
+					"type": "bool",
+					"default": false,
+					"client_sync": true
+				},
+				"zt:phase": {
+					"type": "int",
+					"range": [
+						0,
+						1
+					],
+					"default": 0,
+					"client_sync": true
+				}
+			}
+		},
+		"component_groups": {
+			"zt:casting": {
+				"minecraft:movement": {
+					"value": 0.0
+				},
+				"minecraft:behavior.look_at_target": {
+					"priority": 0,
+					"look_distance": 48,
+					"probability": 1.0
+				}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"dread_lich",
+					"dungeon",
+					"undead",
+					"boss",
+					"monster",
+					"mob"
+				]
+			},
+			"minecraft:health": {
+				"value": 500,
+				"max": 500
+			},
+			"minecraft:movement": {
+				"value": 0.27
+			},
+			"minecraft:collision_box": {
+				"width": 0.9,
+				"height": 3.2
+			},
+			"minecraft:physics": {},
+			"minecraft:pushable": {
+				"is_pushable": true,
+				"is_pushable_by_piston": true
+			},
+			"minecraft:movement.basic": {},
+			"minecraft:jump.static": {},
+			"minecraft:can_climb": {},
+			"minecraft:nameable": {
+				"allow_name_tag_renaming": false,
+				"always_show": false
+			},
+			"minecraft:follow_range": {
+				"value": 48,
+				"max": 48
+			},
+			"minecraft:navigation.walk": {
+				"can_path_over_water": true,
+				"can_pass_doors": true,
+				"avoid_water": true
+			},
+			"minecraft:loot": {
+				"table": "loot_tables/entities/dungeon_nothing.json"
+			},
+			"minecraft:behavior.float": {
+				"priority": 0
+			},
+			"minecraft:behavior.hurt_by_target": {
+				"priority": 1,
+				"entity_types": [
+					{
+						"filters": {
+							"test": "is_family",
+							"subject": "other",
+							"value": "dungeon",
+							"operator": "!="
+						},
+						"max_dist": 64
+					}
+				]
+			},
+			"minecraft:behavior.nearest_attackable_target": {
+				"priority": 2,
+				"must_see": true,
+				"reselect_targets": true,
+				"within_radius": 25,
+				"entity_types": [
+					{
+						"filters": {
+							"any_of": [
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "player"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "irongolem"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "snowgolem"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "undead_ally"
+								}
+							]
+						},
+						"max_dist": 35
+					},
+					{
+						"filters": {
+							"any_of": [
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "villager"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "wandering_trader"
+								}
+							]
+						},
+						"max_dist": 35
+					}
+				]
+			},
+			"minecraft:behavior.random_stroll": {
+				"priority": 7,
+				"speed_multiplier": 0.7
+			},
+			"minecraft:behavior.look_at_player": {
+				"priority": 8,
+				"look_distance": 8
+			},
+			"minecraft:boss": {
+				"name": "Dread Lich",
+				"should_darken_sky": false,
+				"hud_range": 48
+			},
+			"minecraft:persistent": {},
+			"minecraft:fire_immune": {},
+			"minecraft:knockback_resistance": {
+				"value": 0.9
+			},
+			"minecraft:breathable": {
+				"breathes_air": true,
+				"breathes_water": true,
+				"total_supply": 15,
+				"suffocate_time": 0
+			},
+			"minecraft:mob_effect_immunity": {
+				"mob_effects": [
+					"poison",
+					"fatal_poison",
+					"wither",
+					"slowness",
+					"levitation",
+					"blindness",
+					"darkness",
+					"nausea",
+					"mining_fatigue",
+					"hunger",
+					"slow_falling",
+					"infested",
+					"oozing",
+					"weaving",
+					"wind_charged"
+				]
+			},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"on_damage": {
+							"filters": {
+								"test": "bool_property",
+								"domain": "zt:ward",
+								"value": true
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "other",
+								"value": "dungeon"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "suffocation",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "drowning",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fly_into_wall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "contact",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "freezing",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "magma",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:behavior.avoid_mob_type": {
+				"priority": 3,
+				"entity_types": [
+					{
+						"filters": {
+							"any_of": [
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "player"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "irongolem"
+								}
+							]
+						},
+						"max_dist": 5,
+						"walk_speed_multiplier": 1.0,
+						"sprint_speed_multiplier": 1.2,
+						"sprint_distance": 3
+					}
+				]
+			},
+			"minecraft:behavior.move_towards_target": {
+				"priority": 5,
+				"within_radius": 9
+			},
+			"minecraft:behavior.look_at_target": {
+				"priority": 6,
+				"look_distance": 48,
+				"probability": 1.0
+			}
+		},
+		"events": {
+			"zt:cast": {
+				"add": {
+					"component_groups": [
+						"zt:casting"
+					]
+				}
+			},
+			"zt:rest": {
+				"remove": {
+					"component_groups": [
+						"zt:casting"
+					]
+				}
+			}
+		}
+	}
+}

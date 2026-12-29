@@ -1,5 +1,5 @@
-// The Necromancer, the miniboss at the top of the Dungeon Tower (tower.js raises him there; a spawn
-// egg calls him up anywhere). 150 health, and a black staff with a blue orb floating at its tip.
+// The Necromancer, the miniboss at the top of the Dungeon Tower, and on the fifth floor of the Dread
+// Tower (tower.js raises him there; a spawn egg calls him up anywhere). 150 health, and a black staff with a blue orb floating at its tip.
 // By turns he
 //   shoots blue orbs off the staff, one at a time, or three in a fan once half his health is gone;
 //   summons armored undead, two to four at a time, out of blue circles on the floor;
@@ -9,7 +9,8 @@
 // of the dungeon's hurts another of its own. When he dies he's drawn up into the air, his orb
 // bursts, he falls in on himself with the dead he raised, and he leaves what he carried.
 //
-// Also here, for the tower's floors as well as for him: how the armored undead rise.
+// Also here, for the floors of both towers as well as for him, the Dread Lich (dread_lich.js) and
+// the staffs they leave: how the armored undead rise, in blue or in green, and how they fall.
 import { BlockVolume, ItemStack, system, world } from "@minecraft/server";
 import * as Bullets from "./bullets.js";
 import * as U from "./util.js";
@@ -23,7 +24,13 @@ export const TYPE = "zt:necromancer";
 export const CORPSE = "zt:necromancer_corpse";
 export const ZOMBIE = "zt:armored_zombie";
 export const SKELETON = "zt:armored_skeleton";
+/** The Dread Tower's own: a tier of armor for each of its floors, and a knight half as big again. */
+export const DREAD_ZOMBIE = "zt:dread_zombie";
+export const DREAD_SKELETON = "zt:dread_skeleton";
+export const DREAD_KNIGHT = "zt:dread_knight";
+/** The rune in the middle of each floor: the Dungeon Tower's, the Dread Tower's. */
 export const RUNE = "zt:dungeon_rune";
+export const DREAD_RUNE = "zt:dread_rune";
 /** What he leaves behind (staff.js): his staff. */
 export const STAFF = "zt:necromancer_staff";
 export const HP = 150;
@@ -33,9 +40,15 @@ export const RAISED_TAG = "zt_raised";
 
 /** zt:anim, as his animation controller knows it. */
 export const ANIM = { NONE: 0, CAST: 1, SUMMON: 2, VANISH: 3, APPEAR: 4, LAUGH: 5 };
-/** The top floor, as its rune counts (from 0), and how far out from the rune his chamber's floor goes. */
-const TOP_FLOOR = 4;
-const CHAMBER = 10.4;
+/**
+ * His chambers, by the kind of rune in them: which floor it is (counting from 0), how far out from
+ * the rune it goes, and how well armored the dead he summons there are (and are, once he's low).
+ * @type {Record<string, { floor: number, room: number, tiers: [number, number], tiersLow: [number, number] }>}
+ */
+const DENS = {
+  [RUNE]: { floor: 4, room: 10.4, tiers: [2, 3], tiersLow: [2, 4] },
+  [DREAD_RUNE]: { floor: 4, room: 8.6, tiers: [3, 4], tiersLow: [3, 5] },
+};
 
 export const CFG = {
   sight: 28,
@@ -54,17 +67,28 @@ export const CFG = {
 // ---------------------------------------------------------------- the armored undead
 /** What every tier wears on its head and its chest (gen_tower_data.py). */
 const ARMOR = ["leather", "chainmail", "iron", "diamond", "netherite"];
+/** And in the Dread Tower (gen_dread_data.py). */
+const DREAD_ARMOR = ["chainmail", "chainmail", "iron", "iron", "iron", "diamond", "diamond", "diamond", "netherite"];
 
-/** A circle on the floor, and souls streaming up out of it. @param {Dimension} dim @param {Vector3} at @param {number} [size] */
-export function circle(dim, at, size = 1.1) {
-  U.particle(dim, "zt:summon_circle", { x: at.x, y: at.y + 0.06, z: at.z }, { size });
-  U.particle(dim, "zt:soul_rise", { x: at.x, y: at.y + 0.1, z: at.z });
-  U.sound(dim, "zt.dungeon.rise", at, 1, U.rand(0.9, 1.1));
+/** The light they rise in and fall to. @typedef {{ circle: string, rise: string, burst: string }} Hue */
+/** @type {Hue} */
+export const BLUE = { circle: "zt:summon_circle", rise: "zt:soul_rise", burst: "zt:soul_burst" };
+/** @type {Hue} */
+export const GREEN = { circle: "zt:dread_circle", rise: "zt:dread_rise", burst: "zt:dread_burst" };
+/** What light something of this kind belongs to. @param {string} type */
+export const hueOf = (type) => (type.startsWith("zt:dread_") ? GREEN : BLUE);
+
+/** A circle on the floor, and souls streaming up out of it. @param {Dimension} dim @param {Vector3} at @param {number} [size] @param {Hue} [hue] */
+export function circle(dim, at, size = 1.1, hue = BLUE) {
+  U.particle(dim, hue.circle, U.onFloor(dim, at), { size });
+  U.particle(dim, hue.rise, { x: at.x, y: at.y + 0.1, z: at.z });
+  U.sound(dim, "zt.dungeon.rise", at, 1, U.rand(0.9, 1.1) * (hue === GREEN ? 0.8 : 1));
 }
 
 /**
  * One of the armored undead climbs out of the floor.
- * @param {Dimension} dim @param {Vector3} at @param {string} type ZOMBIE or SKELETON @param {number} tier 1 to 5
+ * @param {Dimension} dim @param {Vector3} at @param {string} type ZOMBIE, SKELETON or one of the Dread Tower's
+ * @param {number} tier 1 to 5 (the Dread Tower's: 1 to 9)
  * @param {{ tags?: string[], summoned?: boolean, facing?: Vector3 }} [opts] summoned: it's worth nothing to kill
  * @returns {Entity | undefined}
  */
@@ -83,7 +107,7 @@ export function rise(dim, at, type, tier, opts = {}) {
   } catch {
     /* ignore */
   }
-  U.particle(dim, "zt:soul_burst", { x: at.x, y: at.y + 0.9, z: at.z });
+  U.particle(dim, hueOf(type).burst, { x: at.x, y: at.y + 0.9, z: at.z });
   const it = e;
   system.runTimeout(() => dress(it, type, tier), 2);
   return e;
@@ -91,10 +115,11 @@ export function rise(dim, at, type, tier, opts = {}) {
 
 /** Makes sure it's dressed: whatever of its tier's gear the game didn't put on it. @param {Entity} e @param {string} type @param {number} tier */
 function dress(e, type, tier) {
-  if (!U.isValid(e)) return;
-  const armor = ARMOR[tier - 1];
+  // (a knight's plate is part of it)
+  if (!U.isValid(e) || type === DREAD_KNIGHT) return;
+  const armor = (type === ZOMBIE || type === SKELETON ? ARMOR : DREAD_ARMOR)[tier - 1];
   const wants = [["slot.armor.head", armor + "_helmet"], ["slot.armor.chest", armor + "_chestplate"]];
-  if (type === SKELETON) wants.push(["slot.weapon.mainhand", "bow"]);
+  if (type === SKELETON || type === DREAD_SKELETON) wants.push(["slot.weapon.mainhand", "bow"]);
   equip(e, wants);
 }
 
@@ -119,7 +144,7 @@ export function crumble(e) {
   if (!U.isValid(e)) return;
   try {
     const l = e.location;
-    U.particle(e.dimension, "zt:soul_burst", { x: l.x, y: l.y + 1, z: l.z });
+    U.particle(e.dimension, hueOf(e.typeId).burst, { x: l.x, y: l.y + 1, z: l.z });
     U.sound(e.dimension, "zt.dungeon.rise", l, 0.7, 1.4);
     e.remove();
   } catch {
@@ -127,8 +152,8 @@ export function crumble(e) {
   }
 }
 
-/** The dead he has raised that still stand, round a place. @param {Dimension} dim @param {Vector3} at */
-function raisedNear(dim, at) {
+/** The dead he (or the Dread Lich) has raised that still stand, round a place. @param {Dimension} dim @param {Vector3} at */
+export function raisedNear(dim, at) {
   try {
     return dim.getEntities({ tags: [RAISED_TAG], location: at, maxDistance: 40 }).filter((e) => U.isValid(e) && health(e) > 0);
   } catch {
@@ -139,9 +164,9 @@ function raisedNear(dim, at) {
 // ---------------------------------------------------------------- him
 /**
  * Every Necromancer about: his entity id -> what he's doing.
- * @typedef {{ e: Entity, id: string, home: Vector3 | undefined, act: string, t: number, rest: number, summonAt: number, blinkAt: number,
+ * @typedef {{ e: Entity, id: string, home: Vector3 | undefined, den: typeof DENS[string], act: string, t: number, rest: number, summonAt: number, blinkAt: number,
  *   near: number, unseen: number, foe: Entity | undefined, sees: boolean, low: boolean, spots: Vector3[], to: Vector3 | undefined }} State
- * home: his tower's top rune, if he's in one; act: "", or what he's doing, t ticks in; spots: where his dead are rising;
+ * home: his tower's rune, if he's in one; den: what his chamber there is like; act: "", or what he's doing, t ticks in; spots: where his dead are rising;
  * to: where he'll be back
  */
 /** @type {Map<string, State>} */
@@ -174,19 +199,32 @@ function trigger(e, ev) {
   }
 }
 
-/** The rune of the tower's top floor he's standing over, if he is. @param {Dimension} dim @param {Vector3} l @returns {Vector3 | undefined} */
-function chamberOf(dim, l) {
+/**
+ * The rune of the floor that's a boss's, if someone stands over one.
+ * @param {Dimension} dim @param {Vector3} l @param {Record<string, { floor: number }>} dens the boss's chambers, by their rune @param {number} [reach]
+ * @returns {Vector3 | undefined}
+ */
+export function chamberOf(dim, l, dens, reach = 11) {
   const at = { x: Math.floor(l.x), y: Math.floor(l.y), z: Math.floor(l.z) };
   try {
-    const found = dim.getBlocks(new BlockVolume({ x: at.x - 11, y: at.y - 4, z: at.z - 11 }, { x: at.x + 11, y: at.y, z: at.z + 11 }),
-      { includeTypes: [RUNE] }, true);
+    const found = dim.getBlocks(new BlockVolume({ x: at.x - reach, y: at.y - 4, z: at.z - reach }, { x: at.x + reach, y: at.y, z: at.z + reach }),
+      { includeTypes: Object.keys(dens) }, true);
     for (const p of found.getBlockLocationIterator()) {
-      if (dim.getBlock(p)?.permutation.getState(/** @type {any} */ ("zt:floor")) === TOP_FLOOR) return { x: p.x, y: p.y, z: p.z };
+      const b = dim.getBlock(p);
+      if (b && b.permutation.getState(/** @type {any} */ ("zt:floor")) === dens[b.typeId]?.floor) return { x: p.x, y: p.y, z: p.z };
     }
   } catch {
     /* not loaded */
   }
   return undefined;
+}
+/** What the chamber round a rune is like. @param {Dimension} dim @param {Vector3 | undefined} home */
+function denOf(dim, home) {
+  try {
+    return DENS[(home && dim.getBlock(home)?.typeId) ?? RUNE] ?? DENS[RUNE];
+  } catch {
+    return DENS[RUNE];
+  }
 }
 
 /** Starts running a Necromancer (one that's just come, or that the world was loaded with). @param {Entity} e @param {Vector3} [home] @returns {State} */
@@ -194,15 +232,14 @@ export function watch(e, home) {
   let s = live.get(e.id);
   if (s) return s;
   const now = system.currentTick;
-  s = { e, id: e.id, home, act: "", t: 0, rest: 30, summonAt: now + CFG.summonFirst, blinkAt: now + 60, near: 0, unseen: 0, foe: undefined,
+  s = { e, id: e.id, home, den: DENS[RUNE], act: "", t: 0, rest: 30, summonAt: now + CFG.summonFirst, blinkAt: now + 60, near: 0, unseen: 0, foe: undefined,
     sees: false, low: false, spots: [], to: undefined };
   live.set(e.id, s);
-  if (!home) {
-    try {
-      s.home = chamberOf(e.dimension, e.location);
-    } catch {
-      /* ignore */
-    }
+  try {
+    s.home ??= chamberOf(e.dimension, e.location, DENS);
+    s.den = denOf(e.dimension, s.home);
+  } catch {
+    /* ignore */
   }
   // (one loaded in the middle of something starts afresh)
   prop(e, "zt:anim", ANIM.NONE);
@@ -264,14 +301,17 @@ function finish(s, rest = 10) {
 /** Where his orb floats, when he stands at a place. @param {Vector3} l */
 const orbOver = (l) => ({ x: l.x, y: l.y + 2.3, z: l.z });
 
-/** Whom he's after: the nearest he can see, or else the nearest: players, the Players, golems, a staff's undead. @param {State} s @param {Vector3} l */
+/** Whom a boss of the towers goes for, besides players: the Players, golems, a staff's undead. */
+export const FOES = ["zt:player", "minecraft:iron_golem", "minecraft:snow_golem", "zt:ally_zombie", "zt:ally_skeleton", "zt:dread_ally_zombie",
+  "zt:dread_ally_skeleton", "zt:dread_ally_knight"];
+/** Whom he's after: the nearest he can see, or else the nearest. @param {State} s @param {Vector3} l */
 function choose(s, l) {
   const dim = s.e.dimension;
   /** @type {Entity[]} */
   let all = [];
   try {
     all = dim.getPlayers({ location: l, maxDistance: CFG.sight }).filter((p) => U.isVulnerablePlayer(p));
-    for (const type of ["zt:player", "minecraft:iron_golem", "minecraft:snow_golem", "zt:ally_zombie", "zt:ally_skeleton"]) {
+    for (const type of FOES) {
       all.push(...dim.getEntities({ type, location: l, maxDistance: CFG.sight }));
     }
   } catch {
@@ -286,7 +326,7 @@ function choose(s, l) {
 /** Is a place inside his chamber? (Anywhere is, if he has none.) @param {State} s @param {Vector3} l */
 function atHome(s, l) {
   if (!s.home) return true;
-  return Math.hypot(l.x - s.home.x - 0.5, l.z - s.home.z - 0.5) <= CHAMBER + 0.6 && l.y >= s.home.y + 0.4 && l.y <= s.home.y + 8;
+  return Math.hypot(l.x - s.home.x - 0.5, l.z - s.home.z - 0.5) <= s.den.room + 0.6 && l.y >= s.home.y + 0.4 && l.y <= s.home.y + 8;
 }
 
 /** Somewhere to be gone to: well away from whoever's at him, and best where he can see them. @param {State} s @param {Vector3} l @returns {Vector3 | undefined} */
@@ -301,7 +341,7 @@ function refuge(s, l) {
       if (U.dist2D(at, foe) < (strict ? CFG.blinkMin : CFG.near + 0.5)) return false;
       return !strict || !eye || U.clearLine(dim, orbOver(at), eye);
     };
-    const at = s.home ? U.freeSpot(dim, { x: s.home.x + 0.5, y: s.home.y + 1, z: s.home.z + 0.5 }, 0, CHAMBER, { ok }) :
+    const at = s.home ? U.freeSpot(dim, { x: s.home.x + 0.5, y: s.home.y + 1, z: s.home.z + 0.5 }, 0, s.den.room, { ok }) :
       U.freeSpot(dim, foe ?? l, CFG.blinkMin, CFG.blinkMax, { ok, span: 4 });
     if (at) return at;
   }
@@ -350,22 +390,24 @@ function shoot(s) {
   U.sound(e.dimension, "zt.necromancer.shoot", from, 1, U.rand(0.95, 1.05));
 }
 
-/** Where this lot of his dead will rise: about him, not under anyone's feet. @param {State} s @param {number} n */
-function graves(s, n) {
-  const dim = s.e.dimension;
-  const l = s.e.location;
+/**
+ * Where a boss's dead will rise: about him, apart from each other, not under anyone's feet.
+ * @param {Dimension} dim @param {Vector3} l @param {number} n @param {number | undefined} floor the height of his chamber's floor, if he's in one
+ * @param {(at: Vector3) => boolean} home is a place inside it? @param {number} [far]
+ */
+export function graves(dim, l, n, floor, home, far = 6) {
   /** @type {Vector3[]} */
   const out = [];
-  const mid = { x: l.x, y: s.home ? s.home.y + 1 : l.y, z: l.z };
+  const mid = { x: l.x, y: floor ?? l.y, z: l.z };
   let people = [];
   try {
-    people = dim.getPlayers({ location: l, maxDistance: 16 }).map((p) => p.location);
+    people = dim.getPlayers({ location: l, maxDistance: far + 10 }).map((p) => p.location);
   } catch {
     people = [];
   }
-  const ok = (/** @type {Vector3} */ at) => atHome(s, at) && out.every((o) => U.dist2D(o, at) >= 1.6) && people.every((p) => U.dist2D(p, at) >= 2);
+  const ok = (/** @type {Vector3} */ at) => home(at) && out.every((o) => U.dist2D(o, at) >= 1.6) && people.every((p) => U.dist2D(p, at) >= 2);
   for (let i = 0; i < n; i++) {
-    const at = U.freeSpot(dim, mid, 2, 6, { ok, span: s.home ? 0 : 3 });
+    const at = U.freeSpot(dim, mid, 2, far, { ok, span: floor === undefined ? 3 : 0 });
     if (at) out.push(at);
   }
   return out;
@@ -384,12 +426,14 @@ function actTick(s, tick) {
     if (s.t >= CFG.castTicks) finish(s, s.low ? U.randInt(CFG.lowRestMin, CFG.lowRestMax) : U.randInt(CFG.restMin, CFG.restMax));
   } else if (s.act === "summon") {
     if (s.t === CFG.circlesAt) {
-      s.spots = graves(s, Math.min(CFG.cap - raisedNear(dim, l).length, U.randInt(...(/** @type {[number, number]} */ (s.low ? CFG.undeadLow : CFG.undead)))));
+      const n = Math.min(CFG.cap - raisedNear(dim, l).length, U.randInt(...(/** @type {[number, number]} */ (s.low ? CFG.undeadLow : CFG.undead))));
+      s.spots = graves(dim, l, n, s.home && s.home.y + 1, (at) => atHome(s, at));
       for (const at of s.spots) circle(dim, at);
     }
     if (s.t === CFG.riseAt) {
       const tags = s.home ? [RAISED_TAG, TOWER_TAG] : [RAISED_TAG];
-      s.spots.forEach((at, i) => rise(dim, at, i % 2 ? SKELETON : ZOMBIE, U.randInt(2, s.low ? 4 : 3), { tags, summoned: true, facing: foe?.location }));
+      const tiers = s.low ? s.den.tiersLow : s.den.tiers;
+      s.spots.forEach((at, i) => rise(dim, at, i % 2 ? SKELETON : ZOMBIE, U.randInt(...tiers), { tags, summoned: true, facing: foe?.location }));
       s.spots = [];
     }
     if (s.t >= CFG.summonTicks) {

@@ -23,13 +23,13 @@ def keys(*frames):
     return {"%.2f" % t: {"post": v, "lerp_mode": "catmullrom"} for t, v in frames}
 
 
-def staff_arm(*frames):
+def staff_arm(*frames, hang=ARM, aside=OUT):
     """His right arm and the staff, from (time, how far the arm is raised, how far the staff leans
     forward, and how far the arm leans out to the side, if not as it hangs) in the world, as changes
     from the idle pose. (What leans an arm out while it hangs leans it in once it's over his head.)"""
-    frames = [(*f, OUT)[:4] for f in frames]
-    arm = [(t, [-(up + ARM), 0, out - OUT]) for t, up, _, out in frames]
-    staff = [(t, [lean + up + ARM, 0, OUT - out]) for t, up, lean, out in frames]
+    frames = [(*f, aside)[:4] for f in frames]
+    arm = [(t, [-(up + hang), 0, out - aside]) for t, up, _, out in frames]
+    staff = [(t, [lean + up + hang, 0, aside - out]) for t, up, lean, out in frames]
     return {"rightArm": {"rotation": keys(*arm)}, "staff": {"rotation": keys(*staff)}}
 
 

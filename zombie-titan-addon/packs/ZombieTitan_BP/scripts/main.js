@@ -1,7 +1,8 @@
 // Titans add-on: wires game events to the titan, minion and item logic, the Players, Glowite
 // and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
-// fallout, bunkers, the Dungeon Tower, and the Necromancer's Staff.
+// fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave.
 import { system, world } from "@minecraft/server";
+import * as Allies from "./allies.js";
 import * as Bot from "./bot.js";
 import * as Chat from "./bot_chat.js";
 import * as Sense from "./bot_senses.js";
@@ -11,6 +12,9 @@ import * as BotWorld from "./bot_world.js";
 import * as Crabulon from "./crabulon.js";
 import * as DF from "./darkfists.js";
 import * as Doors from "./doors_common.js";
+import * as Dread from "./dread.js";
+import * as Lich from "./dread_lich.js";
+import * as Dreaded from "./dreaded_staff.js";
 import * as Everest from "./everest.js";
 import * as Floor from "./doors_floor1.js";
 import * as Items from "./doors_items.js";
@@ -57,8 +61,9 @@ world.afterEvents.entitySpawn.subscribe(
     else if (type === Bot.TYPE) Bot.onSpawn(entity, cause);
     else if (type === Shroom.ARROW) Shroom.onArrowSpawned(entity);
     else if (type === Radiation.SHOT) Radiation.onShot(entity);
-    else if (type === Staff.SHOT) Staff.onShot(entity);
+    else if (type === Allies.SHOT) Allies.onShot(entity);
     else if (type === Necro.TYPE) Necro.onSpawn(entity, cause);
+    else if (type === Lich.TYPE) Lich.onSpawn(entity, cause);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
   }),
 );
@@ -129,9 +134,10 @@ world.afterEvents.entityDie.subscribe(
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => {
     Tower.onBossDied(deadEntity.id);
-    Necro.onDied(deadEntity, damageSource);
+    if (deadEntity.typeId === Lich.TYPE) Lich.onDied(deadEntity, damageSource);
+    else Necro.onDied(deadEntity, damageSource);
   }),
-  { entityTypes: [Necro.TYPE] },
+  { entityTypes: [Necro.TYPE, Lich.TYPE] },
 );
 
 world.afterEvents.entityHurt.subscribe(
@@ -156,6 +162,8 @@ world.afterEvents.entityDie.subscribe(
     Shroom.forget(p.id);
     Radiation.onPlayerDeath(p.id);
     Staff.onPlayerDeath(p.id);
+    Dreaded.onPlayerDeath(p.id);
+    Dread.putOut(p.id);
   }),
   { entityTypes: ["minecraft:player"] },
 );
@@ -183,7 +191,7 @@ function projectileHit(ev, hit) {
   if (type === Serum.SERUM) Serum.onSerumHit(ev.dimension, ev.location, hit, ev.source);
   else if (type === Shroom.ARROW) Shroom.onArrowHit(ev.dimension, ev.location);
   else if (type === Radiation.SHOT) Radiation.onShotHit(ev.dimension, ev.location, hit);
-  else if (type === Staff.SHOT) Staff.onShotHit(ev.dimension, ev.location, hit, ev.source);
+  else if (type === Allies.SHOT) Allies.onShotHit(ev.dimension, ev.location, hit, ev.source);
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
   if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
     Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
@@ -219,6 +227,7 @@ function itemUsed({ source, itemStack }) {
   else if (id === Obsidian.SWORD) Obsidian.onUse(source);
   else if (id === Everest.ITEM) Everest.onUse(source);
   else if (id === Staff.ITEM) Staff.onUse(source);
+  else if (id === Dreaded.ITEM) Dreaded.onUse(source);
   else if (id === Radiation.DETECTOR) {
     const now = system.currentTick;
     if (now - (doorsUsedAt.get(source.id) ?? -99) < 10) return;
@@ -304,6 +313,8 @@ world.afterEvents.playerLeave.subscribe(
     Radiation.forgetPlayer(playerId);
     Tower.forgetPlayer(playerId);
     Staff.forgetPlayer(playerId);
+    Dreaded.forgetPlayer(playerId);
+    Dread.putOut(playerId);
     doorsUsedAt.delete(playerId);
   }),
 );
@@ -385,7 +396,10 @@ system.runInterval(() => {
   try {
     Tower.towerTick(tick);
     Necro.necromancerTick(tick);
+    Lich.lichTick(tick);
     Staff.staffTick(tick);
+    Dreaded.dreadedTick(tick);
+    Dread.dreadTick(tick);
   } catch (err) {
     console.warn("[Titans] tower: " + err);
   }

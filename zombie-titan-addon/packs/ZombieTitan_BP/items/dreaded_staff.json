@@ -1,0 +1,40 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:item": {
+		"description": {
+			"identifier": "zt:dreaded_staff",
+			"menu_category": {
+				"category": "equipment",
+				"group": "minecraft:itemGroup.name.sword"
+			}
+		},
+		"components": {
+			"minecraft:icon": "zt_dreaded_staff",
+			"minecraft:display_name": {
+				"value": "item.zt:dreaded_staff.name"
+			},
+			"minecraft:max_stack_size": 1,
+			"minecraft:hand_equipped": true,
+			"minecraft:damage": 9,
+			"minecraft:can_destroy_in_creative": false,
+			"minecraft:fire_resistant": {
+				"value": true
+			},
+			"minecraft:rarity": "epic",
+			"minecraft:tags": {
+				"tags": [
+					"minecraft:is_sword"
+				]
+			},
+			"minecraft:use_modifiers": {
+				"use_duration": 0.25,
+				"movement_modifier": 1.0
+			},
+			"minecraft:cooldown": {
+				"category": "zt_dreaded_staff",
+				"duration": 0.25,
+				"type": "use"
+			}
+		}
+	}
+}

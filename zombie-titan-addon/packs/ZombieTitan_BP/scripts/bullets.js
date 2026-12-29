@@ -1,9 +1,10 @@
 // Glowing spore bullets, moved and landed by script: each tick a bullet steps along its line,
 // bursts on the first solid block, or hits the first thing in its way that it may hurt (the
 // hostile ones: players and anything not of the Glowshroom Biome; the friendly ones: hostile
-// mobs; a Radiation Zombie's spit, a Radioactive Skeleton's arrows and the Necromancer's orbs:
-// players and anything not a monster; and what a player's staff or its undead allies loose: what
-// staff.js says), for damage credited to whoever fired it. Some of them a raised shield stops.
+// mobs; a Radiation Zombie's spit, a Radioactive Skeleton's arrows, the Necromancer's orbs and the
+// Dread Lich's: players and anything not a monster; and what a player's staff or its undead allies
+// loose: what the staff's script says), for damage credited to whoever fired it. Some of them a
+// raised shield stops; and the biggest hurt what's near where they burst (dread.js).
 // (Doing it here rather than with the game's projectiles makes sure every hit lands and is
 // counted the same way everywhere.)
 import { EquipmentSlot, system } from "@minecraft/server";
@@ -20,33 +21,37 @@ export const SPIT = "zt:radiation_spit";
 /** A Radioactive Skeleton's arrow (radiation.js) and the Necromancer's orb (necromancer.js): the same. */
 export const ARROW = "zt:radioactive_arrow";
 export const ORB = "zt:blue_orb";
+/** The Dread Lich's orb, and that of the staff he leaves (dread.js). */
+export const DREAD = "zt:dread_orb";
 /** An undead ally's arrow (staff.js). */
 export const SOUL = "zt:soul_arrow";
 /** The monsters' own: they spare each other. */
-const MONSTROUS = new Set([SPIT, ARROW, ORB]);
+const MONSTROUS = new Set([SPIT, ARROW, ORB, DREAD]);
 /** How long a bullet flies before it fades (ticks). */
 const LIFE = 80;
 /** Things a bullet flies through. */
-const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate)$/;
-const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|soul_shot|soul_arrow|nuke_rocket|mushroom_cloud)$/;
+const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate|dread_carpet)$/;
+const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|nuke_rocket|mushroom_cloud)$/;
 /** Hostile by family, but not to be shot unless they start it. */
 const NEUTRAL = new Set(["minecraft:enderman", "minecraft:zombie_pigman", "minecraft:piglin"]);
 
 /** What the monsters' archers go for of their own accord. */
 const PREY = new Set(["minecraft:player", "zt:player", "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:villager", "minecraft:villager_v2",
-  "minecraft:wandering_trader", "zt:ally_zombie", "zt:ally_skeleton"]);
+  "minecraft:wandering_trader", "zt:ally_zombie", "zt:ally_skeleton", "zt:dread_ally_zombie", "zt:dread_ally_skeleton", "zt:dread_ally_knight"]);
 
 /** The bullets in flight: entity id -> what it is and where it's going. */
 const live = new Map();
 
 /**
  * Fires a bullet.
- * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB or SOUL @param {Vector3} at @param {Vector3} dir (unit)
+ * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB, DREAD or SOUL @param {Vector3} at @param {Vector3} dir (unit)
  * @param {number} speed blocks a tick @param {Entity | undefined} owner credited with what it hits
  * @param {number} damage
- * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean, hits?: (e: Entity) => boolean }} [extra]
+ * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean, hits?: (e: Entity) => boolean,
+ *   big?: boolean, onBurst?: (at: Vector3, hit: Entity | undefined) => void }} [extra]
  *   what more a hit does, the burst it makes and its sound, whether a raised shield stops it,
- *   whether it points the way it flies, and whom it may hit (if not whomever its kind does)
+ *   whether it points the way it flies, whom it may hit (if not whomever its kind does), whether
+ *   it's a big one (only a Dread Orb can be), and what happens where it bursts on something
  */
 export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   let e;
@@ -63,9 +68,16 @@ export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
       /* ignore */
     }
   }
+  if (extra.big) {
+    try {
+      e.setProperty("zt:big", true);
+    } catch {
+      /* ignore */
+    }
+  }
   live.set(e.id, {
     e, dim, type, damage, owner, ownerId: owner?.id, ownerType: owner?.typeId, onHit: extra.onHit, pop: extra.pop, bang: extra.bang, blockable: extra.blockable,
-    hits: extra.hits,
+    hits: extra.hits, wide: extra.big ? 0.45 : 0.2, onBurst: extra.onBurst,
     pos: { x: at.x, y: at.y, z: at.z }, vel: { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed }, until: system.currentTick + LIFE,
   });
   return e;
@@ -138,11 +150,16 @@ export function aimed(dim, type, at, v, owner, who = {}) {
   return U.norm({ x: d.x + U.rand(-0.03, 0.03), y: d.y + U.rand(-0.02, 0.02), z: d.z + U.rand(-0.03, 0.03) });
 }
 
-/** @param {any} b @param {Vector3} at */
-function burst(b, at) {
+/** @param {any} b @param {Vector3} at @param {Entity} [hit] */
+function burst(b, at, hit) {
   U.particle(b.dim, b.pop ?? "zt:spore_pop", at);
   if (b.bang) U.sound(b.dim, b.bang, at);
   live.delete(b.e.id);
+  try {
+    b.onBurst?.(at, hit);
+  } catch {
+    /* ignore */
+  }
   try {
     if (U.isValid(b.e)) b.e.remove();
   } catch {
@@ -265,7 +282,7 @@ export function bulletTick(tick) {
       // the first point along the way that's inside its body (a little padded)
       for (let k = 0; k <= samples && k < hitK; k++) {
         const q = { x: from.x + ((end.x - from.x) * k) / samples, y: from.y + ((end.y - from.y) * k) / samples, z: from.z + ((end.z - from.z) * k) / samples };
-        if (Math.abs(q.x - l.x) <= s.r + 0.2 && Math.abs(q.z - l.z) <= s.r + 0.2 && q.y >= l.y - 0.2 && q.y <= l.y + s.h + 0.2) {
+        if (Math.abs(q.x - l.x) <= s.r + b.wide && Math.abs(q.z - l.z) <= s.r + b.wide && q.y >= l.y - b.wide && q.y <= l.y + s.h + b.wide) {
           hit = t;
           hitK = k;
           break;
@@ -274,7 +291,7 @@ export function bulletTick(tick) {
     }
     if (hit) {
       strike(b, hit);
-      burst(b, U.centerOf(hit));
+      burst(b, U.centerOf(hit), hit);
       continue;
     }
     if (stop) {

@@ -8,7 +8,8 @@
 //   node tools/sim/run.mjs tower          ZT_TRACE=1
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Entity, GameMode, ItemStack, Player, blockContainer, blockId, blockPerm, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
+import { Entity, GameMode, ItemStack, Player, blockContainer, blockId, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
+import { Structure } from "./structure.mjs";
 
 const warnings = [];
 console.warn = (...a) => {
@@ -37,140 +38,16 @@ system.afterEvents.scriptEventReceive.fire({ id: "zt:natural_spawns", message: "
 runTicks(1);
 
 // ---------------------------------------------------------------- the template
-/** Reads little-endian NBT. @param {Buffer} b */
-function nbt(b) {
-  let at = 0;
-  const read = { 1: () => b.readInt8((at += 1) - 1), 2: () => b.readInt16LE((at += 2) - 2), 3: () => b.readInt32LE((at += 4) - 4),
-    4: () => Number(b.readBigInt64LE((at += 8) - 8)), 5: () => b.readFloatLE((at += 4) - 4), 6: () => b.readDoubleLE((at += 8) - 8) };
-  const text = () => {
-    const n = b.readUInt16LE((at += 2) - 2);
-    return b.toString("utf8", at, (at += n));
-  };
-  const value = (tag) => {
-    if (read[tag]) return read[tag]();
-    if (tag === 8) return text();
-    if (tag === 9) {
-      const kind = read[1]();
-      const n = read[3]();
-      return Array.from({ length: n }, () => value(kind));
-    }
-    const out = {};
-    for (let t; (t = read[1]()) !== 0;) {
-      const name = text();
-      out[name] = value(t);
-    }
-    return out;
-  };
-  const tag = read[1]();
-  text();
-  return value(tag);
-}
-const template = nbt(readFileSync(join(root, "packs/ZombieTitan_BP/structures/zt/dungeon_tower.mcstructure")));
-const [W, H, L] = template.size;
-const palette = template.structure.palette.default.block_palette;
-const cells = template.structure.block_indices[0];
-const MID = 13;
-const turnBy = [([x, z]) => [x, z], ([x, z]) => [-z, x], ([x, z]) => [-x, -z], ([x, z]) => [z, -x]];
-
-/** Sets a tower down with its first rune at (x, y, z), turned r quarter turns. */
-function place(x0, y0, z0, r) {
-  let n = 0;
-  for (let i = 0; i < cells.length; i++) {
-    if (cells[i] < 0) continue;
-    const b = palette[cells[i]];
-    // (where the world grows one, the jigsaw block turns into plain stone)
-    const id = b.name === "minecraft:jigsaw" ? "minecraft:cobbled_deepslate" : b.name;
-    const [dx, dz] = turnBy[r]([Math.floor(i / (H * L)) - MID, (i % L) - MID]);
-    setBlock(ow, x0 + dx, y0 + (Math.floor(i / L) % H), z0 + dz, id, id === b.name ? b.states : {});
-    n++;
-  }
-  return { x: x0, y: y0, z: z0, r, n, at: (dx, dy, dz) => { const [x, z] = turnBy[r]([dx, dz]); return { x: x0 + x, y: y0 + dy, z: z0 + z }; } };
-}
-
-/** What a block's body fills, from the floor of its cell up: [from, to], or nothing. */
-function body(x, y, z, open) {
-  const id = blockId(ow, x, y, z);
-  if (/:(air|soul_fire|web)$|candle$|carpet$|lantern$/.test(id) && id !== "minecraft:sea_lantern") return undefined;
-  if (id === T.GATE && open.has(y)) return undefined;
-  if (id.endsWith("_slab")) return blockPerm(x, y, z, ow)?.getState("minecraft:vertical_half") === "top" ? [0.5, 1] : [0, 0.5];
-  return [0, 1];
-}
-/** Can a body 1.8 tall be at a height over a column? */
-function fits(x, h, z, top, open) {
-  for (let y = Math.floor(h); y < top; y++) {
-    const b = body(x, y, z, open);
-    if (b && y + b[1] > h + 1e-6 && y + b[0] < top - 1e-6) return false;
-  }
-  return true;
-}
-/** Everywhere someone can walk to from a place, stepping up half a block at a time at most (nobody jumps). @returns {Map<string, number[]>} */
-function walk(from, open, limit) {
-  const seen = new Map();
-  const todo = [[from.x, from.y, from.z]];
-  seen.set(todo[0].join(), todo[0]);
-  while (todo.length) {
-    const [x, h, z] = todo.pop();
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const nz = z + dz;
-      if (!limit(nx, nz)) continue;
-      // the highest place to stand there within a step up or three blocks down
-      for (let h2 = h + 0.5; h2 >= h - 3; h2 -= 0.5) {
-        const cell = Math.floor(h2 - 0.01);
-        const under = body(nx, cell, nz, open);
-        if (!under || Math.abs(cell + under[1] - h2) > 0.01) continue;
-        const top = Math.max(h, h2) + 1.8;
-        if (!fits(nx, h2, nz, top, open) || !fits(x, h, z, top, open)) break;
-        const k = [nx, h2, nz].join();
-        if (!seen.has(k)) {
-          seen.set(k, [nx, h2, nz]);
-          todo.push([nx, h2, nz]);
-        }
-        break;
-      }
-    }
-  }
-  return seen;
-}
-const GLOW = { "minecraft:soul_lantern": 10, "minecraft:sea_lantern": 15, "minecraft:soul_fire": 10, "minecraft:crying_obsidian": 10, "zt:dungeon_rune": 5, "zt:dungeon_gate": 5 };
-/** The light from blocks at every cell of a tower (a burnt-out rune's, and half blocks taken to stop light). */
-function light(t) {
-  const lit = new Map();
-  let edge = [];
-  const each = (fn) => {
-    for (let x = t.x - 20; x <= t.x + 20; x++) for (let z = t.z - 20; z <= t.z + 20; z++) for (let y = t.y; y < t.y + 62; y++) fn(x, y, z);
-  };
-  each((x, y, z) => {
-    const id = blockId(ow, x, y, z);
-    if (id === "minecraft:air" || id === "minecraft:stone") return;
-    const candle = /candle$/.test(id) && blockPerm(x, y, z, ow)?.getState("lit") ? 3 * (Number(blockPerm(x, y, z, ow)?.getState("candles")) + 1) : 0;
-    const n = GLOW[id] ?? candle;
-    if (n) {
-      lit.set([x, y, z].join(), n);
-      edge.push([x, y, z, n]);
-    }
-  });
-  const passes = (id) => (/:(air|web|soul_fire)$|glass$|candle$|carpet$|lantern$|gate$/).test(id) && id !== "minecraft:sea_lantern";
-  while (edge.length) {
-    const next = [];
-    for (const [x, y, z, n] of edge) {
-      if (n <= 1 || lit.get([x, y, z].join()) !== n) continue;
-      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
-        const p = [x + dx, y + dy, z + dz];
-        if (!passes(blockId(ow, ...p)) || (lit.get(p.join()) ?? 0) >= n - 1) continue;
-        lit.set(p.join(), n - 1);
-        next.push([...p, n - 1]);
-      }
-    }
-    edge = next;
-  }
-  return lit;
-}
+const tower = new Structure(ow, root, "dungeon_tower", { mid: 13, gate: T.GATE });
+tower.glow[T.RUNE] = 5; // (a burnt-out one's)
+tower.glow[T.GATE] = 5;
+const [W, H, L] = tower.size;
 
 console.log("the tower, all four ways round");
-const towers = [0, 1, 2, 3].map((r) => place(1000 + r * 100, 63, 1000, r));
+const towers = [0, 1, 2, 3].map((r) => tower.place(1000 + r * 100, 63, 1000, r));
 trace(`${W} x ${H} x ${L}, ${towers[0].n} blocks`);
 check(H <= 128 && W <= 64 && L <= 64, `the template is ${W} x ${H} x ${L}: no bigger than the game takes`);
+check(!tower.unknown("1.26.50").length && !tower.unknown("1.21.90").length, `every block in it is one the game has, in 1.21.90 as in 1.26.50 (${tower.unknown("1.21.90").join(", ") || "all"})`);
 /** @type {Map<string, number[]>[]} */
 const reach = [];
 for (const t of towers) {
@@ -185,17 +62,17 @@ for (const t of towers) {
   let last;
   for (let f = 0; f < 5; f++) {
     const open = new Set(Array.from({ length: f * 8 }, (_, i) => t.y + 1 + i));
-    last = walk({ x: door.x, y: t.y + 1, z: door.z }, open, near);
+    last = tower.walk({ x: door.x, y: t.y + 1, z: door.z }, open, near);
     for (let g = 0; g < 5; g++) if (last.has([t.x, t.y + 8 * g + 1, t.z].join()) !== (g <= f)) shut = false;
   }
   reach.push(/** @type {any} */ (last));
   // lit: every place a monster could stand on the way
-  const lit = light(t);
+  const lit = tower.light(t, 20, 62);
   let dark = 0;
   let least = 15;
   for (const [x, h, z] of /** @type {Map<string, number[]>} */ (last).values()) {
     if (Math.hypot(x - t.x, z - t.z) > 11.4 || h % 1) continue;       // (nothing spawns on half a block)
-    const n = lit.get([x, Math.floor(h + 0.01), z].join()) ?? 0;
+    const n = lit(x, Math.floor(h + 0.01), z);
     least = Math.min(least, n);
     if (n < 1) dark++;
   }

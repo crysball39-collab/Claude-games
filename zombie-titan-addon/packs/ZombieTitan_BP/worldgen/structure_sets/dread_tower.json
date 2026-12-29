@@ -1,0 +1,21 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:structure_set": {
+		"description": {
+			"identifier": "zt:dread_tower"
+		},
+		"placement": {
+			"type": "minecraft:random_spread",
+			"salt": 590317264,
+			"separation": 9,
+			"spacing": 24,
+			"spread_type": "linear"
+		},
+		"structures": [
+			{
+				"structure": "zt:dread_tower",
+				"weight": 1
+			}
+		]
+	}
+}

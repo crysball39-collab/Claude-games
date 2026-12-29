@@ -573,8 +573,8 @@ def staff_skin(c, p, g, S):
         c.rect(x, y, w, h, GLOW_HOT)
 
 
-def orb_skin(c, g, part, S):
-    """Blue fire under glass: white at its heart, swirling."""
+def orb_skin(c, g, part, S, cold=(26, 92, 236), hot=(150, 212, 255), heart=(236, 248, 255)):
+    """Fire under glass (blue, if not told otherwise): white at its heart, swirling."""
     field = fbm(c.w, c.h, 9431, cell=4, octaves=3)
     for side, (x, y, w, h) in g.faces(part, S).items():
         for yy in range(int(h)):
@@ -582,19 +582,18 @@ def orb_skin(c, g, part, S):
                 d = math.hypot((xx + 0.5) / w - 0.5, (yy + 0.5) / h - 0.5) * 2
                 v = field[int(y) + yy, int(x) + xx] - 0.5
                 t = max(0.0, min(1.0, 1 - d * 0.95 + v * 1.5))
-                a, b = (26, 92, 236), (150, 212, 255)
-                col = tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-                c.px(int(x) + xx, int(y) + yy, (*col, 6) if t < 0.86 else (236, 248, 255, 2))
+                col = tuple(cold[i] + (hot[i] - cold[i]) * t for i in range(3))
+                c.px(int(x) + xx, int(y) + yy, (*col, 6) if t < 0.86 else (*heart, 2))
 
 
-def halo_skin(c, g, part, S):
+def halo_skin(c, g, part, S, light=(24, 78, 190)):
     """The light round it (drawn additively: black adds nothing)."""
     for side, (x, y, w, h) in g.faces(part, S).items():
         for yy in range(int(h)):
             for xx in range(int(w)):
                 d = math.hypot((xx + 0.5) / w - 0.5, (yy + 0.5) / h - 0.5) * 2
                 t = max(0.0, 1 - d) ** 1.1
-                c.px(int(x) + xx, int(y) + yy, (24 * t, 78 * t, 190 * t, 255 * min(1.0, t * 1.4)))
+                c.px(int(x) + xx, int(y) + yy, (*(k * t for k in light), 255 * min(1.0, t * 1.4)))
 
 
 def orb():
@@ -666,18 +665,23 @@ def circle():
     to_image(arr).save(out("textures", "particle", "zt_summon_circle.png"))
 
 
-def necromancer_bar():
-    """The Necromancer's boss bar: blue soul fire in a frame of black claws, a skull over its middle."""
-    bar_back("necromancer", (8, 10, 22))
+SKULL = ("..XXXXXXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "XX...X...XX", "XX.o.X.o.XX", "XXX.XXX.XXX", ".XXXX.XXXX.", "..XXXXXXX..",
+         "..X.X.X.X..", "..XXXXXXX..")
+
+
+def soul_bar(name, seed, back, fire, crest, iron, edge, line, claw, grip, orb, bone, eye, black, skull=SKULL, half=False):
+    """A boss bar: soul fire in a frame of black claws, an orb at each end, a skull over its middle
+    (and, if it's to say when half's gone, a notch there)."""
+    bar_back(name, back)
     w, h = BAR_W * K, BAR_H * K
-    n = fbm(w, h, 9441, cell=6, octaves=3)
+    n = fbm(w, h, seed, cell=6, octaves=3)
     arr = np.zeros((h, w, 4))
-    c0, c1 = np.array((18, 52, 168)), np.array((104, 184, 255))
+    c0, c1 = np.array(fire[0]), np.array(fire[1])
     arr[..., :3] = c0 + (c1 - c0) * np.clip((n[..., None] - 0.28) * 1.9, 0, 1)
-    arr[:K, :, :3] = arr[:K, :, :3] * 0.4 + np.array((210, 234, 255)) * 0.6
+    arr[:K, :, :3] = arr[:K, :, :3] * 0.4 + np.array(crest) * 0.6
     arr[-K:, :, :3] *= 0.55
     arr[..., 3] = 255
-    to_image(arr).save(out("textures", "ui", "zt", "necromancer_bar_fill.png"))
+    to_image(arr).save(out("textures", "ui", "zt", name + "_bar_fill.png"))
 
     W, H = FRAME_W * K, FRAME_H * K
     fr = np.zeros((H, W, 4))
@@ -685,16 +689,16 @@ def necromancer_bar():
     yy, xx = np.mgrid[0:H, 0:W]
     band = (xx >= hx0 - 3 * K) & (xx < hx1 + 3 * K) & (yy >= hy0 - 3 * K) & (yy < hy1 + 3 * K)
     hole = (xx >= hx0) & (xx < hx1) & (yy >= hy0) & (yy < hy1)
-    nn = fbm(W, H, 9443, cell=5, octaves=3)
-    d0, d1 = np.array((16, 15, 22)), np.array((66, 64, 82))
+    nn = fbm(W, H, seed + 2, cell=5, octaves=3)
+    d0, d1 = np.array(iron[0]), np.array(iron[1])
     col = d0 + (d1 - d0) * nn[..., None]
     frame = band & ~hole
     fr[frame, :3] = col[frame]
     fr[frame, 3] = 255
     inner = frame & (xx >= hx0 - K) & (xx < hx1 + K) & (yy >= hy0 - K) & (yy < hy1 + K)
-    fr[inner, :3] = (44, 92, 196)
+    fr[inner, :3] = line
     outer = band & ~((xx >= hx0 - 2 * K) & (xx < hx1 + 2 * K) & (yy >= hy0 - 2 * K) & (yy < hy1 + 2 * K))
-    fr[outer, :3] = (8, 8, 12)
+    fr[outer, :3] = edge
     # claws along the frame, biting in over the bar
     for k in range(12):
         cx = hx0 + (k + 0.5) * (hx1 - hx0) / 12
@@ -702,36 +706,46 @@ def necromancer_bar():
             base = hy0 - 3 * K if up else hy1 + 3 * K
             t = (yy + 0.5 - base) / K * (1 if up else -1)
             m = (t >= 0) & (t <= 4.6) & (np.abs(xx + 0.5 - cx) <= (1 - t / 4.8) * 1.5 * K)
-            fr[m, :3] = np.array((92, 92, 112))[None, :] * (1 - 0.12 * t[m][:, None])
+            fr[m, :3] = np.array(claw)[None, :] * (1 - 0.12 * t[m][:, None])
             fr[m, 3] = 255
+    if half:
+        m = (np.abs(xx + 0.5 - (hx0 + hx1) / 2) <= 0.8 * K) & (yy >= hy0) & (yy < hy1)
+        fr[m, :3] = edge
+        fr[m, 3] = 255
     # an orb in claws at each end
     cy = (hy0 + hy1) / 2
     for cx in (hx0 - 5.2 * K, hx1 + 5.2 * K):
         d = np.hypot(xx + 0.5 - cx, yy + 0.5 - cy) / K
         a = np.degrees(np.arctan2(yy + 0.5 - cy, xx + 0.5 - cx)) % 90
         m = (d <= 5.2) & (d > 4.0) & ((a > 12) & (a < 78))
-        fr[m, :3] = (58, 58, 74)
+        fr[m, :3] = grip
         fr[m, 3] = 255
         m = d <= 3.1
         t = np.clip(1 - d[m] / 3.1, 0, 1)[:, None]
-        fr[m, :3] = np.array((30, 92, 226)) * (1 - t) + np.array((226, 243, 255)) * t
+        fr[m, :3] = np.array(orb[0]) * (1 - t) + np.array(orb[1]) * t
         fr[m, 3] = 255
-    # the skull
-    cx, top = W / 2, hy0 - 9 * K
-    skull = ("..XXXXXXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "XX...X...XX", "XX.o.X.o.XX", "XXX.XXX.XXX", ".XXXX.XXXX.", "..XXXXXXX..",
-             "..X.X.X.X..", "..XXXXXXX..")
+    # the skull (c: the iron of a crown; g: a stone in it; blank: nothing)
+    cx, top = W / 2, hy0 + (1 - len(skull)) * K
     for j, row in enumerate(skull):
+        j -= len(skull) - len(SKULL)
         for i, ch in enumerate(row):
-            x0, y0 = int(cx + (i - 5.5) * K), int(top + j * K)
-            if y0 < 0:
+            x0, y0 = int(cx + (i - 5.5) * K), int(top + (j + len(skull) - len(SKULL)) * K)
+            if y0 < 0 or ch == " ":
                 continue
-            rgb = {"X": (206, 200, 178), ".": (12, 11, 18), "o": (116, 190, 255)}[ch]
+            rgb = {"X": bone, ".": black, "o": eye, "c": claw, "g": eye}[ch]
             if ch == "." and (j in (0, 1, 7, 8, 9) and i in (0, 1, 9, 10) or j == 6 and i in (0, 10)):
                 continue
-            shade = 1.0 - 0.05 * j - (0.12 if i in (0, 1, 9, 10) else 0)
+            shade = 1.0 - 0.05 * max(0, j) - (0.12 if i in (0, 1, 9, 10) else 0)
             fr[y0:y0 + K, x0:x0 + K, :3] = np.array(rgb) * (shade if ch == "X" else 1)
             fr[y0:y0 + K, x0:x0 + K, 3] = 255
-    to_image(fr).save(out("textures", "ui", "zt", "necromancer_bar_frame.png"))
+    to_image(fr).save(out("textures", "ui", "zt", name + "_bar_frame.png"))
+
+
+def necromancer_bar():
+    """The Necromancer's boss bar: blue soul fire."""
+    soul_bar("necromancer", 9441, back=(8, 10, 22), fire=((18, 52, 168), (104, 184, 255)), crest=(210, 234, 255),
+             iron=((16, 15, 22), (66, 64, 82)), edge=(8, 8, 12), line=(44, 92, 196), claw=(92, 92, 112), grip=(58, 58, 74),
+             orb=((30, 92, 226), (226, 243, 255)), bone=(206, 200, 178), eye=(116, 190, 255), black=(12, 11, 18))
 
 
 def main():

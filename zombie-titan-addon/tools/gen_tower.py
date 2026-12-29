@@ -20,12 +20,13 @@ that hold no data of their own (no chests: a floor's chest appears when it's cle
 
     python3 tools/gen_tower.py
 """
-import json
 import math
 import os
-import struct
+import sys
 
-import numpy as np
+sys.path.insert(0, os.path.dirname(__file__))
+import towerkit  # noqa: E402
+from towerkit import AIR, B, Plan, apart, candles, columns, pillar, slab, turn, write  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BP = os.path.join(ROOT, "packs", "ZombieTitan_BP")
@@ -48,79 +49,9 @@ SIZE = (2 * C + 1, ORB_Y + 3, 2 * C + 1 + COURT)
 # where the stair up from each floor starts (degrees: 0 east, 90 south, the door's side); it
 # comes out half way round
 STAIRS = (180, 90, 0, 270)
-FLAT = 14                                             # its landings (degrees either side of its ends)
-
-VOID = None
-AIR = "air"
-
-
-def B(name, **states):
-    """A block and its states (minecraft's unless it says otherwise)."""
-    return (name if ":" in name else "minecraft:" + name, tuple(sorted(states.items())))
-
-
-def slab(kind, top=False):
-    return B(kind + "_slab", **{"minecraft:vertical_half": "top" if top else "bottom"})
-
-
-def pillar(kind, axis="y"):
-    old = {"deprecated": 0} if kind in ("bone_block", "hay_block") else {}      # (a state these two still carry)
-    return B(kind, pillar_axis=axis, **old)
-
 
 LANTERN = B("soul_lantern", hanging=True)
 LAMP = B("soul_lantern", hanging=False)
-
-
-class Plan:
-    def __init__(self, seed):
-        self.cells = {}
-        self.rng = np.random.default_rng(seed)
-
-    def put(self, dx, y, dz, block):
-        """Sets a block, by where it is from the tower's middle."""
-        x, z = dx + C, dz + C
-        if 0 <= x < SIZE[0] and 0 <= y < SIZE[1] and 0 <= z < SIZE[2]:
-            self.cells[(x, y, z)] = B(AIR) if block == AIR else block
-
-    def get(self, dx, y, dz):
-        return self.cells.get((dx + C, y, dz + C))
-
-    def is_air(self, dx, y, dz):
-        b = self.get(dx, y, dz)
-        return b is not None and b[0] == "minecraft:air"
-
-    def mix(self, *weighted):
-        """One of several blocks, by weight: mix((B('a'), 7), (B('b'), 1))"""
-        total = sum(w for _, w in weighted)
-        r = self.rng.random() * total
-        for b, w in weighted:
-            r -= w
-            if r < 0:
-                return b
-        return weighted[0][0]
-
-
-def columns(r0, r1):
-    """The columns further than r0 from the middle, and no further than r1: (dx, dz, distance, degrees)."""
-    n = int(r1) + 1
-    out = []
-    for dx in range(-n, n + 1):
-        for dz in range(-n, n + 1):
-            d = math.hypot(dx, dz)
-            if (d > r0 or (r0 < 0)) and d <= r1:
-                out.append((dx, dz, d, math.degrees(math.atan2(dz, dx)) % 360))
-    return out
-
-
-def turn(a, b):
-    """How far round from b to a (degrees, 0 to 360)."""
-    return (a - b) % 360
-
-
-def apart(a, b):
-    t = turn(a, b)
-    return min(t, 360 - t)
 
 
 # ---- stone ----------------------------------------------------------------------------------
@@ -230,14 +161,7 @@ def walls(p, f):
 
 # ---- the stairs in the wall ------------------------------------------------------------------
 def stair_height(a, start):
-    """How far up a stair has come at an angle, in half blocks (None: not there)."""
-    t = turn(a, start)
-    if t > 270:
-        t -= 360
-    if t < -10.5 or t > 190.5:
-        return None
-    rise = min(1.0, max(0.0, (t - FLAT) / (180 - 2 * FLAT)))
-    return int(rise * STEP * 2 + 0.5) / 2
+    return towerkit.stair_height(a, start, STEP)
 
 
 def stairs(p):
@@ -321,10 +245,6 @@ def way_in(f):
 def free_sides(f):
     """The two sides of a room without a doorway: where its furniture goes."""
     return [a for a in (0, 90, 180, 270) if a not in (way_in(f), STAIRS[f])]
-
-
-def candles(n, color="blue"):
-    return B(color + "_candle", candles=n - 1, lit=True)
 
 
 def furnish(p):
@@ -603,7 +523,7 @@ def entrance(p):
 
 
 def build(seed=1312):
-    p = Plan(seed)
+    p = Plan(seed, SIZE, C)
     shaft(p)
     rooms(p)
     chamber(p)
@@ -614,137 +534,24 @@ def build(seed=1312):
     return p
 
 
-# ---- writing it down -------------------------------------------------------------------------
-# little-endian NBT: (tag, how it's packed)
-BYTE, INT, STRING, LIST, COMPOUND = 1, 3, 8, 9, 10
-# the game brings a block's name and states up to date from the version a template was saved in
-VERSION = (1 << 24) | (21 << 16) | (90 << 8) | 3
-
-
-def text(s):
-    b = s.encode("utf-8")
-    return struct.pack("<H", len(b)) + b
-
-
-def named(tag, name, payload):
-    return struct.pack("<B", tag) + text(name) + payload
-
-
-def compound(*entries):
-    return b"".join(entries) + b"\0"
-
-
-def listed(tag, payloads):
-    return struct.pack("<Bi", tag if payloads else 0, len(payloads)) + b"".join(payloads)
-
-
-def ints(values):
-    return struct.pack("<Bi", INT, len(values)) + np.asarray(values, "<i4").tobytes()
-
-
-def states_nbt(states):
-    out = []
-    for k, v in states:
-        if isinstance(v, bool):
-            out.append(named(BYTE, k, struct.pack("<b", int(v))))
-        elif isinstance(v, int):
-            out.append(named(INT, k, struct.pack("<i", v)))
-        else:
-            out.append(named(STRING, k, text(v)))
-    return compound(*out)
-
-
-def jigsaw_data(x, y, z):
-    """The data of a jigsaw block that joins nothing, and turns into the stone round it."""
-    strings = {"id": "JigsawBlock", "name": "minecraft:empty", "target": "minecraft:empty", "target_pool": "minecraft:empty",
-               "final_state": "minecraft:cobbled_deepslate", "joint": "rollable"}
-    entries = [named(STRING, k, text(v)) for k, v in strings.items()]
-    entries += [named(INT, k, struct.pack("<i", v)) for k, v in (("x", x), ("y", y), ("z", z), ("placement_priority", 0), ("selection_priority", 0))]
-    entries.append(named(BYTE, "isMovable", b"\1"))
-    return compound(*entries)
-
-
-# deep in the foot of the wall, away from the first stair: the generator starts from a jigsaw
-# block where a template has one, as all the game's own do
+# deep in the foot of the wall, away from the first stair: where the generator starts from
 JIGSAW = (7, 0, 6)
 
 
-def write(p, path):
-    p.put(*JIGSAW, B("jigsaw", facing_direction=1, rotation=0))
-    sx, sy, sz = SIZE
-    palette, index = [], {}
-    grid = np.full((sx, sy, sz), -1, "<i4")          # -1: leaves what's there
-    for (x, y, z), b in sorted(p.cells.items()):
-        if b not in index:
-            index[b] = len(palette)
-            palette.append(b)
-        grid[x, y, z] = index[b]
-    jx, jy, jz = JIGSAW[0] + C, JIGSAW[1], JIGSAW[2] + C
-    at = (jx * sy + jy) * sz + jz
-    entries = [compound(named(STRING, "name", text(name)), named(COMPOUND, "states", states_nbt(states)),
-                        named(INT, "version", struct.pack("<i", VERSION))) for name, states in palette]
-    data = compound(named(COMPOUND, str(at), compound(named(COMPOUND, "block_entity_data", jigsaw_data(jx, jy, jz)))))
-    structure = compound(
-        named(LIST, "block_indices", listed(LIST, [ints(grid.ravel()), ints(np.full(grid.size, -1, "<i4"))])),
-        named(LIST, "entities", listed(COMPOUND, [])),
-        named(COMPOUND, "palette", compound(named(COMPOUND, "default", compound(
-            named(LIST, "block_palette", listed(COMPOUND, entries)),
-            named(COMPOUND, "block_position_data", data))))))
-    root = named(COMPOUND, "", compound(
-        named(INT, "format_version", struct.pack("<i", 1)),
-        named(LIST, "size", ints(SIZE)),
-        named(COMPOUND, "structure", structure),
-        named(LIST, "structure_world_origin", ints((0, 0, 0)))))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(root)
-    return palette
-
-
 # ---- where towers stand ----------------------------------------------------------------------
-# dry, fairly level land (each biome's own tags): no seas, rivers, shores, swamps or bare peaks
-LAND = ("plains", "forest", "flower_forest", "taiga", "savanna", "desert", "ice_plains", "jungle", "mesa",
-        "meadow", "cherry_grove", "pale_garden")
-
-
-def dump(rel, data):
-    path = os.path.join(BP, rel)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        json.dump(data, f, indent="\t")
-        f.write("\n")
+# dry, fairly level land (each biome's own tags): no seas, rivers, shores, swamps or bare peaks;
+# and nowhere it snows, for that's where the Dread Towers are (gen_dread.py)
+LAND = ("plains", "forest", "flower_forest", "taiga", "savanna", "desert", "jungle", "mesa", "meadow", "cherry_grove", "pale_garden")
+SNOWY = ("cold", "frozen")
 
 
 def worldgen():
-    fmt = "1.21.20"
-    dump("worldgen/structures/dungeon_tower.json", {"format_version": fmt, "minecraft:jigsaw": {
-        "description": {"identifier": IDENT},
-        "biome_filters": [{"any_of": [{"test": "has_biome_tag", "operator": "==", "value": t} for t in LAND]}],
-        "step": "surface_structures",
-        "terrain_adaptation": "beard_thin",
-        "start_pool": IDENT,
-        "max_depth": 1,
-        # (a number, not {horizontal, vertical}: every version that has jigsaw structures reads that)
-        "max_distance_from_center": 80,
-        "start_height": {"type": "constant", "value": {"absolute": 0}},
-        "heightmap_projection": "world_surface",
-        "liquid_settings": "ignore_waterlogging",
-    }})
-    dump("worldgen/structure_sets/dungeon_tower.json", {"format_version": fmt, "minecraft:structure_set": {
-        "description": {"identifier": IDENT},
-        "placement": {"type": "minecraft:random_spread", "salt": 418230597, "separation": 10, "spacing": 28, "spread_type": "linear"},
-        "structures": [{"structure": IDENT, "weight": 1}],
-    }})
-    dump("worldgen/template_pools/dungeon_tower.json", {"format_version": fmt, "minecraft:template_pool": {
-        "description": {"identifier": IDENT},
-        "elements": [{"element": {"element_type": "minecraft:single_pool_element", "location": "zt/dungeon_tower", "projection": "rigid"},
-                      "weight": 1}],
-    }})
+    towerkit.worldgen(IDENT, [{"all_of": [{"any_of": [towerkit.tag(t) for t in LAND]}, *(towerkit.tag(t, False) for t in SNOWY)]}], 418230597, 28, 10)
 
 
 def main():
     p = build()
-    palette = write(p, os.path.join(BP, "structures", "zt", "dungeon_tower.mcstructure"))
+    palette = write(p, os.path.join(BP, "structures", "zt", "dungeon_tower.mcstructure"), JIGSAW)
     worldgen()
     print("dungeon tower written: %d x %d x %d, %d blocks, %d kinds" % (*SIZE, len(p.cells), len(palette)))
 

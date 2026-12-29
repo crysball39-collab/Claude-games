@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:dread_orb",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_dread_orb"
+			},
+			"geometry": {
+				"default": "geometry.zt.dread_orb"
+			},
+			"scripts": {
+				"animate": [
+					"controller"
+				]
+			},
+			"animations": {
+				"spin": "animation.zt.dread_orb.spin",
+				"controller": "controller.animation.zt.dread_orb"
+			},
+			"particle_effects": {
+				"trail": "zt:dread_trail"
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer"
+			]
+		}
+	}
+}

@@ -263,7 +263,8 @@ def necromancer():
 # =============================================================================
 # Particles
 # =============================================================================
-def particles():
+def souls():
+    """(gen_dread_data.py turns them green)"""
     P = {}
     age = "v.particle_age / v.particle_lifetime"
     hot, blue, gone = [0.75, 0.9, 1.0, 1.0], [0.15, 0.45, 1.0, 0.9], [0.05, 0.15, 0.7, 0.0]
@@ -349,7 +350,11 @@ def particles():
         "minecraft:particle_appearance_billboard": billboard("0.1 + v.particle_random_3 * 0.08"),
         "minecraft:particle_appearance_tinting": fade([0.95, 0.95, 0.75, 1.0], [0.3, 0.6, 1.0, 0.0]),
     })
-    for name, p in P.items():
+    return P
+
+
+def particles():
+    for name, p in souls().items():
         dump(RP, "particles/%s.particle.json" % name, p)
 
 
