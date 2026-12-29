@@ -38,6 +38,8 @@ import * as Shroom from "./shroom.js";
 import * as Staff from "./staff.js";
 import * as Titan from "./titan.js";
 import * as Tower from "./tower.js";
+import * as Golem from "./ultima_golem.js";
+import * as Necrotitan from "./necromancer_titan.js";
 
 /**
  * @template T
@@ -86,7 +88,22 @@ world.afterEvents.entityHurt.subscribe(
   safe(({ hurtEntity, damage, damageSource }) => {
     Bot.onHurt(hurtEntity, damageSource, damage);
     Radiation.onHurt(hurtEntity, damageSource);
+    Golem.onAnyHurt(hurtEntity, damageSource.damagingEntity);
   }),
+);
+// the Necromancer Titan's orbs, and the obelisks that shield him
+world.afterEvents.entityHurt.subscribe(
+  safe(({ hurtEntity, damageSource }) => Necrotitan.onHurt(hurtEntity, damageSource.damagingEntity)),
+  { entityTypes: [Necrotitan.ORB, Necrotitan.OBELISK] },
+);
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity }) => Necrotitan.onObeliskDied(deadEntity)),
+  { entityTypes: [Necrotitan.OBELISK] },
+);
+// (it holds nothing against the dead)
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity }) => Golem.forgive(deadEntity.id)),
+  { entityTypes: ["minecraft:player", Bot.TYPE] },
 );
 world.afterEvents.dataDrivenEntityTrigger.subscribe(
   safe(({ entity, eventId }) => {
@@ -172,7 +189,9 @@ world.afterEvents.entityHitEntity.subscribe(
   safe(({ damagingEntity, hitEntity }) => {
     if (Titan.isTitan(hitEntity.typeId) && damagingEntity.typeId === "minecraft:player") {
       Titan.onPlayerHitTitan(/** @type {import("@minecraft/server").Player} */ (damagingEntity), hitEntity);
-    }
+    } else if (hitEntity.typeId === Golem.FIST) Golem.onFistStruck(hitEntity, damagingEntity);
+    else if (hitEntity.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hitEntity, damagingEntity);
+    else if (damagingEntity.typeId === Golem.MINION) Golem.onMinionHit(hitEntity);
   }),
 );
 
@@ -193,6 +212,8 @@ function projectileHit(ev, hit) {
   else if (type === Radiation.SHOT) Radiation.onShotHit(ev.dimension, ev.location, hit);
   else if (type === Allies.SHOT) Allies.onShotHit(ev.dimension, ev.location, hit, ev.source);
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
+  if (hit?.typeId === Golem.FIST) Golem.onFistStruck(hit, ev.source);
+  if (hit?.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hit, ev.source);
   if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
     Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
   }

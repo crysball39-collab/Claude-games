@@ -80,6 +80,12 @@ GENERATORS = (
     "gen_dread_anims.py",
     "gen_dread_data.py",  # after gen_tower_data.py: it borrows from it, and adds to the same files
     "gen_dread_staff.py",  # after gen_staff.py and the Dread Tower's: it borrows from them, and adds to the same files
+    "gen_golem_art.py",
+    "gen_golem_anims.py",
+    "gen_golem_data.py",  # after gen_dread_staff.py: it adds to the same files
+    "gen_necrotitan_art.py",  # after gen_tower_art.py and gen_golem_art.py: it borrows from them
+    "gen_necrotitan_anims.py",  # after the art: it reads the model
+    "gen_necrotitan_data.py",  # after gen_golem_data.py: it borrows from it, and adds to the same files
 )
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")
 STAMP = (2026, 1, 1, 0, 0, 0)

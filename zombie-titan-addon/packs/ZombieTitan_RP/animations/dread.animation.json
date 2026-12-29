@@ -3273,14 +3273,14 @@
 				},
 				"body": {
 					"rotation": [
-						"3 + math.sin(q.life_time * 80) * 0.6 + math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 14",
-						"math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 6 - math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 16",
+						"3 + math.sin(q.life_time * 80) * 0.6 - math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 8 + math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 16",
+						"math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 6 + math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 10 - math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 14",
 						"math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 2"
 					]
 				},
 				"head": {
 					"rotation": [
-						"-3 - math.sin(q.life_time * 80) * 0.6",
+						"-3 - math.sin(q.life_time * 80) * 0.6 + math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 6 - math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 10",
 						0,
 						0
 					]
@@ -3301,28 +3301,28 @@
 				},
 				"leftArm": {
 					"rotation": [
-						"-6 + math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 26 - math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 20",
+						"-6 + math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 26 - math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 20",
 						0,
 						"-6 - math.sin(q.life_time * 80) * 1.2"
 					]
 				},
 				"rightArm": {
 					"rotation": [
-						"-36 - math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 5 - math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 46",
-						"math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * -14",
-						"5 + math.sin(q.life_time * 80) * 1.2"
+						"-46 - math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 6 - math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 96 + math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 8",
+						"8 - math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 18",
+						"9 + math.sin(q.life_time * 80) * 1.2 - math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 44"
 					]
 				},
 				"sword": {
 					"rotation": [
-						"4 + math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 146",
+						"62 + math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1) * 5 + math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 52 + math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 64",
 						0,
-						"-5 + math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 5"
+						"-12 - math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180) * 6 + math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 10"
 					]
 				},
 				"cape": {
 					"rotation": [
-						"5 + math.sin(q.life_time * 60) * 2 + math.clamp(q.modified_move_speed, 0, 1) * 26 + math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180) * 12",
+						"5 + math.sin(q.life_time * 60) * 2 + math.clamp(q.modified_move_speed, 0, 1) * 26 + math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180) * 12",
 						0,
 						"math.sin(q.life_time * 42) * 1.4"
 					]

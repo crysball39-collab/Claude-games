@@ -35,6 +35,12 @@ export const TARGET_MOBS = new Set([
   "minecraft:snow_golem",
 ]);
 
+/** The tag of a titan the Necromancer Titan has called back from its grave (titan.js). */
+export const RAISED = "zt_raised_titan";
+
+/** Whom no titan's blows land on: the titans' own side (a type with another side has its own list: spares). */
+const SPARED = ["zt_ally", "inanimate"];
+
 /** Live titans by entity id. @type {Map<string, any>} */
 export const titans = new Map();
 /** Titan corpses playing their death sequence. @type {Map<string, any>} */
@@ -65,6 +71,7 @@ export function startAnim(e, s, id) {
   s.anim = id;
   s.t = 0;
   s.prevT = 0;
+  s.leap = undefined;
   s.hitThisSwing.clear();
   prop(e, s, "zt:anim", id);
 }
@@ -168,14 +175,34 @@ export function nearestPlayer(e, range) {
   return best;
 }
 
+/** The other side's titans round one, all but those still rising. @param {Entity} e @param {any} s @param {number} range @returns {Entity[]} */
+export function rivals(e, s, range) {
+  const out = [];
+  for (const o of titans.values()) {
+    if ((o.T.side ?? "titans") === (s.T.side ?? "titans") || o.props["zt:birth"] || !U.isValid(o.entity)) continue;
+    if (o.entity.dimension.id === e.dimension.id && U.dist2D(o.entity.location, e.location) <= range) out.push(o.entity);
+  }
+  return out;
+}
+
 // =============================================================================
 // hitting things
 // =============================================================================
+/**
+ * Whom a titan may hurt round a point: not its own side, nor whom its kind lets be (mayHurt).
+ * @param {Entity} e @param {any} s @param {Vector3} center @param {number} radius @returns {Entity[]}
+ */
+export function victims(e, s, center, radius) {
+  const T = s.T;
+  return U.livingAround(e.dimension, center, radius, { excludeFamilies: T.spares ?? SPARED })
+    .filter((v) => v.id !== e.id && (!T.mayHurt || T.mayHurt(v, s)));
+}
+
 /** All living things in a cylinder (not allies), each hit once per swing. */
 /** @param {Entity} e @param {any} s @param {Vector3} center @param {number} radius @param {number} yDown @param {number} yUp @param {number} damage @param {(v: Entity) => void} [onHit] */
 export function hitZone(e, s, center, radius, yDown, yUp, damage, onHit) {
-  const dim = e.dimension;
-  for (const v of U.livingAround(dim, center, radius + 4, { excludeFamilies: ["zt_ally", "inanimate"] })) {
+  // (as far again as the biggest of them reaches)
+  for (const v of victims(e, s, center, radius + 14)) {
     if (s.hitThisSwing.has(v.id)) continue;
     const vs = U.bodySize(v);
     if (U.dist2D(v.location, center) > radius + vs.r) continue;
@@ -209,7 +236,7 @@ export function stomp(e, s, side, base) {
   s.hitThisSwing.clear();
   // a ground shockwave: anything standing on the ground within 28 blocks is hit and thrown up,
   // so jumping as the foot lands dodges it
-  for (const v of U.livingAround(dim, foot, radius + 4, { excludeFamilies: ["zt_ally", "inanimate"] })) {
+  for (const v of victims(e, s, foot, radius + 4)) {
     if (U.dist2D(v.location, foot) > radius) continue;
     let grounded;
     try {
@@ -263,7 +290,8 @@ export function leapTick(e, s) {
   const dim = e.dimension;
   const loc = e.location;
   const T = s.T;
-  if (s.t < 12) {
+  // (crouching; and getting up again once it has landed)
+  if (s.t < 12 || s.prevT >= 38) {
     followGround(e, s, 0, 0, false);
     return;
   }
@@ -307,7 +335,7 @@ export function leapTick(e, s) {
   if (s.t >= 38 && s.prevT < 38) {
     // landing: Java deals (50 - distance) damage to everything within 48 blocks
     const base = T.baseDamage(s);
-    for (const v of U.livingAround(dim, loc, 48, { excludeFamilies: ["zt_ally", "inanimate"] })) {
+    for (const v of victims(e, s, loc, 48)) {
       const d = U.len(U.sub(v.location, loc));
       U.hurt(v, Math.max(1, 50 - d) * (base / T.cfg.baseAttack), e);
       const away = U.sub(v.location, loc);
@@ -375,15 +403,22 @@ export function spawnMinion(dim, type, event, at) {
 /** @param {Dimension} dim @param {Vector3} center @param {Array<[string, number]>} items @param {number} spread */
 export function dropItems(dim, center, items, spread) {
   for (const [id, total] of items) {
+    // (a totem doesn't stack: two of them are two)
+    let most = 64;
+    try {
+      most = new ItemStack(id, 1).maxAmount;
+    } catch {
+      continue; // unknown item on this version
+    }
     let left = total;
     while (left > 0) {
-      const n = Math.min(64, left);
+      const n = Math.min(most, left);
       left -= n;
       const at = { x: center.x + U.rand(-spread, spread), y: center.y, z: center.z + U.rand(-spread, spread) };
       try {
         dim.spawnItem(new ItemStack(id, n), at);
       } catch {
-        /* unknown item on this version */
+        /* unloaded */
       }
     }
   }

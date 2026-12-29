@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 // Dread Tower and the Dread Lich; dreaded: the staff he leaves)
 // (the Players: bot is its senses, chat and menus; botpath getting about; botcraft a game from
 // nothing; botstations the blocks it uses; botend the way to the dragon; botai the AI bridge)
-const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
+const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "golem", "necrotitan", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
   "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded"];
 
 const here = dirname(fileURLToPath(import.meta.url));

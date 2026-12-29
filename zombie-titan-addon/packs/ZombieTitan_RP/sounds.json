@@ -505,6 +505,81 @@
 						"pitch": 0.95
 					}
 				}
+			},
+			"zt:ultima_iron_golem": {
+				"volume": 1.0,
+				"pitch": 1.0,
+				"events": {
+					"ambient": "zt.golem.ambient",
+					"hurt": "zt.golem.hurt",
+					"death": "zt.golem.death"
+				}
+			},
+			"zt:iron_golem_minion": {
+				"volume": 1.0,
+				"pitch": [
+					0.8,
+					1.0
+				],
+				"events": {
+					"hurt": "mob.irongolem.hit",
+					"death": "mob.irongolem.death",
+					"attack": "mob.irongolem.throw",
+					"step": {
+						"sound": "mob.irongolem.walk",
+						"volume": 0.7,
+						"pitch": 1.0
+					}
+				}
+			},
+			"zt:necromancer_titan": {
+				"volume": 1.0,
+				"pitch": 1.0,
+				"events": {
+					"ambient": "zt.necrotitan.ambient",
+					"hurt": "zt.necrotitan.hurt",
+					"death": "zt.necrotitan.death"
+				}
+			},
+			"zt:necromancer_minion": {
+				"volume": 0.8,
+				"pitch": [
+					1.25,
+					1.45
+				],
+				"events": {
+					"ambient": "zt.necromancer.ambient",
+					"hurt": "zt.necromancer.hurt",
+					"death": "zt.necromancer.death"
+				}
+			},
+			"zt:soul_obelisk": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.1
+				],
+				"events": {
+					"hurt": "zt.necrotitan.blocked",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
+			},
+			"zt:titan_orb": {
+				"volume": 1.0,
+				"pitch": 1.0,
+				"events": {
+					"hurt": {
+						"sound": "",
+						"volume": 0.0
+					},
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
 			}
 		}
 	}

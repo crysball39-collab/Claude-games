@@ -1,0 +1,57 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:necromancer_titan",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/necromancer_titan/titan"
+			},
+			"geometry": {
+				"default": "geometry.zt.necromancer_titan"
+			},
+			"scripts": {
+				"scale": "1.0 + 15.0 * q.property('zt:grow')",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"controller",
+					"orb"
+				]
+			},
+			"animations": {
+				"pose": "animation.zt.necromancer_titan.pose",
+				"drift": "animation.zt.necromancer_titan.drift",
+				"idle": "animation.zt.necromancer_titan.idle",
+				"glide": "animation.zt.necromancer_titan.glide",
+				"sweep": "animation.zt.necromancer_titan.sweep",
+				"volley": "animation.zt.necromancer_titan.volley",
+				"beam": "animation.zt.necromancer_titan.beam",
+				"summon": "animation.zt.necromancer_titan.summon",
+				"hands": "animation.zt.necromancer_titan.hands",
+				"slam": "animation.zt.necromancer_titan.slam",
+				"nova": "animation.zt.necromancer_titan.nova",
+				"stun": "animation.zt.necromancer_titan.stun",
+				"drain": "animation.zt.necromancer_titan.drain",
+				"ward": "animation.zt.necromancer_titan.ward",
+				"awaken": "animation.zt.necromancer_titan.awaken",
+				"blink": "animation.zt.necromancer_titan.blink",
+				"birth": "animation.zt.necromancer_titan.birth",
+				"controller": "controller.animation.zt.necromancer_titan.main",
+				"orb": "controller.animation.zt.necromancer_titan.orb"
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer_titan"
+			],
+			"spawn_egg": {
+				"texture": "zt_necromancer_titan_egg"
+			},
+			"particle_effects": {
+				"sparks": "zt:titan_sparks"
+			}
+		}
+	}
+}

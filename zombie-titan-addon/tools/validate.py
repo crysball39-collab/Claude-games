@@ -6,7 +6,8 @@
 Also checks that every file parses, that textures/geometry/animations/sounds
 referenced between files exist, that the mobs use only fields their format knows
 (tools/known_fields.json, from gen_known_fields.py) and their archers can reach
-somebody, and that manifests line up.
+somebody, that what they hold doesn't go through them (tools/clearance.py), and that
+manifests line up.
 """
 import glob
 import json
@@ -362,6 +363,12 @@ def main():
 
     print("fields")
     check_mobs()
+    # nobody's own weapon goes through them (the Dread Knight's sword did, once)
+    import clearance
+    for name, deep, bone, when, fine in clearance.check():
+        print("  %s: %s" % (name, "clear" if fine else "TOO DEEP"))
+        if not fine:
+            problem(f"{name} goes {deep:.1f} pixels into its own {bone} ({when})")
     print("cross references")
     vanilla = vanilla_ids(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -509,10 +516,18 @@ def main():
         ent = load(p)["minecraft:entity"]
         if "minecraft:boss" in ent["components"]:
             boss_names[ent["description"]["identifier"]] = ent["components"]["minecraft:boss"].get("name", "")
+    # (as the game works it out: "Necromancer" is in "Necromancer Titan", whose bar is another one)
+    shown = re.findall(r'"source_property_name":\s*"([^"]*#bossName[^"]*)"', ui)
     for ident, name in boss_names.items():
-        hits = [m for m in markers if m in name]
-        if len(hits) != 1:
-            problem(f"{ident}: boss name {name!r} matches {len(hits)} titan bars in hud_screen.json (needs exactly 1)")
+        hits = 0
+        for test in shown:
+            asks = re.sub(r"\(#bossName - '([^']+)'\) = #bossName", lambda m: repr(m.group(1) not in name), test)
+            if not re.fullmatch(r"(True|False|not|and|or|[() ])+", asks):
+                problem(f"hud_screen.json: can't work out {test[:80]}")
+                continue
+            hits += bool(eval(asks))
+        if hits != 1 or not any(m in name for m in markers):
+            problem(f"{ident}: boss name {name!r} has {hits} bars in hud_screen.json (needs exactly 1)")
     for m in markers:
         if not any(m in n for n in boss_names.values()):
             problem(f"hud_screen.json tests for {m!r} but no boss is named that")
@@ -575,6 +590,8 @@ def main():
                "zt:nuke_sites", "zt:nuke_flights", "zt:target", "zt:nuke",
                # which of its abilities a player's Necromancer's Staff is on, and their Dreaded Staff
                "zt:staff_mode", "zt:dreaded_mode",
+               # how often the Necromancer Titan has raised his obelisks, whether he has called a titan back, and whose an obelisk is
+               "zt:wards", "zt:called", "zt:of",
                # script events to and from the Player AI Bridge pack
                "zt:ai_ping", "zt:ai_pong", "zt:ai_request", "zt:ai_reply"}
     for pid in set(re.findall(r'"(zt:[a-z_]*[a-z])"', scripts)):  # (ids built from a prefix like "zt:gum_" skipped)

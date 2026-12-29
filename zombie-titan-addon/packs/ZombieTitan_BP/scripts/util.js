@@ -113,6 +113,18 @@ export function bodySize(e) {
       return { r: 14, h: 16 };
     case "zt:omegafish":
       return { r: 6, h: 8 };
+    case "zt:ultima_iron_golem":
+      return { r: 7, h: 43 };
+    case "zt:necromancer_titan":
+      return { r: 8, h: 49 };
+    case "zt:titan_orb":
+      return { r: 2.5, h: 5 };
+    case "zt:soul_obelisk":
+      return { r: 2.5, h: 17 };
+    case "zt:iron_golem_minion":
+      return { r: 0.8, h: 2.7 };
+    case "zt:iron_fist":
+      return { r: 3, h: 6 };
     case "zt:crabulon":
       return { r: 4.5, h: 6.5 };
     case "zt:shroomy_crab":
@@ -207,11 +219,18 @@ export function livingAround(dim, location, radius, opts = {}) {
   return out;
 }
 
+/** What a blow comes to between two giants (titan.js sets it: they hit each other far harder than anything else). */
+let giants = (/** @type {Entity} */ target, /** @type {number} */ amount, /** @type {Entity} */ attacker) => amount;
+/** @param {typeof giants} fn */
+export function betweenGiants(fn) {
+  giants = fn;
+}
+
 /** @param {Entity} target @param {number} amount @param {Entity | undefined} attacker @param {any} [cause] */
 export function hurt(target, amount, attacker, cause = "entityAttack") {
   try {
     if (attacker && isValid(attacker)) {
-      return target.applyDamage(amount, { cause, damagingEntity: attacker });
+      return target.applyDamage(giants(target, amount, attacker), { cause, damagingEntity: attacker });
     }
     return target.applyDamage(amount, { cause });
   } catch {

@@ -995,6 +995,251 @@
 			"textures": [
 				"Array.skins[q.property('zt:skin')]"
 			]
+		},
+		"controller.render.zt.ultima_golem": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.skin_0",
+						"Texture.skin_1",
+						"Texture.skin_2",
+						"Texture.skin_3"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.skins[math.clamp(q.property('zt:cracks'), 0, 3)]"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"rightFist": "math.mod(q.property('zt:fists'), 2) < 0.5"
+				},
+				{
+					"leftFist": "q.property('zt:fists') < 1.5"
+				},
+				{
+					"eyes": "!(q.property('zt:angry') || q.property('zt:enraged'))"
+				},
+				{
+					"eyes_hot": "q.property('zt:angry') || q.property('zt:enraged')"
+				}
+			]
+		},
+		"controller.render.zt.ultima_golem_corpse": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.skin_0",
+						"Texture.skin_1",
+						"Texture.skin_2",
+						"Texture.skin_3"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.skins[q.life_time < 5.5 ? 3 : 2]"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"eyes": "q.life_time < 2.5"
+				},
+				{
+					"eyes_hot": false
+				}
+			]
+		},
+		"controller.render.zt.iron_fist": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		},
+		"controller.render.zt.iron_golem_minion": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.loyalist",
+						"Texture.priest",
+						"Texture.zealot",
+						"Texture.templar"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.skins[q.variant]"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"priest*": "q.variant == 1"
+				},
+				{
+					"zealot*": "q.variant == 2"
+				},
+				{
+					"templar*": "q.variant == 3"
+				}
+			]
+		},
+		"controller.render.zt.necromancer_titan": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				},
+				{
+					"ward": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"ward": "q.property('zt:ward')"
+				}
+			]
+		},
+		"controller.render.zt.necromancer_titan_corpse": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				},
+				{
+					"ward": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"ward": false
+				}
+			]
+		},
+		"controller.render.zt.titan_orb": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.default",
+						"Texture.hot"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				}
+			],
+			"textures": [
+				"Array.skins[q.property('zt:hot') ? 1 : 0]"
+			]
+		},
+		"controller.render.zt.soul_obelisk": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.whole",
+						"Texture.cracked"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"glow": "Material.halo"
+				}
+			],
+			"textures": [
+				"Array.skins[q.property('zt:cracked') ? 1 : 0]"
+			]
+		},
+		"controller.render.zt.necromancer_minion": {
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.loyalist",
+						"Texture.priest",
+						"Texture.zealot",
+						"Texture.templar"
+					]
+				}
+			},
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.skins[q.variant]"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"priest*": "q.variant == 1"
+				},
+				{
+					"zealot*": "q.variant == 2"
+				},
+				{
+					"templar*": "q.variant == 3"
+				}
+			]
 		}
 	}
 }

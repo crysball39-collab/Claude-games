@@ -1,0 +1,256 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.necromancer_titan.main": {
+			"initial_state": "default",
+			"states": {
+				"default": {
+					"animations": [
+						"pose",
+						"drift",
+						"idle"
+					],
+					"transitions": [
+						{
+							"birth": "q.property('zt:anim') == 13"
+						},
+						{
+							"glide": "q.property('zt:anim') == 0 && q.property('zt:moving')"
+						},
+						{
+							"sweep": "q.property('zt:anim') == 1"
+						},
+						{
+							"volley": "q.property('zt:anim') == 2"
+						},
+						{
+							"beam": "q.property('zt:anim') == 3"
+						},
+						{
+							"summon": "q.property('zt:anim') == 4"
+						},
+						{
+							"hands": "q.property('zt:anim') == 5"
+						},
+						{
+							"slam": "q.property('zt:anim') == 6"
+						},
+						{
+							"nova": "q.property('zt:anim') == 7"
+						},
+						{
+							"stun": "q.property('zt:anim') == 8"
+						},
+						{
+							"drain": "q.property('zt:anim') == 9"
+						},
+						{
+							"ward": "q.property('zt:anim') == 10"
+						},
+						{
+							"awaken": "q.property('zt:anim') == 11"
+						},
+						{
+							"blink": "q.property('zt:anim') == 12"
+						}
+					],
+					"blend_transition": 0.4
+				},
+				"glide": {
+					"animations": [
+						"pose",
+						"drift",
+						"glide"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 0 || !q.property('zt:moving')"
+						}
+					],
+					"blend_transition": 0.6
+				},
+				"birth": {
+					"animations": [
+						"birth",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 13"
+						}
+					],
+					"blend_transition": 0.4
+				},
+				"sweep": {
+					"animations": [
+						"sweep",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 1"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"volley": {
+					"animations": [
+						"volley",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 2"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"beam": {
+					"animations": [
+						"beam",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 3"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"summon": {
+					"animations": [
+						"summon",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 4"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"hands": {
+					"animations": [
+						"hands",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 5"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"slam": {
+					"animations": [
+						"slam",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 6"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"nova": {
+					"animations": [
+						"nova",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 7"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"stun": {
+					"animations": [
+						"stun",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 8"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"drain": {
+					"animations": [
+						"drain",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 9"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"ward": {
+					"animations": [
+						"ward",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 10"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"awaken": {
+					"animations": [
+						"awaken",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 11"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"blink": {
+					"animations": [
+						"blink",
+						"drift"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 12"
+						}
+					],
+					"blend_transition": 0.3
+				}
+			}
+		},
+		"controller.animation.zt.necromancer_titan.orb": {
+			"initial_state": "dark",
+			"states": {
+				"dark": {
+					"transitions": [
+						{
+							"lit": "q.property('zt:anim') != 8 && q.property('zt:anim') != 13"
+						}
+					]
+				},
+				"lit": {
+					"particle_effects": [
+						{
+							"effect": "sparks",
+							"locator": "orb"
+						}
+					],
+					"transitions": [
+						{
+							"dark": "!(q.property('zt:anim') != 8 && q.property('zt:anim') != 13)"
+						}
+					]
+				}
+			}
+		}
+	}
+}

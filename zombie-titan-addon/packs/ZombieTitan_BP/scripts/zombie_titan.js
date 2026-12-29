@@ -208,7 +208,8 @@ function runAttack(e, s, target) {
       }
       if (C.crossed(s, 30)) {
         // "ZOMBIE APOCALYPSE": a wave of minions claws out of the ground
-        const n = Math.max(0, Math.min(6, CFG.hardMinionCap - countMinions(e)));
+        // (one called back from its grave comes alone)
+        const n = s.raised ? 0 : Math.max(0, Math.min(6, CFG.hardMinionCap - countMinions(e)));
         for (let i = 0; i < n; i++) C.spawnMinion(dim, MINION, undefined, C.randomAround(e, 8, 18));
         if (n > 0) U.tell(dim, loc, 96, "§2The Zombie Titan calls its minions!");
       }
@@ -343,6 +344,8 @@ function spitProtoBall(e, s, target) {
     } else {
       ball.applyImpulse(vel);
     }
+    // (one called back from its grave comes alone: there's nobody in what it spits)
+    if (s.raised) ball.addTag(C.RAISED);
     protoBalls.set(ball.id, system.currentTick);
   } catch (err) {
     C.warn("proto ball: " + err);
@@ -354,12 +357,18 @@ function spitProtoBall(e, s, target) {
 /** @param {Entity} projectile @param {Dimension} dim @param {Vector3} location */
 function onProtoBallHit(projectile, dim, location) {
   protoBalls.delete(projectile.id);
+  let empty = false;
+  try {
+    empty = projectile.hasTag(C.RAISED);
+  } catch {
+    /* gone already */
+  }
   U.particle(dim, "zt:proto_burst", location);
   U.sound(dim, "zt.titan.splat", location, 2, 0.8);
   for (const v of U.livingAround(dim, location, 3.5, { excludeFamilies: ["zt_ally", "inanimate"] })) {
     U.hurt(v, 8, undefined, "entityExplosion");
   }
-  if (C.countMinionsAt(dim, location, MINION) < CFG.hardMinionCap) {
+  if (!empty && C.countMinionsAt(dim, location, MINION) < CFG.hardMinionCap) {
     const n = U.chance(0.35) ? 2 : 1;
     for (let i = 0; i < n; i++) {
       const at = { x: location.x + U.rand(-1.5, 1.5), y: location.y, z: location.z + U.rand(-1.5, 1.5) };

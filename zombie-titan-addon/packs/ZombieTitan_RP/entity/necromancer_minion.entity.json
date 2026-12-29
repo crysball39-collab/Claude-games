@@ -1,0 +1,40 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:necromancer_minion",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"loyalist": "textures/entity/necromancer_minion/loyalist",
+				"priest": "textures/entity/necromancer_minion/priest",
+				"zealot": "textures/entity/necromancer_minion/zealot",
+				"templar": "textures/entity/necromancer_minion/templar"
+			},
+			"geometry": {
+				"default": "geometry.zt.necromancer_minion"
+			},
+			"scripts": {
+				"animate": [
+					"look",
+					"hover",
+					{
+						"cast": "q.property('zt:casting')"
+					}
+				]
+			},
+			"animations": {
+				"look": "animation.zt.necromancer_minion.look",
+				"hover": "animation.zt.necromancer_minion.hover",
+				"cast": "animation.zt.necromancer_minion.cast"
+			},
+			"render_controllers": [
+				"controller.render.zt.necromancer_minion"
+			],
+			"spawn_egg": {
+				"texture": "zt_necromancer_minion_egg"
+			}
+		}
+	}
+}

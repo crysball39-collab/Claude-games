@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_obelisk",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"whole": "textures/entity/necromancer_titan/obelisk_0",
+				"cracked": "textures/entity/necromancer_titan/obelisk_1"
+			},
+			"geometry": {
+				"default": "geometry.zt.soul_obelisk"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"stand"
+				]
+			},
+			"animations": {
+				"stand": "animation.zt.soul_obelisk.stand"
+			},
+			"render_controllers": [
+				"controller.render.zt.soul_obelisk"
+			]
+		}
+	}
+}

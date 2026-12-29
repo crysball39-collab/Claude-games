@@ -307,3 +307,23 @@ entity.zt:dread_ally_zombie.name=Dread Zombie Ally
 entity.zt:dread_ally_skeleton.name=Dread Skeleton Ally
 entity.zt:dread_ally_knight.name=Dread Knight Ally
 ## dreaded_staff end
+## golem begin
+entity.zt:ultima_iron_golem.name=Ultima Iron Golem
+entity.zt:ultima_iron_golem_corpse.name=Fallen Ultima Iron Golem
+entity.zt:iron_golem_minion.name=Iron Golem Minion
+entity.zt:iron_fist.name=Rocket Fist
+entity.zt:iron_lump.name=Falling Iron
+item.spawn_egg.entity.zt:ultima_iron_golem.name=Spawn Ultima Iron Golem
+item.spawn_egg.entity.zt:iron_golem_minion.name=Spawn Iron Golem Minion
+## golem end
+## necrotitan begin
+entity.zt:necromancer_titan.name=Necromancer Titan
+entity.zt:necromancer_titan_corpse.name=Fallen Necromancer Titan
+entity.zt:necromancer_minion.name=Necromancer Minion
+entity.zt:titan_orb.name=Titan's Orb
+entity.zt:soul_beam.name=Soul Beam
+entity.zt:grave_hand.name=Grave Hand
+entity.zt:soul_obelisk.name=Soul Obelisk
+item.spawn_egg.entity.zt:necromancer_titan.name=Spawn Necromancer Titan
+item.spawn_egg.entity.zt:necromancer_minion.name=Spawn Necromancer Minion
+## necrotitan end

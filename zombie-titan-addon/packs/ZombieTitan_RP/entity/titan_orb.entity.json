@@ -1,0 +1,37 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:titan_orb",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_blue_orb",
+				"hot": "textures/entity/necromancer_titan/orb_hot"
+			},
+			"geometry": {
+				"default": "geometry.zt.blue_orb"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"controller"
+				]
+			},
+			"animations": {
+				"spin": "animation.zt.titan_orb.spin",
+				"controller": "controller.animation.zt.blue_orb"
+			},
+			"render_controllers": [
+				"controller.render.zt.titan_orb"
+			],
+			"particle_effects": {
+				"trail": "zt:titan_trail"
+			}
+		}
+	}
+}

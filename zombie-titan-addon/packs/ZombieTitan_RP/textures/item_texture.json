@@ -283,6 +283,18 @@
 		},
 		"zt_dreaded_staff": {
 			"textures": "textures/items/zt_dreaded_staff"
+		},
+		"zt_ultima_iron_golem_egg": {
+			"textures": "textures/items/zt_ultima_iron_golem_egg"
+		},
+		"zt_iron_golem_minion_egg": {
+			"textures": "textures/items/zt_iron_golem_minion_egg"
+		},
+		"zt_necromancer_titan_egg": {
+			"textures": "textures/items/zt_necromancer_titan_egg"
+		},
+		"zt_necromancer_minion_egg": {
+			"textures": "textures/items/zt_necromancer_minion_egg"
 		}
 	}
 }

@@ -596,7 +596,7 @@ def halo_skin(c, g, part, S, light=(24, 78, 190)):
                 c.px(int(x) + xx, int(y) + yy, (*(k * t for k in light), 255 * min(1.0, t * 1.4)))
 
 
-def orb():
+def orb_geometry():
     """The blue orb he shoots."""
     g = Geo("geometry.zt.blue_orb", 32, None, 2, 2, (0, 0.3, 0))
     g.part("orb", 5, 5, 5)
@@ -606,13 +606,23 @@ def orb():
     g.bone("orb", "root", (0, 2.5, 0), cubes=[g.cube("orb", (-2.5, 0, -2.5))])
     g.bone("halo", "root", (0, 2.5, 0), cubes=[g.cube("halo", (-4, -1.5, -4))])
     g.bone("motes", "root", (0, 2.5, 0), cubes=[g.cube("mote", (3.6, 2, -0.5)), g.cube("mote", (-4.6, 3, -0.5)), g.cube("mote", (-0.5, 1.2, 3.8))])
+    return g
+
+
+def orb_texture(g, light=(24, 78, 190), **fire):
+    """(the Necromancer Titan's burns white, when it's about to go off: gen_necrotitan_art.py)"""
     S = 2
     c = Canvas(g.tw * S, g.th * S, CLEAR)
-    orb_skin(c, g, "orb", S)
-    halo_skin(c, g, "halo", S)
+    orb_skin(c, g, "orb", S, **fire)
+    halo_skin(c, g, "halo", S, light)
     for side, (x, y, w, h) in g.faces("mote", S).items():
         c.rect(x, y, w, h, GLOW_HOT)
-    c.save(out("textures", "entity", "zt_blue_orb.png"))
+    return c
+
+
+def orb():
+    g = orb_geometry()
+    orb_texture(g).save(out("textures", "entity", "zt_blue_orb.png"))
     return g
 
 
@@ -671,7 +681,7 @@ SKULL = ("..XXXXXXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "XX...X...XX", "XX.o.X.o.X
 
 def soul_bar(name, seed, back, fire, crest, iron, edge, line, claw, grip, orb, bone, eye, black, skull=SKULL, half=False):
     """A boss bar: soul fire in a frame of black claws, an orb at each end, a skull over its middle
-    (and, if it's to say when half's gone, a notch there)."""
+    (and, if it's to say when half's gone, a notch there; or notches wherever `half` lists)."""
     bar_back(name, back)
     w, h = BAR_W * K, BAR_H * K
     n = fbm(w, h, seed, cell=6, octaves=3)
@@ -708,8 +718,8 @@ def soul_bar(name, seed, back, fire, crest, iron, edge, line, claw, grip, orb, b
             m = (t >= 0) & (t <= 4.6) & (np.abs(xx + 0.5 - cx) <= (1 - t / 4.8) * 1.5 * K)
             fr[m, :3] = np.array(claw)[None, :] * (1 - 0.12 * t[m][:, None])
             fr[m, 3] = 255
-    if half:
-        m = (np.abs(xx + 0.5 - (hx0 + hx1) / 2) <= 0.8 * K) & (yy >= hy0) & (yy < hy1)
+    for at in (0.5,) if half is True else half or ():
+        m = (np.abs(xx + 0.5 - (hx0 + (hx1 - hx0) * at)) <= 0.8 * K) & (yy >= hy0) & (yy < hy1)
         fr[m, :3] = edge
         fr[m, 3] = 255
     # an orb in claws at each end

@@ -1,15 +1,19 @@
 // Titans: the shared loop that runs every titan type. Each tick a titan
 // heals, picks a target, walks toward it and starts or plays an attack; the
 // attacks themselves come from its type (zombie_titan.js, skeleton_titan.js,
-// creeper_titan.js, spider_titan.js, omegafish.js).
+// creeper_titan.js, spider_titan.js, omegafish.js, ultima_golem.js,
+// necromancer_titan.js). Titans have sides: the Ultima Iron Golem is on nobody's but
+// its golems', and fights the rest. The Necromancer Titan can call a dead one back.
 // Also here: the rise-from-the-ground birth, death -> corpse, loot, natural
 // night spawns and the Growth Serum turning mobs into titans.
-import { Difficulty, world } from "@minecraft/server";
+import { Difficulty, system, world } from "@minecraft/server";
 import { CREEPER_TITAN } from "./creeper_titan.js";
+import { NECROMANCER_TITAN } from "./necromancer_titan.js";
 import { OMEGAFISH } from "./omegafish.js";
 import { SKELETON_TITAN } from "./skeleton_titan.js";
 import { SPIDER_TITAN } from "./spider_titan.js";
 import * as C from "./titan_common.js";
+import { ULTIMA_GOLEM } from "./ultima_golem.js";
 import * as U from "./util.js";
 import { ZOMBIE_TITAN } from "./zombie_titan.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -24,6 +28,8 @@ export const TYPES = {
   [CREEPER_TITAN.id]: CREEPER_TITAN,
   [SPIDER_TITAN.id]: SPIDER_TITAN,
   [OMEGAFISH.id]: OMEGAFISH,
+  [ULTIMA_GOLEM.id]: ULTIMA_GOLEM,
+  [NECROMANCER_TITAN.id]: NECROMANCER_TITAN,
 };
 export const TITAN_IDS = Object.keys(TYPES);
 export const CORPSE_IDS = TITAN_IDS.map((id) => TYPES[id].corpse);
@@ -33,6 +39,33 @@ export const MINION_IDS = TITAN_IDS.map((id) => TYPES[id].minion);
 export function isTitan(typeId) {
   return typeId in TYPES;
 }
+
+/** The titans and the minions on a minion's (or a titan's) side. @param {string} typeId @returns {{ titans: string[], minions: string[] }} */
+export function sideOf(typeId) {
+  const side = Object.values(TYPES).find((T) => T.minion === typeId || T.id === typeId)?.side;
+  const same = Object.values(TYPES).filter((T) => T.side === side);
+  return { titans: same.map((T) => T.id), minions: same.map((T) => T.minion) };
+}
+
+/**
+ * What one titan's blow does to another. A blow that would kill a player is nothing to a titan's thousands,
+ * so between them it takes a share of all the health the other has: 2% from an ordinary titan to another,
+ * more from a mighty one (might), less from one built to take it (bulk). Fights between titans last a few minutes.
+ * One that's down takes twice as much; not the four or five times it takes from anybody else (`soft`), or it would
+ * never get up again.
+ */
+U.betweenGiants((target, amount, attacker) => {
+  const A = TYPES[attacker.typeId];
+  const B = TYPES[target.typeId];
+  if (!A || !B) return amount;
+  const share = (0.02 * (A.might ?? 1)) / (B.bulk ?? 1);
+  const s = C.titans.get(target.id);
+  const soft = (s && B.soft?.(s)) || 1;
+  return Math.max(amount, B.cfg.maxHp * share * Math.min(2, amount / A.cfg.baseAttack) * (soft > 1 ? 2 / soft : 1));
+});
+
+/** How much of its health a titan called back from its grave has, and how long it takes to climb out of it (ticks). */
+const RAISED = { share: 0.35, birthTicks: 110 };
 
 const pendingNatural = new Set();
 /** @type {Map<string, string>} new titan id -> name of the mob that drank the Growth Serum */
@@ -78,7 +111,14 @@ function stateOf(e) {
     leap: undefined,
     hitThisSwing: new Set(),
     enragedAnnounced: false,
+    /** called back by the Necromancer Titan: weaker, alone, and worth nothing */
+    raised: false,
   };
+  try {
+    s.raised = e.hasTag(C.RAISED);
+  } catch {
+    /* ignore */
+  }
   T.init(e, s);
   try {
     s.props["zt:enraged"] = !!e.getProperty("zt:enraged");
@@ -166,7 +206,8 @@ export function onTitanSpawned(e, cause) {
   if (cause === "Loaded") return;
   const T = s.T;
   const from = pendingSerum.get(e.id);
-  if (pendingNatural.delete(e.id)) beginBirth(e, s, T.cfg.naturalBirthTicks);
+  if (s.raised) beginBirth(e, s, RAISED.birthTicks, `§b§lThe dead do as he tells them... §r§a${aName(T)} rises from its grave!`);
+  else if (pendingNatural.delete(e.id)) beginBirth(e, s, T.cfg.naturalBirthTicks);
   else if (pendingSerum.delete(e.id)) {
     beginBirth(e, s, T.cfg.serumBirthTicks, `§5§lThe Growth Serum takes hold... §r§dthe ${from} is growing into ${aName(T)}!`);
   } else beginBirth(e, s, T.cfg.eggBirthTicks);
@@ -193,6 +234,9 @@ function beginBirth(e, s, ticks, text) {
   U.tell(dim, e.location, 160, text ?? `${T.color}§lThe ground trembles... §r§a${aName(T)} is rising!`);
 }
 
+/** All the health it can have. @param {any} s */
+const wholeOf = (s) => s.T.cfg.maxHp * (s.raised ? RAISED.share : 1);
+
 /** @param {Entity} e @param {any} s */
 function birthTick(e, s) {
   const T = s.T;
@@ -202,7 +246,7 @@ function birthTick(e, s) {
   const k = Math.min(1, s.birthT / s.birthTotal);
   const grow = Math.round((0.0625 + 0.9375 * k) * 1000) / 1000;
   C.prop(e, s, "zt:grow", grow);
-  if (s.birthT % 5 === 0) C.setHealth(e, T.cfg.maxHp * (0.1 + 0.9 * k), T.cfg.maxHp);
+  if (s.birthT % 5 === 0) C.setHealth(e, wholeOf(s) * (0.1 + 0.9 * k), T.cfg.maxHp);
   if (s.props["zt:anim"] !== C.BIRTH) C.startAnim(e, s, C.BIRTH);
   C.followGround(e, s, 0, 0, true);
   // slowly face the nearest player
@@ -227,10 +271,10 @@ function birthTick(e, s) {
     } catch {
       /* ignore */
     }
-    C.setHealth(e, T.cfg.maxHp, T.cfg.maxHp);
+    C.setHealth(e, wholeOf(s), T.cfg.maxHp);
     s.cooldown = 10;
     C.startAnim(e, s, C.WAKE);
-    U.tell(dim, loc, 160, `§4§lThe ${T.name} has awoken!`);
+    if (!s.raised) U.tell(dim, loc, 160, `§4§lThe ${T.name} has awoken!${T.wakeText ? " §r" + T.wakeText : ""}`);
   }
 }
 
@@ -290,9 +334,9 @@ function tickTitan(e, s) {
   const hp = hpC ? hpC.currentValue : cfg.maxHp;
 
   // ----- enraged / "armored" phase
-  const enraged = hp <= cfg.maxHp * cfg.enragedAt;
+  const enraged = hp <= wholeOf(s) * cfg.enragedAt;
   if (enraged !== !!s.props["zt:enraged"]) {
-    if (enraged || hp > cfg.maxHp * (cfg.enragedAt + 0.02)) C.prop(e, s, "zt:enraged", enraged);
+    if (enraged || hp > wholeOf(s) * (cfg.enragedAt + 0.02)) C.prop(e, s, "zt:enraged", enraged);
     if (enraged && !s.enragedAnnounced) {
       s.enragedAnnounced = true;
       U.tell(dim, loc, 128, `§4§lThe ${T.name} is ENRAGED! §r§c${T.enragedText}`);
@@ -311,7 +355,7 @@ function tickTitan(e, s) {
     if (U.chance(1 / 5)) amount += 10;
     if (U.chance(1 / 6)) amount += 10;
     const allowed = T.canRegen ? T.canRegen(s) : true;
-    if (allowed && hpC && hp < cfg.maxHp && hp > 0) hpC.setCurrentValue(Math.min(cfg.maxHp, hp + amount));
+    if (allowed && hpC && hp < wholeOf(s) && hp > 0) hpC.setCurrentValue(Math.min(wholeOf(s), hp + amount));
   }
 
   // ----- target
@@ -325,7 +369,7 @@ function tickTitan(e, s) {
   // ----- running an attack
   if (s.anim !== C.NONE) {
     s.prevT = s.t;
-    s.t += s.anim === C.LEAP ? 1 : fury;
+    s.t += s.anim === C.LEAP || T.steady?.has(s.anim) ? 1 : fury;
     if (target && s.t <= (T.trackUntil[s.anim] ?? 0)) C.turnToward(e, s, U.yawTo(loc, target.location), 6);
     if (s.anim === C.LEAP) C.leapTick(e, s);
     else C.followGround(e, s, 0, 0, false);
@@ -376,10 +420,10 @@ function tickTitan(e, s) {
   if (moving && !s.moving) s.stepTick = 0;
   s.moving = moving;
   C.prop(e, s, "zt:moving", moving);
-  if (moving) walkEffects(e, s, fury);
+  if (moving) (T.walkEffects ?? walkEffects)(e, s, fury);
 
   // ----- minions
-  if (target && --s.minionTick <= 0) {
+  if (target && !s.raised && --s.minionTick <= 0) {
     s.minionTick = fury > 1 ? 60 : 100;
     const cap = fury > 1 ? cfg.minionCapEnraged : cfg.minionCap;
     if (C.countMinionsAt(dim, loc, T.minion) < cap) C.spawnMinion(dim, T.minion, undefined, C.randomAround(e, 7, 15));
@@ -400,7 +444,7 @@ function walkEffects(e, s, fury) {
   U.particle(dim, "zt:footstep", footPos);
   U.quake(dim, footPos, 40, 0.8, 0.35);
   // crush whatever it steps on (Java: squish damage = attack / 2)
-  for (const v of U.livingAround(dim, footPos, 4.5, { excludeFamilies: ["zt_ally", "inanimate"] })) {
+  for (const v of C.victims(e, s, footPos, 4.5)) {
     if (U.dist2D(v.location, footPos) > 3.5 || v.location.y - e.location.y > 3) continue;
     U.hurt(v, s.T.baseDamage(s) / 2, e);
   }
@@ -412,14 +456,19 @@ function walkEffects(e, s, fury) {
 // =============================================================================
 /** @param {Entity} e @param {any} s @returns {Entity | undefined} */
 function pickTarget(e, s) {
+  if (s.T.pickTarget) return s.T.pickTarget(e, s);
   const range = s.T.cfg.targetRange;
   if (U.isValid(s.revenge)) {
     const r = s.revenge;
-    const ok = r.typeId !== "minecraft:player" || U.isVulnerablePlayer(r);
+    const ok = (r.typeId !== "minecraft:player" || U.isVulnerablePlayer(r)) && system.currentTick < (s.revengeUntil ?? Infinity);
     if (ok && U.dist2D(r.location, e.location) < range + 16 && r.dimension.id === e.dimension.id) return r;
     s.revenge = undefined;
   }
+  // a player, or a titan from the other side that's nearer
   const p = C.nearestPlayer(e, range);
+  const far = (/** @type {Entity} */ v) => U.dist2D(v.location, e.location);
+  const rival = C.rivals(e, s, range).sort((a, b) => far(a) - far(b))[0];
+  if (rival && (!p || far(rival) < far(p))) return rival;
   if (p) return p;
   let best;
   let bestD = Infinity;
@@ -438,14 +487,21 @@ function pickTarget(e, s) {
 /** @param {Entity} e @param {Entity | undefined} attacker */
 export function onTitanHurt(e, attacker) {
   if (!U.isValid(attacker) || attacker.id === e.id) return;
+  const s = stateOf(e);
+  if (s.T.onHurt) {
+    s.T.onHurt(e, s, attacker);
+    return;
+  }
   try {
     if (attacker.matches({ families: ["zt_ally"] })) return;
   } catch {
     /* ignore */
   }
-  const s = stateOf(e);
-  if (!U.isValid(s.target) || s.target.typeId !== "minecraft:player") {
+  // (another titan's blows turn it from anyone, for as long as they keep coming)
+  const rival = isTitan(attacker.typeId);
+  if (rival || !U.isValid(s.target) || s.target.typeId !== "minecraft:player") {
     s.revenge = attacker;
+    s.revengeUntil = rival ? system.currentTick + 200 : undefined;
     s.targetTick = 0;
   }
 }
@@ -507,6 +563,15 @@ export function onTitanDied(dead, damageSource) {
   } catch {
     /* the vanilla death animation plays instead */
   }
+  // (one that was dead already goes back to what it was: no body, nothing in it)
+  if (s.raised) {
+    U.particle(dim, "zt:soul_blast", { x: loc.x, y: loc.y + 14, z: loc.z }, { radius: 20 });
+    U.particle(dim, "zt:shockwave_dust", loc, { radius: 12 });
+    U.sound(dim, T.snd.fall, loc, 4, 0.8);
+    U.sound(dim, "zt.necrotitan.shatter", loc, 4, 0.8);
+    U.tell(dim, loc, 160, `§b§lThe ${T.name} falls back into its grave.`);
+    return;
+  }
   let corpse;
   let extra;
   try {
@@ -567,7 +632,7 @@ function tickCorpse(c) {
 }
 
 // =============================================================================
-// Growth Serum: a zombie, skeleton, creeper, spider or silverfish splashed with it grows into its titan
+// Growth Serum: a zombie, skeleton, creeper, spider, silverfish, iron golem or Necromancer splashed with it grows into its titan
 // =============================================================================
 /** Mobs with a titan version of themselves, and the titan each one becomes. */
 /** @type {Record<string, string>} */
@@ -589,6 +654,10 @@ export const GROWS_INTO = {
   [SPIDER_TITAN.minion]: SPIDER_TITAN.id,
   "minecraft:silverfish": OMEGAFISH.id,
   [OMEGAFISH.minion]: OMEGAFISH.id,
+  "minecraft:iron_golem": ULTIMA_GOLEM.id,
+  [ULTIMA_GOLEM.minion]: ULTIMA_GOLEM.id,
+  "zt:necromancer": NECROMANCER_TITAN.id,
+  [NECROMANCER_TITAN.minion]: NECROMANCER_TITAN.id,
 };
 
 /** "minecraft:zombie_villager_v2" -> "Zombie Villager" @param {string} typeId */
@@ -637,6 +706,9 @@ export function growIntoTitan(mob) {
 // =============================================================================
 // natural spawning
 // =============================================================================
+/** Which of them come on their own. (Each of the two great ones comes half as often as each of the rest.) */
+const NATURAL = [...[ZOMBIE_TITAN.id, SKELETON_TITAN.id, CREEPER_TITAN.id, SPIDER_TITAN.id, OMEGAFISH.id].flatMap((id) => [id, id]),
+  ULTIMA_GOLEM.id, NECROMANCER_TITAN.id];
 const NATURAL_KEY = "zt:natural_spawns";
 const LAST_SPAWN_KEY = "zt:last_natural_spawn";
 
@@ -671,8 +743,7 @@ export function naturalSpawnTick() {
   for (const p of dim.getPlayers()) {
     if (!U.isVulnerablePlayer(p) || !U.chance(0.012)) continue;
     if (titanNear(dim, p.location, 256)) continue;
-    const kinds = [ZOMBIE_TITAN, SKELETON_TITAN, CREEPER_TITAN, SPIDER_TITAN, OMEGAFISH];
-    const T = kinds[U.randInt(0, kinds.length - 1)];
+    const T = TYPES[NATURAL[U.randInt(0, NATURAL.length - 1)]];
     for (let attempt = 0; attempt < 6; attempt++) {
       const a = Math.random() * Math.PI * 2;
       const r = U.rand(48, 72);

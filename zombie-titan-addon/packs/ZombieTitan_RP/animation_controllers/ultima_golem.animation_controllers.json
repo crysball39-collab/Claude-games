@@ -1,0 +1,230 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.ultima_golem.main": {
+			"initial_state": "default",
+			"states": {
+				"default": {
+					"animations": [
+						"pose",
+						"idle"
+					],
+					"transitions": [
+						{
+							"birth": "q.property('zt:anim') == 13"
+						},
+						{
+							"walk": "q.property('zt:anim') == 0 && q.property('zt:moving')"
+						},
+						{
+							"uppercut": "q.property('zt:anim') == 1"
+						},
+						{
+							"hammer": "q.property('zt:anim') == 2"
+						},
+						{
+							"stomp": "q.property('zt:anim') == 3"
+						},
+						{
+							"rocket": "q.property('zt:anim') == 4"
+						},
+						{
+							"magnet": "q.property('zt:anim') == 5"
+						},
+						{
+							"hail": "q.property('zt:anim') == 6"
+						},
+						{
+							"repair": "q.property('zt:anim') == 7"
+						},
+						{
+							"stun": "q.property('zt:anim') == 8"
+						},
+						{
+							"cyclone": "q.property('zt:anim') == 9"
+						},
+						{
+							"call": "q.property('zt:anim') == 10"
+						},
+						{
+							"awaken": "q.property('zt:anim') == 11"
+						},
+						{
+							"rocket_both": "q.property('zt:anim') == 12"
+						},
+						{
+							"leap": "q.property('zt:anim') == 14"
+						}
+					],
+					"blend_transition": 0.35
+				},
+				"walk": {
+					"animations": [
+						"pose",
+						"walk"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 0 || !q.property('zt:moving')"
+						}
+					],
+					"blend_transition": 0.35
+				},
+				"birth": {
+					"animations": [
+						"birth"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 13"
+						}
+					],
+					"blend_transition": 0.6
+				},
+				"uppercut": {
+					"animations": [
+						"uppercut"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 1"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"hammer": {
+					"animations": [
+						"hammer"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 2"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"stomp": {
+					"animations": [
+						"stomp"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 3"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"rocket": {
+					"animations": [
+						"rocket"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 4"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"magnet": {
+					"animations": [
+						"magnet"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 5"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"hail": {
+					"animations": [
+						"hail"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 6"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"repair": {
+					"animations": [
+						"repair"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 7"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"stun": {
+					"animations": [
+						"stun"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 8"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"cyclone": {
+					"animations": [
+						"cyclone"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 9"
+						}
+					],
+					"blend_transition": 0.0
+				},
+				"call": {
+					"animations": [
+						"call"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 10"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"awaken": {
+					"animations": [
+						"awaken"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 11"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"rocket_both": {
+					"animations": [
+						"rocket_both"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 12"
+						}
+					],
+					"blend_transition": 0.25
+				},
+				"leap": {
+					"animations": [
+						"leap"
+					],
+					"transitions": [
+						{
+							"default": "q.property('zt:anim') != 14"
+						}
+					],
+					"blend_transition": 0.25
+				}
+			}
+		}
+	}
+}

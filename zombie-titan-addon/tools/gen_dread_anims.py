@@ -199,24 +199,29 @@ STATES = ("rest", "shoot", "summon", "slam", "spin", "vanish", "appear", "laugh"
 
 
 def knight():
-    """The Dread Knight: a long heavy stride, the greatsword back over its shoulder; and its blow."""
+    """The Dread Knight: a long heavy stride, the greatsword held up before him; and its blow, swung
+    up over his head and brought down. (tools/clearance.py checks that the blade keeps clear of him.)"""
     gait = "math.cos(q.modified_distance_moved * 30) * math.clamp(q.modified_move_speed * 1.5, 0, 1)"
     step = "math.abs(math.sin(q.modified_distance_moved * 30)) * math.clamp(q.modified_move_speed * 1.5, 0, 1)"
     breath = "math.sin(q.life_time * 80)"
-    blow = "math.sin(math.sqrt(math.clamp(v.attack_time, 0, 1)) * 180)"
+    # a blow: up it goes, over his head (the first third), and down before him (the rest)
+    lift = "math.sin(math.clamp(v.attack_time * 2.7, 0, 1) * 180)"
+    chop = "math.sin(math.clamp((v.attack_time - 0.2) * 1.25, 0, 1) * 180)"
     return {
         "animation.zt.dread_knight.move": {"loop": True, "bones": {
             "root": {"position": [0, "%s * 0.9" % step, 0]},
-            "body": {"rotation": ["3 + %s * 0.6 + %s * 14" % (breath, blow), "%s * 6 - %s * 16" % (gait, blow), "%s * 2" % gait]},
-            "head": {"rotation": ["-3 - %s * 0.6" % breath, 0, 0]},
+            "body": {"rotation": ["3 + %s * 0.6 - %s * 8 + %s * 16" % (breath, lift, chop), "%s * 6 + %s * 10 - %s * 14" % (gait, lift, chop), "%s * 2" % gait]},
+            "head": {"rotation": ["-3 - %s * 0.6 + %s * 6 - %s * 10" % (breath, lift, chop), 0, 0]},
             "rightLeg": {"rotation": ["%s * 34" % gait, 0, 2]},
             "leftLeg": {"rotation": ["%s * -34" % gait, 0, -2]},
-            "leftArm": {"rotation": ["-6 + %s * 26 - %s * 20" % (gait, blow), 0, "-6 - %s * 1.2" % breath]},
-            # (at rest its hand is a little before it and the blade leans back on the shoulder; as it
-            # strikes, the arm comes up level and the blade goes over and down)
-            "rightArm": {"rotation": ["-36 - %s * 5 - %s * 46" % (gait, blow), "%s * -14" % blow, "5 + %s * 1.2" % breath]},
-            "sword": {"rotation": ["4 + %s * 146" % blow, 0, "-5 + %s * 5" % blow]},
-            "cape": {"rotation": ["5 + math.sin(q.life_time * 60) * 2 + math.clamp(q.modified_move_speed, 0, 1) * 26 + %s * 12" % blow, 0,
+            "leftArm": {"rotation": ["-6 + %s * 26 - %s * 20" % (gait, chop), 0, "-6 - %s * 1.2" % breath]},
+            # the blade stands across his arm, as anyone holds a sword: his hand a little before him,
+            # the greatsword up and forward from it. It never lies back along the arm (it would go
+            # through it): over his head it leans back past his shoulder, and it lands pointing on
+            # from his fist
+            "rightArm": {"rotation": ["-46 - %s * 6 - %s * 96 + %s * 8" % (gait, lift, chop), "8 - %s * 18" % chop, "9 + %s * 1.2 - %s * 44" % (breath, lift)]},
+            "sword": {"rotation": ["62 + %s * 5 + %s * 52 + %s * 64" % (gait, lift, chop), 0, "-12 - %s * 6 + %s * 10" % (lift, chop)]},
+            "cape": {"rotation": ["5 + math.sin(q.life_time * 60) * 2 + math.clamp(q.modified_move_speed, 0, 1) * 26 + %s * 12" % chop, 0,
                                   "math.sin(q.life_time * 42) * 1.4"]},
         }},
     }

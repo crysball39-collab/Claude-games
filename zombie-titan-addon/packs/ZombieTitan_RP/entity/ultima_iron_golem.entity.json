@@ -1,0 +1,54 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:ultima_iron_golem",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"skin_0": "textures/entity/ultima_golem/golem_0",
+				"skin_1": "textures/entity/ultima_golem/golem_1",
+				"skin_2": "textures/entity/ultima_golem/golem_2",
+				"skin_3": "textures/entity/ultima_golem/golem_3"
+			},
+			"geometry": {
+				"default": "geometry.zt.ultima_golem"
+			},
+			"scripts": {
+				"scale": "1.0 + 15.0 * q.property('zt:grow')",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"controller"
+				]
+			},
+			"animations": {
+				"pose": "animation.zt.ultima_golem.pose",
+				"idle": "animation.zt.ultima_golem.idle",
+				"walk": "animation.zt.ultima_golem.walk",
+				"uppercut": "animation.zt.ultima_golem.uppercut",
+				"hammer": "animation.zt.ultima_golem.hammer",
+				"stomp": "animation.zt.ultima_golem.stomp",
+				"rocket": "animation.zt.ultima_golem.rocket",
+				"rocket_both": "animation.zt.ultima_golem.rocket_both",
+				"magnet": "animation.zt.ultima_golem.magnet",
+				"hail": "animation.zt.ultima_golem.hail",
+				"repair": "animation.zt.ultima_golem.repair",
+				"stun": "animation.zt.ultima_golem.stun",
+				"cyclone": "animation.zt.ultima_golem.cyclone",
+				"call": "animation.zt.ultima_golem.call",
+				"awaken": "animation.zt.ultima_golem.awaken",
+				"birth": "animation.zt.ultima_golem.birth",
+				"leap": "animation.zt.ultima_golem.leap",
+				"controller": "controller.animation.zt.ultima_golem.main"
+			},
+			"render_controllers": [
+				"controller.render.zt.ultima_golem"
+			],
+			"spawn_egg": {
+				"texture": "zt_ultima_iron_golem_egg"
+			}
+		}
+	}
+}

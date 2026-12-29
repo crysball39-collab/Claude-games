@@ -12,6 +12,7 @@
 // Each needs a rest before it can be used again.
 import { EquipmentSlot, system, world } from "@minecraft/server";
 import * as Doors from "./doors_common.js";
+import { atWar } from "./ultima_golem.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -37,9 +38,12 @@ export const CFG = {
 const SPARED = new Set(["minecraft:player", "zt:player", "minecraft:villager", "minecraft:villager_v2", "minecraft:wandering_trader",
   "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "zt:ally_zombie", "zt:ally_skeleton",
   "zt:dread_ally_zombie", "zt:dread_ally_skeleton", "zt:dread_ally_knight"]);
+/** The Ultima Iron Golem and its golems are golems too, till somebody has made an enemy of them. */
+const GOLEMS = new Set(["zt:ultima_iron_golem", "zt:iron_golem_minion"]);
 /** @param {Entity} e */
 export function spared(e) {
   if (SPARED.has(e.typeId)) return true;
+  if (GOLEMS.has(e.typeId)) return !atWar();
   try {
     return !!e.getComponent("minecraft:is_tamed");
   } catch {

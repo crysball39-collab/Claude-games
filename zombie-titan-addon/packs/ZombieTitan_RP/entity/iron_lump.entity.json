@@ -1,0 +1,31 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:iron_lump",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/ultima_golem/lump"
+			},
+			"geometry": {
+				"default": "geometry.zt.iron_lump"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"tumble"
+				]
+			},
+			"animations": {
+				"tumble": "animation.zt.iron_lump.tumble"
+			},
+			"render_controllers": [
+				"controller.render.zt.iron_fist"
+			]
+		}
+	}
+}

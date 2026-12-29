@@ -1,5 +1,5 @@
 // Growth Serum: a thrown bottle that makes a mob with a titan form grow into
-// that titan (zombies -> Zombie Titan, skeletons -> Skeleton Titan).
+// that titan (zombies -> Zombie Titan, iron golems -> Ultima Iron Golem: titan.js has the list).
 //   8 glass around a bottle of dragon's breath; thrown like a splash potion
 import { ItemStack } from "@minecraft/server";
 import * as Titan from "./titan.js";
@@ -78,7 +78,7 @@ export function onSerumHit(dim, location, hit, thrower) {
   U.sound(dim, "zt.serum.shatter", location, 1, 1);
   const mob = pickMob(dim, location, hit);
   if (!mob) {
-    tell(thrower, "§7The Growth Serum splashes, but nothing here has a titan form. §8(zombies, skeletons, creepers, spiders and silverfish do)");
+    tell(thrower, "§7The Growth Serum splashes, but nothing here has a titan form. §8(zombies, skeletons, creepers, spiders, silverfish, iron golems and Necromancers do)");
     return;
   }
   let at;

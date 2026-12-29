@@ -1,0 +1,189 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:titan_orb",
+			"is_spawnable": false,
+			"is_summonable": true,
+			"properties": {
+				"zt:size": {
+					"type": "int",
+					"range": [
+						1,
+						60
+					],
+					"default": 10,
+					"client_sync": true
+				},
+				"zt:hot": {
+					"type": "bool",
+					"default": false,
+					"client_sync": true
+				}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"titan_orb",
+					"zt_ally",
+					"monster"
+				]
+			},
+			"minecraft:collision_box": {
+				"width": 5.0,
+				"height": 5.0
+			},
+			"minecraft:physics": {
+				"has_gravity": false,
+				"has_collision": false
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": false
+			},
+			"minecraft:knockback_resistance": {
+				"value": 1.0
+			},
+			"minecraft:fire_immune": {},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "other",
+								"value": "zt_ally"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "other",
+								"value": "dungeon"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fire",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fire_tick",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "lava",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "drowning",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "suffocation",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "entity_explosion",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "block_explosion",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "magic",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "wither",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "lightning",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "anvil",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "falling_block",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "freezing",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "contact",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "stalactite",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "stalagmite",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fly_into_wall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "temperature",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:health": {
+				"value": 1000,
+				"max": 1000
+			},
+			"minecraft:timer": {
+				"looping": false,
+				"time": 20,
+				"time_down_event": {
+					"event": "zt:fade"
+				}
+			}
+		},
+		"events": {
+			"zt:kindle": {
+				"add": {
+					"component_groups": [
+						"zt:core"
+					]
+				}
+			},
+			"zt:fade": {
+				"add": {
+					"component_groups": [
+						"zt:fade"
+					]
+				}
+			}
+		},
+		"component_groups": {
+			"zt:core": {
+				"minecraft:collision_box": {
+					"width": 8.0,
+					"height": 8.0
+				}
+			},
+			"zt:fade": {
+				"minecraft:instant_despawn": {}
+			}
+		}
+	}
+}

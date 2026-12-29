@@ -912,7 +912,7 @@ export class Entity {
     if (HEALTH[typeId] && typeId !== "minecraft:player") this.components["minecraft:equippable"] = new Equippable(this);
     if (typeId === "minecraft:villager_v2" && !this.components["minecraft:variant"]) this.components["minecraft:variant"] = { value: 0 };
     this.tags = new Set();
-    if (["zt:zombie_minion", "zt:skeleton_minion", "zt:creeper_minion", "zt:silverfish_minion"].includes(typeId)) {
+    if (["zt:zombie_minion", "zt:skeleton_minion", "zt:creeper_minion", "zt:silverfish_minion", "zt:iron_golem_minion", "zt:necromancer_minion"].includes(typeId)) {
       this.components["minecraft:variant"] = { value: 0 };
     }
     this.knockbacks = [];

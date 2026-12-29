@@ -1,0 +1,143 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"animation.zt.iron_fist.fly": {
+			"loop": true,
+			"bones": {
+				"all": {
+					"rotation": [
+						"q.property('zt:pitch')",
+						0,
+						0
+					]
+				},
+				"fist": {
+					"rotation": [
+						0,
+						"math.sin(q.life_time * 700) * (q.property('zt:held') ? 9 : 4)",
+						0
+					]
+				},
+				"fire": {
+					"scale": "(q.property('zt:held') ? 0.45 : q.property('zt:home') ? 0.7 : 1.1) + math.sin(q.life_time * 1800) * 0.18"
+				}
+			}
+		},
+		"animation.zt.iron_lump.tumble": {
+			"loop": true,
+			"bones": {
+				"all": {
+					"rotation": [
+						"q.life_time * 260",
+						"q.life_time * 140",
+						0
+					]
+				}
+			}
+		},
+		"animation.zt.iron_golem_minion.look": {
+			"loop": true,
+			"bones": {
+				"head": {
+					"rotation": [
+						"q.target_x_rotation",
+						"q.target_y_rotation",
+						0
+					]
+				}
+			}
+		},
+		"animation.zt.iron_golem_minion.walk": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"rotation": [
+						0,
+						0,
+						"math.cos(q.modified_distance_moved * 30) * 3 * math.min(1, q.modified_move_speed * 1.6)"
+					]
+				},
+				"rightLeg": {
+					"rotation": [
+						"math.cos(q.modified_distance_moved * 30) * 38 * math.min(1, q.modified_move_speed * 1.6)",
+						0,
+						0
+					]
+				},
+				"leftLeg": {
+					"rotation": [
+						"-math.cos(q.modified_distance_moved * 30) * 38 * math.min(1, q.modified_move_speed * 1.6)",
+						0,
+						0
+					]
+				},
+				"rightArm": {
+					"rotation": [
+						"-math.cos(q.modified_distance_moved * 30) * 26 * math.min(1, q.modified_move_speed * 1.6)",
+						0,
+						"1.5 + math.sin(q.life_time * 70) * 0.8"
+					]
+				},
+				"leftArm": {
+					"rotation": [
+						"math.cos(q.modified_distance_moved * 30) * 26 * math.min(1, q.modified_move_speed * 1.6)",
+						0,
+						"-1.5 - math.sin(q.life_time * 70) * 0.8"
+					]
+				}
+			}
+		},
+		"animation.zt.iron_golem_minion.strike": {
+			"loop": true,
+			"bones": {
+				"body": {
+					"rotation": [
+						"(math.sin(math.clamp((v.attack_time ?? 0) * 1.6, 0, 1) * 180)) * -6",
+						0,
+						0
+					]
+				},
+				"rightArm": {
+					"rotation": [
+						"(math.sin(math.clamp((v.attack_time ?? 0) * 1.6, 0, 1) * 180)) * -118",
+						0,
+						0
+					]
+				},
+				"leftArm": {
+					"rotation": [
+						"(math.sin(math.clamp((v.attack_time ?? 0) * 1.6, 0, 1) * 180)) * -118",
+						0,
+						0
+					]
+				}
+			}
+		},
+		"animation.zt.iron_golem_minion.cast": {
+			"loop": true,
+			"bones": {
+				"rightArm": {
+					"rotation": [
+						"-150 + math.sin(q.life_time * 400) * 6",
+						0,
+						12
+					]
+				},
+				"leftArm": {
+					"rotation": [
+						"-150 - math.sin(q.life_time * 400) * 6",
+						0,
+						-12
+					]
+				},
+				"head": {
+					"rotation": [
+						-18,
+						0,
+						0
+					]
+				}
+			}
+		}
+	}
+}

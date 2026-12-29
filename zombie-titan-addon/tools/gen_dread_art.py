@@ -555,7 +555,7 @@ def knight_geometry():
         return cubes
     g.bone("rightArm", "body", (-6, 22, 0), cubes=arm(-1))
     g.bone("rightItem", "rightArm", (-6.4, 12, 0))
-    ax, ay = -6.4, 12
+    ax, ay = -6.4, 13                                                     # (the middle of his fist; gen_dread_anims.py turns the blade across his arm)
     g.bone("sword", "rightItem", (ax, ay, 0), cubes=[
         g.cube("grip", (ax - 0.5, ay - 3.4, -0.5)), g.cube("pommel", (ax - 1, ay - 5, -1), inflate=-0.2), g.cube("guard", (ax - 4.5, ay + 3.4, -1)),
         g.cube("blade", (ax - 1.5, ay + 5.2, -0.5)), g.cube("tip", (ax - 1, ay + 29, -0.5))])

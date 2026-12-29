@@ -1,0 +1,31 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:grave_hand",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/necromancer_titan/hand"
+			},
+			"geometry": {
+				"default": "geometry.zt.grave_hand"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"grasp"
+				]
+			},
+			"animations": {
+				"grasp": "animation.zt.grave_hand.grasp"
+			},
+			"render_controllers": [
+				"controller.render.zt.iron_fist"
+			]
+		}
+	}
+}
