@@ -600,13 +600,15 @@ function footwork(bot, t, foes, st, now) {
   z /= m;
   const sprint = (run || d > want + 1.6 || (how === "shoot" && d > want + 0.4)) && bot.hunger > 6;
   const near = d - want;
+  // (three blocks down does it no harm, if that's where it wants to be)
+  const drop = l.y - p.y > 2.1 ? 3 : 2;
   const far = sprint ? 2.2 : !run && near > 0 && near < 1.3 ? Math.max(0.5, near) : 1.3;
   for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
     const cs = Math.cos(turn * st.side);
     const sn = Math.sin(turn * st.side);
     const vx = x * cs - z * sn;
     const vz = x * sn + z * cs;
-    const w = P.wayAhead(dim, l, vx, vz, far, { drop: 2, wet: bot.inWater });
+    const w = P.wayAhead(dim, l, vx, vz, far, { drop, wet: bot.inWater });
     if (w.d < far - 0.01) continue;
     if (/lava|fire|magma|cactus|sweet_berry|powder_snow/.test(B.idAt(dim, { x: l.x + vx * far, y: w.y - 0.5, z: l.z + vz * far }) +
         B.idAt(dim, { x: l.x + vx * far, y: w.y + 0.5, z: l.z + vz * far }))) continue;
@@ -620,13 +622,14 @@ function footwork(bot, t, foes, st, now) {
   if (d > want || back) {
     const k = back ? -1 : 1;
     for (const far of [1.6, 0.6]) {
-      const w = P.wayAhead(dim, l, ux * k, uz * k, far, { drop: 2, wet: bot.inWater });
+      const w = P.wayAhead(dim, l, ux * k, uz * k, far, { drop, wet: bot.inWater });
       if (w.d < far - 0.01) continue;
       B.moveTo(bot, { x: l.x + ux * k * far, y: w.y, z: l.z + uz * k * far }, { speed: sprint || back ? "sprint" : "walk", tol: 0.1, go: true });
       return;
     }
-    // (a step up, right in front of it)
-    if (!back && bot.onGround && d > want) {
+    // (a step up, right in front of it: not off a bank)
+    const firm = (/** @type {number} */ up) => D.blockInfo(B.idAt(dim, { x: l.x + ux, y: l.y + 0.1 + up, z: l.z + uz })).kind === "solid";
+    if (!back && bot.onGround && d > want && (firm(0) || firm(-1))) {
       B.moveTo(bot, { x: l.x + ux, y: l.y, z: l.z + uz }, { speed: "walk", tol: 0.1, go: true });
       return;
     }
@@ -867,11 +870,22 @@ export function* fight(bot, t, o = {}) {
         continue;
       }
       if (!direct || (fd > 9 && how !== "shoot")) {
-        // the way round whatever's between (on foot: no pillaring up to a thing in the air; under it will do)
-        const air = how === "fly" || thrower || high;
+        // there's no going straight at what's shooting at whoever it guards: something in the way of that first
+        if (how === "shoot" && ward && bot.guard?.who && reach > REACH + 1 && now - (bot.screenAt ?? -1e9) > 160 && B.dist(l, ward) < 7) {
+          bot.screenAt = now;
+          if (yield* screen(bot, ward, t)) {
+            st.looked = -99;
+            yield;
+            continue;
+          }
+        }
+        // the way round whatever's between (on foot: no pillaring up to a thing in the air; under it will do.
+        // An archer on a cliff won't come down: up to it, and if there's no way on foot, with blocks)
+        const archer = high && how === "shoot" && !thrower;
+        const air = how === "fly" || thrower || (high && !archer);
         const got = yield* S.chase(bot, () => (alive(t) ? air ? { x: t.location.x, y: bot.entity.location.y, z: t.location.z } : t.location : undefined), {
           // (round and up to an archer on a cliff takes some looking for)
-          near: air ? 2.4 : how === "boom" ? 3.4 : 2.7, high: 3, ticks: 80, noPlace: true, maxNodes: how === "shoot" && Math.abs(t.location.y - l.y) > 3 ? 2500 : 900, digMost: 25,
+          near: air ? 2.4 : how === "boom" ? 3.4 : 2.7, high: archer ? 1.5 : 3, ticks: archer ? 160 : 80, noPlace: !(archer && st.noWay), maxNodes: how === "shoot" && Math.abs(t.location.y - l.y) > 3 ? 2500 : 900, digMost: 25,
           interrupt: () => {
             const q = system.currentTick;
             if ((q + bot.phase) % 4) return false;
@@ -1087,6 +1101,71 @@ export function* wallOff(bot, from) {
   }
   B.stop(bot);
   walled(bot, from);
+  return true;
+}
+
+const SIDES = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
+/**
+ * Something in the way of an archer's arrows, right by whoever they're meant for: a block (or two
+ * or three, if there's nothing to put the first against). It remembers them, to take them away
+ * again. False if there's no room for it, or it hasn't the blocks.
+ * @param {any} bot @param {Vector3} q their feet @param {Entity} e who's shooting at them
+ */
+export function* screen(bot, q, e) {
+  if (!bot.world.build || (bot.screens?.length ?? 0) > 8) return false;
+  const dim = bot.entity.dimension;
+  const from = { x: e.location.x, y: e.location.y + 1.5, z: e.location.z };
+  const feet = { x: Math.floor(q.x), y: Math.floor(q.y + 0.1), z: Math.floor(q.z) };
+  const theirs = (/** @type {Vector3} */ c) => c.x === feet.x && c.z === feet.z && (c.y === feet.y || c.y === feet.y + 1);
+  const open = (/** @type {Vector3} */ c) => D.isPassable(B.idAt(dim, c));
+  /** @type {Vector3[]} */
+  const put = [];
+  const has = (/** @type {Vector3} */ c) => put.some((w) => w.x === c.x && w.y === c.y && w.z === c.z);
+  const firm = (/** @type {Vector3} */ c) => has(c) || D.blockInfo(B.idAt(dim, c)).kind === "solid";
+  // the fewest blocks that hold one there, the one that's against something first
+  const heldBy = (/** @type {Vector3} */ c) => {
+    let ring = [[c]];
+    const seen = new Set([cellKey(c.x, c.y, c.z)]);
+    for (let n = 0; n < 3 && ring.length; n++) {
+      /** @type {Vector3[][]} */
+      const next = [];
+      for (const way of ring) {
+        for (const [x, y, z] of SIDES) {
+          const w = { x: way[0].x + x, y: way[0].y + y, z: way[0].z + z };
+          if (firm(w)) return way;
+          const k = cellKey(w.x, w.y, w.z);
+          if (seen.has(k) || theirs(w) || !open(w)) continue;
+          seen.add(k);
+          next.push([w, ...way]);
+        }
+      }
+      ring = next;
+    }
+    return undefined;
+  };
+  // the way in to their head, and to their middle
+  for (const up of [1.5, 0.8]) {
+    const to = { x: q.x, y: q.y + up, z: q.z };
+    const len = B.dist(from, to);
+    let done = false;
+    for (let d = 0.4; d < Math.min(3, len - 1.5) && !done; d += 0.15) {
+      const c = B.blockPos({ x: to.x + ((from.x - to.x) * d) / len, y: to.y + ((from.y - to.y) * d) / len, z: to.z + ((from.z - to.z) * d) / len });
+      if (theirs(c)) continue;
+      if (firm(c)) done = true;
+      else {
+        const way = open(c) ? heldBy(c) : undefined;
+        if (way) put.push(...way);
+        done = !!way;
+      }
+    }
+    if (!done) return false;
+  }
+  if (!put.length || put.length > 5 || S.scaffoldCount(bot) < put.length) return false;
+  for (const c of put) {
+    if (!(yield* S.placeBlock(bot, c, S.SCAFFOLD))) return false;
+    (bot.screens ??= []).push(c);
+    bot.screenFrom = e;
+  }
   return true;
 }
 

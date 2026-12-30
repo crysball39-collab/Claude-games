@@ -1122,8 +1122,9 @@ as a player, so zombies, skeletons and creepers go after it.
   comes up beside you when you stop, goes through portals after you, and gets into bed when you
   do.
 - **Guards you.** It walks beside you, goes for what goes for you (archers too), steps between
-  you and what it can't reach, and tells you to take cover when it's too much. It doesn't run
-  off while it's guarding.
+  you and what it can't reach, and tells you to take cover when it's too much. An archer up on
+  a cliff gets a block or two put in the way of its arrows, which it takes away again after. It
+  doesn't run off while it's guarding, and hands you food when you're hurt.
 - **Helps you.** *"Help me"* and it does what you do: chop next to you, mine, dig, fight, build
   up a pile, and hands you its share when you stop.
 - **Fetches and makes things**: *"get me 10 iron"*, *"make me an iron sword and a shield"*, *"a
@@ -1959,7 +1960,8 @@ Development checks:
       dig in for the night, and arm themselves before they go down a mine.
     - They fight: they dodge zombies, work their way up to archers behind cover or a shield,
       and back out of a creeper's range in time.
-    - They follow at your speed, guard you, work alongside you, and hand you things properly.
+    - They follow at your speed, guard you (with a block in the way of an archer's arrows, if
+      need be), work alongside you, and hand you things properly.
     - They understand far more of what you type, typos and all, and how you change your mind:
       *10 more*, *make it 20*, *stone instead*, *that's enough*.
     - New buttons in their menu: *Help me with this*, *Get me something...*, *Ask it to...*,

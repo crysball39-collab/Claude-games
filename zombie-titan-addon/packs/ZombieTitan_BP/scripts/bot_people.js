@@ -419,6 +419,7 @@ export function* followTask(bot) {
       G.doing(bot, (bot.guard?.who === name ? "guarding " : "following ") + name);
       if (bot.pinned && bot.guard?.who === name && here(p, bot) && (yield* cover(bot, p))) continue;
       if (bot.use === 3 && !bot.reflexUntil) B.setUse(bot, 0);
+      if (bot.screens?.length && (yield* screenAway(bot, p))) continue;
       yield* keepWith(bot, p, st, on);
     }
   } finally {
@@ -818,6 +819,29 @@ function* cover(bot, p) {
   return true;
 }
 
+/**
+ * What it put up in the way of an archer's arrows: away again, a block at a time, once that one's
+ * dead or gone and it's quiet. (What it hasn't the tool for, or has left behind, stays.)
+ * False if there's nothing to do about it now. @param {any} bot @param {any} p
+ */
+function* screenAway(bot, p) {
+  const l = bot.entity.location;
+  const e = bot.screenFrom;
+  if (bot.pinned || system.currentTick - bot.screenAt < 100 || C.foesNear(bot, 16).length) return false;
+  try {
+    if (e?.isValid && C.alive(e) && B.dist(e.location, p.location) < 28) return false;
+  } catch {
+    /* gone */
+  }
+  const c = bot.screens.pop();
+  const dim = bot.entity.dimension;
+  const id = B.idAt(dim, c);
+  if (B.dist(l, c) > 12 || !bot.placed.has(S.placedKey(dim, c)) || D.isPassable(id) || !Inv.canHarvestWith(bot, id)) return false;
+  yield* S.mineBlock(bot, c);
+  yield;
+  return true;
+}
+
 // ---------------------------------------------------------------- working beside someone
 /** @param {string} id */
 function kindOfWork(id) {
@@ -1133,9 +1157,10 @@ export function lookOut(bot, now) {
     if (creeper && once("creeper|" + p.name, now, 400) && behind(p, creeper.entity)) {
       say(bot, line(bot, "creeper_behind", { n: p.name }), { reply: true, delay: 3 });
     }
-    // badly hurt
+    // badly hurt (or half dead, once it's quiet: before the next one comes)
     const hp = B.health({ entity: p });
-    if (hp > 0 && hp <= 7 && liking(bot, p.name) >= 0 && !(now - (bot.hitsFrom?.[p.name]?.at ?? -1e9) < 1200) && B.dist(at, bot.entity.location) < 20 && once("hurt|" + p.name, now, 1600)) {
+    const quiet = hp <= 12 && withThem(bot, p.name) && bot.task?.name !== "fight" && !C.foesNear(bot, 16).length;
+    if (hp > 0 && (hp <= 7 || quiet) && liking(bot, p.name) >= 0 && !(now - (bot.hitsFrom?.[p.name]?.at ?? -1e9) < 1200) && B.dist(at, bot.entity.location) < 20 && once("hurt|" + p.name, now, 1600)) {
       const food = Inv.bestFood(bot, 8) ?? (Inv.has(bot, m("golden_apple")) ? m("golden_apple") : undefined);
       if (food && (withThem(bot, p.name) || Inv.count(bot, "food") > 6)) jobs.add(bot, { kind: "feed", who: p.name });
       else say(bot, line(bot, "you_hurt", { n: p.name }), { reply: true });

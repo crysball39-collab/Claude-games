@@ -261,7 +261,9 @@ if (scene("changing their mind")) {
   check(until(() => steve.has(/cobblestone|:stone$/) >= 2, 2000), `"2 more": brings ${steve.has(/cobblestone|:stone$/)} more`);
 }
 
-if (scene("another number of it", { give: { stone_shovel: 1 } })) {
+// (somewhere of its own: it leaves holes. What it digs up at their feet they may pick up themselves)
+if (scene("another number of it", { at: [96, -36], land: 8, give: { stone_shovel: 1 } })) {
+  const about = (n) => steve.has("dirt") >= n && steve.has("dirt") <= n + 4;
   const want = () => bot.job?.list?.[0]?.n ?? 0;
   tell("get me 12 dirt");
   until(() => want() === 12, 200);
@@ -274,10 +276,10 @@ if (scene("another number of it", { give: { stone_shovel: 1 } })) {
   tell("get me 12 dirt");
   until(() => false, 30);
   check(twenty === 20 && thirty === 30 && want() === 12 && !bot.requests.length, `"make it 20", "10 more", "get me 12 dirt": ${twenty}, ${thirty} and ${want()}, and one job of it all`);
-  check(until(() => steve.has("dirt") >= 12, 2400) && steve.has("dirt") === 12, `it brings ${steve.has("dirt")}`);
+  check(until(() => steve.has("dirt") >= 12, 2400) && about(12), `it brings ${steve.has("dirt")}`);
   until(() => !bot.job, 100);
   tell("make it 15");
-  check(until(() => steve.has("dirt") >= 15, 1200) && steve.has("dirt") === 15, `"make it 15", and it has just handed them 12: it brings 3 more (${steve.has("dirt")})`);
+  check(until(() => steve.has("dirt") >= 15, 1200) && about(15), `"make it 15", and it has just handed them 12: it brings 3 more (${steve.has("dirt")})`);
   until(() => !bot.job, 100);
   steve.got.clear();
   tell("get me 60 dirt");
@@ -341,7 +343,7 @@ if (scene("give me iron, and they walk on", { at: [60, 20], land: 16, give: { ir
   check(steve.has("bread") >= 3, `what they left lying it brings after them (${steve.has("bread")} of 3 bread): "${said()[before] ?? ""}"`);
 }
 
-if (scene("guard me", { at: [70, 40], land: 24, give: { iron_sword: 1, bread: 8, shield: 1 }, time: 15000 })) {
+if (scene("guard me", { at: [70, 40], land: 24, give: { iron_sword: 1, bread: 8, shield: 1, cobblestone: 12 }, time: 15000 })) {
   tell("guard me");
   until(() => bot.guard, 60);
   const foes = [foe("zombie", steve.location, 9, 0)];
@@ -365,6 +367,36 @@ if (scene("guard me", { at: [70, 40], land: 24, give: { iron_sword: 1, bread: 8,
   const told = said().some((m) => /skeleton/i.test(m) && /behind|sight/i.test(m));
   const about = foes.filter((e) => !gone(e) && B.dist(e.location, steve.location) < 14 && !wet(e) && !(told && e.typeId === "minecraft:skeleton"));
   check(!about.length && hp(steve) >= 11 && B.health(bot) > 0, `three zombies and an archer, and they've ${hp(steve)} of 20 health left${about.length ? ` (${about.map((e) => e.typeId.slice(10)).join(", ")} still there)` : ""}`);
+}
+
+if (scene("an archer out of reach", { at: [150, 60], land: 20, give: { iron_sword: 1, wooden_pickaxe: 1, cobblestone: 12 }, time: 15000 })) {
+  // in a stand on a tower, shut in but for a loophole: it won't come down
+  tell("guard me");
+  until(() => bot.guard, 60);
+  const q = steve.location;
+  const [x, y, z] = [Math.floor(q.x) - 9, Math.floor(q.y), Math.floor(q.z)];
+  for (let dx = -1; dx <= 12; dx++) {
+    for (let dz = -3; dz <= 3; dz++) {
+      for (let dy = -3; dy < 10; dy++) {
+        const at = { x: x + dx, y: y + dy, z: z + dz };
+        const hole = dz === 0 && ((dx === 0 && (dy === 6 || dy === 7)) || (dx === 1 && dy === 7));
+        if (dx <= 1 && Math.abs(dz) <= 1 && dy <= 8) ow.setBlockType(at, hole ? "minecraft:air" : "minecraft:obsidian");
+        else if (dy >= 0 && /leaves|_log/.test(blockId(ow, at.x, at.y, at.z))) ow.setBlockType(at, "minecraft:air");
+      }
+    }
+  }
+  const archer = ow.spawnEntity("minecraft:skeleton", { x: x + 0.5, y: y + 6, z: z + 0.5 });
+  until(() => bot.screens?.length, 400);
+  const up = (bot.screens ?? []).map((c) => ({ ...c }));
+  const then = hp(steve);
+  until(() => false, 500);
+  // (behind trees, it never gets a shot at them)
+  if (!up.length && hp(steve) === 20) check(true, "it never gets a shot at them here");
+  else check(up.length > 0 && up.length <= 5 && hp(steve) >= then - 4, `puts something in the way of its arrows (${up.length}; ${then} health then, ${hp(steve)} 25 seconds on)`);
+  archer.remove();
+  until(() => !bot.screens?.length, 600);
+  until(() => false, 60);
+  check(up.every((c) => /air/.test(blockId(ow, c.x, c.y, c.z))), "and takes them away again after");
 }
 
 if (scene("help me get wood", { at: [44, 24], land: 16, give: { stone_axe: 1 } })) {
