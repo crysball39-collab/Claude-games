@@ -65,7 +65,7 @@ export const HUNT = {
   [m("ghast_tear")]: list("ghast"), [m("rotten_flesh")]: list("zombie", "husk", "drowned"),
 };
 /** What smelting makes, the other way round: output -> inputs. */
-const SMELT_FROM = {};
+export const SMELT_FROM = {};
 for (const [inp, out] of Object.entries(D.SMELT)) (SMELT_FROM[m(out)] ??= []).push(m(inp));
 // raw before ores, never logs for charcoal while it has coal
 for (const k of Object.keys(SMELT_FROM)) SMELT_FROM[k].sort((a, b) => Number(/_ore$/.test(a)) - Number(/_ore$/.test(b)));
@@ -110,8 +110,9 @@ export const nice = (id) => D.bare(String(id)).replace(/_/g, " ");
 // ---------------------------------------------------------------- obtain
 /**
  * Get to having n of something (an item id or a group: "planks", "log", "food", "coal", "wool",
- * "stone_tool"), doing whatever it takes. True when it has them.
- * @param {any} bot @param {string} want @param {number} [n] @param {{depth?: number, deadline?: number}} [o]
+ * "stone_tool"), doing whatever it takes. True when it has them. exact: that very thing, not a
+ * better tool of the kind (for someone who asked for it).
+ * @param {any} bot @param {string} want @param {number} [n] @param {{depth?: number, deadline?: number, exact?: boolean}} [o]
  * @returns {Generator<undefined, boolean>}
  */
 export function* obtain(bot, want, n = 1, o = {}) {
@@ -119,7 +120,7 @@ export function* obtain(bot, want, n = 1, o = {}) {
   const id = D.GROUPS[want] || want === "food" ? want : m(want);
   if (Inv.count(bot, id) >= n) return true;
   // a better one of the same tool will do
-  if (n === 1 && hasAsGood(bot, id)) return true;
+  if (n === 1 && !o.exact && hasAsGood(bot, id)) return true;
   if (depth > 9 || timeUp(o)) return false;
   const sub = { depth: depth + 1, deadline: o.deadline ?? system.currentTick + 36000 };
   if (depth === 0) doing(bot, "getting " + nice(id));
@@ -357,7 +358,7 @@ function lavaBy(dim, p) {
   return NEIGH.some(([dx, dy, dz]) => /lava/.test(B.idAt(dim, { x: p.x + dx, y: p.y + dy, z: p.z + dz })));
 }
 /** Valuable ores a player always stops to mine when it sees them. */
-const GOOD_ORES = list("diamond_ore", "deepslate_diamond_ore", "iron_ore", "deepslate_iron_ore", "gold_ore", "deepslate_gold_ore",
+export const GOOD_ORES = list("diamond_ore", "deepslate_diamond_ore", "iron_ore", "deepslate_iron_ore", "gold_ore", "deepslate_gold_ore",
   "coal_ore", "deepslate_coal_ore", "lapis_ore", "deepslate_lapis_ore", "redstone_ore", "deepslate_redstone_ore", "emerald_ore",
   "deepslate_emerald_ore", "ancient_debris", "nether_gold_ore", "quartz_ore");
 const ORE = /_ore$|ancient_debris/;
@@ -530,7 +531,7 @@ export function* gatherBlocks(bot, item, n, spec, o) {
  * what fell. Returns how many logs it cut.
  * @param {any} bot @param {Vector3} first @param {string[]} ids
  */
-function* fellTree(bot, first, ids) {
+export function* fellTree(bot, first, ids) {
   const dim = bot.entity.dimension;
   const isLog = (p) => ids.includes(B.idAt(dim, p));
   const foot = { ...first };
@@ -1031,7 +1032,7 @@ export function findPrey(bot, types, r = 32) {
   const e = bot.entity;
   let near = [];
   try {
-    near = e.dimension.getEntities({ location: e.location, maxDistance: r }).filter((x) => types.includes(x.typeId));
+    near = e.dimension.getEntities({ location: e.location, maxDistance: r }).filter((x) => types.includes(x.typeId) && !bot.peace?.includes(x.typeId));
   } catch {
     return undefined;
   }
@@ -1187,7 +1188,7 @@ export function* getFood(bot, n, o) {
  * neighbour does.
  * @param {any} bot
  */
-function* harvestCrops(bot) {
+export function* harvestCrops(bot) {
   const dim = bot.entity.dimension;
   const crops = S.findBlocks(dim, bot.entity.location, list("wheat", "carrots", "potatoes", "beetroot"), 16, 4);
   let done = 0;

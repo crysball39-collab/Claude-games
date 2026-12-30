@@ -12,6 +12,8 @@ import * as Chat from "./bot_chat.js";
 import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
+import * as Jobs from "./bot_jobs.js";
+import * as People from "./bot_people.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
 import * as W from "./bot_world.js";
@@ -51,7 +53,7 @@ export function saveSettings(s) {
 // ---------------------------------------------------------------- a Player's state
 // (tick counts restart when a world loads: what's kept uses the world's clock, or nothing)
 const PERSIST = ["uid", "name", "skin", "style", "persona", "hunger", "sat", "exhaust", "level", "xp", "spawn", "home", "friends",
-  "follow", "stay", "known", "progress", "stats", "deathSpot", "firsts", "smelting"];
+  "follow", "stay", "guard", "helping", "peace", "job", "requests", "lastPlace", "known", "progress", "stats", "deathSpot", "firsts", "smelting"];
 
 function newUid() {
   return Math.floor(Math.random() * 0xffffffff).toString(36) + Date.now().toString(36).slice(-4);
@@ -96,7 +98,10 @@ function wake(entity, state) {
     seen: new Map(), heard: [], events: [], picked: [], angry: new Set(), tossed: new Map(),
     placed: new Set(state.placedList ?? []),
     phase: Math.floor(Math.random() * 20),
-    chatQueue: [], lastChat: 0, hurtAt: 0, lastAttacker: undefined, history: [], requests: [], greeted: {},
+    chatQueue: [], lastChat: 0, hurtAt: 0, lastAttacker: undefined, history: [], greeted: {},
+    // what it was asked to do, to be got on with
+    job: state.job ? { ...state.job, wait: 0 } : null,
+    requests: (state.requests ?? []).map((j) => ({ ...j, wait: 0 })),
     dead: false, wearsGold: false,
   };
   bot.homePoint = () => respawnPoint(bot);
@@ -113,6 +118,7 @@ function wake(entity, state) {
 function serialize(bot) {
   const out = {};
   for (const k of PERSIST) out[k] = bot[k];
+  if (bot.helping) out.helping = { who: bot.helping.who };
   out.v = 1;
   out.placedList = [...bot.placed].slice(-400);
   return out;
@@ -355,6 +361,7 @@ export function onDeath(dead, source) {
   bot.deathSpot = { dim: dim.id, pos: loc, at: world.getAbsoluteTime(), cause: source?.cause, by, byId };
   bot.recovered = false;
   Brain.stopTask(bot);
+  Jobs.diedAtIt(bot);
   bot.dead = true;
   byEntity.delete(dead.id);
   try {
@@ -610,10 +617,11 @@ function spawnAround(dim, at, type, r0, r1) {
 export function live() {
   return [...bots.values()].filter((b) => !b.dead && b.entity?.isValid);
 }
+People.roster.live = live;
 
 /**
- * Something got hurt. Players near hear it; a Player's friend being attacked gets defended;
- * a hurt Player notices who did it.
+ * Something got hurt. Players near hear it; whoever's with a person in a fight joins in; a hurt
+ * Player notices who did it.
  * @param {Entity} hurt @param {any} source @param {number} damage
  */
 export function onHurt(hurt, source, damage) {
@@ -626,19 +634,17 @@ export function onHurt(hurt, source, damage) {
     /* ignore */
   }
   const by = source?.damagingEntity;
-  if (hurt.typeId === "minecraft:player" && by && by.id !== hurt.id) {
-    const name = /** @type {Player} */ (hurt).name;
-    for (const b of lv) {
-      if ((b.friends[name] ?? 0) >= 3 && b.entity.dimension.id === hurt.dimension.id && B.dist(b.entity.location, hurt.location) < 24 &&
-        by.typeId !== "zt:player") b.defend = by;
-    }
+  if (by && by.id !== hurt.id) {
+    if (hurt.typeId === "minecraft:player") People.fightNear(/** @type {Player} */ (hurt), by, false);
+    else if (by.typeId === "minecraft:player" && hurt.typeId !== TYPE) People.fightNear(/** @type {Player} */ (by), hurt, true);
   }
   const bot = botOf(hurt);
   if (!bot) return;
   bot.hurtAt = now;
   if (/projectile|fireball/i.test(String(source?.cause))) bot.shotAt = now;
   bot.exhaust += 0.1;
-  if (by && by.id !== hurt.id) {
+  // (all in good fun)
+  if (by && by.id !== hurt.id && !C.sparring(bot, by.id)) {
     bot.lastAttacker = by;
     bot.lastAttackerAt = now;
     if (!Sense.hostile(by)) bot.angry.add(by.id);

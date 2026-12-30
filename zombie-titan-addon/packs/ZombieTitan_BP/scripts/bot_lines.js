@@ -1,0 +1,243 @@
+// What Players say, and how: lines for what happens to them and around them, in each one's own
+// style (cheerful, chill, grumpy, nerdy, competitive), typed out at a person's pace into the
+// game's chat as "<Name> text"; and what they know about the pack's bosses, for whoever asks.
+import { system, world } from "@minecraft/server";
+import * as D from "./bot_data.js";
+
+export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+// ---------------------------------------------------------------- what things are called
+/** @type {Record<string, string>} item id -> what people call it, where that isn't the id in words */
+const CALLED = { log: "wood", iron_ingot: "iron", gold_ingot: "gold", copper_ingot: "copper", netherite_ingot: "netherite", lapis_lazuli: "lapis", glowstone_dust: "glowstone",
+  cooked_beef: "steak", cooked_porkchop: "pork", cooked_chicken: "cooked chicken", cooked_mutton: "mutton", ender_eye: "eye of ender", white_wool: "wool", clay_ball: "clay",
+  brick_block: "brick block", normal_stone_slab: "stone slab", stone_stairs: "cobblestone stair", normal_stone_stairs: "stone stair", noteblock: "note block",
+  frame: "item frame", stonecutter_block: "stonecutter", wooden_door: "door", oak_sign: "sign", oak_boat: "boat", oak_slab: "wooden slab", oak_stairs: "wooden stair",
+  oak_fence: "fence", web: "cobweb", reeds: "sugar cane", stone_tool: "stone", glass_pane: "glass pane", hay_block: "hay bale", mob_spawner: "spawner" };
+/** What there's "some" of, not "a": "3 iron", "some wood". */
+const MASS = new Set(("wood iron gold copper netherite lapis redstone quartz coal charcoal glowstone obsidian cobblestone stone deepslate cobbled_deepslate smooth_stone netherrack blackstone dirt sand " +
+  "gravel clay glass food bread steak pork mutton beef porkchop chicken rabbit cod salmon wool string leather paper sugar wheat gunpowder flint sugar_cane raw_iron raw_gold raw_copper " +
+  "cooked_chicken cooked_cod cooked_salmon cooked_rabbit armor rotten_flesh blaze_powder magma_cream nether_wart ancient_debris end_stone rail tnt").split(" ").map((x) => x.replace(/_/g, " ")));
+/** "minecraft:iron_ingot" -> "iron" @param {string} id */
+export function called(id) {
+  const b = D.bare(String(id));
+  return CALLED[b] ?? b.replace(/_/g, " ");
+}
+/** @param {string} w */
+function many(w) {
+  if (w === "eye of ender") return "eyes of ender";
+  if (/(s|planks)$/.test(w)) return w;
+  if (/shelf$/.test(w)) return w.replace(/f$/, "ves");
+  if (/(ch|sh|x)$/.test(w)) return w + "es";
+  if (/[^aeiou]y$/.test(w)) return w.replace(/y$/, "ies");
+  if (/potato$|tomato$/.test(w)) return w + "es";
+  return w + "s";
+}
+/** "10 iron", "a diamond sword", "3 torches", "iron boots", "some wood" (no number: 0). @param {number} n @param {string} id */
+export function some(n, id) {
+  const w = called(id);
+  if (n < 1) return "some " + (MASS.has(w) ? w : many(w));
+  if (MASS.has(w)) return n + " " + w;
+  if (n > 1) return n + " " + (/(boots|leggings|shears)$/.test(w) ? "pairs of " + w : many(w));
+  if (/(boots|leggings|shears|planks)$/.test(w)) return w === "planks" ? "1 plank" : w;
+  return (/^[aeiou]/.test(w) ? "an " : "a ") + w;
+}
+/** "10 iron, 3 torches and a bed" @param {string[]} list */
+export function listed(list) {
+  return list.length < 2 ? list[0] ?? "" : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+}
+
+// ---------------------------------------------------------------- lines, by style
+/** @type {Record<string, Record<string, string[]>>} event -> style ("*" for any) -> lines; {n} is a name, {x} a thing */
+export const LINES = {
+  greet: {
+    cheerful: ["hi {n}!", "hey {n} :D", "{n}! hiii", "hello {n}!"], chill: ["yo {n}", "hey", "sup {n}"],
+    grumpy: ["oh. hi {n}", "{n}.", "hey I guess"], nerdy: ["greetings {n}", "hello {n}! did you know creepers were a failed pig model", "hi {n}"],
+    competitive: ["{n}! race you to diamonds", "hey {n}, bet I get to the End first", "yo {n}"],
+  },
+  creeper: { "*": ["creeper!!", "CREEPER", "aw man", "nope nope creeper"], grumpy: ["of course there's a creeper"], nerdy: ["creeper, 3 block blast radius, backing off"] },
+  died: {
+    cheerful: ["oops :(", "noooo my stuff", "rip me", "welp"], chill: ["rip", "oh well", "that happens"],
+    grumpy: ["this game hates me", "seriously?!", "ugh"], nerdy: ["that was statistically unlikely", "noted for next time"],
+    competitive: ["lag!!", "that didn't count", "unfair"],
+  },
+  killed_by_player: { "*": ["{n} why", "{n} that wasn't nice", "really {n}?"], grumpy: ["{n} you'll pay for that"], competitive: ["gg {n}. rematch"] },
+  hurt_by_player: { "*": ["hey!", "ow", "{n} stop", "why did you hit me?", "{n}??"], grumpy: ["watch it {n}", "do that again and see"], cheerful: ["ouch! {n}!"] },
+  angry: { "*": ["ok that's it {n}", "you asked for it", "fine, let's fight"] },
+  respawned: { "*": ["back", "ok I'm back", "respawned"], grumpy: ["back. annoyed but back"] },
+  tool_broke: { "*": ["my {x} broke", "rip my {x}", "aw, my {x} broke"], nerdy: ["{x} durability depleted"] },
+  diamonds: { "*": ["DIAMONDS!", "diamonds!!", "found diamonds :D"], chill: ["oh nice, diamonds"], competitive: ["DIAMONDS. told you"] },
+  iron: { "*": ["got some iron", "iron!", "nice, iron"] },
+  crafted: { "*": ["made a {x}", "crafted a {x}", "new {x} :)"], competitive: ["{x}. upgrade"] },
+  built_home: { "*": ["finished my house :)", "house done!", "home sweet home"], grumpy: ["house is built. don't touch it"] },
+  built_portal: { "*": ["portal's ready", "nether portal done", "nether time"] },
+  entered_nether: { "*": ["it's so hot here", "made it to the nether", "ok nether, be nice"], grumpy: ["I hate the nether"] },
+  found_fortress: { "*": ["found a fortress!", "nether fortress over here", "fortress!"] },
+  blaze: { "*": ["got blaze rods", "blaze rods :)"] },
+  found_stronghold: { "*": ["I think there's a stronghold down here", "stronghold!!"] },
+  found_portal_room: { "*": ["found the portal room!", "END PORTAL"] },
+  end_portal: { "*": ["portal is open...", "here goes"] },
+  entered_end: { "*": ["I'm in the end", "the end... dragon time", "ok where's the dragon"] },
+  dragon_dead: { "*": ["GG!! the dragon is dead", "WE BEAT THE DRAGON", "gg dragon"], chill: ["gg. dragon's done"], competitive: ["dragon down. ez"] },
+  elytra: { "*": ["GOT AN ELYTRA", "elytra!!", "I found wings :D"] },
+  home_from_end: { "*": ["back home", "made it back", "home!"] },
+  traded: { "*": ["good trade", "thanks villager", "nice deal"], grumpy: ["villagers are such ripoffs"] },
+  enchanted: { "*": ["ooh, {x}", "enchanted my gear", "got {x}"] },
+  brewed: { "*": ["made some potions", "potions done"] },
+  lost_friend: { "*": ["{n} where did you go?", "{n}?? hello?", "lost {n}"] },
+  joined: { "*": ["hi everyone", "hello!", "hey all"], grumpy: ["..."], chill: ["sup"] },
+  night: { "*": ["it's getting dark", "night time, careful", "mobs are coming out"], grumpy: ["night again"] },
+  morning: { "*": ["morning!", "it's day again", "good morning"] },
+  idle: {
+    cheerful: ["this is fun", "I love this world", "anyone want to build something?"], chill: ["nice day", "vibing", "hm"],
+    grumpy: ["why is everything so far", "need more iron", "ugh mobs"], nerdy: ["fun fact: you can't sleep in the nether", "a day here is 20 minutes", "bedrock edition has no attack cooldown"],
+    competitive: ["who's got the most diamonds?", "speedrun time", "I'm winning"],
+  },
+  // ---- doing things for people
+  ok: { cheerful: ["sure!", "yep, on it :)", "ok!!", "yay, sure"], chill: ["sure", "ok", "got it", "np"], grumpy: ["fine", "ugh, ok", "ok ok", "if I must"],
+    nerdy: ["on it", "acknowledged", "sure, one moment", "affirmative"], competitive: ["easy", "watch me", "too easy", "on it"] },
+  no: { cheerful: ["hmm, no sorry", "not that, sorry :("], chill: ["nah", "nah, I'm good"], grumpy: ["no.", "nope", "do it yourself"], nerdy: ["negative", "I'd rather not"],
+    competitive: ["nah", "only if you beat me"] },
+  cross: { "*": ["why should I? you hit me", "no. you hit me", "say sorry first"], grumpy: ["after you hit me? no way"], cheerful: ["you were mean to me :("] },
+  here_you_go: { "*": ["here you go", "here, {x}", "catch", "{x} for you"], cheerful: ["here you go :D", "{x} for you!!"], grumpy: ["here. {x}. happy?"], competitive: ["{x}. told you I'd be quick"] },
+  got_it: { "*": ["got your {x}, coming to you", "{x} done, omw to you", "ok I've got the {x}, coming"], nerdy: ["{x} acquired, returning"], competitive: ["got the {x}. easy. coming"] },
+  so_far: { "*": ["still on it: {x}", "{x} so far", "got {x}, still going"] },
+  cant_get: { "*": ["sorry {n}, couldn't get {x}", "no luck with {x}, sorry", "I couldn't find any {x} :("], grumpy: ["there's no {x} anywhere. I looked"], nerdy: ["search for {x} unsuccessful"] },
+  cant_reach: { "*": ["I can't get to you {n}", "how do I get to you? I'm stuck", "can't find a way to you {n}"] },
+  waiting: { "*": ["waiting for you {n}", "come on {n}, this way", "you coming {n}?"] },
+  arrived: { "*": ["here we are", "this is it", "ta-da", "we're here"] },
+  im_here: { "*": ["I'm here", "made it", "ok I'm here"] },
+  // ---- looking out for them
+  creeper_behind: { "*": ["CREEPER BEHIND YOU {n}!!", "{n} CREEPER!!", "{n} WATCH OUT creeper!"] },
+  run_from: { "*": ["{n} RUN!! {x}!!", "RUN {n}, it's {x}!", "{x}!!! {n} get out of there"], competitive: ["{x}! {n} run, I'll... also run"], grumpy: ["{x}. great. RUN {n}"] },
+  you_hurt: { "*": ["{n} you're low, eat something", "{n} you ok? you look hurt", "careful {n}, you're almost dead"] },
+  have_food: { "*": ["{n}, take this and eat", "here {n}, eat", "food for you {n}, eat it"] },
+  friend_died: { cheerful: ["noo {n} :("], chill: ["rip {n}", "f"], grumpy: ["told you {n}"], nerdy: ["{n} no. your stuff stays for 5 minutes"], competitive: ["rip {n}. I'm still alive btw"] },
+  your_stuff: { "*": ["your stuff's at {x}, {n}. 5 minutes till it's gone", "{n} your things are at {x}, hurry", "I'll stay by your stuff {n}, it's at {x}"] },
+  welcome_back: { "*": ["wb {n}", "{n}! you're back", "hey {n}, welcome back"], cheerful: ["{n} is back!! hi :D"] },
+  want_help: { "*": ["want a hand with that, {n}?", "need help {n}?", "want me to help, {n}?"], grumpy: ["you're doing that all alone, {n}? want help?"], competitive: ["{n} I could do that twice as fast. want help?"] },
+  my_turn: { "*": ["I'll get this one", "got your back {n}", "on it!"] },
+  too_strong: { "*": ["no way I'm fighting {x}", "{x}?? that'd kill me in one hit", "me against {x}? lol no"], competitive: ["{x}... ok even I can't beat that alone"], nerdy: ["{x} deals way more damage than I have health. no"] },
+  night_over: { "*": ["morning. let's go", "made it through the night"] },
+  copied: { "*": ["haha", ":)", "hehe hi", "lol hi"] },
+  back_to_it: { "*": ["back to my stuff then", "ok, off to do my thing", "cya, back to work"] },
+};
+/** @param {any} bot @param {string} key @param {Record<string, string>} [vars] */
+export function line(bot, key, vars = {}) {
+  const set = LINES[key];
+  if (!set) return "";
+  // (its own way of putting it more often than what anyone would say)
+  const own = set[bot.style] ?? [];
+  const list = [...own, ...own, ...(set["*"] ?? (own.length ? [] : Object.values(set)[0]))];
+  return pick(list).replace(/\{(\w)\}/g, (_, k) => vars[k] ?? "");
+}
+
+// ---------------------------------------------------------------- what they know
+/** How to beat the big ones (mob name -> what to say, a line at a time). */
+export const TIPS = {
+  "zombie titan": ["put obsidian where you stand, and run sideways when it does its downward slash. its sword breaks on the obsidian and it's stunned for 7 seconds",
+    "hit it then. dark fists do 5x. nothing hurts it while it holds the sword"],
+  "skeleton titan": ["obsidian where you stand, and run sideways when it lifts its bow for a bow slam. the bow hits the obsidian and it falls over for 22 seconds",
+    "hit it while it's down, dark fists do 5x"],
+  "creeper titan": ["it puts its head on the ground after a head slam, a body slam or a thunder clap. run in and hit the head before it gets up",
+    "then it lies there for 23 seconds. dark fists do 5x"],
+  "spider titan": ["hit its legs 8 times, with a sword or arrows, from the side. then it drops flat for 21 seconds and you can hurt it"],
+  omegafish: ["shoot it with 6 arrows and it flips on its back for about 19 seconds. swords do nothing before that"],
+  "necromancer titan": ["break his four soul obelisks when they come up, nothing hurts him till they're all gone",
+    "when his orb burns white, shoot it or hit it: it blows up in his face and he falls. everything does 5x then, dark fists 20x"],
+  "ultima iron golem": ["it's friendly unless you hit it, its golems or a villager. so just don't",
+    "if you must: stand on obsidian when it swings the hammer, or shoot the rocket fist back at it. its chest opens and the core takes 4x"],
+  "soul obelisk": ["break all four, that's what's healing him"],
+  crabulon: ["keep moving when it shoots, watch for the red circles on the floor, and jump when it lands. bring good armor and kill the little crabs"],
+  necromancer: ["bring a shield and a bow, and keep a pillar between you and his skeletons. he teleports if you stay on top of him"],
+  "dread lich": ["keep moving sideways, block the orbs, and walk away when he spins his staff. water puts out the green fire",
+    "kill what he summons before he can call more. at half health he gets bigger and faster"],
+  "dread knight": ["he hits hard and swings wide. use a shield, step back when he swings, then hit"],
+  creeper: ["hit it, step back, hit it again. it needs 1.5 seconds next to you to blow up. or use a bow"],
+  skeleton: ["use a shield or run zigzag till you're close, then don't stop hitting"],
+  zombie: ["just keep hitting it, it has to get close to you"],
+  spider: ["it's fast but weak. they leave you alone in daylight"],
+  enderman: ["don't look at its face. if it's mad, stand in water or under a 2 block high roof"],
+  blaze: ["snowballs hurt it, and fire resistance makes it easy. hide between its shots"],
+  wither: ["fight it in a tight tunnel, with a bow first. below half health arrows don't work, use a sword"],
+  warden: ["don't fight it. sneak, throw something somewhere else, and leave"],
+  "ender dragon": ["shoot the crystals on the towers first, then hit it when it lands on the fountain. bring a bow and lots of blocks"],
+  witch: ["get close and hit it fast, it stops to drink. milk clears the poison"],
+  ghast: ["hit its fireballs back at it, or shoot it with a bow"],
+  figure: ["you can't kill it. it's blind: crouch and don't make noise"],
+  seek: ["just run. crouch under what's in the way and don't stop"],
+  rush: ["get in a closet when the lights flicker"],
+  ambush: ["get in a closet when the lights flicker, and stay ready: it comes back a few times"],
+};
+/** Things people ask that have one answer. @type {Array<[RegExp, string[]]>} */
+export const FACTS = [
+  [/best (?:armou?r|gear)|strongest armou?r/, ["netherite, then diamond. netherite doesn't burn in lava either"]],
+  [/best (?:sword|weapon)|strongest (?:sword|weapon)/, ["a netherite sword with sharpness 5. dark fists if you're fighting titans"]],
+  [/best (?:food|thing to eat)/, ["golden carrots, or steak. steak's easier to get"]],
+  [/(?:tame|get) (?:a |my |some )?(?:wolf|wolves|dog)/, ["give a wolf bones till you see hearts"]],
+  [/tame (?:a |my )?cat|get (?:a )?cat/, ["sneak up on it with raw cod or salmon"]],
+  [/tame (?:a |the )?horse|ride (?:a |the )?horse/, ["just get on it a few times till it stops throwing you off. then you need a saddle"]],
+  [/breed|baby/, ["feed two of them what they like. wheat for cows and sheep, seeds for chickens, carrots for pigs"]],
+  [/how (?:do|can) (?:i|you|we) fly|elytra/, ["you need an elytra from an end ship. or creative mode lol"]],
+  [/favou?rite (?:block|thing|item|mob|color|food|game)/, ["obsidian. nothing breaks it", "diamond ore, obviously", "steak", "minecraft, duh"]],
+  [/like minecraft|like this (?:game|world|server)/, ["yeah! I basically live here", "love it", "best game"]],
+  [/how old are you/, ["old enough to have a house", "about 40 minecraft days", "not telling :P"]],
+  [/can you fly/, ["not without an elytra"]],
+  [/can you (?:teleport|tp)/, ["nope, I walk like everyone else"]],
+  [/can you (?:swim|climb|jump|fight|mine|build|cook|craft)/, ["yeah of course", "sure can", "I'm pretty good at it actually"]],
+  [/weather|raining|rain|sunny/, ["no idea, look up lol", "I like it sunny. fewer zombies"]],
+  [/dread tower/, ["it's in snowy places. /locate structure zt:dread_tower finds it. ten floors, the necromancer's on the 5th and the lich on top"]],
+  [/dungeon tower/, ["/locate structure zt:dungeon_tower finds one. five floors, a necromancer at the top. bring a shield"]],
+  [/glowshroom/, ["glowing mushroom caverns way down, around y -36, in new chunks. crabulon lives there, so bring good gear"]],
+  [/\bnukes?\b|missile|\bsilo/, ["you need a silo to launch one. and be very, very far away. like 4000 blocks"]],
+  [/radiation|hazmat/, ["a hazmat suit keeps out most of it. and don't stay near where a nuke went off"]],
+  [/growth serum/, ["8 glass around a bottle of dragon's breath. throw it at a mob and it grows into a titan, so not near your house"]],
+  [/dark fists?/, ["obsidian in the corners, eyes of ender top and bottom, crying obsidian on the sides and a netherite ingot in the middle. best thing against titans"]],
+  [/compact obsidian|obsidian (?:armou?r|sword|pickaxe|axe|shovel|hoe|tools?|gear|helmet|chestplate|leggings|boots)/, ["9 obsidian make a compact obsidian, then it's like any other gear, just with compact obsidian"]],
+  [/glowite/, ["glowite ore is at y -30 and below, you need a diamond pickaxe. 4 particles and 4 diamonds make a raw ingot, and that goes in a BLAST furnace. a normal one blows up"]],
+  [/crab totem|summon crabulon/, ["2 shroomy crab claws and 4 shroom patches make a crab totem. use it on the altar in the shroom fortress"]],
+  [/gum ?gum|devil fruit/, ["it drops from leaves, like 1 in 100000. eat it and you turn to rubber, but then you can't swim"]],
+  [/player api/, ["a book in the middle, glass pane on top, redstone left, right and under it"]],
+  [/(?:where|what).*(?:from|live)/, ["I live here", "from spawn, like everybody"]],
+  [/how (?:do|to) (?:i |you )?play/, ["wood, stone, iron, diamonds, nether, dragon. and don't dig straight down"]],
+];
+
+// ---------------------------------------------------------------- speaking
+/** How talkative Players are: 0 only answers, 1 sometimes, 2 often. @param {any} bot */
+export function talky(bot) {
+  return bot.world?.chat ?? 1;
+}
+/**
+ * Say something (after the time it takes to type it). reply: an answer (said even when quiet).
+ * @param {any} bot @param {string} text @param {{reply?: boolean, delay?: number}} [o]
+ */
+export function say(bot, text, o = {}) {
+  if (!text) return;
+  if (!o.reply && talky(bot) === 0) return;
+  const now = system.currentTick;
+  const last = bot.chatQueue.length ? bot.chatQueue[bot.chatQueue.length - 1].at : now;
+  const typing = o.delay ?? Math.min(100, 12 + text.length * 2);
+  bot.chatQueue.push({ text: text.slice(0, 200), at: Math.max(now, last) + typing });
+  if (bot.chatQueue.length > 6) bot.chatQueue.shift();
+}
+/** Maybe say a line about something (less often for quieter Players). @param {any} bot @param {string} key @param {any} [vars] @param {number} [chance] */
+export function maybe(bot, key, vars, chance = 0.6) {
+  const k = talky(bot);
+  const p = chance * (k === 2 ? 1.3 : k === 1 ? 0.8 : 0) * (0.5 + bot.persona.chatty);
+  if (Math.random() < p) say(bot, line(bot, key, vars));
+}
+/** Into the chat with it. @param {any} bot @param {string} text */
+export function send(bot, text) {
+  try {
+    world.sendMessage(`<${bot.name}> ${text}`);
+  } catch {
+    return;
+  }
+  bot.lastChat = system.currentTick;
+  remember(bot, bot.name, text);
+}
+/** Keep the last few lines of conversation (for the AI, and to answer sensibly). @param {any} bot @param {string} who @param {string} text */
+export function remember(bot, who, text) {
+  bot.history ??= [];
+  bot.history.push({ who, text: text.slice(0, 200) });
+  if (bot.history.length > 12) bot.history.shift();
+}

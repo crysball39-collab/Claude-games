@@ -334,7 +334,7 @@ function inTheWay(bot, s, o) {
  * its way further along as it comes, jumps as it runs, and shuts the doors it opened. False if it
  * can't get on (the caller plans again).
  * @param {any} bot @param {P.Route | P.Step[]} route
- * @param {{speed?: string, noBuild?: boolean, digAny?: boolean, interrupt?: () => any, more?: (left: number) => boolean}} [o]
+ * @param {{speed?: string | (() => string | number), noBuild?: boolean, digAny?: boolean, interrupt?: () => any, more?: (left: number) => boolean}} [o]
  *   more: called every tick with how far is left; true once there's more of the way after this
  */
 export function* follow(bot, route, o = {}) {
@@ -474,7 +474,7 @@ export function* follow(bot, route, o = {}) {
       if (firm && dy < -1.5 && s.how !== "climb" && s.how !== "swim" && !bot.inWater) return false;
 
       const left = rest[i] + h + (goesOn ? 20 : 0);
-      const speed = o.speed ?? (s.how === "down" && from.y - s.y > 1 ? "walk" : runs(bot, left) ? "sprint" : "walk");
+      const speed = pace(o.speed) ?? (s.how === "down" && from.y - s.y > 1 ? "walk" : runs(bot, left) ? "sprint" : "walk");
       let aim = to;
       if (still > 5 && len > 0.6 && (s.how === "walk" || s.how === "dig")) {
         // snagged on a corner: back onto the line it should be on
@@ -543,13 +543,18 @@ function headroom(bot, ux, uz) {
   return [0, 1.2, 2.4].every((k) => D.isPassable(idAt(bot, { x: l.x + ux * k, y: l.y + 2.3, z: l.z + uz * k })));
 }
 
+/** @param {string | number | (() => string | number) | undefined} speed */
+const pace = (speed) => (typeof speed === "function" ? speed() : speed);
+
 /**
  * Go after someone or something that moves (a person it follows, an animal, a foe) or an item on
  * the ground: straight at it while the ground between lets it, finding a way when not. True once
  * it's within `near`.
  * @param {any} bot @param {() => (Vector3 | undefined)} where where it is now (undefined: gone)
- * @param {{near?: number, high?: number, speed?: string, ticks?: number, interrupt?: () => any, maxNodes?: number, noBuild?: boolean, noPlace?: boolean, go?: boolean}} [o]
- *   high: how much higher or lower still counts; go: don't slow down for it (it runs on into a fight)
+ * @param {{near?: number, high?: number, speed?: string | (() => string | number), ticks?: number, interrupt?: () => any, maxNodes?: number,
+ *   noBuild?: boolean, noPlace?: boolean, go?: boolean, digAny?: boolean}} [o]
+ *   high: how much higher or lower still counts; go: don't slow down for it (it runs on into a fight);
+ *   speed: how fast, or what says how fast (asked every tick: to keep pace with someone)
  */
 export function* chase(bot, where, o = {}) {
   const near = o.near ?? 2;
@@ -573,7 +578,7 @@ export function* chase(bot, where, o = {}) {
       clear = t >= stuckUntil && d < 18 && !bot.inWater && P.clearWay(dim, l, p, { drop: 2 });
     }
     if (clear) {
-      B.moveTo(bot, p, { speed: o.speed ?? (runs(bot, d - near + 1) ? "sprint" : "walk"), tol: Math.min(0.3, near * 0.5), go: o.go });
+      B.moveTo(bot, p, { speed: pace(o.speed) ?? (runs(bot, d - near + 1) ? "sprint" : "walk"), tol: Math.min(0.3, near * 0.5), go: o.go });
       // up against something it didn't see: look for a way round
       if (last && B.flat(l, last) < 0.04 && !bot.jumpRec) {
         if (++still > 8) {

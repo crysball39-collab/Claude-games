@@ -5,6 +5,7 @@ import { system, world } from "@minecraft/server";
 import * as Allies from "./allies.js";
 import * as Bot from "./bot.js";
 import * as Chat from "./bot_chat.js";
+import * as People from "./bot_people.js";
 import * as Sense from "./bot_senses.js";
 import * as BotSkills from "./bot_skills.js";
 import * as BotUI from "./bot_ui.js";
@@ -75,6 +76,7 @@ world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => {
     const type = deadEntity.typeId;
     if (type === Bot.TYPE) Bot.onDeath(deadEntity, damageSource);
+    else if (type === "minecraft:player") People.personDied(/** @type {any} */ (deadEntity));
     if (damageSource.damagingEntity?.typeId === Bot.TYPE) Bot.onKill(damageSource.damagingEntity, deadEntity);
     if (type === "minecraft:ender_dragon") {
       BotWorld.remember("dragon", "minecraft:the_end", { x: 0, y: 64, z: 0 }, { dead: true }, 300);
@@ -113,10 +115,11 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe(
 );
 // what Players hear: blocks broken and placed, doors and chests, explosions
 world.afterEvents.playerPlaceBlock.subscribe(
-  safe(({ block, dimension }) => {
+  safe(({ block, dimension, player }) => {
     BotSkills.playerPlaced.add(BotSkills.placedKey(dimension, block.location));
     Shelter.changed(dimension.id, block.location);
     Sense.soundAt(Bot.live(), dimension, block.location, "place");
+    People.sawWork(player, block.typeId, block.location, "place");
   }),
 );
 world.afterEvents.playerInteractWithBlock.subscribe(
@@ -291,6 +294,7 @@ world.afterEvents.playerBreakBlock.subscribe(
     BotSkills.playerPlaced.delete(BotSkills.placedKey(dim, block.location));
     Shelter.changed(dim.id, block.location);
     Sense.soundAt(Bot.live(), dim, block.location, "break", player);
+    People.sawWork(player, brokenBlockPermutation.type.id, block.location, "break");
   }),
 );
 
@@ -299,6 +303,8 @@ world.afterEvents.playerSpawn.subscribe(
     Gum.onSpawn(player);
     Doors.onPlayerSpawn(player, initialSpawn);
     Crabulon.restore(player);
+    // (once the Players about have loaded in too)
+    if (initialSpawn) system.runTimeout(() => safe(() => player.isValid && People.personJoined(player))(undefined), 120);
   }),
 );
 

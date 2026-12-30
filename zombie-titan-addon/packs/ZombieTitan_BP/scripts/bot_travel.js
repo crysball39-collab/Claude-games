@@ -15,16 +15,17 @@ const m = D.mc;
 
 /**
  * Travel to a far place (x, z, and y if it matters), a leg at a time. Calls `onLeg` after each
- * leg (to look about on the way). True when it gets there.
+ * leg (to look about on the way). True when it gets there. interrupt: when it says so, it leaves
+ * off (false); speed: how fast, or what says how fast.
  * @param {any} bot @param {{x: number, y?: number, z: number}} to
- * @param {{r?: number, legs?: number, digAny?: boolean, onLeg?: () => Generator<undefined, any>, maxNodes?: number}} [o]
+ * @param {{r?: number, legs?: number, digAny?: boolean, onLeg?: () => Generator<undefined, any>, maxNodes?: number, speed?: any, interrupt?: () => any}} [o]
  */
 export function* travel(bot, to, o = {}) {
   const r = o.r ?? 3;
   let best = Infinity;
   let stuck = 0;
   for (let leg = 0; leg < (o.legs ?? 80); leg++) {
-    if (bot.abort) return false;
+    if (bot.abort || o.interrupt?.()) return false;
     const l = bot.entity.location;
     const d = B.flat(l, to);
     // there (within r, as the way-finding counts it: a tower's top within reach counts)
@@ -40,7 +41,7 @@ export function* travel(bot, to, o = {}) {
       goal = { x: Math.floor(l.x + (to.x - l.x) * k), z: Math.floor(l.z + (to.z - l.z) * k), r: k < 1 ? 6 : r };
       if (k >= 1 && to.y !== undefined) goal.y = Math.floor(to.y);
     }
-    yield* S.goTo(bot, goal, { tries: 1, maxNodes: o.maxNodes ?? 2500, digAny: o.digAny });
+    yield* S.goTo(bot, goal, { tries: 1, maxNodes: o.maxNodes ?? 2500, digAny: o.digAny, speed: o.speed, interrupt: o.interrupt });
     if (o.onLeg && (yield* o.onLeg())) return true;
     const nd = B.flat(bot.entity.location, to);
     if (nd < best - 3) {

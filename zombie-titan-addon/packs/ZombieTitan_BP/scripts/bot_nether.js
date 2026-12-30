@@ -7,6 +7,7 @@ import * as B from "./bot_body.js";
 import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
+import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
 import * as St from "./bot_stations.js";
 import * as T from "./bot_travel.js";
@@ -129,13 +130,15 @@ function* atFortress(bot, fort, goals) {
   }
   W.remember("spawner", NETHER, spawner, { mob: "blaze" }, 8);
   G.doing(bot, "fighting blazes for their rods");
-  // a spot a few blocks from the spawner, on the fortress floor
-  // back from the spawner, where it can see the blazes come and shoot them
-  const ok = yield* S.goTo(bot, { x: spawner.x, z: spawner.z, r: 9, test: (x, y, z) => {
+  // a spot back from the spawner, on the fortress floor, where it can see the blazes come and
+  // shoot them
+  const apart = (l) => B.flat(l, { x: spawner.x + 0.5, z: spawner.z + 0.5 });
+  const back = () => S.goTo(bot, { x: spawner.x, z: spawner.z, r: 9, test: (x, y, z) => {
     const d = Math.hypot(x - spawner.x, z - spawner.z);
     return d >= 7 && d <= 12 && Math.abs(y - spawner.y) <= 3;
   } }, { tries: 2, maxNodes: 2500, digAny: true });
-  if (!ok) return false;
+  if (!(yield* back())) return false;
+  const post = { ...bot.entity.location };
   let gained = system.currentTick;
   let lastRods = Inv.count(bot, m("blaze_rod"));
   while (Inv.count(bot, m("blaze_rod")) < goals[m("blaze_rod")]) {
@@ -147,9 +150,11 @@ function* atFortress(bot, fort, goals) {
     }
     // no new rod for five minutes: this spawner isn't working for it
     if (system.currentTick - gained > 6000) return false;
-    B.lookAt(bot, { x: spawner.x + 0.5, y: spawner.y + 1, z: spawner.z + 0.5 }, 20, 1);
-    yield* S.collect(bot, { x: spawner.x + 0.5, y: spawner.y, z: spawner.z + 0.5 }, 12, 20);
-    // waiting: shield up toward the spawner
+    // (rods lying about, while nothing's in the air to shoot at it; and back to its place)
+    if (!Sense.seenWhere(bot, (s) => s.typeId === m("blaze"), 60).length) yield* S.collect(bot, { x: spawner.x + 0.5, y: spawner.y, z: spawner.z + 0.5 }, 12, 40);
+    if (B.dist(bot.entity.location, post) > 2.5 && !(yield* S.goTo(bot, { ...B.blockPos(post), r: 1.5 }, { tries: 1, maxNodes: 1200, digAny: true })) && apart(bot.entity.location) < 6) yield* back();
+    // waiting: it watches the spawner, and the air over it, its shield up
+    B.lookAt(bot, { x: spawner.x + 0.5, y: spawner.y + 1 + Math.random() * 4, z: spawner.z + 0.5 }, 20, 1);
     if (Inv.getEquip(bot, "Offhand")?.typeId === m("shield")) B.setUse(bot, 3);
     yield* S.wait(20);
     if (bot.use === 3) B.setUse(bot, 0);

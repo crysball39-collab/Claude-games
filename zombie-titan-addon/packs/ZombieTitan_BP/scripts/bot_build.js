@@ -9,6 +9,7 @@ import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
 import * as S from "./bot_skills.js";
+import * as T from "./bot_travel.js";
 import * as W from "./bot_world.js";
 import { perm } from "./doors_build.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -28,15 +29,15 @@ export function wallMaterial(bot) {
 /**
  * Somewhere for a 5 by 5 hut near a point: level ground, little to clear, no water, nobody's
  * build in the way. Its corner (at floor level), or undefined. (It looks at one place a tick.)
- * @param {any} bot @param {Vector3} around
+ * @param {any} bot @param {Vector3} around @param {number} [most] how far from there it looks
  * @returns {Generator<undefined, Vector3 | undefined>}
  */
-export function* hutSite(bot, around) {
+export function* hutSite(bot, around, most = 15) {
   const dim = bot.entity.dimension;
   const protect = S.protector(bot);
   let best;
   let bestScore = Infinity;
-  for (let r = 0; r <= 15; r += 3) {
+  for (let r = 0; r <= most; r += 3) {
     // (further off only if there's nothing good nearer)
     if (bestScore < r * 0.4 + 3) break;
     for (let a = 0; a < (r ? 8 : 1); a++) {
@@ -102,27 +103,41 @@ const HUT = (() => {
   return out;
 })();
 
+/** How much of the house at a spot is up (0 to 1). @param {any} bot @param {{dim: string, o: Vector3}} site */
+export function standing(bot, site) {
+  const dim = bot.entity.dimension;
+  if (dim.id !== site.dim) return 0;
+  return HUT.filter(([x, y, z]) => D.isFloor(B.idAt(dim, add(site.o, x, y, z)))).length / HUT.length;
+}
+
 /**
  * Its first house: get the furniture and the blocks together, find a spot, clear it, and build
  * from inside: walls three high with log posts and a door, a stepped roof, then a bed, a chest, a
  * crafting table, a furnace and torches. The bed becomes where it respawns. It remembers the spot
  * until it's done, and goes on with what's there when it comes back to it.
- * @param {any} bot
+ * Or a house like it for someone else (who), near where they asked for it (around), which it
+ * remembers in `keep`; where that is, once it's done.
+ * @param {any} bot @param {{who?: string, around?: Vector3, keep?: any}} [opt]
+ * @returns {Generator<undefined, false | {dim: string, pos: Vector3, bed: Vector3, door: Vector3}>}
  */
-export function* buildHome(bot) {
+export function* buildHome(bot, opt = {}) {
   if (!bot.world.build || bot.entity.dimension.id !== "minecraft:overworld") return false;
   const dim = bot.entity.dimension;
-  G.doing(bot, "building a house");
-  let site = bot.known.site;
-  if (site && (site.dim !== dim.id || B.flat(site.o, bot.entity.location) > 160)) site = bot.known.site = undefined;
+  const task = opt.who ? "building a house for " + opt.who : "building a house";
+  const keep = opt.keep ?? bot.known;
+  G.doing(bot, task);
+  let site = keep.site;
+  if (site && !opt.who && (site.dim !== dim.id || B.flat(site.o, bot.entity.location) > 160)) site = keep.site = undefined;
   const mat = site?.mat ?? wallMaterial(bot);
   const test = mat === "planks" ? (id) => D.GROUPS.planks.includes(id) : (id) => id === mat;
   // furniture first (it takes wood too)
+  // (not what it had already put in before it was called away)
+  const inside = new Set(site ? [[2, 0, 0], ...[1, 2, 3].flatMap((x) => [1, 2, 3].map((z) => [x, 0, z]))].map(([x, y, z]) => D.bare(B.idAt(dim, add(site.o, x, y, z)))) : []);
   for (const [id, n] of /** @type {Array<[string, number]>} */ ([[m("wooden_door"), 1], [m("bed"), 1], [m("chest"), 1], [m("crafting_table"), 1],
     [m("furnace"), 1], [m("torch"), 3]])) {
     // a bed if it can get one soon (no sheep about: the house first, the bed when it finds some)
     const bed = id === m("bed");
-    if (bed && Inv.has(bot, (x) => /bed$/.test(x))) continue;
+    if (inside.has(D.bare(id)) || (bed && Inv.has(bot, (x) => /bed$/.test(x)))) continue;
     if (Inv.count(bot, id) < n && !(yield* G.obtain(bot, id, n, bed || id === m("torch") ? { deadline: system.currentTick + 2400 } : undefined))) {
       if (id === m("torch") || bed) continue;
       return false;
@@ -135,20 +150,22 @@ export function* buildHome(bot) {
   const posts = site ? missing(site.o, true) : HUT_POSTS;
   if (posts && Inv.count(bot, "log") < posts) yield* G.obtain(bot, "log", posts, { deadline: system.currentTick + 2400 });
   if (G.underground(bot)) yield* G.toSurface(bot);
+  const by = site?.o ?? opt.around;
+  if (by && B.flat(bot.entity.location, by) > 24 && !(yield* T.travel(bot, by, { r: 6 }))) return false;
   if (!site) {
-    const o = yield* hutSite(bot, bot.entity.location);
+    const o = yield* hutSite(bot, opt.around ?? bot.entity.location, opt.around ? 30 : 15);
     if (!o) {
-      yield* G.explore(bot, { far: 32 });
+      if (!opt.who) yield* G.explore(bot, { far: 32 });
       return false;
     }
-    site = bot.known.site = { dim: dim.id, o, mat };
+    site = keep.site = { dim: dim.id, o, mat };
   }
   const o = site.o;
-  G.doing(bot, "building a house");
+  G.doing(bot, task);
   const centre = add(o, 2, 0, 2);
   if (!(yield* S.goTo(bot, { ...centre, r: 0.4 }, { tries: 3 }))) {
     // no way in: somewhere else, if it hadn't started
-    if ((site.fails = (site.fails ?? 0) + 1) > 2) bot.known.site = undefined;
+    if ((site.fails = (site.fails ?? 0) + 1) > 2) keep.site = undefined;
     return false;
   }
   const isWall = (x, z) => x === 0 || x === 4 || z === 0 || z === 4;
@@ -212,12 +229,18 @@ export function* buildHome(bot) {
     const p = add(o, tx, 0, -1);
     if (D.isFloor(B.idAt(dim, { ...p, y: p.y - 1 })) && B.blockAt(dim, p)?.isAir) yield* S.placeBlock(bot, p, m("torch"));
   }
-  bot.known.site = undefined;
+  keep.site = undefined;
+  const house = { dim: dim.id, pos: centre, bed, door: add(o, 2, 0, 0) };
+  // (someone else's: out of it, and it's theirs)
+  if (opt.who) {
+    yield* S.goTo(bot, { ...add(o, 2, 0, -3), r: 1.5 }, { tries: 2 });
+    return house;
+  }
   bot.home = { dim: dim.id, pos: centre, corner: o, door: add(o, 2, 0, 0), bed, chests: [chest], stash: {},
     stations: { crafting_table: table, furnace } };
   if (B.idAt(dim, bed).includes("bed")) bot.spawn = { dim: dim.id, pos: bed };
   bot.events.push({ kind: "built_home", at: system.currentTick });
-  return true;
+  return house;
 }
 
 /**
@@ -286,16 +309,17 @@ export function portalSite(bot, around) {
 /**
  * Build a Nether portal and light it: ten obsidian (the corners left out), the bottom set
  * into the ground so it walks straight in, flint and steel to the inside.
- * @param {any} bot
+ * @param {any} bot @param {Vector3} [around] near where (by its home, if it isn't told)
  */
-export function* buildPortal(bot) {
+export function* buildPortal(bot, around) {
   const dim = bot.entity.dimension;
   if (dim.id !== "minecraft:overworld" || !bot.world.build) return false;
   if (!(yield* G.obtain(bot, m("obsidian"), 10))) return false;
   if (!(yield* G.obtain(bot, m("flint_and_steel"), 1))) return false;
   G.doing(bot, "building a Nether portal");
-  const near = bot.home && bot.home.dim === dim.id ? bot.home.pos : bot.entity.location;
+  const near = around ?? (bot.home && bot.home.dim === dim.id ? bot.home.pos : bot.entity.location);
   if (G.underground(bot)) yield* G.toSurface(bot);
+  if (B.flat(bot.entity.location, near) > 24 && !(yield* T.travel(bot, near, { r: 6 })) && around) return false;
   const o = portalSite(bot, near) ?? portalSite(bot, bot.entity.location);
   if (!o) {
     yield* G.explore(bot, { far: 24 });

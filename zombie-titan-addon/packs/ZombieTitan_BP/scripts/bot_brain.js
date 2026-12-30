@@ -1,17 +1,19 @@
 // A Player's mind: what it does from moment to moment. Every half second it weighs what needs
 // doing, most urgent first: getting out of lava or a wall, running from what it can't fight,
-// fighting off what attacks it (or its friends), eating, drinking a potion, what friends ask,
-// following or waiting for a friend, going to bed when people do, greeting people, chores (a full
+// fighting off what attacks it (or its friends), eating, drinking a potion, what people ask of it
+// (bot_jobs.js), being with someone: following, guarding, helping or waiting (bot_people.js),
+// going to bed when people do, greeting people, chores (a full
 // inventory, a furnace to empty, torches, repairs, trades), getting on with the game, and when
 // there's nothing else, hanging around. A more urgent thing interrupts a less urgent one, and it
 // goes straight from one thing to the next.
 import { ItemStack, system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
-import * as Build from "./bot_build.js";
 import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
+import * as Jobs from "./bot_jobs.js";
+import * as People from "./bot_people.js";
 import * as P from "./bot_progress.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
@@ -268,20 +270,21 @@ export function target(bot, now) {
       return false;
     }
   };
-  // whoever just hit it
+  // whoever just hit it (not a titan: it keeps out of its way)
   if (bot.lastAttacker && now - (bot.lastAttackerAt ?? 0) < 100 && ok(bot.lastAttacker) && B.dist(bot.lastAttacker.location, l) < 16) {
     const a = bot.lastAttacker;
-    if (a.typeId !== "minecraft:player" || bot.persona.brave > 0.5 || bot.angry.has(a.id)) return a;
+    if (!People.tooStrong(a) && !C.sparring(bot, a.id) && (a.typeId !== "minecraft:player" || bot.persona.brave > 0.5 || bot.angry.has(a.id))) return a;
   }
-  // something going for a friend
-  if (bot.defend && ok(bot.defend) && B.dist(bot.defend.location, l) < 20) return bot.defend;
+  // something going for a friend, or for whoever (or whatever) it guards
+  const theirs = People.foeFor(bot, now, ok);
+  if (theirs) return theirs;
   // badly hurt: it only fights what's on top of it; hurt, it leaves things that shoot alone
   // (once it has run from them, until it's healed up)
   const hp = B.health(bot);
   const weak = hp < 10;
   if (bot.cautious && hp >= 18) bot.cautious = false;
   const shy = (hp < 14 && Inv.getEquip(bot, "Offhand")?.typeId !== m("shield")) || bot.cautious;
-  const seen = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !Sense.DREAD.has(s.typeId) && s.typeId !== "minecraft:ender_dragon" &&
+  const seen = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !People.tooStrong(s.entity) && !bot.peace?.includes(s.typeId) &&
     ok(s.entity) && B.dist(s.entity.location, l) < (weak || (shy && C.RANGED.has(s.typeId)) ? 3.5 : C.RANGED.has(s.typeId) ? 18 : 12), 60);
   // a creeper is for hitting and backing off, unless it's hurt
   const pick = seen.find((s) => !Sense.CREEPERS.has(s.typeId) || B.health(bot) > 8);
@@ -360,6 +363,12 @@ function peopleAsleep(bot) {
 function sleep(bot, now) {
   const e = bot.entity;
   if (e.dimension.id !== "minecraft:overworld" || !isNight() || bot.pose === 3 || target(bot, now)) return undefined;
+  // someone told it to, back when it was still light
+  if (bot.sleepAsked) {
+    bot.sleepAsked = false;
+    Jobs.add(bot, { kind: "sleep" });
+    return undefined;
+  }
   const together = peopleAsleep(bot);
   if (!together && (bot.follow || now - (bot.sleptAt ?? -1e9) < 12000)) return undefined;
   // a bed it knows nearby, or one it carries
@@ -429,22 +438,16 @@ function* shelter(bot) {
 }
 
 // ---------------------------------------------------------------- friends and people
-/** A real player by name. @param {string} name */
-export function playerNamed(name) {
-  return world.getAllPlayers().find((p) => p.name === name);
-}
 /** @param {any} bot @param {number} now @returns {Offer | undefined} */
 function social(bot, now) {
-  // something a friend asked
-  if (bot.requests?.length) {
-    const req = bot.requests.shift();
-    return { name: "request", prio: PRIO.request, ttl: 2400, gen: () => doRequest(bot, req) };
+  // what someone asked
+  if (Jobs.ready(bot, now)) return { name: "request", prio: PRIO.request, ttl: 72000, gen: () => Jobs.runJob(bot) };
+  // with someone
+  if (bot.follow && People.following(bot, now)) {
+    if (bot.helping) return { name: "help", prio: PRIO.follow, ttl: 72000, gen: () => People.helpTask(bot) };
+    return { name: "follow", prio: PRIO.follow, ttl: 72000, gen: () => People.followTask(bot) };
   }
-  if (bot.follow) {
-    const p = playerNamed(bot.follow);
-    if (p) return { name: "follow", prio: PRIO.follow, ttl: 24000, gen: () => follow(bot, p) };
-  }
-  if (bot.stay) return { name: "stay", prio: PRIO.follow, ttl: 24000, gen: () => stay(bot) };
+  if (bot.stay) return { name: "stay", prio: PRIO.follow, ttl: 72000, gen: () => People.stayTask(bot) };
   // someone new about: say hello
   for (const s of Sense.seenWhere(bot, (x) => x.typeId === "minecraft:player" || x.typeId === "zt:player", 40)) {
     const name = s.entity.typeId === "minecraft:player" ? /** @type {Player} */ (s.entity).name : s.entity.nameTag;
@@ -466,120 +469,7 @@ function* greet(bot, who, name) {
   B.setUse(bot, 0);
   return true;
 }
-/** Keep near a friend: walk (or run) after them, through a portal if they went through one. @param {any} bot @param {Player} p */
-function* follow(bot, p) {
-  G.doing(bot, "following " + p.name);
-  let lost = 0;
-  for (;;) {
-    if (!bot.follow || !p.isValid) return true;
-    if (p.dimension.id !== bot.entity.dimension.id) {
-      // they went through a portal: after them
-      const portal = T.portalHere(bot) ?? S.findBlocks(bot.entity.dimension, bot.entity.location, [m("portal")], 16, 6)[0];
-      if (portal) yield* T.usePortal(bot, portal);
-      else if (++lost > 600) {
-        bot.events.push({ kind: "lost_friend", name: p.name, at: system.currentTick });
-        bot.follow = null;
-        return false;
-      }
-      yield;
-      continue;
-    }
-    const d = B.dist(p.location, bot.entity.location);
-    if (d > 96) {
-      if (++lost > 400) {
-        bot.events.push({ kind: "lost_friend", name: p.name, at: system.currentTick });
-        bot.follow = null;
-        return false;
-      }
-    } else lost = 0;
-    if (d > 3.5) {
-      yield* S.goTo(bot, { ...B.blockPos(p.location), r: 2.5 }, { tries: 1, maxNodes: 1500, speed: d > 8 ? "sprint" : "walk" });
-    } else {
-      B.stop(bot);
-      B.lookAtEntity(bot, p, 20, 1);
-      yield* S.wait(10);
-    }
-    yield;
-  }
-}
-/** Wait where it was told to (wandering a step or two, looking about). @param {any} bot */
-function* stay(bot) {
-  G.doing(bot, "waiting where it was asked to");
-  for (;;) {
-    if (!bot.stay) return true;
-    const p = bot.stay.pos;
-    if (bot.stay.dim !== bot.entity.dimension.id) {
-      bot.stay = null;
-      return false;
-    }
-    if (B.dist(p, bot.entity.location) > 3) yield* S.goTo(bot, { ...B.blockPos(p), r: 1.5 }, { tries: 1 });
-    else {
-      B.stop(bot);
-      const near = Sense.seenWhere(bot, (s) => s.typeId === "minecraft:player", 40)[0];
-      if (near) B.lookAtEntity(bot, near.entity, 40, 1);
-      yield* S.wait(40);
-    }
-  }
-}
-/**
- * Do what a friend asked: come here, give them something, go home, build, sleep...
- * @param {any} bot @param {{kind: string, player?: Player, item?: string, n?: number}} req
- */
-function* doRequest(bot, req) {
-  const p = req.player;
-  switch (req.kind) {
-    case "come": {
-      if (!p?.isValid || p.dimension.id !== bot.entity.dimension.id) return false;
-      G.doing(bot, "coming over to " + p.name);
-      const ok = yield* S.goTo(bot, { ...B.blockPos(p.location), r: 2.5 }, { tries: 3, speed: "sprint" });
-      if (p.isValid) B.lookAtEntity(bot, p, 60, 2);
-      return ok;
-    }
-    case "give": {
-      if (!p?.isValid || !req.item) return false;
-      const ok = yield* S.goTo(bot, { ...B.blockPos(p.location), r: 2.5 }, { tries: 2 });
-      if (!ok || !p.isValid) return false;
-      B.lookAtEntity(bot, p, 30, 3);
-      yield* S.wait(8);
-      const n = Inv.take(bot, req.item, req.n ?? 1);
-      if (!n) return false;
-      // tossed to them
-      const it = new ItemStack(req.item, Math.min(n, 64));
-      const ent = Inv.drop(bot, it, true);
-      if (ent) bot.tossed.set(ent.id, system.currentTick + 6000);
-      B.swing(bot);
-      return true;
-    }
-    case "home": {
-      if (!bot.home || bot.home.dim !== bot.entity.dimension.id) return false;
-      G.doing(bot, "going home");
-      return yield* T.travel(bot, bot.home.pos, { r: 2 });
-    }
-    case "build":
-      return yield* Build.buildHome(bot);
-    case "sleep": {
-      bot.sleptAt = undefined;
-      const o = sleep(bot, system.currentTick);
-      if (!o) return false;
-      return yield* o.gen();
-    }
-    case "drop": {
-      // drop what it doesn't want
-      const n = yield* S.tossJunk(bot);
-      return n > 0;
-    }
-    case "trade": {
-      const got = yield* St.tradeFor(bot, req.item ? [req.item] : [m("bread"), m("arrow"), m("ender_pearl")]);
-      return got.length > 0;
-    }
-    case "enchant":
-      return yield* St.enchant(bot);
-    case "repair":
-      return yield* St.anvilRepair(bot);
-    default:
-      return false;
-  }
-}
+
 // ---------------------------------------------------------------- chores
 /** @param {any} bot @param {string} name @param {number} now @param {number} every */
 function ready(bot, name, now, every) {
@@ -695,11 +585,9 @@ function chores(bot, now) {
   }
   // a present for a friend nearby, now and then
   if (ready(bot, "gift", now, 18000)) {
-    const friend = Object.entries(bot.friends).filter(([, lv]) => lv >= 3).map(([n]) => playerNamed(n)).find((p) => p && B.dist(p.location, e.location) < 8);
+    const friend = People.peopleNear(bot, 8).find((p) => People.liking(bot, p.name) >= 3);
     const spare = [m("cooked_beef"), m("bread"), m("iron_ingot"), m("diamond"), m("golden_apple")].find((id) => Inv.count(bot, id) >= (id === m("diamond") ? 6 : 16));
-    if (friend && spare) {
-      return { name: "chores", prio: PRIO.chores, ttl: 600, gen: () => doRequest(bot, { kind: "give", player: friend, item: spare, n: spare === m("diamond") ? 1 : 3 }) };
-    }
+    if (friend && spare) Jobs.add(bot, { kind: "give", who: friend.name, list: [{ item: spare, n: spare === m("diamond") ? 1 : 3 }] });
   }
   return undefined;
 }
@@ -793,6 +681,9 @@ export function brainTick(bot, now) {
   if ((now + bot.phase) % 2 === 0) shieldReflex(bot, now);
   if ((now + bot.phase) % 40 === 0) dress(bot);
   if ((now + bot.phase) % 100 === 25) survey(bot);
+  // the people about: warned of what's behind them, fed when they're badly hurt, looked at back
+  People.nodTick(bot, now);
+  if ((now + bot.phase) % 10 === 3) People.lookOut(bot, now);
   // a task running too long is stuck at something: let it go
   if (bot.task && now - bot.task.since > bot.task.ttl) stopTask(bot);
   if (!bot.task || (now + bot.phase) % 10 === 0) choose(bot, now);

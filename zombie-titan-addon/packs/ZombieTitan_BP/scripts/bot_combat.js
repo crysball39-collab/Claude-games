@@ -135,6 +135,7 @@ export function hit(bot, t, now) {
   const crit = !bot.onGround && !bot.inWater && vy < -0.05;
   if (crit) dmg *= 1.5;
   dmg = Math.max(0.5, dmg);
+  if (sparring(bot, t.id)) dmg = Math.min(dmg, 4);
   let ok = false;
   try {
     ok = t.applyDamage(dmg, { cause: /** @type {any} */ ("entityAttack"), damagingEntity: bot.entity });
@@ -163,7 +164,7 @@ export function hit(bot, t, now) {
     /* some things can't be pushed */
   }
   const fire = Inv.enchantLevel(held, "fire_aspect");
-  if (fire) {
+  if (fire && !sparring(bot, t.id)) {
     try {
       t.setOnFire(4 * fire, true);
     } catch {
@@ -387,6 +388,8 @@ export function* shoot(bot, t, o = {}) {
 }
 
 // ---------------------------------------------------------------- a fight
+/** Is it having a friendly match with this one (or has it just had one)? @param {any} bot @param {string} id */
+export const sparring = (bot, id) => bot.spar?.id === id && system.currentTick < bot.spar.until;
 /** Hold its best weapon and get its shield on. @param {any} bot */
 export function armUp(bot) {
   drawSword(bot);
@@ -394,7 +397,12 @@ export function armUp(bot) {
 }
 /** @param {any} bot */
 function drawSword(bot) {
-  const w = Inv.bestWeapon(bot);
+  let w = Inv.bestWeapon(bot);
+  if (bot.spar?.until === Infinity) {
+    // (nothing that'd hurt a friend much)
+    const mild = Inv.idsOf(bot, (id) => D.toolInfo(id).damage > 1 && D.toolInfo(id).damage <= 6).sort((a, b) => D.toolInfo(b).damage - D.toolInfo(a).damage)[0];
+    w = mild ?? w;
+  }
   if (w) Inv.holdId(bot, w);
 }
 /** @param {any} bot */
@@ -429,7 +437,7 @@ export function foesNear(bot, r = 12) {
       const id = e.typeId;
       const kind = Sense.kindOf(e, id);
       if (kind === "thing" || kind === "other" || kind === "dread" || e.id === bot.entity.id) continue;
-      if (kind !== "hostile" && !bot.angry.has(e.id)) continue;
+      if (kind !== "hostile" && !bot.angry.has(e.id) && !sparring(bot, e.id)) continue;
       if ((!bot.seen.has(e.id) && B.dist(e.location, l) > 4) || !alive(e)) continue;
       list.push({ e, id, how: styleOf(id) });
     }
@@ -450,6 +458,8 @@ function pickFoe(bot, cur, foes) {
     const p = f.e.location;
     const d = B.dist(p, l);
     if ((bot.ignore?.get(f.e.id) ?? 0) > now && d > 3.5) continue;
+    // (what it was asked to leave alone, unless that goes for it)
+    if (bot.peace?.includes(f.id) && f.e.id !== cur?.id && f.e.id !== bot.lastAttacker?.id) continue;
     let s = d;
     if (f.how === "boom") s += d < 6 ? -5 : 2;
     else if (f.how !== "melee") s += pressed ? 4 : 0;
@@ -592,13 +602,14 @@ function footwork(bot, t, foes, st, now) {
  * Fight: this mob, and whatever else is after it, until there's none left, they get away, or it
  * goes badly.
  * Returns "killed", "gone", "lost" (out of reach), "flee" (it should run) or "timeout".
- * @param {any} bot @param {Entity} t @param {{ticks?: number, fleeHp?: number, giveUp?: number, bow?: boolean}} [o]
+ * until: a match that's over when this says so (it doesn't run from that).
+ * @param {any} bot @param {Entity} t @param {{ticks?: number, fleeHp?: number, giveUp?: number, bow?: boolean, until?: () => any}} [o]
  */
 export function* fight(bot, t, o = {}) {
   const limit = o.ticks ?? 900;
   const first = t.id;
   // (an animal it's hunting is no battle: it keeps after that one)
-  const battle = Sense.hostile(t) || bot.angry.has(t.id);
+  const battle = Sense.hostile(t) || bot.angry.has(t.id) || sparring(bot, t.id);
   bot.ignore ??= new Map();
   armUp(bot);
   bot.busyLook = true;
@@ -643,8 +654,11 @@ export function* fight(bot, t, o = {}) {
       const fd = B.flat(l, t.location);
       bot.lastTargetPos = { ...t.location };
       if (reach > (o.giveUp ?? 24) || t.dimension.id !== bot.entity.dimension.id) return "lost";
+      if (o.until?.()) return "timeout";
       // going badly: away
-      if (battle ? i % 4 === 0 && losing(bot, foes, o.fleeHp) : B.health(bot) <= (o.fleeHp ?? 6)) return "flee";
+      if (o.until) {
+        /* (it sees that one through) */
+      } else if (battle ? i % 4 === 0 && losing(bot, foes, o.fleeHp) : B.health(bot) <= (o.fleeHp ?? 6)) return "flee";
       // getting nowhere: it lets this one be
       const tHp = hpOf(t);
       if (tHp < st.hpThen) {
@@ -733,7 +747,7 @@ export function* fight(bot, t, o = {}) {
       const crowd = foes.some((f) => f.e.id !== t.id && f.how !== "shoot" && f.how !== "fly" && B.dist(f.e.location, l) < 6);
       const thrower = id === "minecraft:blaze" || id === "minecraft:ghast";
       const high = spot.y - eye.y > 2.7;
-      if (reach > REACH && canShoot(bot) && !(crowd && !thrower) && !st.lit.size &&
+      if (reach > REACH && !o.until && canShoot(bot) && !(crowd && !thrower) && !st.lit.size &&
           (how === "fly" || thrower || o.bow || high || (reach > 5 && how === "boom") || (battle && how === "shoot" && reach > (bot.inWater ? 4 : 7)) ||
             (battle && reach > 8 && how === "melee" && Inv.count(bot, "minecraft:arrow") >= 8))) {
         // (its shield up to what they throw, and the bow in the seconds between)

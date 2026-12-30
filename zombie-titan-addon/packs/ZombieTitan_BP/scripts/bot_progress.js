@@ -115,7 +115,7 @@ export const STEPS = [
   { id: "shield", say: "making a shield", need: (b) => !Inv.has(b, m("shield")), go: (b) => G.obtain(b, m("shield")) },
   { id: "bucket", up: true, say: "making a bucket", need: (b) => !Inv.has(b, m("water_bucket")) && !Inv.has(b, m("bucket")), go: (b) => G.obtain(b, m("water_bucket")) },
   { id: "bed", up: true, say: "making a bed", need: (b) => !b.home && !Inv.has(b, (id) => /bed$/.test(id)), go: (b) => G.obtain(b, m("bed")), cool: 4800 },
-  { id: "home", up: true, say: "building a house", need: (b) => !b.home && b.world.build, go: (b) => Build.buildHome(b), cool: 4800 },
+  { id: "home", up: true, say: "building a house", need: (b) => !b.home && b.world.build, go: function* (b) { return !!(yield* Build.buildHome(b)); }, cool: 4800 },
   // (a house built without one gets its bed once it has a bed, or the wool for one)
   { id: "bed_home", up: true, say: "putting a bed in its house", need: (b) => !!b.home && !b.spawn && b.world.build &&
     (Inv.has(b, (id) => /bed$/.test(id)) || Inv.count(b, "wool") >= 3), go: (b) => Build.bedAtHome(b), cool: 4800 },

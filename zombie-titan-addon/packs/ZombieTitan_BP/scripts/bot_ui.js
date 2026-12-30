@@ -1,8 +1,9 @@
-// The Players' menus. Tap a Player to talk to it, befriend it, ask it to follow you or wait,
-// give it what you're holding, ask it for something, see its inventory and how it's doing, or
-// ask it to do something (go home, build, sleep, trade...). The Player API item lists the
-// Players in the world and sets things for all of them: how many there can be, whether they
-// build, how chatty they are, and the AI that talks for them (where you type its key).
+// The Players' menus. Tap a Player to talk to it, befriend it, ask it to follow you, wait, help
+// or guard you, have it get you something, give it what you're holding, ask it for something
+// it has, see its inventory and how it's doing, or ask it to do something (take you to a village,
+// build you a house, clear the place of monsters...). The Player API item lists the Players in
+// the world, calls all of them at once, and sets things for all of them: how many there can be,
+// whether they build, how chatty they are, and the AI that talks for them (where you type its key).
 import { system, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import * as Bot from "./bot.js";
@@ -10,6 +11,8 @@ import * as B from "./bot_body.js";
 import * as Chat from "./bot_chat.js";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
+import * as Jobs from "./bot_jobs.js";
+import * as People from "./bot_people.js";
 import * as St from "./bot_stations.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -17,12 +20,14 @@ import * as St from "./bot_stations.js";
 const nice = (id) => D.bare(String(id)).replace(/_/g, " ");
 const DIMS = { "minecraft:overworld": "Overworld", "minecraft:nether": "Nether", "minecraft:the_end": "End" };
 
-/** How it's doing, the way the game's HUD would show it. @param {any} bot */
-function status(bot) {
+/** How it's doing, the way the game's HUD would show it. @param {any} bot @param {Player} player */
+function status(bot, player) {
   const hp = Math.ceil(B.health(bot));
+  const then = Jobs.waiting(bot, player);
   const lines = [
     `§cHealth ${hp}/20§r   §6Hunger ${bot.hunger}/20§r   §7Armour ${Inv.armorPoints(bot)}§r   §aLevel ${bot.level}§r`,
-    `§7Doing:§r ${bot.doing ?? "hanging around"}`,
+    `§7Doing:§r ${Jobs.busyWith(bot, player)}`,
+    ...(then.length ? [`§7Then:§r ${then.join(", ")}`] : []),
     `§7Holding:§r ${Inv.held(bot) ? nice(Inv.held(bot).typeId) : "nothing"}`,
     `§7Progress:§r ${bot.progress.dragon ? "beat the Ender Dragon" : "on " + (bot.progress.stage ?? "wood") + " (" + bot.progress.done.length + " steps done)"}`,
     `§7Where:§r ${DIMS[bot.entity.dimension.id] ?? bot.entity.dimension.id}, ${B.feet(bot).x} ${B.feet(bot).y} ${B.feet(bot).z}`,
@@ -41,23 +46,31 @@ export function openMenu(player, e) {
   const name = player.name;
   const friend = (bot.friends[name] ?? 0) >= 3;
   const following = bot.follow === name;
+  const helping = following && bot.helping?.who === name;
+  const guarding = bot.guard?.who === name;
   // it turns to face whoever's talking to it
   B.lookAtEntity(bot, player, 80, 3);
   /** @type {Array<[string, () => void]>} */
   const actions = [];
-  const form = new ActionFormData().title(bot.name).body(status(bot) + (friend ? "\n§aYou're friends.§r" : ""));
+  // (what it just asked: yes or no)
+  const asked = Jobs.asking(bot, name);
+  const form = new ActionFormData().title(bot.name).body((asked?.text ? `§e"${asked.text}"§r\n\n` : "") + status(bot, player) + (friend ? "\n§aYou're friends.§r" : ""));
   const add = (label, fn) => {
     form.button(label);
     actions.push([label, fn]);
   };
+  const order = (words) => tell(player, bot, words);
+  if (asked) {
+    add("Yes", () => order("yes"));
+    add("No", () => order("no"));
+  }
   add("Talk", () => talk(player, bot));
   if (!friend) add("Befriend", () => befriend(player, bot));
-  const order = (words) => {
-    say(player, words);
-    Chat.command(bot, player, words);
-  };
   add(following ? "Stop following me" : "Follow me", () => order(following ? "stop following me" : "follow me"));
   add(bot.stay ? "You can go" : "Wait here", () => order(bot.stay ? "you can go" : "wait here"));
+  add(helping ? "Stop helping me" : "Help me with this", () => order(helping ? "stop helping me" : "help me"));
+  add(guarding ? "Stop guarding me" : "Guard me", () => order(guarding ? "stop guarding me" : "guard me"));
+  add("Get me something...", () => errand(player, bot));
   add("Give it what you're holding", () => give(player, bot));
   add("Ask it for something", () => ask(player, bot));
   add("Its inventory", () => inventory(player, bot));
@@ -75,6 +88,11 @@ export function openMenu(player, e) {
 /** What the player said goes in the chat too, as players' chat does. @param {Player} player @param {string} text */
 function say(player, text) {
   world.sendMessage(`<${player.name}> ${text}`);
+}
+/** Tell it something from the menu: it answers, and does it. @param {Player} player @param {any} bot @param {string} words */
+function tell(player, bot, words) {
+  say(player, words);
+  if (!bot.dead) Chat.command(bot, player, words);
 }
 
 /** @param {Player} player @param {any} bot */
@@ -129,11 +147,31 @@ function give(player, bot) {
   Inv.equipArmor(bot);
 }
 
+/** What people send a Player for most. */
+export const WANTED = ["food", "wood", "cobblestone", "coal", "iron", "gold", "diamonds", "torches", "pickaxe", "axe", "shovel", "sword", "bow", "arrows", "shield", "armor", "bed", "crafting table",
+  "furnace", "chest", "doors", "ladders", "planks", "sticks", "stone bricks", "glass", "sand", "dirt", "wool", "leather", "string", "bread", "bucket", "water bucket", "boat", "flint and steel",
+  "obsidian", "redstone", "lapis", "ender pearls", "blaze rods", "gunpowder", "books", "enchanting table"];
+const HOW_MANY = ["A few", "1", "2", "3", "5", "10", "16", "32", "64"];
+/** Send it for something. @param {Player} player @param {any} bot */
+function errand(player, bot) {
+  new ModalFormData().title(`What should ${bot.name} get you?`)
+    .dropdown("Get me", WANTED.map((w) => w[0].toUpperCase() + w.slice(1)), { defaultValueIndex: 0 })
+    .dropdown("How many", HOW_MANY, { defaultValueIndex: 0 })
+    .textField("Or type what you want", "2 iron pickaxes and 10 bread")
+    .submitButton("Ask").show(player).then((r) => {
+      if (r.canceled || !r.formValues) return;
+      const [what, many, typed] = r.formValues;
+      const text = String(typed ?? "").trim().slice(0, 120);
+      if (text) tell(player, bot, /^(?:get|bring|make|find|craft|fetch|give|cook|mine|chop)\b/i.test(text) ? text : "get me " + text);
+      else tell(player, bot, `get me ${Number(many) ? HOW_MANY[Number(many)] : "some"} ${WANTED[Number(what)] ?? "food"}`);
+    }).catch(() => {});
+}
+
 /** Ask it for one of its things. @param {Player} player @param {any} bot */
 function ask(player, bot) {
   const tally = new Map();
   for (const { item } of Inv.stacks(bot)) tally.set(item.typeId, (tally.get(item.typeId) ?? 0) + item.amount);
-  const ids = [...tally.keys()].slice(0, 24);
+  const ids = [...tally.keys()].slice(0, 30);
   if (!ids.length) {
     Chat.say(bot, "I don't have anything", { reply: true });
     return;
@@ -143,18 +181,9 @@ function ask(player, bot) {
   form.show(player).then((r) => {
     if (r.canceled || r.selection === undefined) return;
     const id = ids[r.selection];
-    say(player, "can I have some " + nice(id) + "?");
-    if (bot.dead) return;
-    const liking = (bot.friends[player.name] ?? 0) + bot.persona.friendly * 2;
-    const junk = Inv.JUNK.some(([j]) => j === id);
-    const precious = /_(sword|pickaxe|helmet|chestplate|leggings|boots)$|ender_eye|ender_pearl|blaze_rod|elytra|bow$|shield/.test(id);
-    if (!junk && (liking < 2 || (precious && liking < 5))) {
-      Chat.say(bot, ["nah, I need that", "get your own :P", "maybe if we were better friends"][Math.floor(Math.random() * 3)], { reply: true });
-      return;
-    }
-    const n = Math.max(1, Math.min(junk ? tally.get(id) : Math.ceil(tally.get(id) / 2), 64));
-    bot.requests.push({ kind: "give", player, item: id, n });
-    Chat.say(bot, ["sure", "here you go", "ok, catch"][Math.floor(Math.random() * 3)], { reply: true });
+    const words = "can I have some " + nice(id) + "?";
+    say(player, words);
+    if (!bot.dead) Chat.command(bot, player, words, [{ act: "give", things: [{ item: id, name: nice(id) }] }]);
   }).catch(() => {});
 }
 
@@ -180,18 +209,52 @@ function inventory(player, bot) {
 
 /** Ask it to do something. @param {Player} player @param {any} bot */
 function tasks(player, bot) {
-  /** @type {Array<[string, string, string]>} label, what you say, request */
-  const list = [["Come here", "come here", "come"], ["Go home", "go home", "home"], ["Build a house", "build a house", "build"],
-    ["Sleep tonight", "go to bed", "sleep"], ["Trade with villagers", "go trade with the villagers", "trade"], ["Enchant its gear", "enchant your stuff", "enchant"],
-    ["Fix its gear", "repair your stuff", "repair"], ["Drop its junk", "drop your junk", "drop"]];
+  const grave = People.graveOf(player.name);
+  /** @type {Array<[string, string | (() => void)]>} label, and what you say (or a form for more) */
+  const list = [["Come here", "come here"], ["Take me to...", () => places(player, bot)], ["Go to coordinates...", () => coordinates(player, bot)], ["Go home", "go home"],
+    ...(grave && People.freshGrave(grave) ? [/** @type {[string, string]} */ (["Get my things from where I died", "get my stuff back"])] : []),
+    ["Kill the monsters here", "kill all the monsters"], ["Guard this place", "guard this place"], ["Light this place up", "light this place up"],
+    ["Build me a house", "build me a house"], ...(bot.home ? [] : [/** @type {[string, string]} */ (["Build itself a house", "build yourself a house"])]),
+    ["Build a Nether portal", "build a nether portal"], ["Harvest the crops", "harvest the crops"], ["Sleep", "go to bed"],
+    ["Trade with the villagers", "go trade with the villagers"], ["Enchant its gear", "enchant your stuff"], ["Fix its gear", "repair your stuff"], ["Drop its junk", "drop your junk"],
+    ["Fight me for fun", "fight me"], ["Step aside", "move out of my way"], ["Stop everything", "stop"]];
   const form = new ActionFormData().title("Ask " + bot.name + " to...");
   for (const [label] of list) form.button(label);
   form.show(player).then((r) => {
     if (r.canceled || r.selection === undefined || bot.dead) return;
-    const [, words] = list[r.selection];
-    say(player, words);
-    Chat.command(bot, player, words);
+    const what = list[r.selection][1];
+    if (typeof what === "string") tell(player, bot, what);
+    else what();
   }).catch(() => {});
+}
+/** Where it can take you: what you call it, what you say, the place. */
+export const PLACES = [["A village", "take me to a village", "village"], ["My bed", "take me to my house", "mine"], ["Its house", "take me to your house", "home"], ["Where I died", "take me to where i died", "death"],
+  ["A Nether portal", "take me to a nether portal", "portal"], ["A Nether fortress", "take me to a nether fortress", "fortress"], ["The stronghold", "take me to the stronghold", "stronghold"],
+  ["A spawner", "take me to a spawner", "spawner"], ["World spawn", "take me to spawn", "spawn"]];
+/** @param {Player} player @param {any} bot */
+function places(player, bot) {
+  const form = new ActionFormData().title(`Where should ${bot.name} take you?`);
+  for (const [label, , place] of PLACES) {
+    const spot = Jobs.locate(bot, player, place);
+    const where = typeof spot === "string" ? "doesn't know one yet" : spot.dim === player.dimension.id ? Jobs.wayTo(player.location, spot.pos) : "in the " + (DIMS[spot.dim] ?? "other world");
+    form.button(`${label}\n§8${where}`);
+  }
+  form.show(player).then((r) => {
+    if (r.canceled || r.selection === undefined) return;
+    tell(player, bot, PLACES[r.selection][1]);
+  }).catch(() => {});
+}
+/** @param {Player} player @param {any} bot */
+function coordinates(player, bot) {
+  const l = player.location;
+  new ModalFormData().title(`Where should ${bot.name} go?`)
+    .textField("Coordinates (x y z, or just x z)", `${Math.floor(l.x)} ${Math.floor(l.y)} ${Math.floor(l.z)}`)
+    .toggle("Take me with it", { defaultValue: false })
+    .submitButton("Go").show(player).then((r) => {
+      const at = String(r.formValues?.[0] ?? "").replace(/[^-\d. ]+/g, " ").trim().slice(0, 40);
+      if (r.canceled || !at) return;
+      tell(player, bot, (r.formValues?.[1] ? "take me to " : "go to ") + at);
+    }).catch(() => {});
 }
 
 // ---------------------------------------------------------------- the Player API item
@@ -205,10 +268,17 @@ export function openApi(player) {
     `AI: ${aiLine()}`);
   form.button("Players");
   form.button("Settings and AI key");
+  // all of them at once
+  const calls = live.length ? ["follow me", "come here", "guard me", "help me", "wait here", "stop"] : [];
+  for (const words of calls) form.button("Everyone: " + words);
   form.show(player).then((r) => {
-    if (r.canceled) return;
+    if (r.canceled || r.selection === undefined) return;
     if (r.selection === 0) list(player);
     else if (r.selection === 1) settingsForm(player);
+    else if (calls[r.selection - 2]) {
+      say(player, "everyone " + calls[r.selection - 2]);
+      for (const bot of Bot.live()) Chat.command(bot, player, calls[r.selection - 2]);
+    }
   }).catch(() => {});
 }
 function aiLine() {
@@ -227,7 +297,7 @@ function list(player) {
   }
   const form = new ActionFormData().title("Players");
   for (const bot of live) {
-    form.button(`${bot.name}\n§8${DIMS[bot.entity.dimension.id] ?? ""} - ${bot.doing ?? ""}`.slice(0, 80));
+    form.button(`${bot.name}\n§8${DIMS[bot.entity.dimension.id] ?? ""} - ${Jobs.busyWith(bot, player)}`.slice(0, 80));
   }
   form.show(player).then((r) => {
     if (r.canceled || r.selection === undefined) return;
