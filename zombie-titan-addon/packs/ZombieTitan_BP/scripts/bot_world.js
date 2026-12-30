@@ -49,7 +49,8 @@ export function remember(kind, dim, pos, data = {}, same = 48) {
   const m = load();
   const list = (m[kind] ??= []);
   const p = { x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) };
-  let e = list.find((x) => x.dim === dim && Math.hypot(x.pos.x - p.x, x.pos.z - p.z) <= same);
+  // (just this spot: the furnace or chest on top of another is another one)
+  let e = list.find((x) => x.dim === dim && Math.hypot(x.pos.x - p.x, x.pos.z - p.z) <= same && (same > 8 || Math.abs(x.pos.y - p.y) <= same));
   if (e) Object.assign(e, data);
   else {
     e = { dim, pos: p, at: system.currentTick, ...data };

@@ -163,6 +163,7 @@ console.log("");
 console.log(`    stats: ${JSON.stringify(bot.stats)}; jump push ${B.JUMP.power.toFixed(2)}, ${jumps} jumps, ${bot.hops ?? 0} hops; longest on one spot ${worst.n * 5} s (${worst.at})`);
 console.log(`    carrying ${Inv.summary(bot, 16)}`);
 check(worst.n < 24, "never stuck on one spot for two minutes");
+check(!sim.buried, "it never built into its own body" + (sim.buried ? ` (${sim.buried} ticks)` : ""));
 check(warnings.length === 0, "no script errors" + (warnings.length ? ": " + warnings.slice(0, 3).join(" | ") : ""));
 console.log(failures === 0 ? "ALL GOOD" : `${failures} failures`);
 process.exit(failures === 0 ? 0 : 1);

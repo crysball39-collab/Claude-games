@@ -1023,10 +1023,14 @@ function walled(bot, from) {
   bot.shut = undefined;
   bot.walled = { at: now, until: now + 1200, from: from.map((p) => ({ ...p })) };
 }
-/** Fit to go back out to what it shut out: well enough, with something to fight it with. @param {any} bot */
-export function fitToFight(bot) {
+/**
+ * Fit to go back out to what it shut out: well enough, with something to fight it with, and not
+ * too many of them (there's no stepping back from them in the hole it's in).
+ * @param {any} bot @param {Foe[]} foes
+ */
+export function fitToFight(bot, foes) {
   const w = Inv.bestWeapon(bot);
-  return B.health(bot) >= 14 && !!w && D.toolInfo(w).damage >= 4;
+  return B.health(bot) >= 14 && !!w && D.toolInfo(w).damage >= 4 && outlook(bot, foes) < 0.35;
 }
 /**
  * What it shut out is still out there: it goes on some other way, well round it (it digs), till
@@ -1041,10 +1045,11 @@ S.hooks.shun = (bot) => {
     bot.walled = undefined;
     return undefined;
   }
-  const fit = fitToFight(bot);
+  const foes = foesNear(bot, 16);
+  const fit = fitToFight(bot, foes);
   /** @type {{x: number, y: number, z: number, r: number}[]} */
   const list = [];
-  for (const f of foesNear(bot, 16)) if (f.how === "boom" || !fit) list.push({ ...f.e.location, r: f.how === "boom" ? 5 : 3.6 });
+  for (const f of foes) if (f.how === "boom" || !fit) list.push({ ...f.e.location, r: f.how === "boom" ? 5 : 3.6 });
   if (!list.length && !fit && now - w.at < 400) for (const p of w.from) list.push({ ...p, r: 3.6 });
   return list.length ? list : undefined;
 };

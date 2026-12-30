@@ -18,12 +18,13 @@ import { fileURLToPath } from "node:url";
 // Dread Tower and the Dread Lich; dreaded: the staff he leaves; golem and necrotitan: the Ultima
 // Iron Golem and the Necromancer Titan, with their minions)
 // (the Players: bot is its senses, chat and menus; botwords what it makes of ~480 things people
-// say; botpeople following, guarding, helping and fetching for a person who walks about; botpath
+// say; botpeople following, guarding, helping and fetching for a person who walks about;
+// botsurvive rivers, mines, nights and furnaces when things go wrong; botpath
 // getting about; botcraft a game from nothing; botstations the blocks it uses; botend the way to
 // the dragon; botfight and botblaze its fights; botreal a life in a world like the game's; botai
 // the AI bridge)
 const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "golem", "necrotitan", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
-  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded"];
+  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "zt-sim-"));

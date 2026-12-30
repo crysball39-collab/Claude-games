@@ -1347,14 +1347,21 @@ export function* placeBlock(bot, p, want, o = {}) {
 }
 
 /**
- * A free spot to put something down near it: an empty block on solid ground, within reach,
- * not where it stands.
- * @param {any} bot @param {number} [r]
+ * Free spots to put something down near it, the best first: an empty block on solid ground,
+ * within reach, not where it or anyone else stands.
+ * @param {any} bot @param {number} [r] @returns {Vector3[]}
  */
-export function spotNear(bot, r = 3) {
+export function spotsNear(bot, r = 3) {
   const dim = bot.entity.dimension;
+  const l = bot.entity.location;
   const f = B.feet(bot);
   const fw = B.forward(bot.yaw);
+  let others = [];
+  try {
+    others = dim.getEntities({ location: l, maxDistance: r + 2, excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"] }).filter((e) => e.id !== bot.entity.id).map((e) => e.location);
+  } catch {
+    /* not loaded */
+  }
   /** @type {{p: Vector3, score: number}[]} */
   const cands = [];
   for (let dx = -r; dx <= r; dx++) {
@@ -1365,16 +1372,31 @@ export function spotNear(bot, r = 3) {
         const here = B.blockAt(dim, p);
         const below = B.blockAt(dim, { ...p, y: p.y - 1 });
         if (!here || !["air", "pass"].includes(D.blockInfo(here.typeId).kind) || !below || !D.isFloor(below.typeId)) continue;
+        if (others.some((o) => inWay(o, p))) continue;
         // not where it would block its own way out
         const above = B.blockAt(dim, { ...p, y: p.y + 1 });
         // in front of it first
-        const score = Math.abs(dx) + Math.abs(dz) - (dx * fw.x + dz * fw.z) * 0.6 + (above?.isAir ? 0 : 1.5);
+        const score = Math.abs(dx) + Math.abs(dz) - (dx * fw.x + dz * fw.z) * 0.6 + (above?.isAir ? 0 : 1.5) + (inWay(l, p) ? 1 : 0);
         cands.push({ p, score });
       }
     }
   }
-  cands.sort((a, b) => a.score - b.score);
-  return cands[0]?.p;
+  return cands.sort((a, b) => a.score - b.score).map((c) => c.p);
+}
+/** The best of them. @param {any} bot @param {number} [r] @returns {Vector3 | undefined} */
+export function spotNear(bot, r = 3) {
+  return spotsNear(bot, r)[0];
+}
+/** Stand still, with both feet on the ground (it may still be landing from a hop). @param {any} bot */
+export function* settle(bot) {
+  B.stop(bot);
+  let was = { ...bot.entity.location };
+  for (let t = 0; t < 16; t++) {
+    yield;
+    const l = bot.entity.location;
+    if (bot.onGround && B.dist(l, was) < 0.02) return;
+    was = { ...l };
+  }
 }
 
 // ---------------------------------------------------------------- crafting
@@ -1407,22 +1429,27 @@ export function* station(bot, blockId, item = blockId, another = false) {
   }
   if (!Inv.has(bot, item)) return undefined;
   if (bot.inWater && !(yield* ashore(bot))) return undefined;
-  let spot = spotNear(bot);
+  yield* settle(bot);
+  let spot;
+  for (const p of spotsNear(bot).slice(0, 4)) {
+    if (yield* placeBlock(bot, p, item)) {
+      spot = p;
+      break;
+    }
+  }
   if (!spot) {
     // boxed in (a tunnel, a pit): dig a nook in the wall beside it for the table
     const f = B.feet(bot);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const p = { x: f.x + dx, y: f.y, z: f.z + dz };
       if (!D.isFloor(B.idAt(dim, { ...p, y: p.y - 1 }))) continue;
-      if (yield* mineBlock(bot, p, { pathing: true })) {
+      if ((yield* mineBlock(bot, p, { pathing: true })) && (yield* placeBlock(bot, p, item))) {
         spot = p;
         break;
       }
     }
   }
   if (!spot) return undefined;
-  const ok = yield* placeBlock(bot, spot, item);
-  if (!ok) return undefined;
   if (bot.home && B.dist(spot, bot.home.pos) < 16) bot.home.stations[D.bare(blockId)] = spot;
   W.remember("station", dim.id, spot, { id: blockId }, 0);
   return spot;
