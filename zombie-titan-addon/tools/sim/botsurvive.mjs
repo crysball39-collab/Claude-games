@@ -111,6 +111,8 @@ function scene(label, at, o = {}) {
   steve.baseY = p.y;
   steve.got.clear();
   steve.pickup = true;
+  // (not into the table the last one left there)
+  for (const dy of [0, 1]) if (!/air|water/.test(blockId(ow, Math.floor(at.x), Math.floor(at.y) + dy, Math.floor(at.z)))) ow.getBlock({ x: Math.floor(at.x), y: Math.floor(at.y) + dy, z: Math.floor(at.z) }).setType("minecraft:air");
   const egg = ow.spawnEntity("zt:player", at);
   runTicks(2);
   bot = Bot.botOf(egg);
@@ -155,6 +157,27 @@ if (scene("down a mine, and its pickaxe breaks", open, { give: { crafting_table:
   check(steve.has("raw_iron") >= 5, `brings 5 raw iron, from y ${deep?.y.toFixed(0)} (${((system.currentTick - t0) / 1200).toFixed(1)} minutes)`);
   check(!broke || (made && made.y < sp.y - 4 && made.at - broke.at < 700), broke ? `its pickaxe breaks at y ${broke.y.toFixed(0)}: it makes another right there (${made ? made.at - broke.at + " ticks, y " + made.y.toFixed(0) : "never"})` : "(its pickaxe lasted)");
   check(mined < 90, `and goes back out without digging the whole way again (${mined} blocks)`);
+}
+
+if (scene("wood wanted, and a house of logs and planks right there", open)) {
+  // (a village house: posts of logs, walls of planks, a doorway)
+  const posts = [];
+  const o = { x: Math.floor(open.x) + 3, y: open.y, z: Math.floor(open.z) - 2 };
+  for (let x = 0; x < 5; x++) {
+    for (let z = 0; z < 5; z++) {
+      for (let y = 0; y < 5; y++) {
+        const p = { x: o.x + x, y: o.y + y, z: o.z + z };
+        const post = (x === 0 || x === 4) && (z === 0 || z === 4) && y < 4;
+        const wall = (x === 0 || x === 4 || z === 0 || z === 4 || y === 4) && !(x === 2 && z === 0 && y < 2);
+        ow.getBlock(p).setType(post ? "minecraft:oak_log" : wall ? "minecraft:oak_planks" : "minecraft:air");
+        if (post) posts.push(p);
+      }
+    }
+  }
+  tell("get me 12 logs");
+  const ok = until(() => steve.has(/_log$/) >= 12, 4800);
+  const left = posts.filter((p) => blockId(ow, p.x, p.y, p.z) === "minecraft:oak_log").length;
+  check(ok && left === posts.length, `brings 12 logs from trees (${system.currentTick - t0} ticks), and leaves the house alone (${left} of ${posts.length} logs still there)`);
 }
 
 if (scene("hurt, in a tunnel with zombies", { x: TUNNEL + 20.5, y: 30, z: 0.5 }, { time: 15000, give: { cobblestone: 20, bread: 3, stone_pickaxe: 1 } })) {

@@ -118,6 +118,14 @@ export const nice = (id) => D.bare(String(id)).replace(/_/g, " ");
  * @returns {Generator<undefined, boolean>}
  */
 export function* obtain(bot, want, n = 1, o = {}) {
+  const was = bot.doing;
+  const ok = yield* seeTo(bot, want, n, o);
+  // (back to what that was for)
+  if (o.depth) bot.doing = was;
+  return ok;
+}
+/** @param {any} bot @param {string} want @param {number} n @param {any} o @returns {Generator<undefined, boolean>} */
+function* seeTo(bot, want, n, o) {
   const depth = o.depth ?? 0;
   const id = D.GROUPS[want] || want === "food" ? want : m(want);
   // ("food" is food that's ready to eat)
@@ -296,9 +304,16 @@ function* smeltUp(bot, out, n, o) {
   if (coal * 8 < left && Inv.count(bot, "planks") * 1.5 < left && Inv.count(bot, "log") * 1.5 < left) {
     if (!(yield* obtain(bot, "planks", Math.ceil(left / 1.5) + 1, o))) return false;
   }
-  for (let k = 0; k < 4 && left > 0; k++) {
+  for (let k = 0; k < 6 && left > 0; k++) {
+    // one kind of log at a time: what it has most of, and a few more if some went into its tools
+    if (out === m("charcoal") || !Inv.count(bot, input)) {
+      input = SMELT_FROM[out].reduce((a, b) => (Inv.count(bot, b) > Inv.count(bot, a) ? b : a));
+    }
     const batch = Math.min(left, 64, Inv.count(bot, input));
-    if (batch <= 0) break;
+    if (batch <= 0) {
+      if (out !== m("charcoal") || timeUp(o) || !(yield* obtain(bot, "log", left, o))) break;
+      continue;
+    }
     const had = Inv.count(bot, out);
     if (!(yield* S.smelt(bot, input, batch, { meanwhile }))) break;
     left -= Inv.count(bot, out) - had;
@@ -595,7 +610,7 @@ export function* fellTree(bot, first, ids) {
   const isLog = (p) => ids.includes(B.idAt(dim, p));
   const foot = { ...first };
   while (first.y - foot.y < 12 && isLog({ ...foot, y: foot.y - 1 })) foot.y--;
-  // the logs that hang together with it, lowest first
+  // the logs that hang together with it, lowest first (not the house it leans on)
   const logs = [foot];
   const known = new Set([B.key(foot)]);
   for (let i = 0; i < logs.length && logs.length < 24; i++) {
@@ -606,7 +621,7 @@ export function* fellTree(bot, first, ids) {
           const q = { x: p.x + dx, y: p.y + dy, z: p.z + dz };
           if (known.has(B.key(q))) continue;
           known.add(B.key(q));
-          if (Math.abs(q.x - foot.x) <= 3 && Math.abs(q.z - foot.z) <= 3 && isLog(q)) logs.push(q);
+          if (Math.abs(q.x - foot.x) <= 3 && Math.abs(q.z - foot.z) <= 3 && isLog(q) && S.ofTree(dim, q.x, q.y, q.z)) logs.push(q);
         }
       }
     }

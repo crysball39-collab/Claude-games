@@ -128,6 +128,42 @@ export function underfoot(bot) {
   return out;
 }
 
+/** What it has found out about logs lately, by column. @type {Map<string, {at: number, lo: number, hi: number, tree: boolean}>} */
+const trunks = new Map();
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const AROUND = [...SIDES, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/**
+ * Is this log part of a tree: does the trunk go up into leaves? (Not the corner post of a village
+ * house, the wall of someone's log cabin or a ship's mast.) Looked up once for each trunk.
+ * @param {any} dim @param {number} x @param {number} y @param {number} z
+ */
+export function ofTree(dim, x, y, z) {
+  const now = system.currentTick;
+  const key = dim.id + "|" + x + "," + z;
+  const was = trunks.get(key);
+  if (was && now >= was.at && now - was.at < 1200 && y >= was.lo && y <= was.hi) return was.tree;
+  const isLog = (p) => /_log$|_wood$/.test(B.idAt(dim, p));
+  const p = { x, y, z };
+  let tree = false;
+  for (let i = 0; i < 34; i++) {
+    const beside = SIDES.map(([dx, dz]) => B.idAt(dim, { x: p.x + dx, y: p.y, z: p.z + dz }));
+    // (planks beside it: a wall, whatever tree hangs over it)
+    if (beside.some((id) => /planks|_stairs$|_door$|glass|fence/.test(id))) break;
+    const up = { ...p, y: p.y + 1 };
+    tree = [...beside, B.idAt(dim, up)].some((id) => /leaves/.test(id));
+    if (tree) break;
+    if (!isLog(up)) {
+      // (a trunk that leans, or a branch: a log one up and to the side)
+      const lean = AROUND.map(([dx, dz]) => ({ x: p.x + dx, y: p.y + 1, z: p.z + dz })).find(isLog);
+      if (!lean) break;
+      Object.assign(p, lean);
+    } else p.y++;
+  }
+  if (trunks.size > 300) trunks.clear();
+  trunks.set(key, { at: now, lo: y, hi: Math.max(y, p.x === x && p.z === z ? p.y : y), tree });
+  return tree;
+}
+
 /** May this Player break the block at p? (natural blocks, and ones it placed itself) @param {any} bot */
 export function protector(bot) {
   const dim = bot.entity.dimension;
@@ -140,7 +176,8 @@ export function protector(bot) {
     if (bot.placed.has(k)) return false;
     if (playerPlaced.has(k)) return true;
     if (/_leaves$/.test(id)) return false;
-    return !D.blockInfo(id).natural;
+    if (!D.blockInfo(id).natural) return true;
+    return /_log$|_wood$/.test(id) && !ofTree(dim, x, y, z);
   };
 }
 
@@ -1555,7 +1592,7 @@ function* loadFurnace(bot, at, input, n) {
   if (put <= 0) return undefined;
   Inv.take(bot, input, put);
   c.setItem(0, new ItemStack(input, put + (cur?.amount ?? 0)));
-  if (!fuelUp(bot, c, put * per)) {
+  if (!fuelUp(bot, c, put, input)) {
     // no fuel: take the items back
     c.setItem(0, cur);
     Inv.add(bot, new ItemStack(input, put));
@@ -1649,7 +1686,7 @@ export function* tend(bot, jobs, o = {}) {
           const raw = c?.getItem(0);
           if (!raw || raw.typeId !== j.input) continue;
           cooking = true;
-          if (now % 100 === 0 && !c.getItem(1) && B.dist(bot.entity.location, mid(j.pos)) < 5) fuelUp(bot, c, raw.amount * j.per);
+          if (now % 100 === 0 && !c.getItem(1) && B.dist(bot.entity.location, mid(j.pos)) < 5) fuelUp(bot, c, raw.amount, j.input);
         }
         if (!cooking) break;
       }
@@ -1742,27 +1779,27 @@ export function* takeSmelted(bot, job) {
   return n;
 }
 
-/** Fuel a furnace for `ticks` of burning, with the cheapest fuel it has. @param {any} bot @param {any} c @param {number} ticks */
-function fuelUp(bot, c, ticks) {
+/**
+ * Fuel a furnace for so many things, with the cheapest fuel it has (for charcoal, that's wood).
+ * (A smoker or blast furnace burns twice as fast, and its fuel with it.)
+ * @param {any} bot @param {any} c @param {number} n @param {string} input
+ */
+function fuelUp(bot, c, n, input) {
   const have = c.getItem(1);
-  if (have && D.fuelTicks(have.typeId) * have.amount >= ticks) return true;
-  const order = ["minecraft:coal", "minecraft:charcoal", "planks", "log", "minecraft:stick", "minecraft:coal_block", "minecraft:blaze_rod",
-    "minecraft:lava_bucket"];
-  for (const f of order) {
-    const ids = Inv.idsOf(bot, f);
-    for (const id of ids) {
-      if (have && have.typeId !== id) continue;
-      const per = D.fuelTicks(id);
-      if (!per) continue;
-      const need = Math.ceil((ticks - (have ? per * have.amount : 0)) / per);
-      const k = Math.min(need, Inv.count(bot, id), new ItemStack(id).maxAmount - (have?.amount ?? 0));
-      if (k <= 0) continue;
-      Inv.take(bot, id, k);
-      c.setItem(1, new ItemStack(id, k + (have?.amount ?? 0)));
-      return true;
-    }
-  }
-  return !!have;
+  const ticks = n * 200 - (have ? D.fuelTicks(have.typeId) * have.amount : 0);
+  if (ticks <= 0) return true;
+  const coal = ["minecraft:coal", "minecraft:charcoal"];
+  const wood = ["planks", "log", "minecraft:stick"];
+  const order = [...(/_log$/.test(input) ? [...wood, ...coal] : [...coal, ...wood]), "minecraft:coal_block", "minecraft:blaze_rod", "minecraft:lava_bucket"];
+  const ids = order.flatMap((f) => Inv.idsOf(bot, f)).filter((id) => D.fuelTicks(id) > 0 && (!have || have.typeId === id));
+  // (one there's enough of, if it can: the fire goes out while it's away otherwise)
+  const id = ids.find((i) => D.fuelTicks(i) * Inv.count(bot, i) >= ticks) ?? ids[0];
+  if (!id) return !!have;
+  const k = Math.min(Math.ceil(ticks / D.fuelTicks(id)), Inv.count(bot, id), new ItemStack(id).maxAmount - (have?.amount ?? 0));
+  if (k <= 0) return !!have;
+  Inv.take(bot, id, k);
+  c.setItem(1, new ItemStack(id, k + (have?.amount ?? 0)));
+  return true;
 }
 
 // ---------------------------------------------------------------- chests

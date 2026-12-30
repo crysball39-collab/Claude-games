@@ -975,7 +975,7 @@ export const JOBS = {
       const tier = Number(D.blockInfo(id).tier ?? 0);
       if (tier > G.pickTier(bot) && !(yield* G.obtain(bot, G.pickFor(bot, tier), 1))) return false;
       let ok;
-      if (D.GROUPS.log.includes(id)) ok = (yield* G.fellTree(bot, job.pos, G.SOURCES.log.blocks)) > 0;
+      if (D.GROUPS.log.includes(id) && S.ofTree(dim, job.pos.x, job.pos.y, job.pos.z)) ok = (yield* G.fellTree(bot, job.pos, G.SOURCES.log.blocks)) > 0;
       else if (/_ore$/.test(id)) ok = (yield* G.mineCluster(bot, job.pos, G.GOOD_ORES, 16)) > 0;
       else ok = yield* S.mineBlock(bot, job.pos);
       if (ok) say(bot, pick(["there", "done", "got it"]), { reply: true });
