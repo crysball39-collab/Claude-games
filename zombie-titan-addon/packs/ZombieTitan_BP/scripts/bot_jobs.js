@@ -1584,7 +1584,7 @@ function answer(bot, p, it) {
       }
       const big = (it.mobs ?? [foe?.typeId]).some((id) => id && (Sense.DREAD.has(id) || id === "zt:ultima_iron_golem" || id === "minecraft:ender_dragon"));
       if (big) {
-        const tip = TIPS[mob ?? ""]?.[0];
+        const tip = known(TIPS, mob, it.mobs)?.[0];
         return line(bot, "too_strong", { x: a(mob ?? "that") }) + (tip ? ". " + tip : "");
       }
       if (foe && (foe.typeId === "minecraft:player" || foe.typeId === "zt:player")) return "I'm not fighting people for you";
@@ -2076,7 +2076,7 @@ function talk(bot, p, it) {
       return pick(["hmm, not sure", "idk, never done that", "no idea tbh"]);
     }
     case "beat": {
-      const tips = TIPS[it.mob ?? ""];
+      const tips = known(TIPS, it.mob, it.mobs);
       if (it.mobs?.includes("zt:ultima_iron_golem") && it.what === "about") return "it's friendly unless you hit it, its golems or a villager. so just don't";
       if (tips) return tips.join(". ");
       if ((it.mobs ?? []).some((id) => /cow|pig$|sheep|chicken|rabbit/.test(id))) return `a ${it.mob}? just hit it lol`;
@@ -2089,12 +2089,18 @@ function talk(bot, p, it) {
   }
 }
 
+/**
+ * What it knows of a mob, by what they called it ("the lich") or by its own name.
+ * @template T @param {Record<string, T>} table @param {string | undefined} name @param {string[] | undefined} ids @returns {T | undefined}
+ */
+const known = (table, name, ids) => table[name ?? ""] ?? table[(ids?.[0] ?? "").replace(/^\w+:/, "").replace(/_/g, " ")];
 /** Where the big ones are to be found. */
 const LAIRS = { crabulon: "in the shroom fortress, down in the glowshroom caverns. you call it with a crab totem on the altar", "dread lich": "top of the dread tower, in the snow. /locate structure zt:dread_tower",
   "dread knight": "in the dread tower, in the snow", necromancer: "top of a dungeon tower. /locate structure zt:dungeon_tower", "ender dragon": "in the end. you need 12 eyes of ender",
   wither: "you make it yourself, soul sand and 3 wither skeleton skulls", warden: "deep dark, way down. don't.", figure: "in the hotel's library, door 50", seek: "in the hotel, he chases you down the halls",
   rush: "in the hotel. closets are your friend", ambush: "in the hotel. closets are your friend", blaze: "nether fortress", "wither skeleton": "nether fortress", ghast: "all over the nether",
-  "shroomy crab": "in the ponds of the glowshroom caverns" };
+  "shroomy crab": "in the ponds of the glowshroom caverns", "lava serpent": "in the nether's lava oceans",
+  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
 /** Where someone, something or some place is. @param {any} bot @param {any} p @param {Intent} it */
 function where(bot, p, it) {
   const tellAt = (q, dim) => `${at3(q)} in the ${WORLDS[dim] ?? "?"}`;
@@ -2118,6 +2124,8 @@ function where(bot, p, it) {
     return spot;
   }
   const fact = FACTS.find(([re]) => re.test(it.raw ?? ""));
+  // (a piglin ship is no piglin)
+  if (fact && it.mobs && /\b(?:ships?|boats?)\b/.test(it.raw ?? "")) return pick(fact[1]);
   if (it.mobs && !it.things?.length) {
     let e;
     try {
@@ -2133,7 +2141,7 @@ function where(bot, p, it) {
       return way === "right here" ? "right there!!" : `there's one ${way} of you`;
     }
     if (/titan|omegafish|ultima/.test(it.mob ?? "")) return "they just show up on the surface now and then. or throw growth serum at the right mob";
-    return LAIRS[it.mob ?? ""] ?? pick([`I don't see any ${it.mob}`, `haven't seen a ${it.mob} in a while`]);
+    return known(LAIRS, it.mob, it.mobs) ?? pick([`I don't see any ${it.mob}`, `haven't seen a ${it.mob} in a while`]);
   }
   const t = it.things?.[0];
   if (t) {

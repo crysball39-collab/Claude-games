@@ -232,6 +232,10 @@ function flee(bot) {
     const far = Math.max(...dread.map((s) => Sense.fearOf(bot, s))) + 8;
     return { name: "flee", prio: PRIO.flee, gen: () => C.flee(bot, dread.map((s) => s.entity.location), Math.min(48, far)), ttl: 400 };
   }
+  // a Lava Serpent rearing up, or its tail coming out of the lava: out of its reach, whatever else
+  // it's doing (shooting at it, it sees to that by itself)
+  const serpent = C.scorcher(bot);
+  if (serpent && !(bot.task?.name === "fight" && C.canShoot(bot))) return { name: "flee", prio: PRIO.flee, ttl: 100, gen: () => C.outOfReach(bot, serpent) };
   const now = system.currentTick;
   const l = bot.entity.location;
   // someone who won't stop hitting it, and it won't hit back: out of their way

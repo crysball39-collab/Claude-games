@@ -25,13 +25,15 @@ export const ORB = "zt:blue_orb";
 export const DREAD = "zt:dread_orb";
 /** An undead ally's arrow (staff.js). */
 export const SOUL = "zt:soul_arrow";
+/** What Magmatizm's eye shoots, and the Soul of Fire he leaves (magmatizm.js, soul_of_fire.js). */
+export const LASER = "zt:laser_bullet";
 /** The monsters' own: they spare each other. */
-const MONSTROUS = new Set([SPIT, ARROW, ORB, DREAD]);
+const MONSTROUS = new Set([SPIT, ARROW, ORB, DREAD, LASER]);
 /** How long a bullet flies before it fades (ticks). */
 const LIFE = 80;
 /** Things a bullet flies through. */
-const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate|dread_carpet)$/;
-const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|nuke_rocket|mushroom_cloud)$/;
+const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(soul_lava|spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate|dread_carpet)$/;
+const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|laser_bullet|light_beam|magma_shard|nuke_rocket|mushroom_cloud)$/;
 /** Hostile by family, but not to be shot unless they start it. */
 const NEUTRAL = new Set(["minecraft:enderman", "minecraft:zombie_pigman", "minecraft:piglin"]);
 
@@ -44,14 +46,17 @@ const live = new Map();
 
 /**
  * Fires a bullet.
- * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB, DREAD or SOUL @param {Vector3} at @param {Vector3} dir (unit)
+ * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB, DREAD, SOUL or LASER @param {Vector3} at @param {Vector3} dir (unit)
  * @param {number} speed blocks a tick @param {Entity | undefined} owner credited with what it hits
  * @param {number} damage
  * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean, hits?: (e: Entity) => boolean,
- *   big?: boolean, onBurst?: (at: Vector3, hit: Entity | undefined) => void }} [extra]
+ *   big?: boolean, onBurst?: (at: Vector3, hit: Entity | undefined) => void, salvo?: Map<string, number> }} [extra]
  *   what more a hit does, the burst it makes and its sound, whether a raised shield stops it,
  *   whether it points the way it flies, whom it may hit (if not whomever its kind does), whether
- *   it's a big one (only a Dread Orb can be), and what happens where it bursts on something
+ *   it's a big one (only a Dread Orb can be), what happens where it bursts on something, and, for those
+ *   loosed right after each other, what they've done to whom between them. (For half a second after
+ *   a blow the game only counts what the next one's harder by: so each is as hard as all before it
+ *   and itself, and every one of them is felt.)
  */
 export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   let e;
@@ -77,7 +82,7 @@ export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   }
   live.set(e.id, {
     e, dim, type, damage, owner, ownerId: owner?.id, ownerType: owner?.typeId, onHit: extra.onHit, pop: extra.pop, bang: extra.bang, blockable: extra.blockable,
-    hits: extra.hits, wide: extra.big ? 0.45 : 0.2, onBurst: extra.onBurst,
+    hits: extra.hits, wide: extra.big ? 0.45 : 0.2, onBurst: extra.onBurst, salvo: extra.salvo,
     pos: { x: at.x, y: at.y, z: at.z }, vel: { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed }, until: system.currentTick + LIFE,
   });
   return e;
@@ -87,6 +92,25 @@ export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
 export function flying() {
   return [...live.values()].map((b) => ({ type: b.type, owner: b.owner, vel: { ...b.vel }, damage: b.damage, entity: b.e }));
 }
+
+/**
+ * One that a shield stops and that's about to reach a place: what an AI Player raises its shield to
+ * (the game doesn't know how they fly: they're moved by hand).
+ * @param {Dimension} dim @param {Vector3} at @param {string} id whose place that is @returns {Entity | undefined}
+ */
+export function coming(dim, at, id) {
+  for (const b of live.values()) {
+    if (!b.blockable || b.type === FRIENDLY || b.ownerId === id || b.dim.id !== dim.id || !U.isValid(b.e)) continue;
+    const v = b.vel;
+    const r = U.sub(at, b.pos);
+    // ticks until it passes nearest, and how near
+    const t = (r.x * v.x + r.y * v.y + r.z * v.z) / (v.x * v.x + v.y * v.y + v.z * v.z);
+    if (t > 0 && t <= 24 && U.len(U.sub(r, U.scale(v, t))) < 1.6) return b.e;
+  }
+  return undefined;
+}
+/** Who fired this bullet, if it is one. @param {Entity} e @returns {Entity | undefined} */
+export const ownerOf = (e) => live.get(e.id)?.owner;
 
 /** May this bullet hurt that? @param {any} b @param {Entity} t */
 function target(b, t) {
@@ -201,16 +225,28 @@ function shielded(t, vel) {
   return false;
 }
 
+/** Has this AI Player its shield up? (It takes blows by itself: see its damage sensor.) @param {Entity} t */
+function guarded(t) {
+  try {
+    return t.typeId === "zt:player" && t.getProperty("zt:blocking") === true;
+  } catch {
+    return false;
+  }
+}
+
 /** @param {any} b @param {Entity} t */
 function strike(b, t) {
   if (b.blockable && shielded(t, b.vel)) return;
   const owner = b.owner && U.isValid(b.owner) ? b.owner : undefined;
+  const damage = b.damage + (b.salvo?.get(t.id) ?? 0);
+  b.salvo?.set(t.id, damage);
   try {
-    if (owner) t.applyDamage(b.damage, { cause: /** @type {any} */ ("entityAttack"), damagingEntity: owner });
-    else t.applyDamage(b.damage, { cause: /** @type {any} */ ("magic") });
+    if (owner) t.applyDamage(damage, { cause: /** @type {any} */ ("entityAttack"), damagingEntity: owner });
+    else t.applyDamage(damage, { cause: /** @type {any} */ ("magic") });
   } catch {
     /* ignore */
   }
+  if (b.blockable && guarded(t)) return;
   const v = b.vel;
   const flat = Math.hypot(v.x, v.z) || 1;
   if (t.typeId === "minecraft:player" || t.typeId === "zt:player") U.knock(t, v.x / flat, v.z / flat, 0.3, 0.15);

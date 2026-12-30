@@ -162,6 +162,7 @@ rule("dragon_egg", { h: 3, drop: null });
 function zrule(pattern, info) {
   RULES.push([new RegExp("^zt:(" + pattern + ")$"), info]);
 }
+zrule("soul_lava", { h: -1, kind: "lava", drop: null });
 zrule("spore_grass", { h: 0.6, tool: "shovel", drop: "zt:maroon_dirt", natural: true });
 zrule("maroon_dirt", { h: 0.5, tool: "shovel", natural: true });
 zrule("spore_grass_plant|spore_mushroom|spore_crop", { h: 0, kind: "pass", drop: null, natural: true });

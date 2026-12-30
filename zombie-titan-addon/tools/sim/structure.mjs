@@ -3,35 +3,7 @@
 // every block in it is one the game has, where in it someone can walk, and how light it is.
 import { readFileSync } from "node:fs";
 import { blockId, blockPerm, setBlock } from "@minecraft/server";
-
-/** Reads little-endian NBT. @param {Buffer} b */
-function nbt(b) {
-  let at = 0;
-  const read = { 1: () => b.readInt8((at += 1) - 1), 2: () => b.readInt16LE((at += 2) - 2), 3: () => b.readInt32LE((at += 4) - 4),
-    4: () => Number(b.readBigInt64LE((at += 8) - 8)), 5: () => b.readFloatLE((at += 4) - 4), 6: () => b.readDoubleLE((at += 8) - 8) };
-  const text = () => {
-    const n = b.readUInt16LE((at += 2) - 2);
-    return b.toString("utf8", at, (at += n));
-  };
-  const value = (tag) => {
-    if (read[tag]) return read[tag]();
-    if (tag === 8) return text();
-    if (tag === 9) {
-      const kind = read[1]();
-      const n = read[3]();
-      return Array.from({ length: n }, () => value(kind));
-    }
-    const out = {};
-    for (let t; (t = read[1]()) !== 0;) {
-      const name = text();
-      out[name] = value(t);
-    }
-    return out;
-  };
-  const tag = read[1]();
-  text();
-  return value(tag);
-}
+import { nbt } from "./nbt.mjs";
 
 const TURN = [([x, z]) => [x, z], ([x, z]) => [-z, x], ([x, z]) => [-x, -z], ([x, z]) => [z, -x]];
 /** What there's nothing of to bump into (what hangs, lies or grows: a carpet is as good as nothing). */

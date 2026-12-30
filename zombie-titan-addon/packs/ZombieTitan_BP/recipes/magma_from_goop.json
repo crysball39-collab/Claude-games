@@ -1,0 +1,29 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:magma_from_goop"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"##",
+			"##"
+		],
+		"key": {
+			"#": {
+				"item": "zt:magma_goop"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:magma_goop"
+			}
+		],
+		"result": {
+			"item": "minecraft:magma",
+			"count": 1
+		}
+	}
+}

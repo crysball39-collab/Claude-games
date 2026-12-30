@@ -1,0 +1,53 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:magmatizm",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_magmatizm"
+			},
+			"geometry": {
+				"default": "geometry.zt.magmatizm"
+			},
+			"spawn_egg": {
+				"base_color": "#3a1610",
+				"overlay_color": "#ff9a24"
+			},
+			"scripts": {
+				"scale": "2.0",
+				"initialize": [
+					"v.ring = 0.0;",
+					"v.calm = 1.0;",
+					"v.aim = 0.0;"
+				],
+				"pre_animation": [
+					"v.calm = math.lerp(v.calm, (q.property('zt:anim') == 2 || q.property('zt:anim') == 3) ? 0.0 : 1.0, math.min(1.0, q.delta_time * 7.0));",
+					"v.ring = (q.property('zt:anim') == 2 || q.property('zt:anim') == 3) ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (q.property('zt:anim') == 6 ? 260.0 : 30.0));",
+					"v.aim = math.lerp(v.aim, q.property('zt:aim'), math.min(1.0, q.delta_time * 9.0));"
+				],
+				"animate": [
+					"main"
+				]
+			},
+			"animations": {
+				"float": "animation.zt.magmatizm.float",
+				"look": "animation.zt.magmatizm.look",
+				"dark": "animation.zt.magmatizm.dark",
+				"bullets": "animation.zt.magmatizm.bullets",
+				"impale": "animation.zt.magmatizm.impale",
+				"beam": "animation.zt.magmatizm.beam",
+				"summon": "animation.zt.magmatizm.summon",
+				"rise": "animation.zt.magmatizm.rise",
+				"roar": "animation.zt.magmatizm.roar",
+				"main": "controller.animation.zt.magmatizm"
+			},
+			"render_controllers": [
+				"controller.render.zt.magmatizm"
+			]
+		}
+	}
+}

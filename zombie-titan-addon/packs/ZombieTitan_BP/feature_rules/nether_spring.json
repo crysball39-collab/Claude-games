@@ -1,0 +1,29 @@
+{
+	"format_version": "1.13.0",
+	"minecraft:feature_rules": {
+		"description": {
+			"identifier": "zt:nether_spring",
+			"places_feature": "zt:nether_heart_feature"
+		},
+		"conditions": {
+			"placement_pass": "underground_pass",
+			"minecraft:biome_filter": [
+				{
+					"test": "has_biome_tag",
+					"operator": "==",
+					"value": "nether"
+				}
+			]
+		},
+		"distribution": {
+			"iterations": 1,
+			"x": 8,
+			"y": 6,
+			"z": 8,
+			"scatter_chance": {
+				"numerator": 1,
+				"denominator": 5
+			}
+		}
+	}
+}

@@ -133,6 +133,12 @@ export function bodySize(e) {
       return { r: 0.45, h: 2.3 };
     case "zt:dread_lich":
       return { r: 0.6, h: 3.5 };
+    case "zt:lava_serpent":
+      return { r: 1.3, h: 2.6 };
+    case "zt:magmatizm":
+      return { r: 2.3, h: 6.2 };
+    case "zt:mini_shard":
+      return { r: 0.45, h: 1.5 };
     case "zt:dread_knight":
     case "zt:dread_ally_knight":
       return { r: 0.55, h: 2.5 };
@@ -352,6 +358,7 @@ const PASS_THROUGH = new Set([
   "minecraft:flowing_water",
   "minecraft:lava",
   "minecraft:flowing_lava",
+  "zt:soul_lava",
 ]);
 
 /** Block types a titan tramples like grass. Filtered to the ones this game version knows. */
@@ -428,7 +435,7 @@ export function onFloor(dim, at, over = 0.06) {
 }
 
 /** What nobody stands on squarely: half blocks, and what lies about on a floor. */
-const NO_FLOOR = /_slab$|candle$|carpet$|fire$|lantern$|brazier$|cactus|trapdoor|door$|web$|magma|leaves/;
+const NO_FLOOR = /soul_lava$|_slab$|candle$|carpet$|fire$|lantern$|brazier$|cactus|trapdoor|door$|web$|magma|leaves/;
 
 /**
  * May something two blocks tall stand in a cell: a whole block under it, and nothing in its way?

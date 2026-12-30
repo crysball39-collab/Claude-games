@@ -18,7 +18,8 @@ export const HOSTILE = new Set(mc("zombie husk drowned skeleton stray bogged spi
   "ghast wither_skeleton piglin_brute hoglin zoglin phantom vindicator pillager evocation_illager evoker vex endermite silverfish guardian shulker " +
   "zombie_villager zombie_villager_v2 breeze creaking parched ender_dragon zt:zombie_minion zt:skeleton_minion zt:creeper_minion " +
   "zt:spider_minion zt:silverfish_minion zt:necromancer_minion zt:shroom_zombie zt:shroom_skeleton zt:radiation_zombie zt:radioactive_skeleton " +
-  "zt:radioactive_creeper zt:armored_zombie zt:armored_skeleton zt:dread_zombie zt:dread_skeleton zt:dread_knight zt:necromancer"));
+  "zt:radioactive_creeper zt:armored_zombie zt:armored_skeleton zt:dread_zombie zt:dread_skeleton zt:dread_knight zt:necromancer " +
+  "zt:lava_serpent zt:mini_shard"));
 /** What blows up when it's close. */
 export const CREEPERS = new Set(mc("creeper zt:radioactive_creeper zt:creeper_minion"));
 /** Neutral until provoked (an enderman you look at, a piglin when you wear no gold, a golem). */
@@ -28,6 +29,7 @@ export const NEUTRAL = new Set(mc("enderman zombie_pigman zombified_piglin pigli
 export const FEAR = new Map(/** @type {Array<[string, number]>} */ ([
   ...mc("warden wither ravager elder_guardian zt:figure zt:seek zt:rush zt:ambush").map((id) => [id, 24]),
   ...mc("zt:crabulon zt:dread_lich").map((id) => [id, 30]),
+  ...mc("zt:magmatizm").map((id) => [id, 36]),
   ...mc("zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan").map((id) => [id, 56]),
 ]));
 export const DREAD = new Set(FEAR.keys());
@@ -41,12 +43,30 @@ const THINGS = mc("item xp_orb arrow snowball egg ender_pearl thrown_trident fir
 const NOBODY = new Set([...THINGS, ...mc("zt:soul_obelisk zt:titan_orb zt:iron_fist zt:iron_lump zt:grave_hand zt:soul_beam")]);
 /** typeId -> what it is to a Player: "thing", "hostile", "dread", "neutral", "person" or "other" */
 const KINDS = new Map();
+const SERPENT = "zt:lava_serpent";
+/** Is this a Lava Serpent that's out of the lava: a statue? @param {Entity} e */
+function statue(e) {
+  try {
+    return e.getProperty("zt:look") === 1;
+  } catch {
+    return false;
+  }
+}
+/** Or one that's rearing up out of the lava, hissing or breathing fire? @param {Entity} e */
+function rearing(e) {
+  try {
+    return Number(e.getProperty("zt:anim")) > 0;
+  } catch {
+    return false;
+  }
+}
 /**
  * What a mob is to a Player. Mobs it has no name for (another pack's, a newer version's) go by
  * their family: a monster is hostile; props and shots are things.
  * @param {Entity} e @param {string} [id]
  */
 export function kindOf(e, id = e.typeId) {
+  if (id === SERPENT && statue(e)) return "other";
   let k = KINDS.get(id);
   if (k) return k;
   const has = (family) => {
@@ -178,6 +198,10 @@ export function senseTick(bot, now) {
       // close enough to light its fuse: it hears the hiss, wherever it's looking
       seen = true;
       hear(bot, t.location, "hiss", t, now);
+    } else if (id === SERPENT && far <= 32 && kind === "hostile" && rearing(t)) {
+      // (nor is there any missing one of those)
+      seen = (checked++, clearSight(dim, eyeP, { ...head, y: head.y + 2 }));
+      if (seen) hear(bot, head, "hiss", t, now);
     } else if (cos >= 0.5 && d <= range) seen = (checked++, clearSight(dim, eyeP, head));
     else if (cos >= -0.35 && d <= Math.min(24, range) && isMoving(t)) {
       seen = (checked++, clearSight(dim, eyeP, head));
@@ -190,11 +214,11 @@ export function senseTick(bot, now) {
     }
     // out of its sight. A foe near it makes itself heard (a zombie's groan, bones, a blaze's
     // breath): once every few seconds, more often the nearer it is; and one it saw a moment ago
-    // it keeps an eye on
-    if (foe && far <= 16) {
+    // it keeps an eye on. (And a titan's steps, or a boss's roar, carry a long way)
+    if (foe && far <= (kind === "dread" ? 40 : 16)) {
       const known = bot.seen.get(t.id);
       const mind = known && now - known.at < 400;
-      if (Math.random() < (mind ? 0.35 : far < 7 ? 0.2 : 0.07)) {
+      if (Math.random() < (mind ? 0.35 : far < 7 || kind === "dread" ? 0.2 : 0.07)) {
         checked++;
         if (clearSight(dim, eyeP, head)) {
           hear(bot, head, "mob", t, now);

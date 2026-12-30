@@ -5,12 +5,14 @@
 // several press it, jumps for critical hits, runs zigzag at a skeleton so its arrows go by,
 // raises its shield against shots, blasts and heavy blows, hits a creeper and is gone before it
 // goes off, shoots its bow at what it can't reach (and leads a moving target), pillars up out of
-// the reach of a crowd and hits it from up there, and runs when a fight goes badly.
+// the reach of a crowd and hits it from up there, keeps back from the lava when there's a Lava
+// Serpent in it, and runs when a fight goes badly.
 import { system } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
 import * as P from "./bot_path.js";
+import * as Bullets from "./bullets.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -22,7 +24,7 @@ export const REACH = 3;
 export const RANGED = new Set(["minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:pillager", "minecraft:blaze",
   "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "minecraft:parched", "minecraft:evocation_illager",
   "zt:skeleton_minion", "zt:shroom_skeleton", "zt:radioactive_skeleton", "zt:armored_skeleton", "zt:dread_skeleton",
-  "zt:necromancer", "zt:necromancer_minion"]);
+  "zt:necromancer", "zt:necromancer_minion", "zt:lava_serpent"]);
 /** Mobs a sword can't reach: bow work. */
 export const FLYING = new Set(["minecraft:ghast", "minecraft:phantom", "minecraft:ender_dragon", "minecraft:ender_crystal"]);
 const UNDEAD = /zombie|husk|drowned|skeleton|stray|wither|phantom|zoglin|bogged|zombified/;
@@ -37,17 +39,22 @@ const SIZE = {
   "minecraft:phantom": [0.45, 0.5], "minecraft:vex": [0.2, 0.8], "minecraft:guardian": [0.42, 0.85], "minecraft:zoglin": [0.7, 1.4], "minecraft:blaze": [0.25, 1.8],
   "zt:dread_knight": [0.42, 2.5], "zt:necromancer": [0.35, 2.3], "zt:dread_lich": [0.45, 3.2], "zt:crabulon": [4.5, 6], "zt:shroomy_crab": [0.4, 0.55],
   "zt:spider_minion": [0.7, 0.9], "zt:silverfish_minion": [0.3, 0.4], "zt:iron_golem_minion": [0.7, 2.9],
+  "zt:lava_serpent": [2.2, 3.1], "zt:mini_shard": [0.45, 1.5],
 };
+/** How high up to aim at it, where that isn't its middle (a Lava Serpent's is under the lava). */
+const MARK = { "zt:lava_serpent": 2.5 };
 /** How hard a mob hits (3 if it isn't here). */
 const BLOW = {
   "minecraft:spider": 2, "minecraft:silverfish": 1, "minecraft:enderman": 7, "minecraft:vindicator": 8, "minecraft:piglin_brute": 7, "minecraft:hoglin": 6,
   "minecraft:zoglin": 6, "minecraft:wither_skeleton": 6, "minecraft:iron_golem": 14, "minecraft:phantom": 6, "minecraft:blaze": 5, "minecraft:magma_cube": 4,
   "minecraft:zombie_pigman": 5, "minecraft:zombified_piglin": 5, "minecraft:piglin": 5,
   "zt:dread_knight": 11, "zt:zombie_minion": 5, "zt:dread_zombie": 4, "zt:radiation_zombie": 4, "zt:shroom_zombie": 4, "zt:iron_golem_minion": 12, "zt:necromancer": 6,
+  "zt:lava_serpent": 8, "zt:mini_shard": 4,
 };
 /** Experience a player gets for a kill. */
 export function killXp(typeId) {
   if (/ender_dragon/.test(typeId)) return 500;
+  if (typeId === "zt:lava_serpent") return 15;
   if (/blaze|elder_guardian|guardian|evoker/.test(typeId)) return 10;
   if (/cow|pig|sheep|chicken|rabbit|mooshroom|horse|llama|goat|frog|turtle/.test(typeId)) return 1 + Math.floor(Math.random() * 3);
   if (/villager|iron_golem|snow_golem|bat|squid|fish|cod|salmon/.test(typeId)) return 0;
@@ -90,7 +97,7 @@ export function inReach(bot, t) {
 /** @param {Entity} t */
 function centre(t) {
   const [, h] = SIZE[t.typeId] ?? [0.3, 1.8];
-  return { x: t.location.x, y: t.location.y + h * 0.6, z: t.location.z };
+  return { x: t.location.x, y: t.location.y + (MARK[t.typeId] ?? h * 0.6), z: t.location.z };
 }
 
 /** Its strength and weakness effects. @param {any} bot */
@@ -236,8 +243,8 @@ const MISSILES = new Set(["minecraft:small_fireball", "minecraft:fireball", "min
   "minecraft:wither_skull_dangerous"]);
 /**
  * Something shot or thrown coming straight at it and about to arrive (a blaze's fireball, an
- * arrow): what a player sees coming and raises a shield against.
- * @param {any} bot
+ * arrow, a necromancer's orb): what a player sees coming and raises a shield against.
+ * @param {any} bot @returns {Entity | undefined}
  */
 export function incoming(bot) {
   const e = bot.entity;
@@ -267,14 +274,14 @@ export function incoming(bot) {
     if (t <= 0 || t > 30) continue;
     if (Math.hypot(r.x - v.x * t, r.y - v.y * t, r.z - v.z * t) < 1.6) return p;
   }
-  return undefined;
+  return Bullets.coming(e.dimension, mid, e.id);
 }
 
 /** Who shot at it: whoever's shot it sees coming, or the nearest thing about that shoots and has a clear line to it. @param {any} bot */
 export function whoShot(bot) {
   const p = incoming(bot);
   try {
-    const owner = p?.getComponent("minecraft:projectile")?.owner;
+    const owner = p && (Bullets.ownerOf(p) ?? p.getComponent("minecraft:projectile")?.owner);
     if (owner?.isValid) return owner;
   } catch {
     /* it's gone */
@@ -296,6 +303,29 @@ export function shootersNear(bot, r) {
   } catch {
     return false;
   }
+}
+
+/** A Lava Serpent it knows of that's about to breathe fire, or bring its tail down, and could reach it. @param {any} bot @returns {Entity | undefined} */
+export function scorcher(bot) {
+  const now = system.currentTick;
+  for (const s of bot.seen.values()) {
+    if (s.typeId !== "zt:lava_serpent" || now - s.at > 100 || !alive(s.entity)) continue;
+    if (striking(s.entity) && B.flat(bot.entity.location, s.entity.location) < SCORCH) return s.entity;
+  }
+  return undefined;
+}
+/** Out of a Lava Serpent's reach (or out from under its tail), till it's done. @param {any} bot @param {Entity} t */
+export function* outOfReach(bot, t) {
+  const side = Math.random() < 0.5 ? 1 : -1;
+  for (let i = 0; i < 80; i++) {
+    const act = alive(t) ? striking(t) : 0;
+    const d = act ? B.flat(bot.entity.location, t.location) : 0;
+    if (!act || d >= SCORCH) break;
+    if (i % 3 === 0 && !backAway(bot, t.location, leanFrom(act, d, side))) B.stop(bot);
+    yield;
+  }
+  B.stop(bot);
+  return true;
 }
 
 /** Would an arrow at t get there: nothing in its way? @param {any} bot @param {Entity} t */
@@ -328,9 +358,9 @@ export function canShoot(bot) {
 
 /**
  * Draw the bow, aim (leading a moving target) and loose an arrow. True if it shot. Wary, it
- * lets the draw go when it sees something coming at it (to get its shield up); with `dodge` (which
- * side it's going) it steps to the side while it draws.
- * @param {any} bot @param {Entity} t @param {{draw?: number, wary?: boolean, dodge?: {side: number}}} [o]
+ * lets the draw go when it sees something coming at it (to get its shield up), or when `stop` says
+ * so; with `dodge` (which side it's going) it steps to the side while it draws.
+ * @param {any} bot @param {Entity} t @param {{draw?: number, wary?: boolean, dodge?: {side: number}, stop?: () => boolean}} [o]
  */
 export function* shoot(bot, t, o = {}) {
   if (!canShoot(bot) || !Inv.hold(bot, "minecraft:bow")) return false;
@@ -338,7 +368,7 @@ export function* shoot(bot, t, o = {}) {
   B.setUse(bot, 2);
   const draw = o.draw ?? 20;
   for (let i = 0; i < draw; i++) {
-    if (!alive(t) || (o.wary && incoming(bot))) {
+    if (!alive(t) || (o.wary && incoming(bot)) || o.stop?.()) {
       B.setUse(bot, 0);
       return false;
     }
@@ -424,6 +454,41 @@ const blowOf = (id) => BLOW[id] ?? 3;
 
 /** Is there water there? @param {any} bot @param {Vector3} p */
 const wet = (bot, p) => /water/.test(B.idAt(bot.entity.dimension, p));
+/** Or lava (what's in it, or walks on it, there's no going after)? @param {any} bot @param {Vector3} p */
+const hot = (bot, p) => /lava/.test(B.idAt(bot.entity.dimension, p));
+/** How far a Lava Serpent's fire and its tail reach. */
+const SCORCH = 17;
+/**
+ * How far to the side of straight away from it to run: its tail comes down in a line, and right
+ * before it there's no outrunning its fire, but it doesn't turn that fast.
+ * @param {number} act what it's about to do @param {number} d how far off it is @param {number} side
+ */
+const leanFrom = (act, d, side) => (act === 2 ? 0.9 : act === 1 && d < 9 ? 1.1 : 0) * side;
+/** What it's about to do: 1 breathe fire (it has reared up), 2 bring its tail down; or 0. @param {Entity} t */
+function striking(t) {
+  try {
+    const act = t.getProperty("zt:anim");
+    return act === 1 || act === 2 ? act : 0;
+  } catch {
+    return 0;
+  }
+}
+/**
+ * Away from a spot, at a run, the straightest way there is (or leaning to one side of that, by so
+ * many radians). False if there's none. @param {any} bot @param {Vector3} from @param {number} [lean]
+ */
+function backAway(bot, from, lean = 0) {
+  const l = bot.entity.location;
+  const a0 = Math.atan2(l.z - from.z, l.x - from.x) + lean;
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+    const a = a0 + turn;
+    const w = P.wayAhead(bot.entity.dimension, l, Math.cos(a), Math.sin(a), 6, { drop: 3, wet: bot.inWater });
+    if (w.d < 2) continue;
+    B.moveTo(bot, { x: l.x + Math.cos(a) * w.d, y: w.y, z: l.z + Math.sin(a) * w.d }, { speed: bot.hunger > 6 ? "sprint" : "walk", go: true });
+    return true;
+  }
+  return false;
+}
 
 /** @typedef {{e: Entity, id: string, how: string}} Foe */
 /**
@@ -484,8 +549,8 @@ function pickFoe(bot, cur, foes) {
       const off = ward ? B.dist(p, ward) : Infinity;
       if (off < 3.5 || f.e.id === bot.defend?.id) s -= 8;
       else if (off < 8) s -= 3;
-      // (one that's in the water, and it isn't, can wait till it comes out)
-      if (!bot.inWater && f.how !== "shoot" && f.how !== "fly" && wet(bot, p)) s += 8;
+      // (one that's in the water, and it isn't, can wait till it comes out; or on the lava)
+      if (!bot.inWater && f.how !== "shoot" && f.how !== "fly" && (wet(bot, p) || hot(bot, p))) s += 8;
     }
     if (d < 6 && hpOf(f.e) <= strike) s -= 1.5;
     if (s < score) {
@@ -666,6 +731,8 @@ export function* fight(bot, t, o = {}) {
     clear: false, looked: -99, steer: 0, jumped: 0, towered: false,
     // how many times running it has found no way to this one, and whether it's to break off
     noWay: 0, leave: false,
+    // till when it's backing off from the lava (there's a Lava Serpent in it)
+    back: -999,
   };
   /** @param {Entity} next */
   const turnTo = (next) => {
@@ -812,8 +879,32 @@ export function* fight(bot, t, o = {}) {
       const crowd = foes.some((f) => f.e.id !== t.id && f.how !== "shoot" && f.how !== "fly" && B.dist(f.e.location, l) < 6);
       const thrower = id === "minecraft:blaze" || id === "minecraft:ghast";
       const high = spot.y - eye.y > 2.7;
+      // (a Lava Serpent, in the lava: with no bow, away from there; and with one, out of its reach
+      // when it rears up, or its tail does)
+      const molten = battle && how === "shoot" && reach > REACH && hot(bot, t.location);
+      if (molten && !canShoot(bot)) {
+        if (bot.ward && now - bot.ward.at < 40) return "lost";
+        bot.cautious = true;
+        bot.ignore.set(t.id, now + 300);
+        return "flee";
+      }
+      const near = () => striking(t) > 0 && B.flat(bot.entity.location, t.location) < SCORCH;
+      // (and it doesn't wait for that: back from the edge first, if there's room to, every few seconds)
+      if (molten && fd < SCORCH - 1 && now > st.back + 80) st.back = now + 45;
+      if (molten && (near() || (fd < SCORCH && now < st.back))) {
+        if (bot.use) B.setUse(bot, 0);
+        if (now >= st.steer || !bot.move) {
+          st.steer = now + 3;
+          if (!backAway(bot, t.location, leanFrom(striking(t), fd, st.side))) {
+            st.back = now;
+            if (near()) footwork(bot, t, foes, st, now);
+          }
+        }
+        yield;
+        continue;
+      }
       if (reach > REACH && !o.until && canShoot(bot) && !(crowd && !thrower) && !st.lit.size &&
-          (how === "fly" || thrower || o.bow || high || (reach > 5 && how === "boom") || (battle && how === "shoot" && reach > (bot.inWater ? 4 : 7)) ||
+          (how === "fly" || thrower || molten || o.bow || high || (reach > 5 && how === "boom") || (battle && how === "shoot" && reach > (bot.inWater ? 4 : 7)) ||
             (battle && reach > 8 && how === "melee" && Inv.count(bot, "minecraft:arrow") >= 8))) {
         // (its shield up to what they throw, and the bow in the seconds between)
         const shield = hasShield(bot);
@@ -824,12 +915,21 @@ export function* fight(bot, t, o = {}) {
           continue;
         }
         if (lineOfFire(bot, t)) {
-          if (yield* shoot(bot, t, { draw: thrower ? 16 : 20, wary: shield && how !== "melee", dodge: how !== "melee" && how !== "boom" ? st : undefined })) st.shots++;
+          if (yield* shoot(bot, t, { draw: thrower ? 16 : 20, wary: shield && how !== "melee", dodge: how !== "melee" && how !== "boom" ? st : undefined, stop: molten ? near : undefined })) st.shots++;
           armUp(bot);
           yield;
           continue;
         }
         // (no clear shot from here: nearer)
+      }
+      // (it's gone under: it'll be up again. Till then, back from the edge)
+      if (molten) {
+        if (now >= st.steer || !bot.move) {
+          st.steer = now + 5;
+          if (fd >= SCORCH || !backAway(bot, t.location)) B.stop(bot);
+        }
+        yield;
+        continue;
       }
 
       // ---- its feet
@@ -847,8 +947,8 @@ export function* fight(bot, t, o = {}) {
         yield;
         continue;
       }
-      // it's in the water: let it come out (and if it doesn't, it can stay there)
-      if (!bot.inWater && battle && how !== "shoot" && reach > REACH && wet(bot, t.location)) {
+      // it's in the water, or on the lava: let it come out (and if it doesn't, it can stay there)
+      if (!bot.inWater && battle && how !== "shoot" && reach > REACH && (wet(bot, t.location) || hot(bot, t.location))) {
         if (now - st.gain > 60) {
           if (letBe(200)) continue;
           return "lost";

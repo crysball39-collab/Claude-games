@@ -1,0 +1,27 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:jigsaw": {
+		"description": {
+			"identifier": "zt:piglin_ship"
+		},
+		"biome_filters": [
+			{
+				"test": "has_biome_tag",
+				"operator": "==",
+				"value": "nether"
+			}
+		],
+		"step": "underground_structures",
+		"terrain_adaptation": "none",
+		"start_pool": "zt:piglin_ship",
+		"max_depth": 1,
+		"max_distance_from_center": 16,
+		"start_height": {
+			"type": "constant",
+			"value": {
+				"absolute": 8
+			}
+		},
+		"liquid_settings": "ignore_waterlogging"
+	}
+}

@@ -157,8 +157,9 @@ def jigsaw_data(x, y, z, final):
 def write(p, path, jigsaw, final="minecraft:cobbled_deepslate"):
     """Writes a plan as a structure file. jigsaw: where its jigsaw block goes, deep in a wall (the
     generator starts from one where a template has one, as all the game's own do); final: the stone
-    that one turns into."""
-    p.put(*jigsaw, B("jigsaw", facing_direction=1, rotation=0))
+    that one turns into. Without one (None) it's a structure for scripts to set down."""
+    if jigsaw:
+        p.put(*jigsaw, B("jigsaw", facing_direction=1, rotation=0))
     sx, sy, sz = p.size
     palette, index = [], {}
     grid = np.full((sx, sy, sz), -1, "<i4")          # -1: leaves what's there
@@ -167,11 +168,12 @@ def write(p, path, jigsaw, final="minecraft:cobbled_deepslate"):
             index[b] = len(palette)
             palette.append(b)
         grid[x, y, z] = index[b]
-    jx, jy, jz = jigsaw[0] + p.c, jigsaw[1], jigsaw[2] + p.c
-    at = (jx * sy + jy) * sz + jz
     entries = [compound(named(STRING, "name", text(name)), named(COMPOUND, "states", states_nbt(states)),
                         named(INT, "version", struct.pack("<i", VERSION))) for name, states in palette]
-    data = compound(named(COMPOUND, str(at), compound(named(COMPOUND, "block_entity_data", jigsaw_data(jx, jy, jz, final)))))
+    data = compound()
+    if jigsaw:
+        jx, jy, jz = jigsaw[0] + p.c, jigsaw[1], jigsaw[2] + p.c
+        data = compound(named(COMPOUND, str((jx * sy + jy) * sz + jz), compound(named(COMPOUND, "block_entity_data", jigsaw_data(jx, jy, jz, final)))))
     structure = compound(
         named(LIST, "block_indices", listed(LIST, [ints(grid.ravel()), ints(np.full(grid.size, -1, "<i4"))])),
         named(LIST, "entities", listed(COMPOUND, [])),

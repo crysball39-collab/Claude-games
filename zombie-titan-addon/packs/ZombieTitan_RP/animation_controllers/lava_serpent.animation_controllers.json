@@ -1,0 +1,86 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.lava_serpent": {
+			"initial_state": "swim",
+			"states": {
+				"swim": {
+					"animations": [
+						"swim"
+					],
+					"transitions": [
+						{
+							"stone": "q.property('zt:look') == 1"
+						},
+						{
+							"breath": "q.property('zt:anim') == 1"
+						},
+						{
+							"whip": "q.property('zt:anim') == 2"
+						},
+						{
+							"hiss": "q.property('zt:anim') == 3"
+						}
+					],
+					"blend_transition": 0.2
+				},
+				"breath": {
+					"animations": [
+						"swim",
+						"breath"
+					],
+					"transitions": [
+						{
+							"stone": "q.property('zt:look') == 1"
+						},
+						{
+							"swim": "q.property('zt:anim') != 1"
+						}
+					],
+					"blend_transition": 0.15
+				},
+				"whip": {
+					"animations": [
+						"swim",
+						"whip"
+					],
+					"transitions": [
+						{
+							"stone": "q.property('zt:look') == 1"
+						},
+						{
+							"swim": "q.property('zt:anim') != 2"
+						}
+					],
+					"blend_transition": 0.15
+				},
+				"hiss": {
+					"animations": [
+						"swim",
+						"hiss"
+					],
+					"transitions": [
+						{
+							"stone": "q.property('zt:look') == 1"
+						},
+						{
+							"swim": "q.property('zt:anim') != 3"
+						}
+					],
+					"blend_transition": 0.15
+				},
+				"stone": {
+					"animations": [
+						"stone"
+					],
+					"transitions": [
+						{
+							"swim": "q.property('zt:look') != 1"
+						}
+					],
+					"blend_transition": 0.25
+				}
+			}
+		}
+	}
+}

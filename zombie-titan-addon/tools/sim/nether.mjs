@@ -1,0 +1,470 @@
+// What's new in the Nether's ground: soul lava (its bucket, how it runs and dries up, what water does
+// to it, being in it), the springs, lakes and seas of it that nether_gen.js makes where the world's
+// generator has left a mark, and the Obsidian Piglin ships: a place on the lava for each, tight and
+// clear, their chests, and the crew that comes aboard with someone near and gets fewer as it dies.
+//   node tools/sim/run.mjs nether          ZT_TRACE=1
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { GameMode, ItemStack, Player, blockContainer, blockId, blockPerm, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
+
+const warnings = [];
+console.warn = (...a) => {
+  warnings.push(a.join(" "));
+  if (process.env.ZT_TRACE) process.stderr.write("WARN " + a.join(" ") + "\n");
+};
+await import("./scripts/main.js");
+const Soul = await import("./scripts/soul_lava.js");
+const Gen = await import("./scripts/nether_gen.js");
+const { SHIP, SINK } = await import("./scripts/piglin_ship.js");
+const nether = world.getDimension("nether");
+const ow = world.getDimension("overworld");
+const root = process.env.ZT_ROOT ?? "../..";
+const pack = (rel) => JSON.parse(readFileSync(join(root, "packs", rel), "utf8"));
+let failures = 0;
+function check(cond, msg) {
+  if (cond) console.log("  ok   " + msg);
+  else {
+    failures++;
+    console.log("  FAIL " + msg);
+  }
+}
+const trace = (...a) => process.env.ZT_TRACE && console.log("    ..", ...a);
+system.afterEvents.scriptEventReceive.fire({ id: "zt:natural_spawns", message: "off", sourceEntity: undefined });
+runTicks(1);
+sim.items = true;
+
+const level = (dim, x, y, z) => (blockId(dim, x, y, z) === Soul.BLOCK ? blockPerm(x, y, z, dim)?.getState("zt:level") ?? 0 : -1);
+/** Runs until the soul lava has come to rest. */
+function rest(max = 600) {
+  let n = 0;
+  while (n < max && (Soul.pending() || n < 12)) {
+    runTicks(1);
+    n++;
+  }
+  return n;
+}
+/** Every block of it in a box. */
+function soulIn(dim, a, b) {
+  const out = [];
+  for (let x = a.x; x <= b.x; x++) for (let y = a.y; y <= b.y; y++) for (let z = a.z; z <= b.z; z++) if (blockId(dim, x, y, z) === Soul.BLOCK) out.push({ x, y, z, l: level(dim, x, y, z) });
+  return out;
+}
+
+// ---------------------------------------------------------------- the bucket, and running
+console.log("soul lava");
+const p = new Player(ow, { x: 0.5, y: 64, z: 0.5 });
+ow.entities.push(p);
+runTicks(20);
+const hand = (id, n = 1) => {
+  const it = id ? new ItemStack(id, n) : undefined;
+  p.components["minecraft:equippable"].slots.Mainhand = it;
+  p.components["minecraft:inventory"].container.setItem(0, it);
+};
+const held = () => p.components["minecraft:inventory"].container.getItem(0);
+const at = { x: 8, y: 64, z: 0 };
+/** As the game does it: the item's block goes down, and then the event. */
+function pour(x, y, z) {
+  hand(Soul.BUCKET);
+  setBlock(ow, x, y, z, Soul.BLOCK, { "zt:level": 0 });
+  world.afterEvents.playerPlaceBlock.fire({ player: p, dimension: ow, block: ow.getBlock({ x, y, z }) });
+}
+pour(at.x, at.y, at.z);
+rest();
+{
+  const all = soulIn(ow, { x: -4, y: 60, z: -12 }, { x: 20, y: 66, z: 12 });
+  const far = Math.max(...all.map((c) => Math.abs(c.x - at.x) + Math.abs(c.z - at.z)));
+  check(held()?.typeId === "minecraft:bucket" && level(ow, 8, 64, 0) === Soul.TOP, "poured out of its bucket: it lies as a source, and the bucket is empty");
+  check(all.length === 61 && far === 5 && all.every((c) => c.y === 64 && (c.l === 1 || c.l === Math.abs(c.x - at.x) + Math.abs(c.z - at.z) + 1)),
+    `it runs five blocks each way, lower with every step (${all.length} blocks)`);
+}
+// a wall in the way, and a hole
+setBlock(ow, 10, 64, 0, "minecraft:stone");
+Soul.disturbed(ow, { x: 10, y: 64, z: 0 });
+setBlock(ow, 6, 63, 0, "minecraft:air");
+setBlock(ow, 6, 62, 0, "minecraft:air");
+world.afterEvents.playerBreakBlock.fire({ player: p, block: ow.getBlock({ x: 6, y: 63, z: 0 }), dimension: ow, brokenBlockPermutation: { type: { id: "minecraft:stone" }, getState: () => undefined } });
+rest();
+check(level(ow, 6, 63, 0) === Soul.FALLING && level(ow, 6, 62, 0) === Soul.FALLING && blockId(ow, 10, 64, 0) === "minecraft:stone", "it falls down a hole dug beside it, and leaves a wall alone");
+// taking it up again: with an empty bucket, by a tap on it
+hand("minecraft:bucket", 3);
+const comp = sim.blockComponents.get("zt:soul_lava");
+comp.onPlayerInteract({ player: p, block: ow.getBlock({ x: 9, y: 64, z: 0 }), dimension: ow });
+check(held()?.typeId === "minecraft:bucket" && level(ow, 9, 64, 0) === 2, "a bucket takes nothing from where it only runs");
+comp.onPlayerInteract({ player: p, block: ow.getBlock({ x: 8, y: 64, z: 0 }), dimension: ow });
+{
+  const inv = p.components["minecraft:inventory"].container;
+  const full = Array.from({ length: 36 }, (_, i) => inv.getItem(i)).filter((i) => i?.typeId === Soul.BUCKET);
+  check(held()?.amount === 2 && full.length === 1, "it fills one bucket of three, from the source");
+}
+rest(900);
+check(soulIn(ow, { x: -4, y: 60, z: -12 }, { x: 20, y: 66, z: 12 }).length === 0, "and with its source gone, all of it dries up");
+// a tap on it that the block hears of twice, or that the game counts as using the bucket on nothing
+setBlock(ow, 3, 65, 0, Soul.BLOCK, { "zt:level": 1 });
+hand("minecraft:bucket");
+p.rotation.y = -90;
+world.afterEvents.itemUse.fire({ source: p, itemStack: held() });
+check(held()?.typeId === Soul.BUCKET && blockId(ow, 3, 65, 0) === "minecraft:air", "a bucket used while looking at it fills just the same");
+p.gameMode = GameMode.Creative;
+runTicks(10);
+setBlock(ow, 3, 64, 0, Soul.BLOCK, { "zt:level": 1 });
+hand("minecraft:bucket");
+comp.onPlayerInteract({ player: p, block: ow.getBlock({ x: 3, y: 64, z: 0 }), dimension: ow });
+check(held()?.typeId === "minecraft:bucket", "in Creative the bucket stays as it is");
+p.gameMode = GameMode.Survival;
+rest();
+
+// water
+pour(8, 64, 20);
+rest();
+setBlock(ow, 8, 65, 20, "minecraft:water");
+hand("minecraft:water_bucket");
+world.afterEvents.playerInteractWithBlock.fire({ player: p, block: ow.getBlock({ x: 8, y: 64, z: 20 }), dimension: ow, beforeItemStack: held(), itemStack: new ItemStack("minecraft:bucket", 1) });
+runTicks(70);
+check(blockId(ow, 8, 64, 20) === "minecraft:crying_obsidian", "water over its source makes crying obsidian");
+rest(900);
+check(soulIn(ow, { x: -4, y: 60, z: 8 }, { x: 20, y: 66, z: 32 }).length === 0, "and what ran from it goes");
+setBlock(ow, 8, 65, 20, "minecraft:air");
+
+// ---------------------------------------------------------------- being in it
+const hurts = [];
+world.afterEvents.entityHurt.subscribe((ev) => hurts.push({ id: ev.hurtEntity.typeId, n: ev.damage, cause: ev.damageSource.cause, tick: system.currentTick }));
+for (let x = 40; x < 50; x++) for (let z = 0; z < 10; z++) for (let y = 60; y < 64; y++) setBlock(ow, x, y, z, Soul.BLOCK, { "zt:level": y === 63 ? 1 : 0 });
+const pool = { x: 44.5, y: 62.2, z: 4.5 };
+/** Puts them in it for some ticks; how much it hurt. */
+function dip(ticks, before) {
+  const hp = p.components["minecraft:health"];
+  hp.resetToMaxValue();
+  p.location = { ...pool };
+  hurts.length = 0;
+  log.commands.length = 0;
+  before?.();
+  let n = 0;
+  for (let i = 0; i < ticks; i++) {
+    p.location = { ...pool };
+    hp.resetToMaxValue();
+    runTicks(1);
+  }
+  n = hurts.filter((h) => h.id === "minecraft:player").reduce((a, h) => a + h.n, 0);
+  return n;
+}
+{
+  const n = dip(40);
+  check(n >= 24 && n <= 40, `two seconds in it cost ${n} health (lava takes 16)`);
+  check(hurts.every((h) => h.cause === "lava") && p.onFire > 0, "as lava does, and it sets them alight");
+  check(log.commands.some((c) => /^fog @s push zt:soul_lava/.test(c)), "with their eyes in it, all they see is blue");
+  p.location = { x: 0.5, y: 64, z: 0.5 };
+  log.commands.length = 0;
+  runTicks(5);
+  check(log.commands.some((c) => /^fog @s remove/.test(c)), "and out of it they see again");
+  p.addEffect("fire_resistance", 2000, {});
+  const some = dip(40);
+  check(some >= 2 && some <= 6, `Fire Resistance leaves a little of it (${some})`);
+  p.removeEffect("fire_resistance");
+  p.gameMode = GameMode.Creative;
+  check(dip(40) === 0, "it does nothing to someone in Creative");
+  p.gameMode = GameMode.Survival;
+  p.isJumping = true;
+  dip(10);
+  check(!!p.getEffect("levitation"), "they swim up in it while they jump");
+  p.isJumping = false;
+  dip(4);
+  check(!p.getEffect("levitation") && !!p.getEffect("slow_falling"), "and sink slowly when they don't");
+  p.location = { x: 38.5, y: 64, z: 4.5 };
+  runTicks(60);
+}
+{
+  const spot = (dx) => ({ x: 42.5 + dx, y: 63.1, z: 6.5 });
+  const cow = ow.spawnEntity("minecraft:cow", spot(0));
+  const blaze = ow.spawnEntity("minecraft:blaze", spot(2));
+  const coal = ow.spawnItem(new ItemStack("minecraft:coal", 3), spot(3));
+  const debris = ow.spawnItem(new ItemStack("minecraft:netherite_ingot", 1), spot(4));
+  const proof = ["zt:obsidian_sword", "zt:glowite_chestplate", "zt:dreaded_staff", "zt:lava_totem"].map((id) => ow.spawnItem(new ItemStack(id, 1), spot(4)));
+  const hp = cow.components["minecraft:health"].currentValue;
+  const hs = blaze.components["minecraft:health"].currentValue;
+  for (let i = 0; i < 30; i++) {
+    for (const [e, d] of [[cow, 0], [blaze, 2], [coal, 3], [debris, 4], ...proof.map((e) => [e, 4])]) if (e.valid) e.location = spot(d);
+    runTicks(1);
+  }
+  check(!cow.valid || cow.components["minecraft:health"].currentValue < hp, "it burns a cow that's in it");
+  check(blaze.valid && blaze.components["minecraft:health"].currentValue === hs, "but not a blaze");
+  check(!coal.valid && debris.valid, "coal dropped in it is gone; netherite isn't");
+  check(proof.every((e) => e.valid), "nor is anything of the pack's own that fire can't burn");
+  for (const e of proof) e.remove();
+  cow.remove();
+  blaze.remove();
+  debris.remove();
+}
+check(warnings.length === 0, "nothing went wrong in the scripts" + (warnings.length ? ": " + warnings[0] : ""));
+p.remove();
+ow.entities.splice(ow.entities.indexOf(p), 1);
+
+// ---------------------------------------------------------------- a Nether
+/** Its floor at a place: an ocean of lava to the west, land to the east, hills in both. */
+const floorAt = (x, z) => Math.round(30 + 13 * Math.tanh((x - 40) / 30) + 5 * Math.sin(x / 19) + 4 * Math.sin(z / 23 + 1) + 2 * Math.sin((x + z) / 9) + Math.sin(x / 3 + z / 4));
+const roofAt = (x, z) => Math.round(86 + 7 * Math.sin(x / 27 + z / 33) + 3 * Math.sin(z / 11));
+const inSoulBiome = (x, z) => x < -208 && x >= -272 && z >= 0 && z < 64;
+sim.terrain = (dim, x, y, z) => {
+  if (dim !== "minecraft:nether") return undefined;
+  if (y < 4 || y > 123) return "minecraft:bedrock";
+  if (y <= floorAt(x, z) || y >= roofAt(x, z)) return "minecraft:netherrack";
+  if (y <= 31) return "minecraft:lava";
+  return "minecraft:air";
+};
+const q = new Player(nether, { x: 0, y: 60, z: 300 });
+nether.entities.push(q);
+const mark = (x, y, z) => setBlock(nether, x, y, z, Gen.MARK);
+/** Runs until all that's to be built is. */
+function build(max = 4000) {
+  let n = 0;
+  runTicks(60);
+  while (n < max && Gen.working()) {
+    runTicks(5);
+    n += 5;
+  }
+  return n;
+}
+
+console.log("springs and lakes");
+{
+  let pools = 0;
+  let lakes = 0;
+  let leaks = 0;
+  let marks = 0;
+  let big = 0;
+  let uncovered = 0;
+  const tried = 36;
+  const spots = [];
+  for (let i = 0; i < tried; i++) spots.push({ x: 120 + (i % 6) * 64 + 8, z: 1000 + Math.floor(i / 6) * 64 + 8 });
+  for (const s of spots) mark(s.x, Gen.SPRING_Y, s.z);
+  for (const s of spots) {
+    q.location = { x: s.x + 40, y: 80, z: s.z + 10 };
+    build();
+    if (blockId(nether, s.x, Gen.SPRING_Y, s.z) === Gen.MARK) marks++;
+    const cells = soulIn(nether, { x: s.x - 31, y: 20, z: s.z - 31 }, { x: s.x + 31, y: 100, z: s.z + 31 });
+    if (!cells.length) continue;
+    const top = Math.max(...cells.map((c) => c.y));
+    const n = cells.filter((c) => c.y === top).length;
+    big = Math.max(big, n);
+    if (n > 110) lakes++;
+    else pools++;
+    for (const c of cells) {
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) {
+        if (blockId(nether, c.x + dx, c.y + dy, c.z + dz) === "minecraft:air") {
+          leaks++;
+          trace("leak", c, dx, dy, dz);
+        }
+      }
+      if (c.y === top && blockId(nether, c.x, c.y + 1, c.z) !== "minecraft:air") uncovered++;
+      if ((c.y === top) !== (c.l === Soul.TOP)) leaks++;
+    }
+  }
+  check(marks === 0, "every mark is used up");
+  check(pools >= tried * 0.4 && lakes >= 2, `${pools} pools and ${lakes} lakes came of ${tried} marks on land (the biggest ${big} blocks across the top)`);
+  check(leaks === 0, `not one block of it has anywhere to run (${leaks})`);
+  check(uncovered === 0, `and all of it lies open to the air (${uncovered} covered)`);
+}
+{
+  // somebody stands right where one is to be
+  const s = { x: 520, z: 520 };
+  mark(s.x, Gen.SPRING_Y, s.z);
+  q.location = { x: s.x, y: floorAt(s.x, s.z) + 1, z: s.z };
+  runTicks(600);
+  check(blockId(nether, s.x, Gen.SPRING_Y, s.z) === Gen.MARK, "none is dug under somebody's feet");
+  q.location = { x: s.x + 45, y: 70, z: s.z };
+  build();
+  check(blockId(nether, s.x, Gen.SPRING_Y, s.z) !== Gen.MARK, "it is once they've walked on");
+}
+
+console.log("a sea of it");
+{
+  for (let cx = -17; cx < -12; cx++) for (let cz = 0; cz < 4; cz++) if (inSoulBiome(cx * 16 + 8, cz * 16 + 8)) mark(cx * 16 + 8, Gen.SEA_Y, cz * 16 + 8);
+  q.location = { x: -230, y: 70, z: 30 };
+  build();
+  let lava = 0;
+  let soul = 0;
+  let wrong = 0;
+  for (let x = -272; x < -208; x++) {
+    for (let z = 0; z < 64; z++) {
+      if (!inSoulBiome(x, z)) continue;
+      for (let y = 5; y <= 32; y++) {
+        const id = blockId(nether, x, y, z);
+        if (id === "minecraft:lava") lava++;
+        if (id === Soul.BLOCK) {
+          soul++;
+          if ((y === 31) !== (level(nether, x, y, z) === Soul.TOP)) wrong++;
+        }
+      }
+    }
+  }
+  check(lava === 0 && soul > 10000, `all the lava of its chunks is soul lava now (${soul} blocks)`);
+  check(wrong === 0, "whole blocks of it, and at the top the ones that lie a little lower");
+  check(blockId(nether, -208, 31, 30) === "minecraft:lava", "and next door it's lava as ever");
+  rest();
+  check(Soul.pending() === 0, "none of it is on the move");
+}
+
+// ---------------------------------------------------------------- the ships
+console.log("the ships");
+const plan = (s) => SHIP[s.v];
+/** Fills the lava up to its surface round a ship and looks whether any gets into her; and that nothing's wrong with where she lies. */
+function survey(s) {
+  const [sx, sy, sz] = plan(s).size;
+  let wet = 0;
+  for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) if (/lava/.test(sim.terrain("minecraft:nether", s.x + x, 31, s.z + z))) wet++;
+  const seen = new Set();
+  const todo = [[-1, 3, -1]];
+  let inside = 0;
+  const hold = new Set(plan(s).crew.filter((c) => c[1] < SINK).map((c) => c.join()));
+  while (todo.length) {
+    const [x, y, z] = todo.pop();
+    const k = `${x},${y},${z}`;
+    if (seen.has(k) || x < -1 || z < -1 || x > sx || z > sz || y < 0 || y > SINK) continue;
+    seen.add(k);
+    const id = blockId(nether, s.x + x, s.y + y, s.z + z);
+    if (!/lava|:air/.test(id)) continue;
+    if (hold.has(k)) inside++;
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) todo.push([x + dx, y + dy, z + dz]);
+  }
+  return { wet: wet / (sx * sz), inside, sy };
+}
+{
+  // open ocean: a mark of the kind /locate finds
+  const m = { x: -120, z: 408 };
+  mark(m.x, Gen.SHIP_Y, m.z);
+  q.location = { x: m.x + 58, y: 60, z: m.z };
+  build();
+  const s = Gen.ships()[0];
+  check(Gen.ships().length === 1 && blockId(nether, m.x, Gen.SHIP_Y, m.z) !== Gen.MARK, "a mark out on the ocean becomes a ship");
+  const r = survey(s);
+  check(r.wet >= 0.95, `she's afloat: ${Math.round(r.wet * 100)}% of her place was lava`);
+  check(s.y === 31 - SINK && blockId(nether, s.x + 12, s.y, s.z + Math.floor(plan(s).size[2] / 2)) !== "minecraft:lava", "as deep in it as she was built to lie");
+  check(r.inside === 0, "no lava has a way into her hold");
+  const cx = s.x + plan(s).size[0] / 2;
+  const cz = s.z + plan(s).size[2] / 2;
+  check(Math.hypot(cx - m.x, cz - m.z) < 45, `she lies ${Math.round(Math.hypot(cx - m.x, cz - m.z))} blocks from the place /locate names`);
+  const lots = plan(s).chests.map(([x, y, z, kind]) => {
+    const c = blockContainer(nether, { x: s.x + x, y: s.y + y, z: s.z + z });
+    return { kind, items: c ? Array.from({ length: c.size }, (_, i) => c.getItem(i)).filter(Boolean) : [] };
+  });
+  check(lots.length === 5 && lots.every((l) => l.items.length >= 6), `five chests, all of them full of something (${lots.map((l) => l.items.length).join(", ")})`);
+  const captain = lots.find((l) => l.kind === 1);
+  check(!!captain && ["minecraft:gold_block", "minecraft:netherite_scrap", "minecraft:ancient_debris"].every((id) => captain.items.some((i) => i.typeId === id)), "the captain's has gold blocks, netherite scrap and ancient debris");
+  // her crew
+  const crew = () => nether.entities.filter((e) => e.valid && e.hasTag("zt:ship_crew"));
+  q.location = { x: cx, y: 60, z: cz + 45 };
+  runTicks(50);
+  const piglins = crew().filter((e) => e.typeId === "minecraft:piglin");
+  // (a ship built with someone near has them too)
+  const brutes = crew().filter((e) => e.typeId === "minecraft:piglin_brute");
+  check(piglins.length >= 10 && piglins.length <= 15 && brutes.length >= 1 && brutes.length <= 2, `her crew: ${piglins.length} piglins and ${brutes.length} piglin brute${brutes.length > 1 ? "s" : ""}`);
+  check(piglins.some((e) => e.spawnEvent === "spawn_adult_ranged") && piglins.some((e) => e.spawnEvent === "spawn_adult_melee"), "some with crossbows, some with swords, and no children");
+  const stands = crew().every((e) => {
+    const [x, y, z] = [e.location.x, e.location.y, e.location.z].map(Math.floor);
+    return !/air|lava/.test(blockId(nether, x, y - 1, z)) && [0, 1].every((h) => /:(air|crimson_.*slab|.*carpet)$/.test(blockId(nether, x, y + h, z)));
+  });
+  check(stands, "each stands on her planks, with room over their head");
+  // two of them die, one falls overboard and is lost; everyone goes, and comes back
+  const kill = (e) => {
+    world.afterEvents.entityDie.fire({ deadEntity: e, damageSource: { cause: "entityAttack", damagingEntity: q } });
+    e.valid = false;
+  };
+  const full = piglins.length;
+  kill(piglins[0]);
+  kill(piglins[1]);
+  kill(brutes[0]);
+  piglins[2].valid = false;
+  runTicks(60);
+  check(crew().length === full + brutes.length - 4, "nobody takes their places while someone's there");
+  q.location = { x: cx, y: 60, z: cz + 55 };
+  runTicks(60);
+  const now = crew();
+  check(now.filter((e) => e.typeId === "minecraft:piglin").length === full - 2 && now.filter((e) => e.typeId === "minecraft:piglin_brute").length === brutes.length - 1,
+    `the dead stay dead; whoever only got lost is back (${now.length} aboard)`);
+  for (const e of now) kill(e);
+  q.location = { x: cx, y: 60, z: cz + 200 };
+  runTicks(60);
+  q.location = { x: cx, y: 60, z: cz + 55 };
+  runTicks(60);
+  check(crew().length === 0, "and once they're all dead, she's yours");
+}
+{
+  // where there's no lava at all: she lies in a cavern of her own
+  const m = { x: 408, z: 2008 };
+  mark(m.x, Gen.SHIP_Y, m.z);
+  q.location = { x: m.x + 58, y: 70, z: m.z };
+  build(8000);
+  const s = Gen.ships()[1];
+  check(Gen.ships().length === 2, "a mark under solid ground becomes one too: /locate never leads nowhere");
+  if (s) {
+    const [sx, sy, sz] = plan(s).size;
+    let blocked = 0;
+    let lava = 0;
+    for (let x = -4; x < sx + 4; x++) for (let z = -4; z < sz + 4; z++) if (blockId(nether, s.x + x, 31, s.z + z) === "minecraft:lava") lava++;
+    // (all round her, outside her own blocks, there has to be air to see her by)
+    for (let x = 0; x < sx; x++) for (let y = SINK + 1; y < sy; y++) for (let z = 0; z < sz; z++) if (blockId(nether, s.x + x, s.y + y, s.z + z) === "minecraft:netherrack") blocked++;
+    check(blocked < 60 && lava > 150, `in a cavern big enough for her, on a lake of lava (${lava} blocks of it about her, ${blocked} blocks of rock in the corners)`);
+  }
+}
+{
+  // (since 26.50 a fence keeps which sides it joins on itself, and has to be told)
+  for (const s of Gen.ships()) {
+    const [sx, sy, sz] = SHIP[s.v].size;
+    let fences = 0, wrong = 0;
+    const solid = (t) => t && !/air|fence|stairs|slab|lantern|chest|lava/.test(t);
+    for (let x = 0; x < sx; x++) for (let y = 0; y < sy; y++) for (let z = 0; z < sz; z++) {
+      const at = [s.x + x, s.y + y, s.z + z];
+      const t = blockId(nether, ...at);
+      if (!/fence/.test(t)) continue;
+      fences++;
+      const st = blockPerm(...at, nether).getAllStates();
+      for (const [n, dx, dz] of [["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]]) {
+        const by = blockId(nether, at[0] + dx, at[1], at[2] + dz);
+        if (st["minecraft:connection_" + n] !== (by === t || solid(by))) wrong++;
+      }
+    }
+    check(fences > 50 && !wrong, `the ${fences} fences of her rails are joined up (${s.v})`);
+    break;
+  }
+  // ordinary marks out at sea bring one now and then, and never two together
+  const before = Gen.ships().length;
+  let n = 0;
+  for (let i = 0; i < 60; i++) {
+    const m = { x: -400 - (i % 10) * 160 + 8, z: 3000 + Math.floor(i / 10) * 160 + 8 };
+    mark(m.x, Gen.SPRING_Y, m.z);
+    q.location = { x: m.x + 45, y: 60, z: m.z };
+    build();
+    n++;
+  }
+  const more = Gen.ships().length - before;
+  check(more >= 2 && more <= 16, `${more} more ships from ${n} marks out on the ocean`);
+  const all = Gen.ships();
+  const near = all.some((a, i) => all.some((b, j) => j > i && Math.hypot(a.x - b.x, a.z - b.z) < 60));
+  check(!near, "none lies on top of another");
+}
+check(JSON.parse(world.getDynamicProperty("zt:ships")).length === Gen.ships().length, "the world remembers them");
+
+// ---------------------------------------------------------------- the files
+console.log("the files");
+{
+  const block = pack("ZombieTitan_BP/blocks/soul_lava.json")["minecraft:block"];
+  const culling = pack("ZombieTitan_RP/block_culling/soul_lava.json")["minecraft:block_culling_rules"];
+  const geo = pack("ZombieTitan_RP/models/blocks/soul_lava.geo.json")["minecraft:geometry"].map((g) => g.description.identifier);
+  const used = block.permutations.map((x) => x.components["minecraft:geometry"]).filter(Boolean);
+  check(used.length === 6 && used.every((g) => geo.includes(g.identifier) && g.culling === culling.description.identifier), "each height it lies at has its shape, and its rules for what isn't drawn");
+  const flips = pack("ZombieTitan_RP/textures/flipbook_textures.json").map((f) => f.atlas_tile);
+  check(["zt_soul_lava", "zt_soul_lava_flow"].every((t) => flips.includes(t)), "it moves");
+  const biome = pack("ZombieTitan_BP/biomes/soul_lava_ocean.json")["minecraft:biome"];
+  const client = pack("ZombieTitan_RP/biomes/soul_lava_ocean.client_biome.json")["minecraft:client_biome"];
+  const rule = pack("ZombieTitan_BP/feature_rules/nether_soul_sea.json")["minecraft:feature_rules"];
+  const tag = rule.conditions["minecraft:biome_filter"][0].value;
+  check(biome.description.identifier === client.description.identifier && biome.components["minecraft:tags"].tags.includes(tag) && rule.distribution.y === Gen.SEA_Y,
+    "the biome of the soul lava oceans has its look, its tag and its mark");
+  const bucket = pack("ZombieTitan_BP/items/soul_lava_bucket.json")["minecraft:item"];
+  check(bucket.description.identifier === Soul.BUCKET && bucket.components["minecraft:block_placer"].block === Soul.BLOCK && bucket.components["minecraft:max_stack_size"] === 1 &&
+    bucket.components["minecraft:fire_resistant"].value, "its bucket is an item that pours it out, and doesn't burn in it");
+  const ship = pack("ZombieTitan_BP/worldgen/structures/piglin_ship.json")["minecraft:jigsaw"];
+  check(ship.description.identifier === "zt:piglin_ship" && ship.start_height.value.absolute === Gen.SHIP_Y, "/locate structure zt:piglin_ship finds a mark of the ships' kind");
+}
+check(warnings.length === 0, "nothing went wrong in the scripts" + (warnings.length ? ": " + warnings[0] : ""));
+console.log(failures ? `${failures} FAILED` : "all passed");
+process.exit(failures ? 1 : 0);

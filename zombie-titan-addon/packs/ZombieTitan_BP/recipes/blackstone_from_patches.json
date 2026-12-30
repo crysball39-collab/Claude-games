@@ -1,0 +1,29 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:blackstone_from_patches"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"##",
+			"##"
+		],
+		"key": {
+			"#": {
+				"item": "zt:blackstone_patch"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:blackstone_patch"
+			}
+		],
+		"result": {
+			"item": "minecraft:blackstone",
+			"count": 1
+		}
+	}
+}

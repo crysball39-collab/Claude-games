@@ -396,6 +396,15 @@
 		},
 		"zt_dread_rune_9_2": {
 			"textures": "textures/blocks/zt_dread_rune_9_2"
+		},
+		"zt_soul_lava": {
+			"textures": "textures/blocks/zt_soul_lava"
+		},
+		"zt_soul_lava_flow": {
+			"textures": "textures/blocks/zt_soul_lava_flow"
+		},
+		"zt_nether_heart": {
+			"textures": "textures/blocks/zt_nether_heart"
 		}
 	}
 }

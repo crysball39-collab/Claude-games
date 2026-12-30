@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm
 
-**Version 1.15.0**
+**Version 1.16.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -41,19 +41,25 @@ bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron gole
   every one, **Dread Knights** from the fourth, the Necromancer on the fifth, and on the tenth
   the **Dread Lich**: 500 health, four attacks and a second phase. He leaves **the Dreaded
   Staff**, which does everything he did
+- **The Nether's lava**: **Lava Serpents**, giant segmented snakes of magma and blackstone in the
+  lava oceans; **soul lava**, hotter than lava, in pools, lakes and now and then a whole ocean;
+  **Obsidian Piglin ships** with 10 to 15 Piglins, a Brute or two and chests aboard; and
+  **Magmatizm**, a boss of 750 health who sleeps under the lava until you throw a **Lava Totem**
+  in it. He leaves the **Soul of Fire**
 
 Made for the current Minecraft Bedrock (**26.71**) on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
-Glowshroom blocks, the Shroom Fortress's blocks and the bunker blocks need 1.26.20 or
-newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The two towers
-appear in the world on 1.21.120 or newer.
+Glowshroom blocks, the Shroom Fortress's blocks and the bunker blocks and soul lava need
+1.26.20 or newer, what Lava Serpents and Magmatizm drop 1.26.30 or newer, and the Glowshroom
+Door and the blast doors 1.26.40 or newer. The two towers and the Piglin ships appear in the
+world on 1.21.120 or newer.
 
 ## Installing on Android
 
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.15.0*).
+   start with the version number (*Version 1.16.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -89,9 +95,14 @@ appear in the world on 1.21.120 or newer.
    - **Dread Zombie**, **Dread Skeleton**, **Dread Knight** and **Dread Lich**: with the other
      spawn eggs. **The Dreaded Staff**: in the Equipment tab. The Dread Tower's bricks, glass,
      cloth, carpet, lanterns, braziers and lights: in the Construction tab.
+   - **Lava Serpent**, **Magmatizm** and **Mini Shard**: with the other spawn eggs. The **Soul
+     Lava Bucket**, Blackstone Patches, Magma Goop, the Lava Serpent Head and the **Lava Totem**:
+     in the Items tab. The **Soul of Fire**: in the Equipment tab.
    - The **Dungeon Tower** and the **Dread Tower** aren't items: find them with `/locate
      structure zt:dungeon_tower` and `/locate structure zt:dread_tower` (see
-     [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)).
+     [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)). Nor are
+     the **Piglin ships**: `/locate structure zt:piglin_ship`, in the Nether (see
+     [The Nether's lava](#the-nethers-lava)).
 
 If tapping the file does nothing, long-press it, choose **Open with**, and pick
 **Minecraft**.
@@ -101,7 +112,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.15.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.16.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -1085,6 +1096,8 @@ as a player, so zombies, skeletons and creepers go after it.
   own bow at what it can't reach. It hits a creeper once and is out of its range before it goes
   off. It weighs up who it's facing, leaves when it would lose (out of sight of what's shooting
   it before it eats), and stays well away from titans and bosses.
+  - It shoots Lava Serpents from the shore, and runs when one rears up to breathe fire or its tail
+    comes out of the lava. With no bow it keeps off. It won't set foot in soul lava either.
 - **Uses blocks properly.** Crafting tables, furnaces, smokers and blast furnaces;
   chests (it stores things and takes them back out); the enchanting table (power from
   the bookshelves around it, levels and lapis); the anvil (repairs, combining, naming);
@@ -1871,6 +1884,126 @@ and hold, or right click) to cast.
 - None of it harms players, villagers, golems, pets or allies.
 - It does 9 damage as a club.
 
+## The Nether's lava
+
+Lava Serpents and the ships are where the Nether's lava oceans are. Soul lava's pools and lakes
+are all over it. All but the serpents **only appear in parts of the Nether nobody has been to
+yet**, so go a few hundred blocks farther out in an old world.
+
+### Lava Serpents
+
+A snake of magma 22 blocks long, in seventeen segments, plated with patches of blackstone. It has
+**50 health** (25 hearts), swims about in the **lava oceans** with its back out of the lava, and is
+hostile. It sees you from 30 blocks off. When it hisses, it's coming for you, and attacks from
+the lava in two ways:
+
+| Attack | What it does | What to do |
+|---|---|---|
+| **Fire breath** | rears up, and after a second breathes fire for 2 seconds, up to 16 blocks: a heart and a half every half second, and you burn | run sideways, or back out of reach: it turns slowly. Fire Resistance stops it |
+| **Tail whip** | turns its back on you, and its tail comes up out of the lava and down on you, as far as 15 blocks: 4 hearts | step aside when the tail's in the air |
+
+- **Out of lava it turns to stone**: a statue. Only a pickaxe can hurt it then, and every blow
+  moves it a little. Pour lava on it, or push it back in, and it **wakes**.
+- Hit it again and again from out of its reach and it dives for a few seconds.
+- In **soul lava** it turns blue. Its fire is hotter there (2 and a half hearts), and Fire
+  Resistance alone doesn't stop it.
+- **Piglins** and Piglin Brutes attack it on sight, and it fights back.
+- They come up while you're near a lava ocean, two near you at most, at any difficulty but
+  Peaceful.
+
+**It drops** (at your feet, if it dies in the lava):
+
+- 1 to 3 **Blackstone Patches**. Four of them make a block of Blackstone.
+- 1 to 3 **Magma Goop**. Four make a Magma Block, three and a bucket make a **Lava Bucket**, and
+  one burns in a furnace for a minute.
+- **1 time in 10**, its **head**. Each level of Looting adds 2 in 100.
+
+### Soul lava
+
+What soul fire is to fire, soul lava is to lava. It's blue, and **twice as hot**: 4 hearts every
+half second, and you burn on for 15 seconds. **Fire Resistance** keeps most of it out, but not
+all: half a heart still gets through each time.
+
+- It lies in the Nether in **pools** of a few blocks, **lakes** up to 24 across, and, rarely,
+  whole **oceans**. **`/locate biome zt:soul_lava_ocean`** finds one (in the Nether, with cheats
+  on).
+- It runs like lava, a little less far, and falls down holes. Where **water** touches it, it sets:
+  to Crying Obsidian, or to Blackstone where it was only running.
+- **Use a bucket on it** (on a pool, not on where it's running) and you have a **Soul Lava
+  Bucket**. Use that to pour it out. In a furnace it burns twice as long as a Lava Bucket.
+- You sink in it slowly. Hold jump to swim up.
+- What you drop in it is gone, except what fire can't burn: netherite, Obsidian and Glowite gear,
+  the staffs, Everest, and everything in this chapter.
+
+### Obsidian Piglin ships
+
+Ships with obsidian hulls, crimson decks and blood-red sails, afloat on the lava oceans: 37 blocks
+from end to end, with a deck, a hold and the captain's cabin.
+
+- **`/locate structure zt:piglin_ship`** gives the nearest one's coordinates (in the Nether, with
+  cheats on). There's about one to every 290 by 290 blocks. If there's no lava ocean at the
+  place, she lies in a cavern of her own on a lake of lava.
+- Aboard are **10 to 15 Piglins**, some with crossbows, and **1 or 2 Piglin Brutes** by the
+  captain's cabin. Wear gold and the Piglins leave you alone (unless you open a chest or mine
+  gold). The Brutes don't care.
+- **Five chests**: four in the hold (gold, obsidian, quartz, magma cream, golden apples...), and
+  the captain's in the cabin, with blocks of gold, ancient debris, netherite scrap, enchanted
+  gear and, once in a while, a netherite ingot or an enchanted golden apple.
+- The crew you've killed stay dead.
+
+### Summoning Magmatizm
+
+He sleeps under the lava oceans until he's called. Craft a **Lava Totem** (crafting table):
+
+| | | |
+|---|---|---|
+| Netherite Ingot | Lava Serpent Head | Netherite Ingot |
+| Netherite Ingot | Blackstone Patch | Netherite Ingot |
+| Blackstone Patch | Netherite Ingot | Blackstone Patch |
+
+Then **throw it into a lava ocean of the Nether**: use it (tap and hold, or right click), or just
+drop it in. The ground, the walls and the ceiling shake, the lava boils, and he rises out of it.
+If the lava's too small, or it isn't the Nether, the totem comes back to you.
+
+### Magmatizm
+
+A giant shard of a broken pot, made of magma, with **one orange eye** in the middle, a snake's
+black pupil in it, and **five smaller shards** round him. He has **750 health** and a boss bar.
+He doesn't walk: he **floats**, over lava as over land, and through walls. He spends more than
+half his time over solid ground, low enough for a sword.
+
+| Attack | What he does | What to do |
+|---|---|---|
+| **Laser Bullets** | three bursts of three purple bolts out of his eye: 2 and a half hearts each | keep moving sideways, or raise a shield |
+| **Shard Impale** | his five shards turn their points on you and fly, one after another: 5 hearts each. They stick in whatever they hit, and a second and a half later he pulls them out and back (2 hearts to whoever's in the way) | run sideways. Then **hit a shard while it's stuck**: that costs him 15 health |
+| **Reflecting Beam** | his shards draw in and point at each other, and a bullet of light bounces from one to the next, faster and faster, until white lines join them all and meet in a single point. Out of it comes a **beam of light**, for 4 seconds: 2 hearts twice a second, and you burn | get behind a wall while it's charging. If there's none, sprint sideways: the beam follows no faster than you walk |
+| **Summon Minions** | three **Mini Shards** come up out of the ground round you: 7 hearts each, and 2 hearts a hit. Six at a time at most | kill them first. They walk on lava, and nothing burns them |
+
+- **At half health** he roars, and from then on there's less and less time between his attacks.
+- His light and his shards don't harm the lava's own, nor other monsters.
+- Get more than 80 blocks from where he rose and he stays behind.
+
+**When he dies** his shards fall, he cracks and bursts, and his Mini Shards go with him. He leaves,
+at your feet and not in the lava, the **Soul of Fire**, 1 or 2 **Netherite Ingots**, 4 to 8 Magma
+Goop, 2 to 5 Blackstone Patches and a great deal of experience.
+
+His spawn egg calls him up anywhere, without the totem.
+
+### The Soul of Fire
+
+- **Carry it** on your hotbar or in your other hand, and **fire, lava and soul lava don't hurt
+  you**.
+- **Hold it** and it does two of the things he did. **Crouch** to switch (the screen shows which
+  one you're on), and **use** it (tap and hold, or right click) to cast:
+
+| Ability | What it does | Rest |
+|---|---|---|
+| **Laser Bullets** | three bursts of three purple bolts, right where you look: **6 damage** (3 hearts) each | 3 seconds |
+| **Beam of Light** | a beam from your hand for **4 seconds**, wherever you look, up to 40 blocks: **9 damage** (4 and a half hearts) twice a second, and what it hits burns | 20 seconds |
+
+- It never wears out, and nothing burns it.
+- Neither harms players, villagers, golems, pets or allies.
+
 ## Building from source
 
 The models, textures, animations, particles, sound definitions and the obsidian
@@ -1892,7 +2025,9 @@ The Dungeon Tower is built block by block by `tools/gen_tower.py`, and the Dread
 `tools/gen_dread.py`. They write the structure files and the world generation files that place
 them (a jigsaw structure, its set and its template pool each); `tools/towerkit.py` is what they
 share. The Ultima Iron Golem comes from `tools/gen_golem_*.py`, and the Necromancer Titan from
-`tools/gen_necrotitan_*.py`.
+`tools/gen_necrotitan_*.py`. In the Nether, `tools/gen_piglin_ship.py` builds the ships,
+`tools/gen_soul_lava.py` soul lava and its ocean, `tools/gen_serpent.py` the Lava Serpent and
+`tools/gen_magmatizm_*.py` Magmatizm and what belongs to him.
 
 Development checks:
 
@@ -1929,7 +2064,11 @@ Development checks:
   it raises, and whether the archers' arrows hit what they're aimed at; `dread` the Dread
   Tower in the same way (and that it only grows in biomes where it snows), its ten floors, and
   the Dread Lich, each of his attacks in both phases, in the snow that lies in his hall;
-  `dreaded` the staff he leaves.
+  `dreaded` the staff he leaves. `nether` covers soul lava (how it runs, what it burns, its
+  bucket), its pools, lakes and ocean, and the Piglin ships with their crews and chests;
+  `serpent` the Lava Serpent, in lava, in soul lava and turned to stone; `magmatizm` the Lava
+  Totem, the shaking, all he does and the Soul of Fire; and `botnether` what a Player makes of
+  them all.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -1940,6 +2079,25 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.16.0** (the Nether's lava)
+  - New: the **Lava Serpent**, a giant segmented snake of magma with blackstone patches, in the
+    Nether's lava oceans: 50 health, a breath of fire and a tail that comes out of the lava. Out
+    of lava it turns to stone until there's lava round it again. Piglins are its enemies. It drops
+    **Blackstone Patches**, **Magma Goop** and, rarely, its head.
+  - New: **soul lava**, twice as hot as lava, in pools, lakes and rare oceans in the Nether. A
+    bucket takes it up.
+  - New: **Obsidian Piglin ships** on the lava oceans, with 10 to 15 Piglins, 1 or 2 Piglin
+    Brutes and five chests, found with `/locate structure zt:piglin_ship`.
+  - New: **Magmatizm**, a boss of 750 health: a giant shard of magma with one orange eye, and
+    five smaller shards about him. Craft a **Lava Totem** and throw it into a lava ocean. Laser
+    Bullets, Shard Impale, Reflecting Beam and Summon Minions.
+  - New: the **Soul of Fire**, which he drops: fire and lava don't hurt whoever has it on their
+    hotbar, and it casts his Laser Bullets and his beam.
+  - Changed: Players know all of these: what to shoot from the shore, what to run from, where to
+    find them and how to beat them.
+  - Changed: Players raise their shields against a Necromancer's and a Dread Lich's orbs, and
+    Radioactive Skeletons' arrows. They didn't see those coming.
 
 - **1.15.0** (two more titans, and better Players)
   - New: the **Ultima Iron Golem**, the iron golem titan: 100,000 health, ten attacks and iron

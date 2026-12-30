@@ -1,0 +1,25 @@
+{
+	"format_version": "1.13.0",
+	"minecraft:feature_rules": {
+		"description": {
+			"identifier": "zt:nether_soul_sea",
+			"places_feature": "zt:nether_heart_feature"
+		},
+		"conditions": {
+			"placement_pass": "underground_pass",
+			"minecraft:biome_filter": [
+				{
+					"test": "has_biome_tag",
+					"operator": "==",
+					"value": "zt_soul_sea"
+				}
+			]
+		},
+		"distribution": {
+			"iterations": 1,
+			"x": 8,
+			"y": 7,
+			"z": 8
+		}
+	}
+}

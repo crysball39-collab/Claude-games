@@ -1,0 +1,290 @@
+{
+	"format_version": "1.8.0",
+	"render_controllers": {
+		"controller.render.zt.magmatizm": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"spark_halo": "Material.halo"
+				},
+				{
+					"dot_halo": "Material.halo"
+				},
+				{
+					"line_halo0": "Material.halo"
+				},
+				{
+					"line_halo1": "Material.halo"
+				},
+				{
+					"line_halo2": "Material.halo"
+				},
+				{
+					"line_halo3": "Material.halo"
+				},
+				{
+					"line_halo4": "Material.halo"
+				},
+				{
+					"spoke_halo0": "Material.halo"
+				},
+				{
+					"spoke_halo1": "Material.halo"
+				},
+				{
+					"spoke_halo2": "Material.halo"
+				},
+				{
+					"spoke_halo3": "Material.halo"
+				},
+				{
+					"spoke_halo4": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"spark": "q.property('zt:anim') == 3"
+				},
+				{
+					"dot": "q.property('zt:anim') == 3"
+				},
+				{
+					"line0": "q.property('zt:anim') == 3"
+				},
+				{
+					"line1": "q.property('zt:anim') == 3"
+				},
+				{
+					"line2": "q.property('zt:anim') == 3"
+				},
+				{
+					"line3": "q.property('zt:anim') == 3"
+				},
+				{
+					"line4": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke0": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke1": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke2": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke3": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke4": "q.property('zt:anim') == 3"
+				},
+				{
+					"spark_halo": "q.property('zt:anim') == 3"
+				},
+				{
+					"dot_halo": "q.property('zt:anim') == 3"
+				},
+				{
+					"line_halo0": "q.property('zt:anim') == 3"
+				},
+				{
+					"line_halo1": "q.property('zt:anim') == 3"
+				},
+				{
+					"line_halo2": "q.property('zt:anim') == 3"
+				},
+				{
+					"line_halo3": "q.property('zt:anim') == 3"
+				},
+				{
+					"line_halo4": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke_halo0": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke_halo1": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke_halo2": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke_halo3": "q.property('zt:anim') == 3"
+				},
+				{
+					"spoke_halo4": "q.property('zt:anim') == 3"
+				},
+				{
+					"shard0": "math.mod(math.floor(q.property('zt:shards') / 1), 2) < 0.5"
+				},
+				{
+					"shard1": "math.mod(math.floor(q.property('zt:shards') / 2), 2) < 0.5"
+				},
+				{
+					"shard2": "math.mod(math.floor(q.property('zt:shards') / 4), 2) < 0.5"
+				},
+				{
+					"shard3": "math.mod(math.floor(q.property('zt:shards') / 8), 2) < 0.5"
+				},
+				{
+					"shard4": "math.mod(math.floor(q.property('zt:shards') / 16), 2) < 0.5"
+				}
+			]
+		},
+		"controller.render.zt.magmatizm_corpse": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"spark": false
+				},
+				{
+					"dot": false
+				},
+				{
+					"line0": false
+				},
+				{
+					"line1": false
+				},
+				{
+					"line2": false
+				},
+				{
+					"line3": false
+				},
+				{
+					"line4": false
+				},
+				{
+					"spoke0": false
+				},
+				{
+					"spoke1": false
+				},
+				{
+					"spoke2": false
+				},
+				{
+					"spoke3": false
+				},
+				{
+					"spoke4": false
+				},
+				{
+					"spark_halo": false
+				},
+				{
+					"dot_halo": false
+				},
+				{
+					"line_halo0": false
+				},
+				{
+					"line_halo1": false
+				},
+				{
+					"line_halo2": false
+				},
+				{
+					"line_halo3": false
+				},
+				{
+					"line_halo4": false
+				},
+				{
+					"spoke_halo0": false
+				},
+				{
+					"spoke_halo1": false
+				},
+				{
+					"spoke_halo2": false
+				},
+				{
+					"spoke_halo3": false
+				},
+				{
+					"spoke_halo4": false
+				}
+			]
+		},
+		"controller.render.zt.magma_shard": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			],
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"kind0": "q.property('zt:kind') == 0"
+				},
+				{
+					"kind1": "q.property('zt:kind') == 1"
+				}
+			]
+		},
+		"controller.render.zt.magma_light": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		},
+		"controller.render.zt.light_beam": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		},
+		"controller.render.zt.magma_plain": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		}
+	}
+}

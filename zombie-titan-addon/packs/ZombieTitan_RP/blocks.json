@@ -212,5 +212,8 @@
 	},
 	"zt:dread_gate": {
 		"sound": "chain"
+	},
+	"zt:nether_heart": {
+		"sound": "netherrack"
 	}
 }

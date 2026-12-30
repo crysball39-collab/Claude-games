@@ -2,6 +2,7 @@
 // scripts in Node and smoke-test them (flat stone world at y = 64).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { nbt } from "./nbt.mjs";
 const listeners = () => {
   const subs = [];
   return {
@@ -384,6 +385,9 @@ export class BlockPermutation {
   getState(k) {
     return this.states[k];
   }
+  getAllStates() {
+    return { ...this.states };
+  }
 }
 
 // Chunks a test marks as not loaded ("cx,cz"): placing or reading blocks there throws, as in the game.
@@ -534,7 +538,7 @@ function liquidsMeet(dim, loc, id) {
 }
 
 /** Blocks a body passes through (everything else is a full cube to the physics here). */
-const PASSES = /^minecraft:(air|cave_air|void_air|light_block.*|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|grass|fern|large_fern|deadbush|dead_bush|seagrass|kelp|vine|ladder|torch|wall_torch|soul_torch|redstone_torch|lantern|fire|soul_fire|portal|end_portal|end_gateway|snow_layer|.*_carpet|carpet|rail|.*_rail|redstone_wire|.*pressure_plate|.*_button|lever|.*_sign|.*standing_sign|.*wall_sign|.*_banner|standing_banner|wall_banner|.*_sapling|sapling|dandelion|poppy|.*_tulip|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|sunflower|lilac|rose_bush|peony|.*_mushroom|wheat|carrots|potatoes|beetroot|sweet_berry_bush|web|cobweb|tripwire|string|nether_wart|crimson_roots|warped_roots|nether_sprouts|twisting_vines|weeping_vines|glow_lichen|hanging_roots|cave_vines.*|pink_petals|leaf_litter|wildflowers|bush|firefly_bush|short_dry_grass|tall_dry_grass|cactus_flower|closed_eyeblossom|open_eyeblossom|torchflower|pitcher_plant|golden_dandelion|reeds)$/;
+const PASSES = /^minecraft:(air|cave_air|void_air|light_block.*|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|grass|fern|large_fern|deadbush|dead_bush|seagrass|kelp|vine|ladder|torch|wall_torch|soul_torch|redstone_torch|lantern|fire|soul_fire|portal|end_portal|end_gateway|snow_layer|.*_carpet|carpet|rail|.*_rail|redstone_wire|.*pressure_plate|.*_button|lever|.*_sign|.*standing_sign|.*wall_sign|.*_banner|standing_banner|wall_banner|.*_sapling|sapling|dandelion|poppy|.*_tulip|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|sunflower|lilac|rose_bush|peony|.*_mushroom|wheat|carrots|potatoes|beetroot|sweet_berry_bush|web|cobweb|tripwire|string|nether_wart|crimson_roots|warped_roots|nether_sprouts|twisting_vines|weeping_vines|glow_lichen|hanging_roots|cave_vines.*|pink_petals|leaf_litter|wildflowers|bush|firefly_bush|short_dry_grass|tall_dry_grass|cactus_flower|closed_eyeblossom|open_eyeblossom|torchflower|pitcher_plant|golden_dandelion|reeds)$|^zt:soul_lava$/;
 /** (each kind of block worked out once) */
 const passes = new Map();
 const PASSABLE = { test(id) {
@@ -586,7 +590,8 @@ class Block {
     return /^minecraft:(air|cave_air|void_air)$/.test(this.typeId) || this.typeId.startsWith("minecraft:light_block");
   }
   get isLiquid() {
-    return this.typeId.includes("water") || this.typeId.includes("lava");
+    // (the pack's soul lava is a block like any other, as far as the game knows)
+    return /^minecraft:(flowing_)?(water|lava)$/.test(this.typeId);
   }
   get isSolid() {
     return !this.isAir && !/carpet|barrier|light_block|candle|lantern|chain/.test(this.typeId);
@@ -832,6 +837,7 @@ function sensorFilter(f, self, other) {
   let result;
   if (f.test === "is_family") result = !!subj && (FAMILIES[subj.typeId] ?? []).includes(f.value);
   else if (f.test === "bool_property") result = !!subj && subj.props?.[f.domain] === (f.value ?? true);
+  else if (f.test === "int_property") result = !!subj && subj.props?.[f.domain] === f.value;
   else if (f.test === "has_equipment") result = !!subj && f.domain === "hand" && subj.held?.typeId === f.value;
   else throw new Error("mock damage sensor: no filter test " + f.test);
   return (f.operator ?? "==") === "!=" ? !result : result;
@@ -1217,6 +1223,8 @@ export class Player extends Entity {
     this.isSneaking = false;
     this.isSprinting = false;
     this.isJumping = false;
+    this.isFlying = false;
+    this.selectedSlotIndex = 0;
     this.music = null;
     this.permissions = {};
     this.cameraLog = [];
@@ -1574,6 +1582,7 @@ const MOB_AI = {
   "minecraft:zombified_piglin": { kind: "neutral", speed: 0.12, dmg: 5, reach: 1.7 },
   "minecraft:piglin": { kind: "neutral", speed: 0.1, dmg: 5, reach: 1.7 },
   "minecraft:wither_skeleton": { kind: "melee", speed: 0.12, dmg: 8, reach: 2 },
+  "zt:mini_shard": { kind: "melee", speed: 0.185, dmg: 4, reach: 1.7 },
   "minecraft:cow": { kind: "passive" },
   "minecraft:pig": { kind: "passive" },
   "minecraft:sheep": { kind: "passive" },
@@ -2273,6 +2282,8 @@ class Dimension {
     if ((f?.includeTypes && !f.includeTypes.length)) throw new Error("fill filter: an empty include list");
     const inc = f?.includeTypes ? new Set(f.includeTypes) : undefined;
     const exc = f?.excludeTypes ? new Set(f.excludeTypes) : undefined;
+    const only = f?.includePermutations;
+    if (only && !only.every((p) => p instanceof BlockPermutation)) throw new Error("fill filter: not a permutation");
     if (!opts?.ignoreChunkBoundErrors && areaUnloaded(a, b)) throw new UnloadedChunksError("the area has unloaded chunks");
     let filled = 0;
     for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) {
@@ -2283,6 +2294,10 @@ class Dimension {
             const id = blockAt(this, x, y, z);
             if (inc && !inc.has(id)) continue;
             if (exc && exc.has(id)) continue;
+          }
+          if (only) {
+            const here = blockPerm(x, y, z, this) ?? new BlockPermutation(blockAt(this, x, y, z), {});
+            if (!only.some((p) => p.type.id === here.type.id && Object.entries(p.states).every(([k, v]) => (here.getState(k) ?? 0) === v))) continue;
           }
           placeBlock(this, { x, y, z }, perm);
           filled++;
@@ -2321,8 +2336,36 @@ const dims = new Map([
   ["the_end", new Dimension("minecraft:the_end")],
 ]);
 
+/** The structures in the pack's own files, each read once. */
+const templates = new Map();
+function template(name) {
+  if (!templates.has(name)) {
+    const [space, id] = name.split(":");
+    templates.set(name, nbt(readFileSync(join(process.env.ZT_ROOT ?? "../..", "packs", "ZombieTitan_BP", "structures", space, id + ".mcstructure"))));
+  }
+  return templates.get(name);
+}
+
 const worldDyn = {};
 export const world = {
+  structureManager: {
+    /** Sets one down with its lowest corner at a place (turned or mirrored: not here). */
+    place(name, dim, at, opts) {
+      if (opts && Object.keys(opts).length) throw new Error("structureManager.place: no options here");
+      if (![at.x, at.y, at.z].every(Number.isInteger)) throw new Error("bad structure location");
+      const t = template(name);
+      const [W, H, L] = t.size;
+      if (areaUnloaded(at, { x: at.x + W - 1, y: at.y, z: at.z + L - 1 })) throw new UnloadedChunksError("the area has unloaded chunks");
+      const palette = t.structure.palette.default.block_palette;
+      const cells = t.structure.block_indices[0];
+      for (let i = 0; i < cells.length; i++) {
+        if (cells[i] < 0) continue;
+        const b = palette[cells[i]];
+        placeBlock(dim, { x: at.x + Math.floor(i / (H * L)), y: at.y + (Math.floor(i / L) % H), z: at.z + (i % L) }, new BlockPermutation(b.name, b.states));
+      }
+      log.commands.push("structure " + name);
+    },
+  },
   beforeEvents: {
     playerInteractWithBlock: listeners(),
     playerBreakBlock: listeners(),
@@ -2331,7 +2374,7 @@ export const world = {
   },
   timeOfDay: 14000,
   difficulty: Difficulty.Normal,
-  gameRules: { mobGriefing: true, doMobLoot: true, pvp: true },
+  gameRules: { mobGriefing: true, doMobLoot: true, doMobSpawning: true, pvp: true },
   afterEvents: {
     entitySpawn: listeners(),
     entityDie: listeners(),

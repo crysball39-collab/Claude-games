@@ -235,7 +235,9 @@ def check_worldgen(reg, schema_dir):
                 elif v not in states[k]:
                     problem(f"{rel}: {b['name']}: {k} is never {v!r}")
             for k in states:
-                if k not in b["states"]:
+                # (states that came with 26.50: a template saved before leaves them to the game, or to a script)
+                newer = k == "minecraft:corner" or k.startswith("minecraft:connection_")
+                if k not in b["states"] and not (newer and b["version"] < (1 << 24 | 26 << 16 | 50 << 8)):
                     problem(f"{rel}: {b['name']} lacks its state {k}")
         for at, extra in d["structure"]["palette"]["default"]["block_position_data"].items():
             x, y, z = int(at) // (h * l), int(at) // l % h, int(at) % l
@@ -369,6 +371,14 @@ def main():
         print("  %s: %s" % (name, "clear" if fine else "TOO DEEP"))
         if not fine:
             problem(f"{name} goes {deep:.1f} pixels into its own {bone} ({when})")
+    # what fire can't burn, soul lava can't either (it's a script that burns things there)
+    keeps = re.search(r"const KEEPS = /(.+)/;", open(os.path.join(BP, "scripts", "soul_lava.js")).read()).group(1)
+    for p in sorted(glob.glob(os.path.join(BP, "items", "*.json"))):
+        item = load(p)["minecraft:item"]
+        ident = item["description"]["identifier"]
+        proof = bool(item["components"].get("minecraft:fire_resistant", {}).get("value"))
+        if proof != bool(re.search(keeps, ident)):
+            problem(f"{ident}: fire {'does not burn it' if proof else 'burns it'}, but soul lava {'does' if proof else 'does not'} (soul_lava.js: KEEPS)")
     print("cross references")
     vanilla = vanilla_ids(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -588,12 +598,15 @@ def main():
                "zt:crab_cutscene",
                # where the nukes went off and the ones on their way; a silo's target; the nukes' command
                "zt:nuke_sites", "zt:nuke_flights", "zt:target", "zt:nuke",
-               # which of its abilities a player's Necromancer's Staff is on, and their Dreaded Staff
-               "zt:staff_mode", "zt:dreaded_mode",
+               # which of its abilities a player's Necromancer's Staff is on, their Dreaded Staff, and their Soul of Fire
+               "zt:staff_mode", "zt:dreaded_mode", "zt:soul_of_fire_mode",
                # how often the Necromancer Titan has raised his obelisks, whether he has called a titan back, and whose an obelisk is
                "zt:wards", "zt:called", "zt:of",
+               # the Obsidian Piglin ships, which one a piglin's aboard, and the tag on their crews
+               "zt:ships", "zt:ship", "zt:ship_crew",
                # script events to and from the Player AI Bridge pack
                "zt:ai_ping", "zt:ai_pong", "zt:ai_request", "zt:ai_reply"}
+    dynamic |= {"zt:" + os.path.basename(p)[:-len(".mcstructure")] for p in glob.glob(os.path.join(BP, "structures", "zt", "*.mcstructure"))}
     for pid in set(re.findall(r'"(zt:[a-z_]*[a-z])"', scripts)):  # (ids built from a prefix like "zt:gum_" skipped)
         if pid.startswith("zt:") and pid not in pids and pid not in bp_ids and pid not in item_ids:
             if not pid.startswith("zt:as_") and pid not in ("zt:start_birth", "zt:end_birth", "zt:natural_spawns",

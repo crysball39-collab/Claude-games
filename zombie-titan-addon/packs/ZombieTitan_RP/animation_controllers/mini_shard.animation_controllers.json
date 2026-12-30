@@ -1,0 +1,28 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.mini_shard": {
+			"initial_state": "rise",
+			"states": {
+				"rise": {
+					"animations": [
+						"rise"
+					],
+					"transitions": [
+						{
+							"about": "q.all_animations_finished"
+						}
+					],
+					"blend_transition": 0.1
+				},
+				"about": {
+					"animations": [
+						{
+							"attack": "v.attack_time > 0"
+						}
+					]
+				}
+			}
+		}
+	}
+}

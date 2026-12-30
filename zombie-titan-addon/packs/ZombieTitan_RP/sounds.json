@@ -580,6 +580,52 @@
 						"volume": 0.0
 					}
 				}
+			},
+			"zt:lava_serpent": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.1
+				],
+				"events": {
+					"ambient": "zt.serpent.ambient",
+					"hurt": "zt.serpent.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
+			},
+			"zt:magmatizm": {
+				"volume": 1.0,
+				"pitch": [
+					0.92,
+					1.08
+				],
+				"events": {
+					"ambient": "zt.magma.idle",
+					"hurt": "zt.magma.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
+			},
+			"zt:mini_shard": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.12
+				],
+				"events": {
+					"ambient": "zt.mini_shard.idle",
+					"hurt": "zt.mini_shard.hurt",
+					"death": "zt.mini_shard.death",
+					"step": {
+						"sound": "zt.mini_shard.step",
+						"volume": 0.4
+					}
+				}
 			}
 		}
 	}

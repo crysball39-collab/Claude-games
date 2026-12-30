@@ -1,6 +1,7 @@
 // Titans add-on: wires game events to the titan, minion and item logic, the Players, Glowite
 // and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
-// fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave.
+// fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave; and
+// what's new in the Nether: soul lava, the Obsidian Piglin ships, the Lava Serpent and Magmatizm.
 import { system, world } from "@minecraft/server";
 import * as Allies from "./allies.js";
 import * as Bot from "./bot.js";
@@ -20,6 +21,8 @@ import * as Everest from "./everest.js";
 import * as Floor from "./doors_floor1.js";
 import * as Items from "./doors_items.js";
 import * as Library from "./doors_library.js";
+import * as Serpent from "./lava_serpent.js";
+import * as Totem from "./lava_totem.js";
 import * as Lobby from "./doors_lobby.js";
 import * as Seek from "./doors_seek.js";
 import * as FallGuard from "./fallguard.js";
@@ -28,14 +31,18 @@ import * as Fortress from "./fortress.js";
 import * as Glow from "./glowshroom.js";
 import * as Glowite from "./glowite.js";
 import * as Gum from "./gumgum.js";
+import * as Magma from "./magmatizm.js";
 import { minionTick } from "./minions.js";
 import * as Necro from "./necromancer.js";
+import * as Nether from "./nether_gen.js";
 import * as Nukes from "./nukes.js";
 import * as Obsidian from "./obsidian.js";
 import * as Radiation from "./radiation.js";
 import * as Serum from "./serum.js";
 import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
+import * as Soul from "./soul_lava.js";
+import * as SoulOfFire from "./soul_of_fire.js";
 import * as Staff from "./staff.js";
 import * as Titan from "./titan.js";
 import * as Tower from "./tower.js";
@@ -67,6 +74,9 @@ world.afterEvents.entitySpawn.subscribe(
     else if (type === Allies.SHOT) Allies.onShot(entity);
     else if (type === Necro.TYPE) Necro.onSpawn(entity, cause);
     else if (type === Lich.TYPE) Lich.onSpawn(entity, cause);
+    else if (type === Serpent.TYPE) Serpent.onSpawn(entity);
+    else if (type === Magma.TYPE) Magma.onSpawn(entity, cause);
+    else if (type === "minecraft:item") Totem.onItem(entity);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
   }),
 );
@@ -102,7 +112,30 @@ world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity }) => Necrotitan.onObeliskDied(deadEntity)),
   { entityTypes: [Necrotitan.OBELISK] },
 );
-// (it holds nothing against the dead)
+// an Obsidian Piglin ship sails on with one less
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity }) => Nether.onCrewDied(deadEntity)),
+  { entityTypes: ["minecraft:piglin", "minecraft:piglin_brute"] },
+);
+// the Lava Serpent
+world.afterEvents.entityHurt.subscribe(
+  safe(({ hurtEntity, damageSource }) => Serpent.onHurt(hurtEntity, damageSource.damagingEntity)),
+  { entityTypes: [Serpent.TYPE] },
+);
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity, damageSource }) => Serpent.onDied(deadEntity, damageSource)),
+  { entityTypes: [Serpent.TYPE] },
+);
+// Magmatizm
+world.afterEvents.entityHurt.subscribe(
+  safe(({ hurtEntity, damageSource }) => Magma.onHurt(hurtEntity, damageSource.damagingEntity)),
+  { entityTypes: [Magma.TYPE] },
+);
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity, damageSource }) => Magma.onDied(deadEntity, damageSource)),
+  { entityTypes: [Magma.TYPE] },
+);
+// (the Ultima Iron Golem holds nothing against the dead)
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity }) => Golem.forgive(deadEntity.id)),
   { entityTypes: ["minecraft:player", Bot.TYPE] },
@@ -119,12 +152,15 @@ world.afterEvents.playerPlaceBlock.subscribe(
     BotSkills.playerPlaced.add(BotSkills.placedKey(dimension, block.location));
     Shelter.changed(dimension.id, block.location);
     Sense.soundAt(Bot.live(), dimension, block.location, "place");
+    if (block.typeId === Soul.BLOCK) Soul.placed(player, block);
+    else Soul.disturbed(dimension, block.location);
     People.sawWork(player, block.typeId, block.location, "place");
   }),
 );
 world.afterEvents.playerInteractWithBlock.subscribe(
-  safe(({ block }) => {
+  safe(({ block, beforeItemStack }) => {
     Glowite.onInteract(block);
+    if (beforeItemStack?.typeId === "minecraft:water_bucket") Soul.watered(block.dimension, block.location);
     const id = block.typeId;
     if (/door|gate|chest|barrel/.test(id)) Sense.soundAt(Bot.live(), block.dimension, block.location, /chest|barrel/.test(id) ? "chest" : "door");
   }),
@@ -135,7 +171,10 @@ world.afterEvents.explosion.subscribe(
     const gone = ev.getImpactedBlocks();
     for (const b of gone) Shelter.changed(ev.dimension.id, b.location);
     const at = gone[0]?.location ?? ev.source?.location;
-    if (at) Sense.soundAt(Bot.live(), ev.dimension, at, "explosion");
+    if (at) {
+      Sense.soundAt(Bot.live(), ev.dimension, at, "explosion");
+      Soul.blasted(ev.dimension, at, () => gone.map((b) => b.location));
+    }
   }),
 );
 // (what blew up is still there to be asked where it stood)
@@ -183,6 +222,7 @@ world.afterEvents.entityDie.subscribe(
     Radiation.onPlayerDeath(p.id);
     Staff.onPlayerDeath(p.id);
     Dreaded.onPlayerDeath(p.id);
+    SoulOfFire.onPlayerDeath(p.id);
     Dread.putOut(p.id);
   }),
   { entityTypes: ["minecraft:player"] },
@@ -194,6 +234,8 @@ world.afterEvents.entityHitEntity.subscribe(
       Titan.onPlayerHitTitan(/** @type {import("@minecraft/server").Player} */ (damagingEntity), hitEntity);
     } else if (hitEntity.typeId === Golem.FIST) Golem.onFistStruck(hitEntity, damagingEntity);
     else if (hitEntity.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hitEntity, damagingEntity);
+    else if (hitEntity.typeId === Serpent.TYPE) Serpent.onStruck(hitEntity, damagingEntity);
+    else if (hitEntity.typeId === Magma.SHARD) Magma.onShardStruck(hitEntity, damagingEntity);
     else if (damagingEntity.typeId === Golem.MINION) Golem.onMinionHit(hitEntity);
   }),
 );
@@ -217,6 +259,7 @@ function projectileHit(ev, hit) {
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
   if (hit?.typeId === Golem.FIST) Golem.onFistStruck(hit, ev.source);
   if (hit?.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hit, ev.source);
+  if (hit?.typeId === Magma.SHARD) Magma.onShardStruck(hit, ev.source);
   if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
     Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
   }
@@ -252,6 +295,9 @@ function itemUsed({ source, itemStack }) {
   else if (id === Everest.ITEM) Everest.onUse(source);
   else if (id === Staff.ITEM) Staff.onUse(source);
   else if (id === Dreaded.ITEM) Dreaded.onUse(source);
+  else if (id === SoulOfFire.ITEM) SoulOfFire.onUse(source);
+  else if (id === Totem.TOTEM) Totem.onUse(source);
+  else if (id === "minecraft:bucket") Soul.bucketUsed(source);
   else if (id === Radiation.DETECTOR) {
     const now = system.currentTick;
     if (now - (doorsUsedAt.get(source.id) ?? -99) < 10) return;
@@ -293,6 +339,7 @@ world.afterEvents.playerBreakBlock.subscribe(
     const dim = player.dimension;
     BotSkills.playerPlaced.delete(BotSkills.placedKey(dim, block.location));
     Shelter.changed(dim.id, block.location);
+    Soul.disturbed(dim, block.location);
     Sense.soundAt(Bot.live(), dim, block.location, "break", player);
     People.sawWork(player, brokenBlockPermutation.type.id, block.location, "break");
   }),
@@ -342,6 +389,9 @@ world.afterEvents.playerLeave.subscribe(
     Staff.forgetPlayer(playerId);
     Dreaded.forgetPlayer(playerId);
     Dread.putOut(playerId);
+    Soul.forgetPlayer(playerId);
+    SoulOfFire.forgetPlayer(playerId);
+    Totem.forgetPlayer(playerId);
     doorsUsedAt.delete(playerId);
   }),
 );
@@ -429,5 +479,15 @@ system.runInterval(() => {
     Dread.dreadTick(tick);
   } catch (err) {
     console.warn("[Titans] tower: " + err);
+  }
+  try {
+    Soul.soulTick(tick);
+    Nether.netherTick(tick);
+    Serpent.serpentTick(tick);
+    Totem.totemTick(tick);
+    Magma.magmatizmTick(tick);
+    SoulOfFire.soulOfFireTick(tick);
+  } catch (err) {
+    console.warn("[Titans] Nether: " + err);
   }
 }, 1);

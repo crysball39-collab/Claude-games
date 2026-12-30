@@ -1,0 +1,22 @@
+{
+	"format_version": "1.16.100",
+	"minecraft:fog_settings": {
+		"description": {
+			"identifier": "zt:soul_lava_ocean"
+		},
+		"distance": {
+			"air": {
+				"fog_start": 8.0,
+				"fog_end": 80.0,
+				"fog_color": "#0b2f3a",
+				"render_distance_type": "fixed"
+			},
+			"weather": {
+				"fog_start": 8.0,
+				"fog_end": 80.0,
+				"fog_color": "#0b2f3a",
+				"render_distance_type": "fixed"
+			}
+		}
+	}
+}

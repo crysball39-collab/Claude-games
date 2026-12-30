@@ -327,3 +327,29 @@ entity.zt:soul_obelisk.name=Soul Obelisk
 item.spawn_egg.entity.zt:necromancer_titan.name=Spawn Necromancer Titan
 item.spawn_egg.entity.zt:necromancer_minion.name=Spawn Necromancer Minion
 ## necrotitan end
+## soul_lava begin
+tile.zt:soul_lava.name=Soul Lava
+tile.zt:nether_heart.name=Heart of the Nether
+item.zt:soul_lava_bucket.name=Soul Lava Bucket
+biome.zt:soul_lava_ocean.name=Soul Lava Ocean
+## soul_lava end
+## serpent begin
+entity.zt:lava_serpent.name=Lava Serpent
+entity.zt:lava_serpent_corpse.name=Lava Serpent
+item.spawn_egg.entity.zt:lava_serpent.name=Spawn Lava Serpent
+item.zt:blackstone_patch.name=Blackstone Patch
+item.zt:magma_goop.name=Magma Goop
+item.zt:lava_serpent_head.name=Lava Serpent Head
+## serpent end
+## magmatizm begin
+entity.zt:magmatizm.name=Magmatizm
+entity.zt:magmatizm_corpse.name=Magmatizm
+entity.zt:magma_shard.name=Magmatizm's Shard
+entity.zt:laser_bullet.name=Laser Bullet
+entity.zt:light_beam.name=Beam of Light
+entity.zt:mini_shard.name=Mini Shard
+item.spawn_egg.entity.zt:magmatizm.name=Spawn Magmatizm
+item.spawn_egg.entity.zt:mini_shard.name=Spawn Mini Shard
+item.zt:lava_totem.name=Lava Totem
+item.zt:soul_of_fire.name=Soul of Fire
+## magmatizm end

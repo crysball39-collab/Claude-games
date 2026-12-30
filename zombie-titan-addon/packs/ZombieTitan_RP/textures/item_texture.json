@@ -295,6 +295,24 @@
 		},
 		"zt_necromancer_minion_egg": {
 			"textures": "textures/items/zt_necromancer_minion_egg"
+		},
+		"zt_soul_lava_bucket": {
+			"textures": "textures/items/zt_soul_lava_bucket"
+		},
+		"zt_blackstone_patch": {
+			"textures": "textures/items/zt_blackstone_patch"
+		},
+		"zt_magma_goop": {
+			"textures": "textures/items/zt_magma_goop"
+		},
+		"zt_lava_serpent_head": {
+			"textures": "textures/items/zt_lava_serpent_head"
+		},
+		"zt_lava_totem": {
+			"textures": "textures/items/zt_lava_totem"
+		},
+		"zt_soul_of_fire": {
+			"textures": "textures/items/zt_soul_of_fire"
 		}
 	}
 }

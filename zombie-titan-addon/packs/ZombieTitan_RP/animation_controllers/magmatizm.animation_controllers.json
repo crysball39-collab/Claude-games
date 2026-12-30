@@ -1,0 +1,120 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.magmatizm": {
+			"initial_state": "float",
+			"states": {
+				"float": {
+					"animations": [
+						"float",
+						"look",
+						"dark"
+					],
+					"transitions": [
+						{
+							"bullets": "q.property('zt:anim') == 1"
+						},
+						{
+							"impale": "q.property('zt:anim') == 2"
+						},
+						{
+							"beam": "q.property('zt:anim') == 3"
+						},
+						{
+							"summon": "q.property('zt:anim') == 4"
+						},
+						{
+							"rise": "q.property('zt:anim') == 5"
+						},
+						{
+							"roar": "q.property('zt:anim') == 6"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"bullets": {
+					"animations": [
+						"float",
+						"look",
+						"dark",
+						"bullets"
+					],
+					"transitions": [
+						{
+							"float": "q.property('zt:anim') != 1"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"impale": {
+					"animations": [
+						"float",
+						"look",
+						"dark",
+						"impale"
+					],
+					"transitions": [
+						{
+							"float": "q.property('zt:anim') != 2"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"beam": {
+					"animations": [
+						"float",
+						"look",
+						"beam"
+					],
+					"transitions": [
+						{
+							"float": "q.property('zt:anim') != 3"
+						}
+					],
+					"blend_transition": 0.2
+				},
+				"summon": {
+					"animations": [
+						"float",
+						"look",
+						"dark",
+						"summon"
+					],
+					"transitions": [
+						{
+							"float": "q.property('zt:anim') != 4"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"rise": {
+					"animations": [
+						"float",
+						"dark",
+						"rise"
+					],
+					"transitions": [
+						{
+							"float": "q.property('zt:anim') != 5"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"roar": {
+					"animations": [
+						"float",
+						"look",
+						"dark",
+						"roar"
+					],
+					"transitions": [
+						{
+							"float": "q.property('zt:anim') != 6"
+						}
+					],
+					"blend_transition": 0.3
+				}
+			}
+		}
+	}
+}

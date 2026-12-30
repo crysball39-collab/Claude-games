@@ -1,0 +1,288 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:soul_lava",
+			"menu_category": {
+				"category": "none"
+			},
+			"states": {
+				"zt:level": {
+					"values": {
+						"min": 0,
+						"max": 7
+					}
+				}
+			}
+		},
+		"components": {
+			"minecraft:geometry": {
+				"identifier": "minecraft:geometry.full_block"
+			},
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_soul_lava",
+					"render_method": "opaque",
+					"ambient_occlusion": 0,
+					"face_dimming": false
+				}
+			},
+			"minecraft:collision_box": false,
+			"minecraft:selection_box": true,
+			"minecraft:light_emission": 15,
+			"minecraft:light_dampening": 1,
+			"minecraft:destructible_by_mining": false,
+			"minecraft:destructible_by_explosion": false,
+			"minecraft:replaceable": {},
+			"minecraft:movable": {
+				"movement_type": "popped"
+			},
+			"minecraft:map_color": "#1cb4cc",
+			"minecraft:loot": "loot_tables/blocks/soul_lava.json",
+			"zt:soul_lava": {}
+		},
+		"permutations": [
+			{
+				"condition": "q.block_state('zt:level') == 1",
+				"components": {
+					"minecraft:geometry": {
+						"identifier": "geometry.zt.soul_lava_1",
+						"culling": "zt:culling.soul_lava"
+					},
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							16,
+							14,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:level') == 2",
+				"components": {
+					"minecraft:geometry": {
+						"identifier": "geometry.zt.soul_lava_2",
+						"culling": "zt:culling.soul_lava"
+					},
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"side": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							16,
+							12,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:level') == 3",
+				"components": {
+					"minecraft:geometry": {
+						"identifier": "geometry.zt.soul_lava_3",
+						"culling": "zt:culling.soul_lava"
+					},
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"side": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							16,
+							10,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:level') == 4",
+				"components": {
+					"minecraft:geometry": {
+						"identifier": "geometry.zt.soul_lava_4",
+						"culling": "zt:culling.soul_lava"
+					},
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"side": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							16,
+							7.5,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:level') == 5",
+				"components": {
+					"minecraft:geometry": {
+						"identifier": "geometry.zt.soul_lava_5",
+						"culling": "zt:culling.soul_lava"
+					},
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"side": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							16,
+							5,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:level') == 6",
+				"components": {
+					"minecraft:geometry": {
+						"identifier": "geometry.zt.soul_lava_6",
+						"culling": "zt:culling.soul_lava"
+					},
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"side": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					},
+					"minecraft:selection_box": {
+						"origin": [
+							-8,
+							0,
+							-8
+						],
+						"size": [
+							16,
+							2.5,
+							16
+						]
+					}
+				}
+			},
+			{
+				"condition": "q.block_state('zt:level') == 7",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_soul_lava",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"north": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"south": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"east": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						},
+						"west": {
+							"texture": "zt_soul_lava_flow",
+							"render_method": "opaque",
+							"ambient_occlusion": 0,
+							"face_dimming": false
+						}
+					}
+				}
+			}
+		]
+	}
+}

@@ -86,6 +86,12 @@ GENERATORS = (
     "gen_necrotitan_art.py",  # after gen_tower_art.py and gen_golem_art.py: it borrows from them
     "gen_necrotitan_anims.py",  # after the art: it reads the model
     "gen_necrotitan_data.py",  # after gen_golem_data.py: it borrows from it, and adds to the same files
+    "gen_piglin_ship.py",  # with towerkit.py, as the towers
+    "gen_soul_lava.py",  # after gen_dread_art.py: it borrows from it; it adds to the same files as the others
+    "gen_serpent.py",  # after gen_soul_lava.py: it borrows from it
+    "gen_magmatizm_art.py",
+    "gen_magmatizm_anims.py",  # after the art: it reads the model, and writes the timings magmatizm.js goes by
+    "gen_magmatizm_data.py",  # after gen_soul_lava.py and gen_serpent.py: it borrows from them, and adds to the same files
 )
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")
 STAMP = (2026, 1, 1, 0, 0, 0)

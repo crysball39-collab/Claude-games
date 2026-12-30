@@ -1,0 +1,21 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:structure_set": {
+		"description": {
+			"identifier": "zt:piglin_ship"
+		},
+		"placement": {
+			"type": "minecraft:random_spread",
+			"salt": 730116443,
+			"separation": 7,
+			"spacing": 18,
+			"spread_type": "linear"
+		},
+		"structures": [
+			{
+				"structure": "zt:piglin_ship",
+				"weight": 1
+			}
+		]
+	}
+}

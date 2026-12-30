@@ -1,0 +1,36 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:lava_totem"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"NHN",
+			"NBN",
+			"BNB"
+		],
+		"key": {
+			"H": {
+				"item": "zt:lava_serpent_head"
+			},
+			"N": {
+				"item": "minecraft:netherite_ingot"
+			},
+			"B": {
+				"item": "zt:blackstone_patch"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:lava_serpent_head"
+			}
+		],
+		"result": {
+			"item": "zt:lava_totem",
+			"count": 1
+		}
+	}
+}

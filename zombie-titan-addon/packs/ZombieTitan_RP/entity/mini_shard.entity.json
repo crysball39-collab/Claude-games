@@ -1,0 +1,38 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:mini_shard",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_mini_shard"
+			},
+			"geometry": {
+				"default": "geometry.zt.mini_shard"
+			},
+			"spawn_egg": {
+				"base_color": "#4a1c12",
+				"overlay_color": "#ffc04a"
+			},
+			"scripts": {
+				"scale": "1.0",
+				"animate": [
+					"idle",
+					"main"
+				]
+			},
+			"animations": {
+				"idle": "animation.zt.mini_shard.idle",
+				"attack": "animation.zt.mini_shard.attack",
+				"rise": "animation.zt.mini_shard.rise",
+				"main": "controller.animation.zt.mini_shard"
+			},
+			"render_controllers": [
+				"controller.render.zt.magma_plain"
+			]
+		}
+	}
+}

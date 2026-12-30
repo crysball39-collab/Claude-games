@@ -16,15 +16,17 @@ import { fileURLToPath } from "node:url";
 // blocks and doors; tower: the Dungeon Tower from its real structure file, and the Necromancer;
 // staff: his staff in a player's hands, the undead it raises, and every archer's aim; dread: the
 // Dread Tower and the Dread Lich; dreaded: the staff he leaves; golem and necrotitan: the Ultima
-// Iron Golem and the Necromancer Titan, with their minions)
+// Iron Golem and the Necromancer Titan, with their minions; nether: soul lava, where it lies, and
+// the Obsidian Piglin ships; serpent: the Lava Serpent; magmatizm: the Lava Totem, Magmatizm and the
+// Soul of Fire he leaves)
 // (the Players: bot is its senses, chat and menus; botwords what it makes of ~480 things people
 // say; botpeople following, guarding, helping and fetching for a person who walks about;
 // botsurvive rivers, mines, nights and furnaces when things go wrong; botpath
 // getting about; botcraft a game from nothing; botstations the blocks it uses; botend the way to
-// the dragon; botfight and botblaze its fights; botreal a life in a world like the game's; botai
-// the AI bridge)
+// the dragon; botfight and botblaze its fights, botnether those by the Nether's lava; botreal a life in
+// a world like the game's; botai the AI bridge)
 const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "golem", "necrotitan", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
-  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded"];
+  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "zt-sim-"));
@@ -50,6 +52,7 @@ cpSync(join(here, "person.mjs"), join(work, "person.mjs"));
 cpSync(join(here, "phrases.txt"), join(work, "phrases.txt"));
 // the towers' templates, set down as the world generator does
 cpSync(join(here, "structure.mjs"), join(work, "structure.mjs"));
+for (const to of [work, pkg]) cpSync(join(here, "nbt.mjs"), join(to, "nbt.mjs"));
 // the Player AI Bridge pack's script
 cpSync(join(here, "..", "..", "packs", "PlayerAI_Bridge_BP", "scripts"), join(work, "bridge"), { recursive: true });
 // the blocks the game knows: vanilla ones (per version) and the pack's own, with their states
