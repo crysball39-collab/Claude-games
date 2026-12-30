@@ -144,7 +144,8 @@ export function* obtain(bot, want, n = 1, o = {}) {
     // a handful, and no coal in sight: charcoal from logs, sooner had than a mine dug for it
     const seen = pickTier(bot) >= 1 && !!nextBlock(bot, SOURCES[m("coal")].blocks, 14, 6);
     const wood = Inv.count(bot, "log") >= more + 1;
-    if (!seen && more <= 8 && (wood || !underground(bot)) && (yield* charcoal())) return true;
+    // (just under the ground by day, that's up and to the trees first)
+    if (!seen && more <= 8 && (wood || !underground(bot) || (!isNight() && roofOver(bot) < 14)) && (yield* charcoal())) return true;
     // a minute or two digging for coal
     const dig = { ...sub, deadline: Math.min(sub.deadline, system.currentTick + 2400) };
     if (yield* gatherBlocks(bot, m("coal"), Inv.count(bot, m("coal")) + more, { ...SOURCES[m("coal")], noStrip: depth > 2 }, dig)) return true;
@@ -239,8 +240,12 @@ export function nearStation(bot, id) {
  */
 function* moreFurnaces(bot, n) {
   const have = S.findBlocks(bot.entity.dimension, bot.entity.location, list("furnace", "lit_furnace"), 8, 3).length + Inv.count(bot, m("furnace"));
-  const k = Math.min(Math.min(3, Math.ceil(n / 3)) - have, Math.floor((Inv.count(bot, "stone_tool") - 5) / 8));
-  if (k > 0 && (nearStation(bot, "minecraft:crafting_table") || Inv.has(bot, m("crafting_table")))) yield* S.craft(bot, /** @type {any} */ (D.recipeFor(m("furnace"))), k);
+  const k = Math.min(S.furnacesFor(n) - have, Math.floor((Inv.count(bot, "stone_tool") - 5) / 8));
+  if (k <= 0) return;
+  // (with no table about: four planks, if it has them on it)
+  if (!nearStation(bot, "minecraft:crafting_table") && !Inv.has(bot, m("crafting_table")) &&
+      !(Inv.count(bot, "planks") + Inv.count(bot, "log") * 4 >= 4 && (yield* obtain(bot, m("crafting_table"), 1, { depth: 5, deadline: system.currentTick + 200 })))) return;
+  yield* S.craft(bot, /** @type {any} */ (D.recipeFor(m("furnace"))), k);
 }
 
 /**
@@ -248,12 +253,13 @@ function* moreFurnaces(bot, n) {
  * @param {any} bot @param {string} out @param {number} n @param {any} o
  */
 function* smeltUp(bot, out, n, o) {
-  // some it left in a furnace
-  const job = (bot.smelting ?? []).find((j) => j.id === out && j.dim === bot.entity.dimension.id && B.dist(j.pos, bot.entity.location) < 48);
-  if (job) {
-    if (job.ready > system.currentTick + 40) yield* busyNear(bot, mid(job.pos), job.ready);
-    yield* S.takeSmelted(bot, job);
-    bot.smelting = (bot.smelting ?? []).filter((j) => j !== job);
+  const meanwhile = (at, until) => busyNear(bot, at, until);
+  // some it left in its furnaces (all of them), when something came between
+  const jobs = (bot.smelting ?? []).filter((j) => j.id === out && j.dim === bot.entity.dimension.id && B.dist(j.pos, bot.entity.location) < 64);
+  if (jobs.length) {
+    yield* S.tend(bot, jobs, { meanwhile });
+    // (none it can't get to any more)
+    bot.smelting = (bot.smelting ?? []).filter((j) => !jobs.includes(j) || j.ready > system.currentTick);
   }
   const need = n - Inv.count(bot, out);
   if (need <= 0) return true;
@@ -294,7 +300,7 @@ function* smeltUp(bot, out, n, o) {
     const batch = Math.min(left, 64, Inv.count(bot, input));
     if (batch <= 0) break;
     const had = Inv.count(bot, out);
-    if (!(yield* S.smelt(bot, input, batch, { meanwhile: (at, until) => busyNear(bot, at, until) }))) break;
+    if (!(yield* S.smelt(bot, input, batch, { meanwhile }))) break;
     left -= Inv.count(bot, out) - had;
     if (Inv.count(bot, out) >= n) break;
   }
@@ -356,6 +362,20 @@ export function noticed(bot, p) {
   }
   return false;
 }
+/** Can it see the tree a log is part of: the log itself, or the leaves about it? @param {any} bot @param {Vector3} p */
+function treeSeen(bot, p) {
+  const eye = B.eye(bot);
+  const c = mid(p);
+  const d = B.dist(eye, c);
+  try {
+    const hit = bot.entity.dimension.getBlockFromRay(eye, { x: (c.x - eye.x) / d, y: (c.y - eye.y) / d, z: (c.z - eye.z) / d },
+      { maxDistance: d, includeLiquidBlocks: false, includePassableBlocks: false })?.block;
+    if (!hit) return true;
+    return D.GROUPS.log.includes(hit.typeId) || (/leaves/.test(hit.typeId) && B.dist(mid(hit.location), c) < 5);
+  } catch {
+    return false;
+  }
+}
 /** Does lava touch this block (mining it would let it out)? @param {any} dim @param {Vector3} p */
 function lavaBy(dim, p) {
   return NEIGH.some(([dx, dy, dz]) => /lava/.test(B.idAt(dim, { x: p.x + dx, y: p.y + dy, z: p.z + dz })));
@@ -377,12 +397,13 @@ function chooser(bot) {
     if ((bot.badBlocks.get(B.key(p)) ?? 0) > now) return false;
     // never the block it stands on (a player doesn't dig straight down under itself)
     if (p.x === f.x && p.z === f.z && p.y < f.y) return false;
-    if (!noticed(bot, p)) return false;
     const id = B.idAt(dim, p);
+    const tree = D.GROUPS.log.includes(id);
+    if (!noticed(bot, p) && !(tree && treeSeen(bot, p))) return false;
     if (protect(p.x, p.y, p.z, id)) return false;
     // a bot can't harvest it: don't bother
     if (D.blockInfo(id).tier && !Inv.canHarvestWith(bot, id)) return false;
-    return !lavaBy(dim, p) && S.canSee(bot, p);
+    return !lavaBy(dim, p) && (S.canSee(bot, p) || (tree && treeSeen(bot, p)));
   };
 }
 
@@ -530,8 +551,10 @@ export function* gatherBlocks(bot, item, n, spec, o) {
   // stones come slowly: just enough for its first tools)
   const had = Inv.count(bot, item);
   const first = pickTier(bot) <= 1;
+  // (with a table in its pocket three stones make the better pickaxe on the spot, for the rest)
+  const quick = first && item !== "log" && Inv.has(bot, m("crafting_table"));
   const goal = o.just ? n : item === m("raw_iron") ? had + Math.max(n - had, Math.min(16, ironWanted(bot)))
-    : BULK.has(item) ? Math.max(n, had + (item === "log" ? (first && !had ? 0 : 6) : first ? 8 : 16)) : n;
+    : BULK.has(item) ? Math.max(n, had + (item === "log" ? (first && !had ? 0 : 6) : quick ? 0 : first ? 8 : 16)) : n;
   while (Inv.count(bot, item) < goal) {
     if (timeUp(o) || bot.abort) return Inv.count(bot, item) >= n;
     if (Inv.freeSlots(bot) === 0) yield* S.tossJunk(bot);
@@ -683,6 +706,7 @@ function* mineSeen(bot, spec, item, n) {
 export function* busyNear(bot, at, until) {
   const near = (p) => B.flat(p, at) < 24 && Math.abs(p.y - at.y) < 9;
   const was = bot.doing;
+  let dug = false;
   for (let k = 0; k < 30 && until - system.currentTick > 60 && !bot.abort; k++) {
     let p = pickTier(bot) >= 1 ? nextBlock(bot, GOOD_ORES, 12, 5) : undefined;
     if (p && near(p)) {
@@ -709,6 +733,15 @@ export function* busyNear(bot, at, until) {
         yield* mineCluster(bot, p, STONES, 12);
         continue;
       }
+    }
+    // nothing about up here: stone from under its feet (there's always something to build)
+    if (!dug && pickTier(bot) >= 1 && until - system.currentTick > 260 && Inv.count(bot, "stone_tool") < 64 && !underground(bot) &&
+        bot.world.build && bot.entity.dimension.id === "minecraft:overworld" && digsLeft(bot) > 60) {
+      dug = true;
+      const stone = m("cobblestone");
+      yield* stripMine(bot, { ...SOURCES[stone], y: B.feet(bot).y - 5 }, stone, Math.min(74, Inv.count(bot, stone) + 48), { deadline: until - 80, just: true });
+      bot.doing = was;
+      continue;
     }
     // down a mine: on with a tunnel, for what it might show
     if (underground(bot) && pickTier(bot) >= 1 && until - system.currentTick > 160 && B.dist(bot.entity.location, at) < 18 && digsLeft(bot) > 40) {
@@ -824,7 +857,10 @@ export function* stripMine(bot, spec, item, n, o) {
   let fails = 0;
   const dim = bot.entity.dimension;
   const range = dim.heightRange;
-  const y = Math.max(range.min + 6, Math.min(range.max - 8, spec.y));
+  // (for stone: down until there is stone, on a hill as much as on the flat)
+  const rock = spec.depth ? rockUnder(bot, spec.blocks) : undefined;
+  if (rock) bot.mineDir = rock.dir;
+  const y = Math.max(range.min + 6, Math.min(range.max - 8, rock?.y ?? spec.y));
   // something to dig with (a broken pickaxe gets replaced on the spot)
   const tools = function* () {
     // (and something to fight with: what lives down there won't wait for it)
@@ -909,6 +945,8 @@ export function* stripMine(bot, spec, item, n, o) {
     note();
     if (yield* mineSeen(bot, spec, item, n)) return true;
     if (yield* caves()) return true;
+    // out of the side of the hill: that's no mine (down again from here, or somewhere else)
+    if (spec.depth && !underground(bot)) return Inv.count(bot, item) >= n;
     if (!ok) bot.mineDir = (bot.mineDir + (Math.random() < 0.5 ? 1 : 3)) % 4;
     else if (seg % 5 === 4) bot.mineDir = (bot.mineDir + (Math.random() < 0.5 ? 1 : 3)) % 4;
     // light the tunnel as it goes
@@ -917,6 +955,27 @@ export function* stripMine(bot, spec, item, n, o) {
   return Inv.count(bot, item) >= n;
 }
 
+/**
+ * How deep the stone is under it: the height a staircase down gets into it, the way that's
+ * shortest. @param {any} bot @param {string[]} ids @returns {{y: number, dir: number} | undefined}
+ */
+function rockUnder(bot, ids) {
+  const dim = bot.entity.dimension;
+  const f = B.feet(bot);
+  /** @type {{k: number, y: number, dir: number} | undefined} */
+  let best;
+  for (let d = 0; d < 4; d++) {
+    const i = ((bot.mineDir ?? 0) + d) % 4;
+    const dir = CARD[i];
+    if (!dryWay(bot, f, dir, -5)) continue;
+    for (let k = 1; k <= Math.min(22, (best?.k ?? 23) - 1); k++) {
+      if (!ids.includes(B.idAt(dim, { x: f.x + dir.x * k, y: f.y - k, z: f.z + dir.z * k }))) continue;
+      best = { k, y: f.y - k - 1, dir: i };
+      break;
+    }
+  }
+  return best;
+}
 /**
  * Does a staircase down from f, along dir, for dy blocks start out of water (none where it
  * would dig, or just over it)?
@@ -980,10 +1039,28 @@ export function underground(bot) {
     return false;
   }
 }
+/** How far down it is: blocks from its head up to the open sky (99: a long way). @param {any} bot */
+function roofOver(bot) {
+  const f = B.feet(bot);
+  const dim = bot.entity.dimension;
+  let top = 0;
+  for (let k = 2; k <= 24; k++) {
+    const id = B.idAt(dim, { x: f.x, y: f.y + k, z: f.z });
+    if (id !== "minecraft:air" && !D.isPassable(id) && !/leaves/.test(id)) top = k;
+  }
+  return top > 18 ? 99 : top;
+}
 /** Up to the open air (out of its mine, a staircase up if need be). @param {any} bot */
 export function* toSurface(bot) {
   if (bot.entity.dimension.id !== "minecraft:overworld" || !underground(bot)) return true;
+  const was = bot.doing;
   doing(bot, "heading up to the surface");
+  const ok = yield* upAndOut(bot);
+  doing(bot, was);
+  return ok;
+}
+/** @param {any} bot */
+function* upAndOut(bot) {
   // back out the way it came in, if it knows it and that isn't far
   if ((yield* S.backOut(bot)) && !underground(bot)) return true;
   const door = bot.lastOpen;

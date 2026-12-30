@@ -162,6 +162,7 @@ const PRECIOUS = /diamond|netherite|emerald|ender_|blaze_rod|elytra|totem|golden
 
 /** "food" someone asks for is food that's ready to eat: no rotten flesh, nothing raw. @param {string} id */
 const kindOf = (id) => (id === "food" ? "meal" : id);
+const BOXES = [m("chest"), m("barrel"), m("trapped_chest")];
 /** How many of a thing it keeps for itself (its own pickaxe, a few torches, something to eat). @param {any} bot @param {string} id */
 export function keeps(bot, id) {
   const have = Inv.count(bot, kindOf(id));
@@ -1002,7 +1003,7 @@ export const JOBS = {
       const dim = bot.entity.dimension;
       const p = People.personNamed(job.who);
       const near = p && p.dimension.id === dim.id ? p.location : bot.entity.location;
-      const box = S.findBlocks(dim, near, [m("chest"), m("barrel"), m("trapped_chest")], 12, 6)[0];
+      const box = S.findBlocks(dim, near, BOXES, 12, 6)[0];
       if (!box) {
         say(bot, "I don't see a chest around", { reply: true });
         return "over";
@@ -1019,6 +1020,51 @@ export const JOBS = {
         return true;
       });
       say(bot, n ? pick(["done, it's in the chest", "all in there", "ok, put it in the chest"]) : pick(["I only have what I need on me", "nothing to put in there"]), { reply: true });
+      return true;
+    },
+  },
+
+  // things out of a chest near them, for someone
+  chest: {
+    soon: true, most: 2400, tries: 2,
+    what: (bot, job) => "getting something out of a chest for " + job.who,
+    sorry: () => "I can't get to the chest",
+    run: function* (bot, job) {
+      // (it has them: only the bringing is left)
+      if (job.took) return yield* deliver(bot, job);
+      const dim = bot.entity.dimension;
+      const p = People.personNamed(job.who);
+      const near = p && p.dimension.id === dim.id ? p.location : bot.entity.location;
+      const boxes = S.findBlocks(dim, near, BOXES, 16, 6).slice(0, 6);
+      if (!boxes.length) {
+        say(bot, "I don't see a chest around", { reply: true });
+        return "over";
+      }
+      G.doing(bot, "looking in the chest for " + job.who);
+      let looked = 0;
+      for (const box of boxes) {
+        if (job.list.every((t) => (t.got ?? 0) >= t.n)) break;
+        if (!(yield* S.goTo(bot, { ...box, r: 2.5 }, { tries: 2 }))) continue;
+        looked++;
+        for (const t of job.list) {
+          // ("a sword": whichever there is)
+          if (t.kind && !t.got) t.item = S.inside(bot, box).find((id) => D.bare(id).endsWith("_" + t.kind)) ?? t.item;
+          if ((t.got ?? 0) < t.n && S.inside(bot, box).some((id) => Inv.matches(id, kindOf(t.item)))) t.got = (t.got ?? 0) + (yield* S.withdraw(bot, box, kindOf(t.item), t.n - (t.got ?? 0)));
+        }
+      }
+      if (!looked) return false;
+      const got = job.list.filter((t) => t.got > 0).map((t) => ({ item: t.item, n: t.got, keep: Math.max(0, Inv.count(bot, kindOf(t.item)) - t.got) }));
+      const none = job.list.filter((t) => !t.got && !whyNot(bot, t.item));
+      if (got.length) {
+        job.took = true;
+        job.list = got;
+        return yield* deliver(bot, job);
+      }
+      if (none.length) {
+        const what = listed(none.map((t) => called(t.item)));
+        say(bot, `there's no ${what} in there. want me to get you some?`, { reply: true });
+        bot.asked = { who: job.who, at: system.currentTick, intent: { act: "get", things: none.map((t) => ({ item: t.item, n: t.n, name: called(t.item) })) } };
+      } else say(bot, "it's not in there", { reply: true });
       return true;
     },
   },
@@ -1596,6 +1642,11 @@ function things(bot, p, it) {
     add(bot, { kind: "give", who: to, list });
     return { go: "you can have what I don't need" };
   }
+  if (it.from === "chest") {
+    const list = (it.things ?? []).filter((t) => t.kind !== "all").flatMap((t) => itemsOf(bot, t).slice(0, 1).map((id) => ({ item: id, n: howMany(t, id), kind: t.mat ? undefined : t.kind })));
+    if (!list.length) return it.unknown ? `what's ${aThing(it.unknown)}?` : "what do you need from the chest?";
+    return add(bot, { kind: "chest", who: to, list }) ? { go: pick(["let me look in the chest", "one sec, checking the chest"]) } : "already on it";
+  }
   if (!it.things?.length) {
     if (it.mobs) {
       // "get me a cow"
@@ -1767,6 +1818,7 @@ function talk(bot, p, it) {
       }
       return pick(["for what?", "it's fine", "np"]);
     case "careful": {
+      if (it.what === "ok") return pick(["I won't", "ok, I won't", "don't worry about me"]);
       B.lookAt(bot, { x: bot.entity.location.x * 2 - B.eye(bot).x - B.forward(bot.yaw).x * 5, y: B.eye(bot).y, z: bot.entity.location.z - B.forward(bot.yaw).z * 5 }, 30, 4);
       return pick(["what?!", "where?!", "thanks!!"]);
     }

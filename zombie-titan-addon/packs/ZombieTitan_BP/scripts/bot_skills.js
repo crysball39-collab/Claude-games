@@ -1169,6 +1169,21 @@ export function placedFor(item, yaw) {
   return { id: item };
 }
 
+/** Is any part of a body (its feet at l) where a block at pos would go? @param {Vector3} l @param {Vector3} pos */
+const inWay = (l, pos) => l.x + 0.3 > pos.x + 0.01 && l.x - 0.3 < pos.x + 0.99 && l.z + 0.3 > pos.z + 0.01 && l.z - 0.3 < pos.z + 0.99 &&
+  l.y + 1.8 > pos.y + 0.01 && l.y < pos.y + 0.99;
+/** Out of the way of a block it's about to put down beside it: half a step to the middle of where it stands. @param {any} bot @param {Vector3} pos */
+function* makeRoom(bot, pos) {
+  const f = B.feet(bot);
+  if (f.x === pos.x && f.z === pos.z) return !inWay(bot.entity.location, pos);
+  for (let t = 0; t < 16 && inWay(bot.entity.location, pos); t++) {
+    B.moveTo(bot, { x: f.x + 0.5, y: bot.entity.location.y, z: f.z + 0.5 }, { speed: "walk", tol: 0.08, noFall: true });
+    yield;
+  }
+  B.stop(bot);
+  return !inWay(bot.entity.location, pos);
+}
+
 /**
  * Put a block down at p from its inventory (any of `want`): it looks at the spot, swings, and
  * the block appears with the right facing. Doors and beds take two blocks.
@@ -1187,20 +1202,23 @@ export function* placeBlock(bot, p, want, o = {}) {
   const here = idAt(bot, pos);
   const k = D.blockInfo(here).kind;
   if (!(k === "air" || k === "pass" || k === "liquid" || k === "lava")) return D.isFloor(here);
-  // not into anyone standing there (unless it's under its own feet, mid-jump)
-  if (!o.under) {
-    for (const e of dim.getEntities({ location: mid(pos), maxDistance: 1.2 })) {
-      if (e.typeId === "minecraft:item" || e.typeId === "minecraft:xp_orb") continue;
-      const l = e.location;
-      if (Math.floor(l.x) === pos.x && Math.floor(l.z) === pos.z && l.y < pos.y + 1 && l.y + 1.8 > pos.y) return false;
-    }
-  }
   if (B.dist(B.eye(bot), mid(pos)) > 5) {
     const ok = yield* goTo(bot, { ...pos, r: 3 }, { tries: 2 });
     if (!ok) return false;
   }
+  // not into anyone standing there, itself least of all (unless it's under its own feet, mid-jump)
+  if (!o.under) {
+    if (!(yield* makeRoom(bot, pos))) return false;
+    for (const e of dim.getEntities({ location: mid(pos), maxDistance: 2.5 })) {
+      if (e.id !== bot.entity.id && !/^minecraft:(item|xp_orb|arrow)$/.test(e.typeId) && inWay(e.location, pos)) return false;
+    }
+  }
   B.lookAt(bot, mid(pos), 12, 4);
-  if (!o.under) yield* until(() => B.facing(bot, mid(pos), 30), 6);
+  if (!o.under) {
+    yield* until(() => B.facing(bot, mid(pos), 30), 6);
+    // (it may have slid on a bit, turning to it from a run)
+    if (!(yield* makeRoom(bot, pos))) return false;
+  }
   const spec = placedFor(item.typeId, o.yaw ?? bot.yaw);
   if (o.states) spec.states = { ...(spec.states ?? {}), ...o.states };
   const id = D.bare(item.typeId);
@@ -1301,14 +1319,16 @@ export function* station(bot, blockId, item = blockId, another = false) {
     : blockId === "minecraft:smoker" ? ["minecraft:smoker", "minecraft:lit_smoker"]
     : blockId === "minecraft:blast_furnace" ? ["minecraft:blast_furnace", "minecraft:lit_blast_furnace"]
     : blockId === "minecraft:anvil" ? ["minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil"] : [blockId];
-  const near = another ? [] : findBlocks(dim, bot.entity.location, ids, 12, 5);
+  // (one in its pocket is set down sooner than it walks back to the last)
+  const own = Inv.has(bot, item);
+  const near = another ? [] : findBlocks(dim, bot.entity.location, ids, own ? 6 : 12, own ? 2 : 5);
   for (const p of near) {
     if (B.dist(bot.entity.location, mid(p)) <= 4) return p;
     const ok = yield* goTo(bot, { ...p, r: 2.5 }, { tries: 2, maxNodes: 1500 });
     if (ok) return p;
   }
   // one it put down a little way off (players leave their tables and furnaces about)
-  for (const known of another ? [] : knownStations(bot, blockId, 32)) {
+  for (const known of another ? [] : own ? [] : knownStations(bot, blockId, 32)) {
     if (!ids.includes(B.idAt(dim, known.pos))) {
       W.forget("station", known);
       continue;
@@ -1464,15 +1484,16 @@ export function* smelt(bot, input, n, o = {}) {
   const kind = D.smelterFor(input);
   const dim = bot.entity.dimension;
   const out = D.mc(D.SMELT[D.bare(input)]);
+  const most = furnacesFor(n);
   /** @type {Vector3[]} */
   const at = [];
   for (const id of kind === "furnace" ? ["furnace"] : [kind, "furnace"]) {
     if (at.length) break;
     // those standing about it, then the ones it carries
     for (const p of findBlocks(dim, bot.entity.location, [`minecraft:${id}`, `minecraft:lit_${id}`], 8, 3)) {
-      if (at.length < 3 && furnaceFree(bot, p, input) && (!at.length || B.dist(p, at[0]) < 6)) at.push(p);
+      if (at.length < most && furnaceFree(bot, p, input) && (!at.length || B.dist(p, at[0]) < 6)) at.push(p);
     }
-    while (at.length < Math.min(3, Math.ceil(n / 3)) && Inv.has(bot, "minecraft:" + id)) {
+    while (at.length < most && Inv.has(bot, "minecraft:" + id)) {
       const p = yield* station(bot, "minecraft:" + id, "minecraft:" + id, true);
       if (!p) break;
       at.push(p);
@@ -1496,8 +1517,29 @@ export function* smelt(bot, input, n, o = {}) {
     bot.smelting.push(job);
   }
   if (!jobs.length) return false;
+  yield* tend(bot, jobs, o);
+  return Inv.count(bot, out) > had;
+}
+/** How many furnaces side by side for so many things (two each, four at most). @param {number} n */
+export function furnacesFor(n) {
+  return Math.max(1, Math.min(4, Math.ceil(n / 2)));
+}
+/** When will a furnace it loaded be done, going by what's left in it? @param {any} bot @param {any} job */
+function doneAt(bot, job) {
+  const raw = furnaceContainer(bot, job.pos)?.getItem(0);
+  return raw && raw.typeId === job.input ? system.currentTick + raw.amount * (job.per ?? 200) + 20 : system.currentTick;
+}
+
+/**
+ * See the furnaces it has loaded through: something useful close by while they cook, then it takes
+ * the results out, and the furnaces along.
+ * @param {any} bot @param {any[]} jobs @param {{meanwhile?: (at: Vector3, until: number) => Generator<undefined, any>}} [o]
+ */
+export function* tend(bot, jobs, o = {}) {
+  for (const j of jobs) j.ready = doneAt(bot, j);
   const home = mid(jobs[0].pos);
   const ready = Math.max(...jobs.map((j) => j.ready));
+  const was = bot.doing;
   let work = o.meanwhile?.(home, ready);
   let again = 0;
   try {
@@ -1508,7 +1550,7 @@ export function* smelt(bot, input, n, o = {}) {
         for (const j of jobs) {
           const c = furnaceContainer(bot, j.pos);
           const raw = c?.getItem(0);
-          if (!raw || raw.typeId !== input) continue;
+          if (!raw || raw.typeId !== j.input) continue;
           cooking = true;
           if (now % 100 === 0 && !c.getItem(1) && B.dist(bot.entity.location, mid(j.pos)) < 5) fuelUp(bot, c, raw.amount * j.per);
         }
@@ -1533,16 +1575,49 @@ export function* smelt(bot, input, n, o = {}) {
     }
   } finally {
     work?.return(undefined);
+    bot.doing = was;
   }
   for (const j of jobs) yield* takeSmelted(bot, j);
-  return Inv.count(bot, out) > had;
+  yield* packUp(bot, jobs.map((j) => j.pos));
 }
 
-/** Take what a furnace it loaded has made (it walks back to it). Returns how many it got. @param {any} bot @param {any} job */
+/**
+ * Away from home it takes the furnaces it put down along: knocked down in a moment, where another
+ * would be eight stones to dig.
+ * @param {any} bot @param {Vector3[]} spots
+ */
+export function* packUp(bot, spots) {
+  const dim = bot.entity.dimension;
+  if (!bot.world.build || !Inv.has(bot, (id) => D.toolInfo(id).type === "pickaxe")) return false;
+  if (bot.home && bot.home.dim === dim.id && B.dist(spots[0], bot.home.pos) < 32) return false;
+  let took = 0;
+  for (const at of spots) {
+    if (!/^minecraft:(lit_)?furnace$/.test(idAt(bot, at)) || B.dist(bot.entity.location, mid(at)) > 9) continue;
+    // (only its own, and with nothing cooking in it)
+    const own = W.recall("station", dim.id, at).find((s) => s.id === "minecraft:furnace" && B.dist(s.pos, at) < 0.5);
+    const c = furnaceContainer(bot, at);
+    if (!own || !c || c.getItem(0) || c.getItem(2) || (bot.smelting ?? []).some((j) => B.dist(j.pos, at) < 0.5)) continue;
+    const fuel = c.getItem(1);
+    if (fuel) {
+      c.setItem(1, undefined);
+      Inv.add(bot, fuel);
+    }
+    if (!(yield* mineBlock(bot, at, {}))) continue;
+    W.forget("station", own);
+    took++;
+  }
+  return took > 0;
+}
+
+/**
+ * Take what a furnace it loaded has made (it walks back to it). Returns how many it got, or -1 if
+ * there's no way to it. What's still cooking in it stays, and stays on its mind.
+ * @param {any} bot @param {any} job
+ */
 export function* takeSmelted(bot, job) {
   const at = job.pos;
   bot.now = "going back to its furnace";
-  if (B.dist(bot.entity.location, mid(at)) > 4 && !(yield* goTo(bot, { ...at, r: 2.5 }, { tries: 3 }))) return 0;
+  if (B.dist(bot.entity.location, mid(at)) > 4 && !(yield* goTo(bot, { ...at, r: 2.5 }, { tries: 3 }))) return -1;
   bot.smelting = (bot.smelting ?? []).filter((j) => j !== job);
   const c = furnaceContainer(bot, at);
   if (!c) return 0;
@@ -1562,6 +1637,10 @@ export function* takeSmelted(bot, job) {
   if (raw && !c.getItem(1) && !/lit_/.test(idAt(bot, at))) {
     c.setItem(0, undefined);
     Inv.add(bot, raw);
+  } else if (raw) {
+    job.n = raw.amount;
+    job.ready = doneAt(bot, job);
+    bot.smelting.push(job);
   }
   return n;
 }
@@ -1648,6 +1727,16 @@ export function* deposit(bot, at, keep) {
   yield* wait(4);
   closeChest(bot, at);
   return n;
+}
+/** The kinds of things in a chest. @param {any} bot @param {Vector3} at @returns {string[]} */
+export function inside(bot, at) {
+  const c = furnaceContainer(bot, at);
+  const ids = new Set();
+  for (let i = 0; i < (c?.size ?? 0); i++) {
+    const it = c.getItem(i);
+    if (it) ids.add(it.typeId);
+  }
+  return [...ids];
 }
 /**
  * Take things out of a chest: up to `n` of what it wants. Returns how many it took.

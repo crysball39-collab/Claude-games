@@ -157,11 +157,15 @@ export function* buildHome(bot, opt = {}) {
   const by = site?.o ?? opt.around;
   if (by && B.flat(bot.entity.location, by) > 24 && !(yield* T.travel(bot, by, { r: 6 }))) return false;
   if (!site) {
-    const o = yield* hutSite(bot, opt.around ?? bot.entity.location, opt.around ? 30 : 15);
-    if (!o) {
-      if (!opt.who) yield* G.explore(bot, { far: 32 });
-      return false;
+    let o = yield* hutSite(bot, opt.around ?? bot.entity.location, opt.around ? 30 : 15);
+    // (rough country: a bit further off, and a good look round there)
+    for (let k = 0; !o && !opt.who && k < 5 && !bot.abort; k++) {
+      G.doing(bot, "looking for a good spot for its house");
+      yield* G.explore(bot, { far: 32 });
+      if (G.underground(bot)) yield* G.toSurface(bot);
+      o = yield* hutSite(bot, bot.entity.location, 24);
     }
+    if (!o) return false;
     site = keep.site = { dim: dim.id, o, mat };
   }
   const o = site.o;
@@ -204,7 +208,8 @@ export function* buildHome(bot, opt = {}) {
   // walls, bottom up, then the roof
   const isLog = (id) => D.GROUPS.log.includes(id);
   let level = 0;
-  for (const [x, y, z, post] of HUT) {
+  // (a second round for the ones someone was standing in the way of)
+  for (const [x, y, z, post] of [...HUT, ...HUT]) {
     const p = add(o, x, y, z);
     if (D.isFloor(B.idAt(dim, p))) continue;
     if (y !== level) {

@@ -1468,11 +1468,18 @@ function moveAxis(dim, e, axis, d) {
   const z0 = Math.floor(p.z - w / 2 + 1e-7), z1 = Math.floor(p.z + w / 2 - 1e-7);
   let hit = false;
   let bound = d > 0 ? Infinity : -Infinity;
+  // (as in the game: a block it's in already doesn't stop it)
+  const l = e.location;
+  const within = (x, y, z) => l.x + w / 2 > x + 1e-4 && l.x - w / 2 < x + 1 - 1e-4 && l.z + w / 2 > z + 1e-4 && l.z - w / 2 < z + 1 - 1e-4 && l.y + h > y + 1e-4 && l.y < y + 1 - 1e-4;
   for (let x = x0; x <= x1; x++) {
     for (let y = y0; y <= y1; y++) {
       for (let z = z0; z <= z1; z++) {
         const id = blockAt(dim, x, y, z);
         if (!collides(id, blockPerm(x, y, z, dim), dim, x, y, z)) continue;
+        if (within(x, y, z)) {
+          if (e.typeId === "zt:player") sim.buried = (sim.buried ?? 0) + 1;
+          continue;
+        }
         hit = true;
         if (axis === "y") bound = d > 0 ? Math.min(bound, y - h) : Math.max(bound, y + 1);
         else if (axis === "x") bound = d > 0 ? Math.min(bound, x - w / 2) : Math.max(bound, x + 1 + w / 2);

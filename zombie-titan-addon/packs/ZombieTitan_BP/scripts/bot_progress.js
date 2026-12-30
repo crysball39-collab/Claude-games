@@ -15,6 +15,7 @@ import * as End from "./bot_end.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
 import * as N from "./bot_nether.js";
+import * as S from "./bot_skills.js";
 import * as St from "./bot_stations.js";
 import * as W from "./bot_world.js";
 
@@ -50,6 +51,10 @@ export function foodCount(bot) {
 /** Does it have something at home, or carry one? @param {any} bot @param {string} id */
 function hasOrHome(bot, id) {
   return Inv.has(bot, id) || !!bot.home?.stations?.[D.bare(id)];
+}
+/** Is there one of its own standing about, near enough to walk back to? @param {any} bot @param {string} id */
+function oneNear(bot, id) {
+  return bot.entity.dimension.id !== "minecraft:nether" && S.knownStations(bot, id, 40).length > 0;
 }
 /** Still on its way to the dragon (it's alive, and this one hasn't beaten it). @param {any} bot */
 function toTheEnd(bot) {
@@ -107,8 +112,9 @@ export const STEPS = [
   { id: "stone", say: "getting stone tools", need: (b) => G.pickTier(b) < 2, go: (b) => G.obtain(b, m("stone_pickaxe")) },
   { id: "sword", say: "making a sword", need: (b) => swordTier(b) < 2, go: (b) => G.obtain(b, m("stone_sword")) },
   { id: "axe", say: "making an axe", need: (b) => !hasTool(b, "axe"), go: (b) => G.obtain(b, m("stone_axe")), cool: 6000 },
-  { id: "food", up: true, say: "getting food", need: (b) => foodCount(b) < 5, go: (b) => G.getFood(b, 10, {}) },
-  { id: "furnace", say: "making a furnace", need: (b) => !hasOrHome(b, m("furnace")), go: (b) => G.obtain(b, m("furnace")) },
+  // (while it's in the quarry its first tools came from, for the meat and the iron to come)
+  { id: "furnace", say: "making a furnace", need: (b) => !hasOrHome(b, m("furnace")) && !oneNear(b, m("furnace")), go: (b) => G.obtain(b, m("furnace")) },
+  { id: "food", up: true, say: "getting food", need: (b) => foodCount(b) < 5, go: (b) => G.getFood(b, 7, {}) },
   { id: "torches", say: "making torches", need: (b) => Inv.count(b, m("torch")) < 8, go: (b) => G.obtain(b, m("torch"), 20), cool: 4800 },
   { id: "iron", say: "getting iron", need: (b) => G.pickTier(b) < 3, go: (b) => G.obtain(b, m("iron_pickaxe")) },
   { id: "iron_sword", say: "making an iron sword", need: (b) => swordTier(b) < 3, go: (b) => G.obtain(b, m("iron_sword")) },

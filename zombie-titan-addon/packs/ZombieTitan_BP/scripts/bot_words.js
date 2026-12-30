@@ -12,8 +12,8 @@ const m = D.mc;
  *   item: an id or a group ("log", "food"); kind: gear with no material said ("sword", "armor")
  * @typedef {{act: string, things?: Thing[], unknown?: string, mobs?: string[], mob?: string, who?: string, place?: string,
  *   pos?: {x: number, y?: number, z: number}, what?: string, mine?: boolean, self?: boolean, all?: boolean, ask?: boolean, raw?: string,
- *   n?: number, last?: boolean, hungry?: boolean, instead?: boolean}} Intent
- *   (n: "10 more"; last: of what it was asked for before; instead: in place of what it's on)
+ *   n?: number, last?: boolean, hungry?: boolean, instead?: boolean, from?: string}} Intent
+ *   (n: "10 more"; last: of what it was asked for before; instead: in place of what it's on; from: "chest")
  */
 
 // ---------------------------------------------------------------- how people type
@@ -525,6 +525,7 @@ function read(s, o) {
   }
   if (is(/^do not (?:break|take|steal|destroy|grief|go in|open)\b/) || is(/^stay (?:out|off|away)(?: of| from)? my\b/)) return done("respect");
   if (is(/^do not (?:move|go|leave)\b/)) return done("stay");
+  if (is(/^do not (?:get lost|die|fall|drown|worry|be (?:sad|mad|scared|late|long))\b/)) return done("careful", { what: "ok" });
   if (is(/^do not\b/)) return done("stop");
 
   // ---- how it's getting on
@@ -654,7 +655,8 @@ function read(s, o) {
   if (is(/\bi am (?:almost dead|dying|hurt|low|about to die|on low health|half a heart|nearly dead)\b/) || is(/^(?:heal me|low health|i need (?:health|healing))\b/)) return done("heal");
 
   // ---- things to do
-  if (is(/^(?:help (?:me|us) )?(?:smelt|cook|bake|burn) (?:this|that|it|these|those|them)\b/)) return done("offer", { what: "cook" });
+  if (is(/^(?:help (?:me|us) )?(?:smelt|cook|bake|burn) (?:this|that|it|these|those|them)\b/) ||
+    is(/^(?:make|turn|change|melt) (?:this|that|it|these|those|them) (?:into|to|in)\b/)) return done("offer", { what: "cook" });
   if (is(/^(?:put|place|store|stash|dump|leave|deposit|drop off|drop|move) .*\b(?:in|into|inside)(?: the| my| your| our| a| that| this)* (?:chests?|barrels?|storage)\b/) || is(/^(?:store|stash|deposit|drop off) (?:your|the|all|every|everything)\b/)) return done("store");
   if (is(/\b(?:light (?:up|this|the|it|here|my|our)|(?:place|put|set)(?: down| up)?(?: some| more| a few| the| your)* ?torch(?:es)?|torch (?:this|the|up)|more light|it is (?:too |so |really )?dark|brighten)\b/)) return done("light");
   if (is(new RegExp(`^(?:help me |help us )?(?:build|make|construct|create|design)(?: me| us| yourself| you)?(?: a| an| the| my| our| your| another| one)*(?: \\w+)? ${HOUSE}\\b`))) return done("build", { what: "house", mine: is(/\b(?:me|us|my|our)\b/), self: is(/\byour(?:self)?\b/) });
@@ -679,9 +681,15 @@ function read(s, o) {
 
   // ---- things to give and to fetch
   const forSelf = is(/\b(?:yourself|for you|your own)\b/);
+  // ("get me 5 iron from the chest": out of a chest, not out of the ground)
+  const inBox = /\b(?:from|out of|in|inside) (?:(?:the|my|your|our|that|this|a) )*(?:chests?|barrels?|storage)\b/;
+  const box = inBox.test(t) ? { from: "chest" } : {};
+  const u = t.replace(inBox, " ").replace(/\s+/g, " ").trim();
+  if (box.from && is(/^(?:take|pull|pick)\b/)) return done("get", { ...things(u.replace(/^(?:take|pull|pick)(?: out| up)?\b/, " ")), ...box });
   if (is(/^(?:give|hand|pass|share|toss|throw|lend|drop|spare|trade)\b/) || is(/\b(?:can|could|may) (?:i|we) (?:have|get|borrow|take|use)\b/) || is(/^i will take\b/)) {
-    const w = things(t.replace(/^(?:give|hand|pass|share|toss|throw|lend|drop|spare)(?: me| us| him| her| them)?|\b(?:can|could|may) (?:i|we) (?:have|get|borrow|take|use)\b/, " ").replace(/^\s*(?:over|out|down)\b/, ""));
+    const w = things(u.replace(/^(?:give|hand|pass|share|toss|throw|lend|drop|spare)(?: me| us| him| her| them)?|\b(?:can|could|may) (?:i|we) (?:have|get|borrow|take|use)\b/, " ").replace(/^\s*(?:over|out|down)\b/, ""));
     const to = who && !is(/\bme\b/) ? { who } : {};
+    if (box.from) return done("get", { ...w, ...to, ...box });
     if ((w.things.length === 1 && w.things[0].kind === "all") || (!w.things.length && is(/\byour (?:stuff|things|items|inventory|loot)\b/))) return done("give", { all: true, ...to });
     return done("give", { ...w, ...to });
   }
@@ -694,9 +702,10 @@ function read(s, o) {
     }
     if (is(/^get down$/)) return done("emote", { what: "sneak" });
     if (is(/^get (?:in|on|off|out|up|ready)\b/)) return done("chat", { what: t });
-    const phrase = t.replace(new RegExp(`^(?:help (?:me|us) )?(?:go )?(?:and )?(?:${FETCH})(?: down| up)?(?: me| us| yourself)?\\b|^(?:i|we) (?:really |still |also |kinda |do |just )*(?:need|want|could use|would like|am out of|are out of|ran out of|have no|do not have|am looking for|am trying to)\\b(?: to (?:${FETCH})\\b)?`), " ");
+    const phrase = u.replace(new RegExp(`^(?:help (?:me|us) )?(?:go )?(?:and )?(?:${FETCH})(?: down| up)?(?: me| us| yourself)?\\b|^(?:i|we) (?:really |still |also |kinda |do |just )*(?:need|want|could use|would like|am out of|are out of|ran out of|have no|do not have|am looking for|am trying to)\\b(?: to (?:${FETCH})\\b)?`), " ");
     // killing something for what it drops ("get a cow")
     const w = things(phrase);
+    if (box.from) return done("get", { ...w, ...box });
     // ("smelt some sand": it's glass they want)
     if (is(/^(?:help (?:me|us) )?(?:smelt|cook|bake|burn)\b/)) {
       for (const x of w.things) {
@@ -761,7 +770,7 @@ export function understand(text, o = {}) {
   if (/actually|nevermind|forget|changed|scratch|second|not that|instead|\bno\b/.test(turn)) {
     const left = t.slice(turn.length).trim();
     if (!left || left === "?") {
-      if (/changed|second|not that/.test(turn)) return [{ act: "stop", what: "changed" }];
+      if (/changed|second|not that|wait.*\bno\b|\bno\b.*wait/.test(turn)) return [{ act: "stop", what: "changed" }];
       if (/nevermind|forget|scratch/.test(turn)) return [{ act: "stop" }];
     } else if (DOES.has(read(left.replace(INSTEAD, ""), o).act)) {
       t = left;

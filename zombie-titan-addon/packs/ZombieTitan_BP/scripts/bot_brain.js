@@ -544,8 +544,9 @@ function chores(bot, now) {
     return { name: "chores", prio: PRIO.chores, ttl: 1600, gen: function* () {
       G.doing(bot, "getting what it left in the furnace");
       const n = yield* S.takeSmelted(bot, job);
-      // (nothing in it, or no way back to it: that's that)
-      bot.smelting = (bot.smelting ?? []).filter((j) => j !== job);
+      // (no way back to it: that's that)
+      if (n < 0) bot.smelting = (bot.smelting ?? []).filter((j) => j !== job);
+      yield* S.packUp(bot, [job.pos]);
       return n > 0;
     } };
   }
