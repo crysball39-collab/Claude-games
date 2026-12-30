@@ -141,6 +141,11 @@ def table_bottom():
 
 TABLE = [cube((-8, 0, -8), (16, 3, 16)), cube((-7, 3, -7), (14, 6, 14)), cube((-8, 9, -8), (16, 3, 16))] + [
     c for x in (-8, 5) for z in (-8, 5) for c in (cube((x, 3, z), (3, 6, 3), ("north", "south", "east", "west")), cube((x, 12, z), (3, 1.5, 3)))]
+# (which texture each face takes is said face by face: a model of its own needn't go by the names of the sides)
+for c in TABLE:
+    for face, name in (("up", "top"), ("down", "bottom")):
+        if face in c["uv"]:
+            c["uv"][face]["material_instance"] = name
 
 
 def table():
@@ -150,7 +155,7 @@ def table():
     solid = box((-8, 0, -8), (16, 12, 16))
     block("zt:nether_enchanting_table", {
         "minecraft:geometry": "geometry.zt.nether_enchanting_table",
-        "minecraft:material_instances": {"*": mat("zt_nether_table_side"), "up": mat("zt_nether_table_top"), "down": mat("zt_nether_table_bottom")},
+        "minecraft:material_instances": {"*": mat("zt_nether_table_side"), "top": mat("zt_nether_table_top"), "bottom": mat("zt_nether_table_bottom")},
         "minecraft:collision_box": solid,
         "minecraft:selection_box": solid,
         "minecraft:destructible_by_mining": {"seconds_to_destroy": 5},

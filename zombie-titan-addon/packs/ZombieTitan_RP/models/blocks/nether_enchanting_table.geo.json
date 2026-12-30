@@ -83,7 +83,8 @@
 									"uv_size": [
 										16,
 										16
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -93,7 +94,8 @@
 									"uv_size": [
 										16,
 										16
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						},
@@ -157,7 +159,8 @@
 									"uv_size": [
 										14,
 										14
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -167,7 +170,8 @@
 									"uv_size": [
 										14,
 										14
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						},
@@ -231,7 +235,8 @@
 									"uv_size": [
 										16,
 										16
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -241,7 +246,8 @@
 									"uv_size": [
 										16,
 										16
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						},
@@ -359,7 +365,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -369,7 +376,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						},
@@ -487,7 +495,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -497,7 +506,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						},
@@ -615,7 +625,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -625,7 +636,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						},
@@ -743,7 +755,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "top"
 								},
 								"down": {
 									"uv": [
@@ -753,7 +766,8 @@
 									"uv_size": [
 										3,
 										3
-									]
+									],
+									"material_instance": "bottom"
 								}
 							}
 						}

@@ -14,11 +14,11 @@
 					"texture": "zt_nether_table_side",
 					"render_method": "opaque"
 				},
-				"up": {
+				"top": {
 					"texture": "zt_nether_table_top",
 					"render_method": "opaque"
 				},
-				"down": {
+				"bottom": {
 					"texture": "zt_nether_table_bottom",
 					"render_method": "opaque"
 				}
