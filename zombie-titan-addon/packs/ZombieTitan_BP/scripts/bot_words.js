@@ -423,7 +423,7 @@ export function mobIn(phrase) {
 
 /** A place it may know. @param {string} t @returns {string | undefined} */
 function placeIn(t) {
-  if (/\b(where i died|my (?:death|stuff|things|items|loot|grave|body)|i died|death spot|death point)\b/.test(t)) return "death";
+  if (/\b(where i (?:just |last )?(?:died|got killed)|my (?:death|stuff|things|items|loot|grave|body)|i died|death spot|death point)\b/.test(t)) return "death";
   if (/^(?:take|lead|show|bring|guide) (?:me|us) there$/.test(t)) return "there";
   if (/\bmy (?:house|home|base|bed|place|hut)\b/.test(t)) return "mine";
   if (/\b(?:house|home|base|hut|place|bed|cabin)\b/.test(t)) return "home";
@@ -594,7 +594,7 @@ function read(s, o) {
   if (is(/\bwhat (?:should|do|can|shall) (?:we|i) (?:do|play|build)\b/) || is(/\bi am bored\b/) || is(/\bwhat is (?:next|fun)\b/)) return done("bored");
 
   // ---- where to be
-  if (is(/\bi (?:just )?(?:died|got killed)\b/) || is(/\b(?:get|fetch|bring|grab|recover|find|pick up|save|collect)(?: me)?(?: back)? my (?:stuff|things|items|loot|gear)\b/)) return done("recover");
+  if (is(/(?<!where )\bi (?:just )?(?:died|got killed)\b/) || is(/\b(?:get|fetch|bring|grab|recover|find|pick up|save|collect)(?: me)?(?: back)? my (?:stuff|things|items|loot|gear)\b/)) return done("recover");
   if (is(/\b(?:duel|(?:want to|do you want to) fight$|^fight$|fight me|battle me|pvp|spar|fight us|versus me|vs me|come at me)\b/) && !is(/\b(?:help|with me)\b/)) return done("duel");
   if (is(/^(?:follow|come with|come along|tag along|join|stick with|stay with|stay close|stay near|walk with|keep up|come on|let us go|go with|travel with|come explore|let us explore|follow along|accompany|with me)\b/) && !coordsIn(t)) {
     if (who && !is(/\b(?:me|us)\b/)) return done("follow", { who });

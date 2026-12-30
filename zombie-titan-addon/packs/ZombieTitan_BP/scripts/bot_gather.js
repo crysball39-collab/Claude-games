@@ -424,10 +424,10 @@ export function nextBlock(bot, ids, r, rv = Math.min(8, r), most = 60) {
 /**
  * The same, looking close by first and then further, a few dozen blocks a tick (there's a lot of
  * stone in the world to look over).
- * @param {any} bot @param {string[]} ids @param {number} r @param {number} [rv]
+ * @param {any} bot @param {string[]} ids @param {number} r @param {number} [rv] @param {(p: Vector3) => boolean} [not] ones it leaves
  * @returns {Generator<undefined, Vector3 | undefined>}
  */
-export function* seek(bot, ids, r, rv = Math.min(8, r)) {
+export function* seek(bot, ids, r, rv = Math.min(8, r), not = undefined) {
   const tried = new Set();
   let n = 0;
   for (const rr of r > 8 ? [5, r] : [r]) {
@@ -436,6 +436,7 @@ export function* seek(bot, ids, r, rv = Math.min(8, r)) {
       const k = B.key(p);
       if (tried.has(k)) continue;
       tried.add(k);
+      if (not?.(p)) continue;
       if (chooser(bot)(p)) return p;
       if (++here >= 240) break;
       if (++n % 30 === 0) yield;

@@ -6,6 +6,7 @@ import { EquipmentSlot, ItemStack, system } from "@minecraft/server";
 import * as D from "./bot_data.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Container} Container */
+/** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 const HAND = EquipmentSlot.Mainhand;
 const OFFHAND = EquipmentSlot.Offhand;
@@ -393,18 +394,26 @@ export function freeSlots(bot) {
 /**
  * Drop a stack in front of it (tossed, as a player throws one out), or at its feet. It won't
  * pick a tossed item back up for a minute.
- * @param {any} bot @param {ItemStack} item @param {boolean} [toss]
+ * @param {any} bot @param {ItemStack} item @param {boolean} [toss] @param {{far?: number, at?: Vector3}} [o]
+ *   far: tossed so far (it lands at the feet of someone that far off, not in the river behind
+ *   them); at: put down just there
  */
-export function drop(bot, item, toss = true) {
+export function drop(bot, item, toss = true, o = {}) {
   const e = bot.entity;
   try {
     const head = e.getHeadLocation();
     const f = { x: -Math.sin((bot.yaw * Math.PI) / 180), z: Math.cos((bot.yaw * Math.PI) / 180) };
+    if (o.at) {
+      const put = e.dimension.spawnItem(item, { x: o.at.x, y: o.at.y + 0.3, z: o.at.z });
+      if (put?.id) bot.tossed.set(put.id, system.currentTick + 1200);
+      return put;
+    }
     const at = toss ? { x: head.x + f.x * 0.4, y: head.y - 0.3, z: head.z + f.z * 0.4 } : { ...e.location, y: e.location.y + 0.3 };
     const ent = e.dimension.spawnItem(item, at);
     if (toss) {
       try {
-        ent.applyImpulse({ x: f.x * 0.3, y: 0.1, z: f.z * 0.3 });
+        const v = Math.max(0.05, Math.min(0.3, ((o.far ?? 4) - 0.4) / 12));
+        ent.applyImpulse({ x: f.x * v, y: 0.1, z: f.z * v });
       } catch {
         /* items can't always be pushed */
       }

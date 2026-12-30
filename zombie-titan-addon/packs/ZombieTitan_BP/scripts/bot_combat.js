@@ -136,11 +136,12 @@ export function hit(bot, t, now) {
   if (crit) dmg *= 1.5;
   dmg = Math.max(0.5, dmg);
   if (sparring(bot, t.id)) dmg = Math.min(dmg, 4);
-  // (it never kills a person)
-  if (t.typeId === "minecraft:player") {
-    const left = hpOf(t) - 1;
+  // (it never kills a person: it leaves them two hearts, to get away on)
+  const person = t.typeId === "minecraft:player";
+  if (person) {
+    const left = hpOf(t) - 4;
     if (left < 1) return false;
-    dmg = Math.min(dmg, left);
+    dmg = Math.min(dmg, 10, left);
   }
   let ok = false;
   try {
@@ -170,7 +171,7 @@ export function hit(bot, t, now) {
     /* some things can't be pushed */
   }
   const fire = Inv.enchantLevel(held, "fire_aspect");
-  if (fire && !sparring(bot, t.id)) {
+  if (fire && !person && !sparring(bot, t.id)) {
     try {
       t.setOnFire(4 * fire, true);
     } catch {
@@ -421,6 +422,9 @@ const styleOf = (id) => (Sense.CREEPERS.has(id) ? "boom" : FLYING.has(id) ? "fly
 const halfOf = (id) => SIZE[id]?.[0] ?? 0.3;
 const blowOf = (id) => BLOW[id] ?? 3;
 
+/** Is there water there? @param {any} bot @param {Vector3} p */
+const wet = (bot, p) => /water/.test(B.idAt(bot.entity.dimension, p));
+
 /** @typedef {{e: Entity, id: string, how: string}} Foe */
 /**
  * The foes about it that it knows of: what attacks on sight, and what it has a quarrel with (not
@@ -451,10 +455,15 @@ export function foesNear(bot, r = 12) {
   }
   return bot.foes.list.filter((f) => f.e.isValid);
 }
-/** Whom to go for: the nearest, a creeper that's close before anything, one a blow will finish sooner. @param {any} bot @param {Entity | undefined} cur @param {Foe[]} foes */
+/**
+ * Whom to go for: the nearest, a creeper that's close before anything, one a blow will finish
+ * sooner; before those, what's at someone it guards (or going for a friend).
+ * @param {any} bot @param {Entity | undefined} cur @param {Foe[]} foes
+ */
 function pickFoe(bot, cur, foes) {
   const now = system.currentTick;
   const l = bot.entity.location;
+  const ward = bot.ward && now - bot.ward.at < 40 ? bot.ward.pos : undefined;
   const strike = Inv.heldDamage(bot);
   const pressed = foes.some((f) => f.how === "melee" && B.dist(f.e.location, l) < 4);
   let best;
@@ -471,6 +480,13 @@ function pickFoe(bot, cur, foes) {
     else if (f.how !== "melee") s += pressed ? 4 : 0;
     if (Math.abs(p.y - l.y) > 3.5) s += 5;
     if (f.e.id === cur?.id) s -= 1.5;
+    if (d > 2.5) {
+      const off = ward ? B.dist(p, ward) : Infinity;
+      if (off < 3.5 || f.e.id === bot.defend?.id) s -= 8;
+      else if (off < 8) s -= 3;
+      // (one that's in the water, and it isn't, can wait till it comes out)
+      if (!bot.inWater && f.how !== "shoot" && f.how !== "fly" && wet(bot, p)) s += 8;
+    }
     if (d < 6 && hpOf(f.e) <= strike) s -= 1.5;
     if (s < score) {
       score = s;
@@ -645,6 +661,8 @@ export function* fight(bot, t, o = {}) {
     // when it last got anywhere with this one, and the nearest it's been
     gain: system.currentTick, best: Infinity,
     clear: false, looked: -99, steer: 0, jumped: 0, towered: false,
+    // how many times running it has found no way to this one, and whether it's to break off
+    noWay: 0, leave: false,
   };
   /** @param {Entity} next */
   const turnTo = (next) => {
@@ -654,6 +672,16 @@ export function* fight(bot, t, o = {}) {
     st.gain = system.currentTick;
     st.best = Infinity;
     st.looked = -99;
+    st.noWay = 0;
+    st.leave = false;
+  };
+  /** This one it can't get at (or needn't): the next, or none. @param {number} rest how long it lets it be */
+  const letBe = (rest) => {
+    bot.ignore.set(t.id, system.currentTick + rest);
+    const next = battle ? pickFoe(bot, undefined, foes) : undefined;
+    if (!next || next.id === t.id) return false;
+    turnTo(next);
+    return true;
   };
   let foes = battle ? foesNear(bot) : [];
   const done = () => (bot.lastKill === first || !alive(t) ? "killed" : "gone");
@@ -678,7 +706,7 @@ export function* fight(bot, t, o = {}) {
       bot.lastTargetPos = { ...t.location };
       if (reach > (o.giveUp ?? 24) || t.dimension.id !== bot.entity.dimension.id) return "lost";
       if (o.until?.()) return "timeout";
-      if (o.leave && i % 5 === 0 && o.leave(t)) return "lost";
+      if (st.leave || (o.leave && i % 5 === 0 && o.leave(t))) return "lost";
       // going badly: away
       if (o.until) {
         /* (it sees that one through) */
@@ -697,16 +725,20 @@ export function* fight(bot, t, o = {}) {
       const underFire = now - Math.max(bot.shotAt ?? -1e9, bot.blockedAt ?? -1e9) < 100;
       // shot at by something it can't catch (across water) and can't shoot back at: out of there
       if (battle && how === "shoot" && underFire && reach > REACH + 0.5 && now - st.gain > (bot.inWater ? 60 : 110) && !canShoot(bot)) {
+        // (not when it guards someone: it stays with them)
+        if (bot.ward && now - bot.ward.at < 40) return "lost";
         bot.cautious = true;
         bot.ignore.set(t.id, now + 300);
         return "flee";
       }
-      if (now - st.gain > (underFire ? 500 : 240) || st.shots >= (underFire ? 40 : 16)) {
-        bot.ignore.set(t.id, now + 400);
-        const next = battle ? pickFoe(bot, undefined, foes) : undefined;
-        if (!next || next.id === t.id) return "lost";
-        turnTo(next);
-        continue;
+      if (now - st.gain > (underFire ? 500 : 240) || st.shots >= (underFire ? 40 : 16) || (battle && st.noWay >= 3)) {
+        if (letBe(400)) continue;
+        return "lost";
+      }
+      // over the edge and down there: it needn't jump after it (unless that's where someone it guards is)
+      if (battle && how !== "shoot" && how !== "fly" && l.y - t.location.y > 4.5 && reach > REACH + 1 && !(bot.ward && now - bot.ward.at < 40 && B.dist(t.location, bot.ward.pos) < 8)) {
+        if (letBe(200)) continue;
+        return "lost";
       }
       B.lookAt(bot, centre(t), 6, 5);
 
@@ -803,16 +835,33 @@ export function* fight(bot, t, o = {}) {
         st.clear = fd < 16 && P.clearWay(bot.entity.dimension, l, t.location, { drop: 3 });
       }
       const direct = reach <= REACH + 0.5 || st.clear || (fd < 5 && foes.length > 1);
-      // in deep water, and it isn't: on dry land first, where it can move
-      if (bot.inWater && battle && reach > REACH + 1 && now - (st.ashore ?? -999) > 200) {
+      // in deep water, and it isn't: on dry land first, where it can move (one that's further off
+      // it goes after, and comes out of the water on the way)
+      if (bot.inWater && battle && reach > REACH + 1 && reach < 8 && now - (st.ashore ?? -999) > 200) {
         st.ashore = now;
         yield* S.ashore(bot, () => foes.some((f) => f.e.isValid && B.dist(f.e.location, bot.entity.location) < 3));
         st.looked = -99;
         yield;
         continue;
       }
-      // it's in the water: let it come out
-      if (!bot.inWater && battle && how !== "shoot" && reach > REACH && /water/.test(B.idAt(bot.entity.dimension, t.location))) {
+      // it's in the water: let it come out (and if it doesn't, it can stay there)
+      if (!bot.inWater && battle && how !== "shoot" && reach > REACH && wet(bot, t.location)) {
+        if (now - st.gain > 60) {
+          if (letBe(200)) continue;
+          return "lost";
+        }
+        if (bot.move) B.stop(bot);
+        yield;
+        continue;
+      }
+      // on guard, and no straight way to it: it's coming to them anyway, so it waits for it there
+      // (swimming off to meet it leaves them on their own)
+      const ward = battle && bot.ward && now - bot.ward.at < 40 ? bot.ward.pos : undefined;
+      if (ward && !st.clear && reach > REACH + 0.5 && how !== "shoot" && how !== "fly" && B.dist(l, ward) < 5 && B.dist(t.location, ward) > 4) {
+        if (now - st.gain > 100) {
+          if (letBe(80)) continue;
+          return "lost";
+        }
         if (bot.move) B.stop(bot);
         yield;
         continue;
@@ -821,12 +870,14 @@ export function* fight(bot, t, o = {}) {
         // the way round whatever's between (on foot: no pillaring up to a thing in the air; under it will do)
         const air = how === "fly" || thrower || high;
         const got = yield* S.chase(bot, () => (alive(t) ? air ? { x: t.location.x, y: bot.entity.location.y, z: t.location.z } : t.location : undefined), {
-          near: air ? 2.4 : how === "boom" ? 3.4 : 2.7, high: 3, ticks: 80, noPlace: true, maxNodes: 900,
+          // (round and up to an archer on a cliff takes some looking for)
+          near: air ? 2.4 : how === "boom" ? 3.4 : 2.7, high: 3, ticks: 80, noPlace: true, maxNodes: how === "shoot" && Math.abs(t.location.y - l.y) > 3 ? 2500 : 900, digMost: 25,
           interrupt: () => {
             const q = system.currentTick;
             if ((q + bot.phase) % 4) return false;
             foes = battle ? foesNear(bot) : [];
             const m = bot.entity.location;
+            if (o.leave && alive(t) && o.leave(t)) return (st.leave = true);
             if ((battle && q >= (bot.cornered ?? -1) && losing(bot, foes, o.fleeHp)) || foes.some((f) => f.e.id !== t.id && B.dist(f.e.location, m) < (f.how === "boom" ? 5 : 3.5))) return true;
             // near enough to go at it by itself
             return alive(t) && B.flat(m, t.location) < (how === "shoot" ? 12 : 6) && P.clearWay(bot.entity.dimension, m, t.location, { drop: 3 });
@@ -834,6 +885,7 @@ export function* fight(bot, t, o = {}) {
         });
         if (!got && !alive(t)) continue;
         st.looked = -99;
+        st.noWay = !got && B.dist(bot.entity.location, l) < 1 && !foes.some((f) => f.e.id !== t.id && f.e.isValid && B.dist(f.e.location, l) < 6) ? st.noWay + 1 : 0;
         // (there, by its feet, and still out of reach: it can't be got at from here)
         if (got && B.dist(B.eye(bot), nearestPoint(t, B.eye(bot))) > REACH + 0.6) st.gain -= 60;
         yield;

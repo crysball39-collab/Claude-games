@@ -88,6 +88,14 @@ export function person(dim, at, name = "Steve") {
         if (q.y > base && Math.hypot(nx, nz) < 0.8) base = q.y;
       }
     }
+    // standing still they fall if there's no ground under them (fell: how often it was dug away)
+    if (!p.route.length && Math.abs(base - Math.round(base)) < 0.01) {
+      const at = `${x},${Math.round(base)},${z}`;
+      if ([[-0.29, -0.29], [0.29, -0.29], [-0.29, 0.29], [0.29, 0.29]].every(([dx, dz]) => passable(blockId(dim, Math.floor(x + dx), Math.round(base) - 1, Math.floor(z + dz))))) {
+        base = Math.round(base) - 1;
+        if (p.stood === at) p.fell = (p.fell ?? 0) + 1;
+      } else p.stood = at;
+    }
     p.baseY = base;
     let y = base;
     if (p.how === "hop" && p.route.length) {

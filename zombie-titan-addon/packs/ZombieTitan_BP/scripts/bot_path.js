@@ -134,7 +134,7 @@ const DIAG_B = [2, 3, 2, 3];
  *   reach within r of (x, y, z); leave out y for "any height"; or a test (with x, z and r saying
  *   roughly where the places that pass it are, if they're far)
  * @param {{mine?: (id: string) => number, blocks?: number, maxNodes?: number, protect?: (x: number, y: number, z: number, id: string) => boolean,
- *   maxDrop?: number, digDown?: boolean, avoidWater?: boolean, weight?: number, portal?: boolean, blocked?: Set<string>, noLeap?: boolean,
+ *   maxDrop?: number, digDown?: boolean, avoidWater?: boolean, weight?: number, price?: number, portal?: boolean, blocked?: Set<string>, noLeap?: boolean,
  *   shun?: {x: number, y: number, z: number, r: number}[]}} o
  *   mine: ticks to break a block with its tools (Infinity: it can't); blocks: blocks it can place;
  *   weight: how much to trust the straight-line distance (above 1 is faster, a little less direct);
@@ -352,6 +352,9 @@ function* run(me, dim, start, goal, o) {
   bin = 1e9;
   load(first);
   consider(first, 0, 0);
+  // the best it has found if it can't find the way: near the goal (and with `price` not at any
+  // price: after someone it won't dig through a hill to be two blocks nearer)
+  const price = o.price ?? 0;
   let closest = 0;
   let closestFar = far(first);
   let found = -1;
@@ -376,7 +379,7 @@ function* run(me, dim, start, goal, o) {
       found = n;
       break;
     }
-    const away = far(i);
+    const away = far(i) + g * price;
     if (away < closestFar) {
       closestFar = away;
       closest = n;
@@ -420,8 +423,8 @@ function* run(me, dim, start, goal, o) {
       if ((a0 & (ROOM | DOOR)) !== 0 && (a1 & (ROOM | DOOR)) !== 0) {
         const door = (((a0 & ROOM) === 0 && (a0 & DOOR) !== 0) || ((a1 & ROOM) === 0 && (a1 & DOOR) !== 0)) ? 16 : 0;
         if ((b0 & (FLOOR | WATER)) !== 0 || (a0 & (CLIMB | WATER)) !== 0) {
-          // across (through a door if there is one)
-          if ((a0 & WATER) !== 0) consider(t, 34 + wet, SWIM);
+          // across (through a door if there is one); over water it swims, half out of it
+          if ((a0 & WATER) !== 0 || ((b0 & FLOOR) === 0 && (b0 & WATER) !== 0 && (a0 & CLIMB) === 0)) consider(t, 34 + wet + door, SWIM);
           else consider(t, 16 + door, WALK);
         } else if (door === 0) {
           // off the edge: down to the ground, or into water

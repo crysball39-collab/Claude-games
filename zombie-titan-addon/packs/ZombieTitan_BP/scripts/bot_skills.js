@@ -107,12 +107,36 @@ export const playerPlaced = new Set();
 /** @param {Dimension} dim @param {Vector3} p */
 export const placedKey = (dim, p) => dim.id + "|" + B.key(p);
 
+/** The blocks people (and other Players) near it stand on: it doesn't dig the ground out from under anyone. @param {any} bot */
+export function underfoot(bot) {
+  const out = new Set();
+  const dim = bot.entity.dimension;
+  const l = bot.entity.location;
+  let near = [];
+  try {
+    near = [...dim.getPlayers({ location: l, maxDistance: 16 }), ...dim.getEntities({ type: "zt:player", location: l, maxDistance: 16 })];
+  } catch {
+    near = [];
+  }
+  for (const e of near) {
+    if (e.id === bot.entity.id) continue;
+    const q = e.location;
+    for (const [dx, dz] of [[-0.29, -0.29], [0.29, -0.29], [-0.29, 0.29], [0.29, 0.29]]) {
+      for (const dy of [0.05, 1.05]) out.add(Math.floor(q.x + dx) + "," + Math.floor(q.y - dy) + "," + Math.floor(q.z + dz));
+    }
+  }
+  return out;
+}
+
 /** May this Player break the block at p? (natural blocks, and ones it placed itself) @param {any} bot */
 export function protector(bot) {
   const dim = bot.entity.dimension;
+  const feet = underfoot(bot);
   return (x, y, z, id) => {
     if (!bot.world.build) return true;
-    const k = dim.id + "|" + x + "," + y + "," + z;
+    const p = x + "," + y + "," + z;
+    if (feet.size && feet.has(p)) return true;
+    const k = dim.id + "|" + p;
     if (bot.placed.has(k)) return false;
     if (playerPlaced.has(k)) return true;
     if (/_leaves$/.test(id)) return false;
@@ -127,15 +151,20 @@ export function protector(bot) {
  */
 export function structureProtector(bot) {
   const dim = bot.entity.dimension;
+  const feet = underfoot(bot);
   return (x, y, z, id) => {
     if (!bot.world.build) return true;
+    if (feet.size && feet.has(x + "," + y + "," + z)) return true;
     if (playerPlaced.has(dim.id + "|" + x + "," + y + "," + z)) return true;
     return /chest|barrel|shulker_box|mob_spawner|end_portal_frame|bed$/.test(id);
   };
 }
 
-/** How long it would take this Player to break a block, with its best tool (for the search). @param {any} bot */
-export function mineTimer(bot) {
+/**
+ * How long it would take this Player to break a block, with its best tool (for the search).
+ * @param {any} bot @param {number} [most] it won't, if it takes longer than this
+ */
+export function mineTimer(bot, most = Infinity) {
   const tools = Inv.stacks(bot).map((s) => s.item).filter((it) => D.toolInfo(it.typeId).type !== "hand");
   const cache = new Map();
   return (id) => {
@@ -143,6 +172,7 @@ export function mineTimer(bot) {
     if (t !== undefined) return t;
     t = D.breakTicks(id, undefined, { inWater: false });
     for (const it of tools) t = Math.min(t, D.breakTicks(id, it.typeId, { efficiency: Inv.enchantLevel(it, "efficiency") }));
+    if (t > most) t = Infinity;
     cache.set(id, t);
     return t;
   };
@@ -152,10 +182,12 @@ export function mineTimer(bot) {
 // (the cheapest first: cobblestone last, it's what tools and furnaces are made of)
 export const SCAFFOLD = ["minecraft:dirt", "minecraft:netherrack", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff",
   "minecraft:cobbled_deepslate", "minecraft:end_stone", "minecraft:blackstone", "minecraft:stone", "minecraft:cobblestone"];
+/** How many of a block it can build with: not what it's carrying to someone. @param {any} bot @param {string} id */
+const free = (bot, id) => Inv.count(bot, id) - (bot.promised?.get(id) ?? 0);
 /** @param {any} bot */
 export function scaffoldCount(bot) {
   let n = 0;
-  for (const id of SCAFFOLD) n += Inv.count(bot, id);
+  for (const id of SCAFFOLD) n += Math.max(0, free(bot, id));
   return n;
 }
 
@@ -196,7 +228,8 @@ export function* plan(bot, goal, o = {}) {
   for (;;) {
     const from = o.from ?? footing(bot);
     const r = yield* P.search(bot.entity.dimension, from, goal, {
-      mine: build ? mineTimer(bot) : undefined,
+      mine: build ? mineTimer(bot, o.digMost) : undefined,
+      price: o.digMost ? 0.008 : 0,
       blocks: build && !o.noPlace ? scaffoldCount(bot) : 0,
       protect: o.digAny ? structureProtector(bot) : protector(bot),
       maxNodes: o.maxNodes ?? 4000,
@@ -704,8 +737,10 @@ const pace = (speed) => (typeof speed === "function" ? speed() : speed);
  * it's within `near`.
  * @param {any} bot @param {() => (Vector3 | undefined)} where where it is now (undefined: gone)
  * @param {{near?: number, high?: number, speed?: string | (() => string | number), ticks?: number, interrupt?: () => any, maxNodes?: number,
- *   noBuild?: boolean, noPlace?: boolean, go?: boolean, digAny?: boolean}} [o]
- *   high: how much higher or lower still counts; go: don't slow down for it (it runs on into a fight);
+ *   noBuild?: boolean, noPlace?: boolean, go?: boolean, digAny?: boolean, digMost?: number, widen?: boolean, level?: boolean}} [o]
+ *   digMost: no digging through what takes longer than this many ticks a block; widen: look further
+ *   round each time there's no way; high: how much higher or lower still counts; level: on the ground
+ *   they're on, not in the water below it; go: don't slow down for it (it runs on into a fight);
  *   speed: how fast, or what says how fast (asked every tick: to keep pace with someone)
  */
 export function* chase(bot, where, o = {}) {
@@ -718,6 +753,12 @@ export function* chase(bot, where, o = {}) {
   let stuckUntil = 0;
   let last;
   let still = 0;
+  // (widen: each time it gets no further it looks for a way further round, and in the end digs
+  // through what it wouldn't at first)
+  let wide = 1;
+  const wider = () => {
+    if (o.widen) wide = Math.min(6, wide * 2.45);
+  };
   for (let t = 0; t < (o.ticks ?? 600); t++) {
     if (bot.abort || o.interrupt?.()) return false;
     const p = where();
@@ -746,9 +787,16 @@ export function* chase(bot, where, o = {}) {
       yield;
       continue;
     }
-    const goal = { ...B.blockPos(p), r: Math.max(1, near - 0.4) };
-    const route = yield* plan(bot, goal, { ...o, maxNodes: o.maxNodes ?? 1500 });
+    const at = B.blockPos(p);
+    const r = Math.max(o.level && near < 1 ? 0 : 1, near - 0.4);
+    // (level with them: once it's near, on the ground they're on, not in the river below it)
+    const goal = o.level && d < 8 && Math.abs(p.y - l.y) < 8
+      ? { x: at.x, z: at.z, r, test: (x, y, z) => Math.abs(y - at.y) <= high && Math.hypot(x - at.x, z - at.z) <= r && D.isFloor(idAt(bot, { x, y: y - 1, z })) }
+      : { ...at, r };
+    const route = yield* plan(bot, goal, { ...o, maxNodes: Math.round((o.maxNodes ?? 1500) * wide), digMost: wide > 3 ? undefined : o.digMost });
+    if (route.complete) wide = 1;
     if (!route.path.length) {
+      wider();
       if (++lost > 2) return false;
       yield* wait(4);
       t += 5;
@@ -763,14 +811,17 @@ export function* chase(bot, where, o = {}) {
       const m = bot.entity.location;
       const far = B.flat(m, q);
       if (far <= near && Math.abs(q.y - m.y) <= high) return true;
-      // it has moved on: another way. Or there's a clear way straight to it now
-      if (B.flat(q, goal) > 3 + far * 0.25) return true;
+      // it has moved on (or up, or down): another way. Or there's a clear way straight to it now
+      if (B.flat(q, at) > 3 + far * 0.25 || Math.abs(q.y - at.y) > 3 + far * 0.25) return true;
       return ticks % 6 === 5 && t + ticks >= stuckUntil && far < 14 && !bot.inWater && bot.onGround && P.clearWay(dim, m, q, { drop: 2 });
     } });
     t += ticks;
     looked = -99;
     if (!ok && ticks < 3 && ++lost > 4) return false;
-    if (ok && !route.complete && ++lost > 3) return false;
+    if (ok && !route.complete) {
+      wider();
+      if (++lost > 3) return false;
+    }
   }
   return false;
 }
@@ -856,7 +907,7 @@ function* pillarStep(bot, s) {
   }
   B.stop(bot);
   B.lookAt(bot, { x: c.x, y: place.y - 1, z: c.z }, 30, 3);
-  const pick = SCAFFOLD.find((id) => Inv.has(bot, id));
+  const pick = SCAFFOLD.find((id) => free(bot, id) > 0);
   if (!pick || !Inv.hold(bot, pick)) return false;
   yield* until(() => bot.onGround, 10);
   B.jump(bot);
@@ -936,6 +987,8 @@ export function* mineBlock(bot, p, o = {}) {
   if (info.kind === "air" || info.kind === "liquid" || info.kind === "lava") return true;
   if (info.h < 0) return false;
   if (!bot.world.build) return false;
+  // (someone's standing on it)
+  if (underfoot(bot).has(B.key(pos))) return false;
   // in water it digs at a crawl (a fifth the speed, and a fifth again off the ground): out onto
   // dry land within reach of it first, if there's any
   if (bot.inWater && !o.pathing) {
@@ -1102,12 +1155,17 @@ export function* collect(bot, at, r = 6, ticks = 120) {
 /**
  * Out of the water, onto the nearest dry ground: nobody makes, builds or digs things while
  * swimming. True once it's out.
- * @param {any} bot @param {() => boolean} [interrupt]
+ * @param {any} bot @param {() => boolean} [interrupt] @param {Vector3} [by] near this, if it can
  */
-export function* ashore(bot, interrupt = undefined) {
+export function* ashore(bot, interrupt = undefined, by = undefined) {
   if (!bot.inWater) return true;
   const wet = (x, y, z) => /water/.test(idAt(bot, { x, y, z }));
   const dry = (x, y, z) => !wet(x, y, z) && !wet(x, y - 1, z) && D.isFloor(idAt(bot, { x, y: y - 1, z }));
+  if (by) {
+    const near = (x, y, z) => Math.hypot(x + 0.5 - by.x, z + 0.5 - by.z) < 3.5 && Math.abs(y - by.y) < 2.5 && dry(x, y, z);
+    yield* goTo(bot, { test: near, x: Math.floor(by.x), z: Math.floor(by.z), r: 3 }, { tries: 1, maxNodes: 800, noPlace: true, interrupt });
+    return !bot.inWater;
+  }
   yield* goTo(bot, { test: dry }, { tries: 2, maxNodes: 1600, noPlace: true, interrupt });
   return !bot.inWater;
 }
@@ -1195,7 +1253,7 @@ export function* placeBlock(bot, p, want, o = {}) {
   const pos = B.blockPos(p);
   if (!bot.world.build) return false;
   // a list: the first of them it has (the list says which it would rather use)
-  const pick = Array.isArray(want) ? want.find((id) => Inv.has(bot, id)) : want;
+  const pick = Array.isArray(want) ? want.find((id) => free(bot, id) > 0) : want;
   if (!pick || !Inv.hold(bot, /** @type {any} */ (pick))) return false;
   const item = Inv.held(bot);
   if (!item) return false;

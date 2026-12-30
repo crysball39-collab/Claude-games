@@ -289,9 +289,11 @@ export function bodyTick(bot, now) {
     const bank = m && !wantDown && bankAhead(dim, loc, want);
     if (bank) {
       iy = Math.max(iy, 0.3 - v.y);
-      bot.bankTicks = (bot.bankTicks ?? 0) + 1;
-      if (bot.bankTicks > 8) {
-        bot.bankTicks = 0;
+      // (it bobs up and down there: what counts is how long it has been at it)
+      if (now - (bot.bankSeen ?? -99) > 16) bot.bankAt = now;
+      bot.bankSeen = now;
+      if (now - bot.bankAt > 8) {
+        bot.bankSeen = -99;
         try {
           e.teleport({ x: bank.x + 0.5, y: bank.y, z: bank.z + 0.5 });
           bot.hops = (bot.hops ?? 0) + 1;
@@ -299,7 +301,7 @@ export function bodyTick(bot, now) {
           /* ignore */
         }
       }
-    } else bot.bankTicks = 0;
+    }
   } else if (climbing && (wantUp || jumpAsked)) {
     iy = 0.12 - v.y;
   } else if (climbing && !wantDown && v.y < -0.1) {
@@ -531,6 +533,8 @@ function pickUp(bot, now) {
     }
     bot.picked.push({ id: stack.typeId, n: stack.amount, at: now });
     if (bot.picked.length > 40) bot.picked.shift();
+    bot.pocketed.push({ id: stack.typeId, n: stack.amount, at: now, pos: { ...e.location } });
+    if (bot.pocketed.length > 60) bot.pocketed.shift();
     try {
       e.dimension.playSound("random.pop", e.location, { volume: 0.25, pitch: 1.4 + Math.random() * 0.6 });
     } catch {

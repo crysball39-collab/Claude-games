@@ -237,7 +237,8 @@ export function nextStep(bot) {
     // the first tools come before anything, whatever its tastes
     if (i > 3) at -= taste[s.id] ?? 0;
     if (dusk && (s.id === "home" || s.id === "bed" || s.id === "bed_home")) at -= 8;
-    if (s.id === "food" && foodCount(bot) < 2 && bot.hunger <= 12) at -= 12;
+    // (hungry, or hurt and too hungry to get well: something to eat before anything)
+    if (s.id === "food" && foodCount(bot) < 2 && (bot.hunger <= 12 || (B.health(bot) <= 10 && bot.hunger < 18))) at -= 12;
     if (at >= bestAt) continue;
     try {
       if (!s.need(bot)) continue;

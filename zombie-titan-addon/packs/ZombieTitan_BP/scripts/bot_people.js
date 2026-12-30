@@ -11,7 +11,7 @@ import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
-import { called, line, say } from "./bot_lines.js";
+import { called, line, listed, say, some } from "./bot_lines.js";
 import * as P from "./bot_path.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
@@ -87,6 +87,22 @@ export function ground(p, most) {
   }
   return most === undefined ? { ...l } : undefined;
 }
+/** Are they up and about (not dead, and looking at the button to respawn)? @param {any} p */
+export function upAndAbout(p) {
+  try {
+    return (p.getComponent("minecraft:health")?.currentValue ?? 20) > 0;
+  } catch {
+    return true;
+  }
+}
+/** Are they in the water? @param {any} p */
+function inWater(p) {
+  try {
+    return !!p.isInWater;
+  } catch {
+    return false;
+  }
+}
 /** Where someone is from moment to moment, for something that goes to them (where they were last, once they're gone). @param {any} p @returns {Vector3} */
 export function whereabouts(p) {
   let at = { ...p.location };
@@ -128,6 +144,9 @@ function footsteps(bot, p, now) {
   // (jumping along, it's the ground they're over that counts; flying, nothing does)
   const l = ground(p, 3);
   if (!l || (last && B.dist(last, l) < 1)) return;
+  // (a break in it - they died and came back, or teleported, or it was busy a while: there's no
+  // telling the way from there, and the old steps only lead it back)
+  if (last && B.dist(last, l) > 8) t.pts = [];
   t.pts.push({ x: l.x, y: l.y, z: l.z, at: now });
   if (t.pts.length > 100) t.pts.shift();
 }
@@ -237,16 +256,36 @@ function pace(bot, p, st) {
   return Math.max(0.1, Math.min(B.SPEED.sprint, v + (d - NEAR - 0.6) * 0.06));
 }
 
+/** Nothing between it and them that what it throws would hit (a corner, a post)? @param {any} bot @param {Vector3} to their feet */
+function openBetween(bot, to) {
+  const dim = bot.entity.dimension;
+  const l = bot.entity.location;
+  const d = B.flat(l, to);
+  const y = Math.max(l.y, to.y) + 1.2;
+  const ux = (to.x - l.x) / (d || 1);
+  const uz = (to.z - l.z) / (d || 1);
+  for (let t = 0.3; t < d; t += 0.3) for (const side of [-0.2, 0.2]) if (!D.isPassable(B.idAt(dim, { x: l.x + ux * t - uz * side, y, z: l.z + uz * t + ux * side }))) return false;
+  return true;
+}
 /**
  * Go to someone, wherever they are: after them as they move, through a portal if that's where they
  * went. True once it's with them; "wait" if they can't be got to now (they've left the game, or
  * are in a world it knows no way to); false if it can't get to them.
- * @param {any} bot @param {string} name @param {{near?: number, high?: number, speed?: any, interrupt?: () => any}} [o]
+ * @param {any} bot @param {string} name @param {{near?: number, high?: number, level?: boolean, speed?: any, interrupt?: () => any}} [o]
+ *   level: beside them on the ground they're on (not from the river below them), if there's a way
  * @returns {Generator<undefined, boolean | "wait">}
  */
 export function* goToPerson(bot, name, o = {}) {
-  const near = o.near ?? NEAR;
   let fails = 0;
+  // (they've just died: it waits for them to be back, or it'd be handing things to nobody)
+  for (let t = 0; t < 60; t++) {
+    const p = personNamed(name);
+    if (!p || upAndAbout(p)) break;
+    if (t === 59) return "wait";
+    B.stop(bot);
+    yield* S.wait(10);
+    if (o.interrupt?.()) return false;
+  }
   // (down a mine, with them up there: out the way it came in)
   const them = personNamed(name);
   if (bot.covered && them && here(them, bot) && ground(them).y - bot.entity.location.y > 8) yield* S.backOut(bot, { to: ground(them), interrupt: o.interrupt });
@@ -262,15 +301,23 @@ export function* goToPerson(bot, name, o = {}) {
     const to = whereabouts(p);
     const l = bot.entity.location;
     const d = B.dist(l, to);
-    if (B.flat(l, to) <= near && Math.abs(l.y - to.y) <= (o.high ?? 2.5)) {
+    // (level: beside them, on the ground they're on, if it can get there)
+    const level = o.level && !fails && k < 6;
+    const high = o.high ?? (level ? 1.3 : 2.5);
+    // (round a corner from them: right up to them)
+    const near = level && B.flat(l, to) < 4 && !openBetween(bot, to) ? 0.9 : o.near ?? NEAR;
+    if (B.flat(l, to) <= near && Math.abs(l.y - to.y) <= high && !(level && !bot.onGround)) {
       B.stop(bot);
       return true;
     }
     const before = d;
     let ok;
     if (d > 40) ok = yield* T.travel(bot, to, { r: 24, legs: 8 });
-    else ok = yield* S.chase(bot, () => (here(p, bot) ? to : undefined), { near, high: o.high ?? 2.5, ticks: 400, speed: o.speed, interrupt: o.interrupt });
-    if (ok) continue;
+    else ok = yield* S.chase(bot, () => (here(p, bot) ? to : undefined), { near, high, level, ticks: level ? 200 : 400, speed: o.speed, interrupt: o.interrupt });
+    if (ok) {
+      if (level && !bot.onGround) yield* S.wait(4);
+      continue;
+    }
     const q = personNamed(name);
     if (q && here(q, bot) && before - B.dist(bot.entity.location, ground(q)) < 6 && ++fails >= 3) {
       if (d > 20 && turnUp(bot, q)) continue;
@@ -370,9 +417,12 @@ export function* followTask(bot) {
       const p = personNamed(name);
       if (!p) return true;
       G.doing(bot, (bot.guard?.who === name ? "guarding " : "following ") + name);
+      if (bot.pinned && bot.guard?.who === name && here(p, bot) && (yield* cover(bot, p))) continue;
+      if (bot.use === 3 && !bot.reflexUntil) B.setUse(bot, 0);
       yield* keepWith(bot, p, st, on);
     }
   } finally {
+    if (bot.use === 3) B.setUse(bot, 0);
     bot.sneak = false;
     bot.hopping = false;
   }
@@ -404,19 +454,38 @@ function* keepWith(bot, p, st, on) {
   if (d > OFF || Math.abs(to.y - l.y) > 3 || (d > NEAR + 0.5 && v > 0.04)) {
     st.step = undefined;
     const where = () => (here(p, bot) ? nextStep(bot, p, st) : undefined);
-    const ok = yield* S.chase(bot, where, { near: NEAR, high: 2.5, ticks: 200, maxNodes: 1500, speed: () => pace(bot, p, st),
+    const ok = yield* S.chase(bot, where, { near: NEAR, high: 2.5, ticks: 200, maxNodes: 1500, digMost: 60, widen: true, speed: () => pace(bot, p, st),
       interrupt: () => !on() || (st.farAt === undefined ? B.dist(bot.entity.location, p.location) > 48 : system.currentTick - st.farAt > 100) });
     bot.hopping = false;
     if (ok) st.fails = 0;
     else if (here(p, bot) && B.dist(bot.entity.location, ground(p)) > NEAR + 1.5 && on()) {
       // no way to them: it looks at how to for a bit, says so, and in the end turns up some other way
       st.fails = (st.fails ?? 0) + 1;
+      // (nor does the way they went get it there, then)
+      bot.trail = undefined;
       if (st.fails === 4 && once("reach|" + bot.name, now, 2400)) say(bot, line(bot, "cant_reach", { n: p.name }), { reply: true });
       if (st.fails > 6 && B.dist(bot.entity.location, ground(p)) > 10 && turnUp(bot, p)) st.fails = 0;
       B.stop(bot);
       B.lookAtEntity(bot, p, 20, 1);
       yield* S.wait(Math.min(40, 5 * st.fails));
     }
+    if (system.currentTick === now) yield;
+    return;
+  }
+  // beside them, but still in the water, and they aren't: out of it
+  if (bot.inWater && now >= (st.outAt ?? 0) && !inWater(p)) {
+    st.outAt = now + 100;
+    yield* S.ashore(bot, () => !on() || B.flat(bot.entity.location, p.location) > OFF + 2, to);
+    if (system.currentTick === now) yield;
+    return;
+  }
+  // beside them, but down in a hole or up on a ledge: level with them, if there's a way (it looks
+  // for one once a place, and puts no blocks down for that)
+  if (v < 0.04 && bot.onGround && Math.abs(to.y - l.y) > 1.3 && !(st.levelAt && B.dist(st.levelAt, to) < 2 && now < st.levelUntil)) {
+    st.levelAt = { ...to };
+    st.levelUntil = now + 900;
+    yield* S.chase(bot, () => (here(p, bot) ? ground(p) : undefined), { near: NEAR, high: 1.2, ticks: 160, maxNodes: 1200, digMost: 60, noPlace: true, speed: "walk",
+      interrupt: () => !on() || B.flat(bot.entity.location, p.location) > OFF + 3 });
     if (system.currentTick === now) yield;
     return;
   }
@@ -604,6 +673,47 @@ export function tooFarOff(bot, t, slack = 0) {
 }
 
 /**
+ * Have those it guards walked on, away from this one (which is no danger to them there)? A guard
+ * goes with them.
+ * @param {any} bot @param {Entity} t
+ */
+export function goneOn(bot, t) {
+  const p = bot.guard?.who ? personNamed(bot.guard.who) : undefined;
+  if (!p || !here(p, bot)) return false;
+  const l = bot.entity.location;
+  // (looking for a way to something that shoots, it doesn't go right out of their sight)
+  if (C.RANGED.has(t.typeId)) return B.dist(l, p.location) > 17 && B.dist(t.location, l) > 6;
+  return B.dist(t.location, p.location) > 11 && B.dist(l, p.location) > 9 && B.dist(t.location, l) > 4;
+}
+
+/**
+ * Is something at whoever (or whatever) it guards, while it's busy with this one further off?
+ * @param {any} bot @param {Entity} t
+ */
+export function neededThere(bot, t) {
+  const now = system.currentTick;
+  const g = bot.guard;
+  if (!g) return false;
+  const f = foeFor(bot, now, (e) => {
+    try {
+      return e.isValid && C.alive(e) && (bot.ignore?.get(e.id) ?? 0) < now;
+    } catch {
+      return false;
+    }
+  });
+  const at = bot.ward?.pos;
+  return !!f && !!at && f.id !== t.id && B.dist(f.location, at) < 5 && B.dist(t.location, at) > 6;
+}
+
+/** Has whoever it stood up for gone on, and left this one behind (it can't hurt them from there)? @param {any} bot @param {Entity} e */
+function leftBehind(bot, e) {
+  const p = personNamed(bot.defendWho ?? "");
+  if (!p || !here(p, bot)) return false;
+  const d = B.dist(e.location, p.location);
+  return d > (C.RANGED.has(e.typeId) ? 18 : 13) && B.dist(e.location, bot.entity.location) > 3.5;
+}
+
+/**
  * A foe that isn't after it: what goes for a friend (or a friend goes for), and what comes near
  * someone or somewhere it guards.
  * @param {any} bot @param {number} now @param {(e: Entity) => boolean} ok is it still there to be fought?
@@ -611,30 +721,38 @@ export function tooFarOff(bot, t, slack = 0) {
  */
 export function foeFor(bot, now, ok) {
   const l = bot.entity.location;
-  if (bot.defend) {
-    if (ok(bot.defend) && !tooStrong(bot.defend) && B.dist(bot.defend.location, l) < 24) return bot.defend;
-    bot.defend = undefined;
-  }
   const g = bot.guard;
-  if (!g) return undefined;
-  if (now - (bot.guardAt ?? -99) >= 10) {
-    bot.guardAt = now;
-    bot.guardFoe = undefined;
-    let at;
+  const due = now - (bot.guardAt ?? -99) >= 10;
+  let at;
+  if (g && due) {
+    // where they (or it) are now
     if (g.who) {
       const p = personNamed(g.who);
-      if (p && here(p, bot)) at = p.location;
+      if (p && here(p, bot) && upAndAbout(p)) at = p.location;
     } else if (g.dim === bot.entity.dimension.id) at = g.pos;
+    bot.ward = at ? { at: now, pos: { ...at } } : undefined;
+  }
+  if (bot.defend) {
+    // (once they've left it far behind, it's no matter any more)
+    if (ok(bot.defend) && !tooStrong(bot.defend) && B.dist(bot.defend.location, l) < 24 && !leftBehind(bot, bot.defend)) return bot.defend;
+    bot.defend = undefined;
+  }
+  if (!g) return undefined;
+  if (due) {
+    bot.guardAt = now;
+    bot.guardFoe = undefined;
     if (at && B.dist(at, l) < 32) {
       const r = g.who ? 11 : 14;
       let best = Infinity;
       let near = [];
       try {
-        near = bot.entity.dimension.getEntities({ location: at, maxDistance: r });
+        near = bot.entity.dimension.getEntities({ location: at, maxDistance: 16 });
       } catch {
         near = [];
       }
       for (const e of near) {
+        // (what shoots does it from further off)
+        if (B.dist(e.location, at) > r && !C.RANGED.has(e.typeId)) continue;
         const kind = Sense.kindOf(e);
         if ((kind !== "hostile" && !(kind === "neutral" && bot.angry.has(e.id))) || tooStrong(e) || bot.peace?.includes(e.typeId) || !ok(e)) continue;
         const d = B.dist(e.location, at) + (C.RANGED.has(e.typeId) ? -3 : 0);
@@ -648,6 +766,56 @@ export function foeFor(bot, now, ok) {
     }
   }
   return bot.guardFoe && ok(bot.guardFoe) ? bot.guardFoe : undefined;
+}
+
+/**
+ * Something shooting at whoever it guards that it can't get at (across a river, up a cliff): it
+ * says so, and keeps it in mind. @param {any} bot @param {Entity} e
+ */
+export function cantGetAt(bot, e) {
+  const name = bot.guard?.who;
+  const p = name ? personNamed(name) : undefined;
+  if (!p || !here(p, bot) || !C.alive(e)) return;
+  bot.pinned = { e, until: system.currentTick + 400 };
+  bot.ignore.set(e.id, system.currentTick + 300);
+  if (once("archer|" + bot.name, system.currentTick, 900)) say(bot, line(bot, "archer", { n: name, x: e.typeId.replace(/^\w+:/, "").replace(/_/g, " ") }), { reply: true });
+}
+/** Is it still shooting at them from there? @param {any} bot @param {any} p */
+function pinned(bot, p) {
+  const e = bot.pinned?.e;
+  if (!e) return undefined;
+  let there = false;
+  try {
+    there = system.currentTick < bot.pinned.until && e.isValid && C.alive(e) && B.dist(e.location, p.location) < 18 && upAndAbout(p);
+  } catch {
+    there = false;
+  }
+  if (!there) bot.pinned = undefined;
+  return there ? e : undefined;
+}
+/**
+ * In front of whoever it guards, its shield up to what's shooting at them: a moment of it.
+ * False if there's something else to do. @param {any} bot @param {any} p
+ */
+function* cover(bot, p) {
+  const e = pinned(bot, p);
+  if (!e || Inv.getEquip(bot, "Offhand")?.typeId !== m("shield")) return false;
+  const l = bot.entity.location;
+  const q = ground(p);
+  const d = Math.max(0.5, B.flat(q, e.location));
+  // (close in front of them, closer when it comes from high up: it'd go over its head)
+  const gap = Math.max(0.65, 1.2 - Math.max(0, (e.location.y - q.y) / d) * 0.6);
+  const at = { x: q.x + ((e.location.x - q.x) / d) * gap, y: q.y, z: q.z + ((e.location.z - q.z) / d) * gap };
+  // (on a ledge there may be nothing to stand on there)
+  if (!D.isFloor(B.idAt(bot.entity.dimension, { x: at.x, y: q.y - 0.5, z: at.z })) || !D.isPassable(B.idAt(bot.entity.dimension, { x: at.x, y: q.y + 0.5, z: at.z }))) return false;
+  const off = B.flat(l, at);
+  if (off > 5 || Math.abs(l.y - q.y) > 1.6) return false;
+  if (off > 0.3) B.moveTo(bot, at, { speed: off > 1.5 ? "sprint" : "walk", tol: 0.2 });
+  else B.stop(bot);
+  if (off < 2 && bot.use !== 3) B.setUse(bot, 3);
+  B.lookAt(bot, { x: e.location.x, y: e.location.y + 1.4, z: e.location.z }, 6, 5);
+  yield;
+  return true;
 }
 
 // ---------------------------------------------------------------- working beside someone
@@ -687,6 +855,7 @@ export function sawWork(p, id, pos, how) {
   }
 }
 
+const RUBBLE = /^minecraft:(?:dirt|gravel|sand|red_sand|flint|andesite|diorite|granite|tuff|cobblestone|cobbled_deepslate)$/;
 /** Beside someone, doing what they do. @param {any} bot */
 export function* helpTask(bot) {
   const h = bot.helping;
@@ -702,16 +871,24 @@ export function* helpTask(bot) {
       G.doing(bot, "helping " + name);
       const now = system.currentTick;
       const w = bot.work?.who === name && now - bot.work.at < 900 ? bot.work : undefined;
-      const got = gains(before, tally(bot));
+      if (w) h.kind = w.kind;
+      // (the dirt and stones out of its own way are nothing to them)
+      const got = gains(before, tally(bot)).filter(([id]) => h.kind === "rock" || h.kind === "soil" || !RUBBLE.test(id));
       const n = got.reduce((s, [, k]) => s + k, 0);
       const near = here(p, bot) ? B.dist(bot.entity.location, ground(p)) : Infinity;
       // enough to be worth handing over; or they've stopped, and wait for it
-      if (n && here(p, bot) && (n >= 16 || !w || now - w.at > 300)) {
-        if ((yield* goToPerson(bot, name, { interrupt: () => !on() })) === true) {
-          for (const [id, k] of got) yield* handOver(bot, p, id, k);
-          h.gave = (h.gave ?? 0) + n;
+      if (n && here(p, bot) && now >= (h.later ?? 0) && (n >= 16 || !w || now - w.at > 300)) {
+        h.later = now + 300;
+        if ((yield* goToPerson(bot, name, { level: true, interrupt: () => !on() })) === true && (yield* tillTheyStop(bot, p, 160, on))) {
+          let gave = 0;
+          for (const [id, k] of got) gave += yield* handOver(bot, p, id, k);
+          h.gave = (h.gave ?? 0) + gave;
+          if (gave) say(bot, line(bot, "here_you_go", { x: listed(got.map(([id, k]) => some(k, id))), n: name }), { reply: true });
+          // (they've gone on: the rest once it's with them again)
+          if (gave < n) h.later = now + 20;
+          else before = tally(bot);
         }
-        before = tally(bot);
+        if (system.currentTick === now) yield;
         continue;
       }
       if (near > 18) {
@@ -777,10 +954,11 @@ function* work(bot, p, w, h) {
     return Inv.count(bot, w.id) > own;
   }
   if (w.kind === "log") {
-    const tree = yield* G.seek(bot, G.SOURCES.log.blocks, 16);
-    // (not the one they're cutting)
-    if (tree && near(tree, 22) && B.flat(tree, w.pos) > 1.5) return (yield* G.fellTree(bot, tree, G.SOURCES.log.blocks)) > 0;
-    return false;
+    // not the one they're cutting; or, if it's the only one about, that one with them
+    const tree = yield* G.seek(bot, G.SOURCES.log.blocks, 16, undefined, (q) => B.flat(q, w.pos) <= 1.5 || !near(q, 22));
+    if (tree) return (yield* G.fellTree(bot, tree, G.SOURCES.log.blocks)) > 0;
+    const same = yield* G.seek(bot, G.SOURCES.log.blocks, 6);
+    return !!same && (yield* S.mineBlock(bot, same));
   }
   if (w.kind === "crop") return yield* G.harvestCrops(bot);
   if (w.kind === "ore" || w.kind === "rock") {
@@ -813,15 +991,45 @@ export function* turnTo(bot, p) {
     yield;
   }
 }
+/** Close enough to throw them something? @param {any} bot @param {any} p */
+function beside(bot, p) {
+  if (!here(p, bot) || !upAndAbout(p)) return false;
+  const l = bot.entity.location;
+  const q = ground(p);
+  return B.flat(l, q) < 4 && Math.abs(l.y - q.y) < 3;
+}
+/**
+ * With someone who's on their way somewhere, till they stand still (nobody throws things after a
+ * person running by): so long at the most. Are they beside it then?
+ * @param {any} bot @param {any} p @param {number} [most] @param {() => boolean} [on]
+ */
+export function* tillTheyStop(bot, p, most = 160, on = () => true) {
+  const st = {};
+  const until = system.currentTick + most;
+  let at = system.currentTick;
+  let was;
+  let calm = 0;
+  while (here(p, bot) && upAndAbout(p) && on()) {
+    const now = system.currentTick;
+    const q = ground(p);
+    if (was) calm = B.flat(q, was) > 0.07 * (now - at) ? 0 : calm + now - at;
+    if (calm >= 3 || now >= until) break;
+    was = { x: q.x, z: q.z };
+    at = now;
+    if (!calm && now > until - most + 3) yield* keepWith(bot, p, st, on);
+    if (system.currentTick === now) yield;
+  }
+  return beside(bot, p);
+}
 /**
  * Give someone beside it up to n of a thing: the very things it has (a worn pickaxe, an enchanted
- * book), thrown to them one stack at a time. Returns how many it gave.
+ * book), thrown to them one stack at a time. Returns how many it gave (not all, if they walk off).
  * @param {any} bot @param {any} p @param {string | ((id: string) => boolean)} want @param {number} n
  */
 export function* handOver(bot, p, want, n) {
   let gave = 0;
   yield* turnTo(bot, p);
-  while (gave < n) {
+  while (gave < n && beside(bot, p)) {
     // (not off its back or out of its hand, if it has another)
     const s = Inv.stacks(bot).filter((x) => Inv.matches(x.item.typeId, want)).sort((a, b) => Number(typeof a.slot === "string") - Number(typeof b.slot === "string"))[0];
     if (!s) break;
@@ -834,13 +1042,59 @@ export function* handOver(bot, p, want, n) {
       it.amount = k;
       Inv.add(bot, rest);
     }
-    const ent = Inv.drop(bot, it, true);
-    if (ent) bot.tossed.set(ent.id, system.currentTick + 6000);
+    // (where it'd fall off a ledge or into a river, it puts it at their feet)
+    const l = bot.entity.location;
+    const q = ground(p);
+    const far = B.flat(l, q);
+    const falls = [0.7, 1, 1.35].some((k) => {
+      const at = { x: l.x + (q.x - l.x) * k, z: l.z + (q.z - l.z) * k };
+      return ![1, 0, -1, -2].some((dy) => D.isFloor(B.idAt(bot.entity.dimension, { ...at, y: q.y + dy - 0.5 })));
+    });
+    const ent = Inv.drop(bot, it, true, falls || far < 1 ? { at: q } : { far });
+    if (ent) {
+      const now = system.currentTick;
+      bot.tossed.set(ent.id, now + 6000);
+      // (how it goes on with these is seen to below)
+      const h = bot.handed?.who === p.name ? bot.handed : (bot.handed = { who: p.name, ids: [], times: 0, at: now });
+      h.ids.push(ent.id);
+      h.at = now;
+      h.times = bot.job?.kind === "back" ? bot.job.times : 0;
+    }
     B.swing(bot);
     gave += k;
     yield* S.wait(5);
   }
   return gave;
+}
+
+/** The items of these that still lie there. @param {string[]} ids @returns {Entity[]} */
+export function lying(ids) {
+  const out = [];
+  for (const id of ids) {
+    try {
+      const e = world.getEntity(id);
+      if (e?.isValid) out.push(e);
+    } catch {
+      /* picked up */
+    }
+  }
+  return out;
+}
+/** What it threw to someone who'd walked on, and that still lies there: it goes and gets it, and takes it to them. @param {any} bot @param {number} now */
+function leftLying(bot, now) {
+  const h = bot.handed;
+  if (!h || now - h.at < 80) return;
+  const left = lying(h.ids);
+  if (!left.length || now - h.at > 3000) {
+    bot.handed = undefined;
+    return;
+  }
+  const p = personNamed(h.who);
+  // (they're by it still: it's theirs to pick up)
+  if (!p || !here(p, bot) || !upAndAbout(p) || left.some((e) => B.dist(e.location, p.location) < 8)) return;
+  const l = left[0].location;
+  bot.handed = undefined;
+  jobs.add(bot, { kind: "back", who: h.who, ids: left.map((e) => e.id), dim: p.dimension.id, pos: { x: l.x, y: l.y, z: l.z }, times: h.times + 1 });
 }
 
 // ---------------------------------------------------------------- looking out for people
@@ -849,6 +1103,7 @@ export const jobs = { add: /** @type {(bot: any, job: any) => boolean} */ (() =>
 
 /** Now and then: how are the people about doing? @param {any} bot @param {number} now */
 export function lookOut(bot, now) {
+  leftLying(bot, now);
   const near = peopleNear(bot, 30);
   if (!near.length) return;
   const who = bot.follow ?? bot.helping?.who;
@@ -961,15 +1216,27 @@ export function fightNear(p, foe, theyHit) {
       continue;
     }
     b.defend = foe;
+    b.defendWho = p.name;
   }
 }
 
-/** Where people died, till they've been back: name -> {dim, pos, t} */
+/** Where people died, till they've been back: name -> {dim, pos, t, tick} */
 const graves = new Map();
-/** @param {string} name @returns {{dim: string, pos: Vector3, t: number} | undefined} */
+/** @param {string} name @returns {{dim: string, pos: Vector3, t: number, tick?: number} | undefined} */
 export function graveOf(name) {
   const g = graves.get(name) ?? W.recall("grave").filter((x) => x.who === name).pop();
-  return g ? { dim: g.dim, pos: g.pos, t: g.t } : undefined;
+  return g ? { dim: g.dim, pos: g.pos, t: g.t, ...(g.tick === undefined ? {} : { tick: g.tick }) } : undefined;
+}
+/**
+ * What it had before it got any of their things: those it was standing on when they died went into
+ * its pockets at once.
+ * @param {any} bot @param {{pos: Vector3, tick?: number}} g @returns {Map<string, number>}
+ */
+export function hadBefore(bot, g) {
+  const out = tally(bot);
+  if (g.tick === undefined) return out;
+  for (const k of bot.pocketed) if (k.at >= g.tick && B.dist(k.pos, g.pos) < 9) out.set(k.id, Math.max(0, (out.get(k.id) ?? 0) - k.n));
+  return out;
 }
 /** Are their things still there (they lie for five minutes)? @param {{t: number} | undefined} g */
 export const freshGrave = (g) => !!g && world.getAbsoluteTime() - g.t < 5600;
@@ -980,7 +1247,7 @@ export function personDied(p) {
   let name;
   try {
     name = p.name;
-    g = { dim: p.dimension.id, pos: { ...p.location }, t: world.getAbsoluteTime() };
+    g = { dim: p.dimension.id, pos: { ...p.location }, t: world.getAbsoluteTime(), tick: system.currentTick };
   } catch {
     return;
   }
@@ -1001,7 +1268,7 @@ export function personDied(p) {
   if (once("rip|" + name, now, 200)) say(b, line(b, "friend_died", { n: name }), { reply: true, delay: 20 });
   if (keeps || g.pos.y < -60 || !withThem(b, name)) return;
   // its friend's things: it gets them, and brings them
-  jobs.add(b, { kind: "recover", who: name, dim: g.dim, pos: g.pos, t: g.t });
+  jobs.add(b, { kind: "recover", who: name, dim: g.dim, pos: g.pos, t: g.t, tick: g.tick });
   const f = B.blockPos(g.pos);
   say(b, line(b, "your_stuff", { n: name, x: `${f.x} ${f.y} ${f.z}` }), { reply: true, delay: 60 });
 }

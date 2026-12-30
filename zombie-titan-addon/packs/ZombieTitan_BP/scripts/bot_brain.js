@@ -70,6 +70,12 @@ function finishTask(bot, ok, now) {
   // (a step of the game that failed rests by itself: straight on to another; and a fight that came
   // to nothing doesn't stop it from fighting the next one)
   if (t && !ok && !/^(progress|fight|flee)$/.test(t.name)) (bot.driveCool ??= {})[t.name] = now + 60;
+  // (nor may one that ends as soon as it starts keep it from everything else)
+  bot.spins = t && !ok && now - t.since < 2 ? (bot.spins ?? 0) + 1 : 0;
+  if (bot.spins > 3) {
+    bot.spins = 0;
+    (bot.driveCool ??= {})[t.name] = now + 20;
+  }
 }
 
 // ---------------------------------------------------------------- the drives
@@ -281,13 +287,13 @@ export function target(bot, now) {
       return false;
     }
   };
-  // whoever just hit it (not a titan: it keeps out of its way)
-  if (bot.lastAttacker && now - (bot.lastAttackerAt ?? 0) < 100 && ok(bot.lastAttacker) && B.dist(bot.lastAttacker.location, l) < 16) {
+  // something going for a friend, or for whoever (or whatever) it guards
+  const theirs = People.foeFor(bot, now, ok);
+  // whoever just hit it comes first (not a titan: it keeps out of its way), unless that keeps off
+  if (bot.lastAttacker && now - (bot.lastAttackerAt ?? 0) < 100 && ok(bot.lastAttacker) && B.dist(bot.lastAttacker.location, l) < (theirs ? 5 : 16)) {
     const a = bot.lastAttacker;
     if (!People.tooStrong(a) && !C.sparring(bot, a.id) && (a.typeId !== "minecraft:player" || bot.angry.has(a.id)) && C.getsAt(bot, a)) return a;
   }
-  // something going for a friend, or for whoever (or whatever) it guards
-  const theirs = People.foeFor(bot, now, ok);
   if (theirs) return theirs;
   // badly hurt: it only fights what's on top of it; hurt, it leaves things that shoot alone
   // (once it has run from them, until it's healed up)
@@ -307,19 +313,27 @@ function fight(bot, now) {
   if (!t) return undefined;
   const person = t.typeId === "minecraft:player";
   return { name: "fight", prio: PRIO.fight, ttl: 1200, gen: function* () {
-    const r = yield* C.fight(bot, t, { leave: person ? () => People.enough(bot, t) : (x) => People.tooFarOff(bot, x) });
+    // (one that's on top of it it sees off first, wherever they've got to meanwhile)
+    let there = false;
+    const r = yield* C.fight(bot, t, { leave: person ? () => People.enough(bot, t) : (x) => {
+      if (B.dist(x.location, bot.entity.location) <= 4) return false;
+      // (or something's at whoever it guards)
+      there = People.neededThere(bot, x);
+      return there || People.tooFarOff(bot, x) || People.goneOn(bot, x);
+    } });
     if (person) {
       People.makePeace(bot, t);
       return true;
     }
     // what it dropped (not with others still shooting at it: later)
     if (r === "killed" && bot.lastTargetPos && !C.shootersNear(bot, 20)) yield* S.collect(bot, bot.lastTargetPos, 7, 60);
-    else if (r === "lost" || r === "timeout") bot.ignore.set(t.id, system.currentTick + (People.tooFarOff(bot, t) ? 60 : 400));
+    else if (r === "lost" || r === "timeout") bot.ignore.set(t.id, system.currentTick + (there || bot.ward || People.tooFarOff(bot, t) ? 60 : 400));
     else if (r === "flee") {
       bot.cautious = true;
       yield* C.flee(bot, [bot.lastTargetPos ?? t.location], 22);
     }
     if (bot.defend === t) bot.defend = undefined;
+    if (r === "lost" && !there && C.RANGED.has(t.typeId)) People.cantGetAt(bot, t);
     return r === "killed";
   } };
 }

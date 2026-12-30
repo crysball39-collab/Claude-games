@@ -457,21 +457,37 @@ function* deliver(bot, job) {
   if (!job.told && job.kind === "get" && farFrom(bot, job.who) > 14) say(bot, line(bot, "got_it", { x: what, n: job.who }), { reply: true });
   job.told = true;
   G.doing(bot, `bringing ${job.who} ${what}`);
-  const r = yield* People.goToPerson(bot, job.who);
-  if (r !== true) {
-    if (r === false && !job.lost) {
-      job.lost = true;
-      say(bot, line(bot, "cant_reach", { n: job.who }), { reply: true });
+  const told = [];
+  // (it doesn't build its way there with what it's to give them)
+  bot.promised = new Map(S.SCAFFOLD.map((id) => [id, lots.reduce((s, t) => s + (Inv.matches(id, kindOf(t.item)) ? gotOf(bot, t) : 0), 0)]));
+  try {
+    for (let go = 0; go < 5 && lots.some((t) => gotOf(bot, t) > 0); go++) {
+      const r = yield* People.goToPerson(bot, job.who, { level: true });
+      if (r !== true) {
+        if (r === false && !job.lost) {
+          job.lost = true;
+          say(bot, line(bot, "cant_reach", { n: job.who }), { reply: true });
+        }
+        return r;
+      }
+      const p = People.personNamed(job.who);
+      // (on their way somewhere: along with them, and it hands it over when they stop)
+      if (!(yield* People.tillTheyStop(bot, p))) continue;
+      for (const t of lots) {
+        const n = gotOf(bot, t);
+        const words = inWords(bot, t, n);
+        const k = yield* People.handOver(bot, p, kindOf(t.item), n);
+        t.n -= k;
+        if (k) told.push(k === n ? words : some(k, t.item));
+        if (k) job.gave = true;
+      }
     }
-    return r;
+  } finally {
+    bot.promised = undefined;
   }
-  const p = People.personNamed(job.who);
-  for (const t of lots) {
-    const k = yield* People.handOver(bot, p, kindOf(t.item), gotOf(bot, t));
-    t.n -= k;
-    if (k) job.gave = true;
-  }
-  say(bot, line(bot, "here_you_go", { x: what, n: job.who }), { reply: true });
+  if (told.length) say(bot, line(bot, "here_you_go", { x: listed(told), n: job.who }), { reply: true });
+  // (it lost some on the way: the rest of it, then)
+  if (job.kind === "get" && !lack.length && lots.some((t) => t.n > 0)) return false;
   if (lack.length && lack.some((t) => t.short)) say(bot, pick(["that's all I could find, sorry", "couldn't get the rest, sorry"]), { reply: true });
   yield* attend(bot, job.who, 60);
   return true;
@@ -637,7 +653,7 @@ export const JOBS = {
         G.doing(bot, "getting " + job.who + "'s things");
         const place = { dim: job.dim, pos: job.pos, name: "", r: 3 };
         if (bot.entity.dimension.id !== job.dim || B.dist(bot.entity.location, job.pos) > 5) if (!(yield* reach(bot, place))) return false;
-        const before = People.tally(bot);
+        const before = People.hadBefore(bot, job);
         yield* S.collect(bot, job.pos, 8, 300);
         yield* S.wait(12);
         const got = [...People.tally(bot)].map(([id, n]) => ({ item: id, n: n - (before.get(id) ?? 0) })).filter((t) => t.n > 0);
@@ -646,6 +662,40 @@ export const JOBS = {
           if (farFrom(bot, job.who) > 10) say(bot, pick(["there's nothing here anymore", "your stuff's gone, sorry", "couldn't find your things"]), { reply: true });
           return "over";
         }
+        job.took = got.map((t) => ({ ...t, keep: before.get(t.item) ?? 0 }));
+      }
+      job.list = job.took;
+      return yield* deliver(bot, job);
+    },
+  },
+
+  // what it threw to someone who had walked on: picked up again, and brought to them
+  back: {
+    soon: true, most: 2400, tries: 2,
+    what: (bot, job) => "getting what " + job.who + " left lying",
+    run: function* (bot, job) {
+      if (!job.took) {
+        const left = People.lying(job.ids);
+        if (!left.length) return "over";
+        G.doing(bot, "getting what " + job.who + " left lying");
+        const kinds = new Set();
+        for (const e of left) {
+          bot.tossed.delete(e.id);
+          kinds.add(e.getComponent("minecraft:item")?.itemStack?.typeId);
+        }
+        if (bot.entity.dimension.id !== job.dim || B.dist(bot.entity.location, job.pos) > 5) if (!(yield* reach(bot, { dim: job.dim, pos: job.pos, name: "", r: 3 }))) return false;
+        const before = People.tally(bot);
+        yield* S.collect(bot, job.pos, 6, 200);
+        yield* S.wait(12);
+        const got = [...People.tally(bot)].map(([id, n]) => ({ item: id, n: n - (before.get(id) ?? 0) })).filter((t) => t.n > 0 && kinds.has(t.item));
+        if (!got.length) return "over";
+        const what = listed(got.map((t) => some(t.n, t.item)));
+        // (left lying twice: they don't want it just now)
+        if (job.times > 1) {
+          say(bot, line(bot, "keep_it", { n: job.who, x: what }), { reply: true });
+          return "over";
+        }
+        say(bot, line(bot, "left_it", { n: job.who, x: what }), { reply: true });
         job.took = got.map((t) => ({ ...t, keep: before.get(t.item) ?? 0 }));
       }
       job.list = job.took;
@@ -811,8 +861,8 @@ export const JOBS = {
         bot.spar = { id: p.id, until: Infinity };
         r = yield* C.fight(bot, p, { ticks: 2000, giveUp: 24, until: ends });
       } finally {
-        // (a blow or two more from them, before they've read that it's over, is no offence)
-        bot.spar = { id: p.id, until: system.currentTick + 100 };
+        // (a blow more from them, before they've read that it's over, is no offence)
+        bot.spar = { id: p.id, until: system.currentTick + 40 };
         C.armUp(bot);
       }
       const won = low(p) && !low(bot.entity);
@@ -1541,7 +1591,7 @@ function answer(bot, p, it) {
       const g = People.graveOf(n);
       if (!g) return "I didn't see where you died, sorry";
       if (!People.freshGrave(g)) return `you died at ${at3(g.pos)}, but your stuff's long gone, sorry`;
-      if (!add(bot, { kind: "recover", who: n, dim: g.dim, pos: g.pos, t: g.t })) return "I'm on it!";
+      if (!add(bot, { kind: "recover", who: n, dim: g.dim, pos: g.pos, t: g.t, tick: g.tick })) return "I'm on it!";
       return { go: `getting your stuff from ${at3(g.pos)}` };
     }
     case "heal":
@@ -1672,7 +1722,12 @@ function things(bot, p, it) {
     }
     for (const id of ids) {
       // (someone who's hungry can have all but its last bite)
-      const have = it.hungry ? Math.max(0, Inv.count(bot, "meal") - (bot.hunger > 12 ? 1 : 2)) : spare(bot, id);
+      const own = Inv.count(bot, kindOf(id));
+      let have = it.hungry ? Math.max(0, Inv.count(bot, "meal") - (bot.hunger > 12 ? 1 : 2)) : spare(bot, id);
+      // (asked for so many, it keeps back no more than a bite: it doesn't say it has two with five in its hand)
+      if (it.act === "give" && t.n && have < t.n && t.n < own && D.toolInfo(id).type === "hand" && !D.armorInfo(id)) {
+        have = Math.max(have, Math.min(t.n, own - (id === "food" || D.FOOD[D.bare(id)] ? (bot.hunger > 12 ? 1 : 2) : 0)));
+      }
       const more = howMany(t, id);
       if (id === "food" && !t.n && !it.self && have >= (it.hungry ? 1 : 2)) {
         now.push({ item: id, n: Math.min(have, more), keep: Inv.count(bot, "meal") - have });
@@ -1688,15 +1743,15 @@ function things(bot, p, it) {
         // (some of what it has; all of it if they say so)
         const k = t.all ? have : t.half ? Math.ceil(have / 2) : t.n ? t.n : t.lots ? have : Math.min(more, Math.max(1, Math.ceil(have / 2)));
         if (k <= have) {
-          now.push({ item: id, n: k, keep: Inv.count(bot, kindOf(id)) - have });
+          now.push({ item: id, n: k, keep: own - have });
           continue;
         }
-        lead = `I've got ${have}, I'll get the rest`;
+        lead = `${own > have ? "I can give you" : "I've got"} ${have}, I'll get the rest`;
         later.push({ item: id, n: k });
         continue;
       }
       if (it.act === "get" && have >= more && !it.self) {
-        now.push({ item: id, n: more, keep: Inv.count(bot, kindOf(id)) - have });
+        now.push({ item: id, n: more, keep: own - have });
         continue;
       }
       const why = whyNot(bot, id);
