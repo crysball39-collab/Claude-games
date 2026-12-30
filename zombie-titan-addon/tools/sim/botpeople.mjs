@@ -261,6 +261,32 @@ if (scene("changing their mind")) {
   check(until(() => steve.has(/cobblestone|:stone$/) >= 2, 2000), `"2 more": brings ${steve.has(/cobblestone|:stone$/)} more`);
 }
 
+if (scene("another number of it", { give: { stone_shovel: 1 } })) {
+  const want = () => bot.job?.list?.[0]?.n ?? 0;
+  tell("get me 12 dirt");
+  until(() => want() === 12, 200);
+  tell("make it 20");
+  until(() => false, 30);
+  const twenty = want();
+  tell("10 more");
+  until(() => false, 30);
+  const thirty = want();
+  tell("get me 12 dirt");
+  until(() => false, 30);
+  check(twenty === 20 && thirty === 30 && want() === 12 && !bot.requests.length, `"make it 20", "10 more", "get me 12 dirt": ${twenty}, ${thirty} and ${want()}, and one job of it all`);
+  check(until(() => steve.has("dirt") >= 12, 2400) && steve.has("dirt") === 12, `it brings ${steve.has("dirt")}`);
+  until(() => !bot.job, 100);
+  tell("make it 15");
+  check(until(() => steve.has("dirt") >= 15, 1200) && steve.has("dirt") === 15, `"make it 15", and it has just handed them 12: it brings 3 more (${steve.has("dirt")})`);
+  until(() => !bot.job, 100);
+  steve.got.clear();
+  tell("get me 60 dirt");
+  until(() => Inv.count(bot, "minecraft:dirt") >= 6, 1600);
+  const has = Inv.count(bot, "minecraft:dirt");
+  tell("thats enough");
+  check(until(() => steve.has("dirt") >= 6 && !bot.job, 600) && steve.has("dirt") < 20, `"thats enough" with ${has} of 60: it brings what it has (${steve.has("dirt")})`);
+}
+
 if (scene("food", { give: { bread: 6, coal: 4, cobblestone: 10, stone_pickaxe: 1 } })) {
   tell("im hungry");
   check(until(() => steve.has("bread") > 0, 300), `hungry: it hands over ${steve.has("bread")} bread`);

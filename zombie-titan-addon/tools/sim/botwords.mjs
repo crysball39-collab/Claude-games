@@ -34,7 +34,7 @@ const short = (x) => (x.all ? "all " : "") + (x.lots ? "lots " : "") + (x.n ?? "
 function read(say, o = NAMES) {
   return understand(say, o).map((g) => [g.act, (g.things ?? []).map(short).join("+"), g.unknown ? "??" + g.unknown : "", g.mob ? "mob:" + g.mob : "", g.place ? "@" + g.place : "",
     g.pos ? `(${g.pos.x},${g.pos.y ?? "-"},${g.pos.z})` : "", g.who ? "who:" + g.who : "", g.what && g.act !== "chat" && g.act !== "how" ? "what:" + g.what : "",
-    g.mine ? "mine" : "", g.self ? "self" : "", g.from ? "from:" + g.from : "", g.all ? "ALL" : ""].filter(Boolean).join(" ")).join(" | ");
+    g.mine ? "mine" : "", g.self ? "self" : "", g.from ? "from:" + g.from : "", g.all ? "ALL" : "", g.n ? "n:" + g.n : "", g.set ? "set" : "", g.more ? "more" : ""].filter(Boolean).join(" ")).join(" | ");
 }
 
 console.log("what people type");

@@ -1,22 +1,26 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower
 
-**Version 1.14.0**
+**Version 1.15.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
 (the silverfish titan) from the Java *Titans Mod* to Bedrock, each with its own boss
-bar. It also adds:
+bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron golem titan
+(100,000 health, and nobody's enemy until you hit it), and the **Necromancer Titan**
+(150,000 health, and everybody's). It also adds:
 
 - the **Dark Fists** weapon
 - a full set of **Obsidian** tools and armor, made from **Compact Obsidian**
-- the **Growth Serum**, which turns zombies, skeletons, creepers, spiders and silverfish into titans
+- the **Growth Serum**, which turns zombies, skeletons, creepers, spiders, silverfish, iron
+  golems and Necromancers into titans
 - the **Gum Gum Fruit**: eat it to get rubber powers (and lose the ability to swim)
 - the Roblox horror game **DOORS**: the **Lobby** and all of **Floor 1** (the Hotel,
   doors 0 to 100, with Rush, Ambush, Screech, Hide, Seek, the Figure and Jeff's shop), and
   **Door 50** (the Library) and **Door 30** (the Seek chase) on their own
 - **Players**: mobs that play Minecraft like a person, from punching a tree to the
-  Ender Dragon, and the **Player API** item to manage them (and to let them chat
-  through an AI)
+  Ender Dragon. They follow you, guard you, work alongside you and fetch, make and build
+  what you ask for in your own words. The **Player API** item manages them (and lets them
+  chat through an AI)
 - **Glowite**: a blue glowing ore deep underground, rarer than netherite, with tools
   and armor a step above netherite; and the **Glowshroom Biome**, glowing mushroom
   caverns with giant spore trees, a new wood, the spore crop, Shroom Berries (and the
@@ -49,11 +53,11 @@ appear in the world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.14.0*).
+   start with the version number (*Version 1.15.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
-   - **Spawn eggs** (the five titans and their minions): with the other spawn eggs.
+   - **Spawn eggs** (the seven titans and their minions): with the other spawn eggs.
    - **Dark Fists** and the **Obsidian** tools and armor: in the Equipment tab.
    - **Compact Obsidian**: in the Construction tab.
    - **Growth Serum**: in the Items tab.
@@ -97,7 +101,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.14.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.15.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -121,6 +125,8 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
 - **Naturally.** At night, there is a small chance that a titan rises 48–72 blocks
   from a player. The rise takes 43 seconds and the player gets a warning.
   - It is a Zombie, Skeleton, Creeper or Spider Titan, or an Omegafish, with even odds.
+    The Ultima Iron Golem and the Necromancer Titan rise too, each half as often as any one
+    of those.
   - At most one titan rises every two in-game days.
   - Natural spawns never happen on Peaceful.
   - To turn them off, run `/scriptevent zt:natural_spawns off`. Use `on` to turn
@@ -474,6 +480,155 @@ legs twitching. Its experience bursts out of it. Then the loot falls:
 - up to 2 netherite scrap
 - 1,000 XP for the player who killed it
 
+## The Ultima Iron Golem
+
+The iron golem titan: riveted iron plates and vines round a heart of molten metal. Like any
+iron golem it means you no harm. **It never attacks you unless you start it.**
+
+| | |
+|---|---|
+| Size | 43 blocks tall (16× an iron golem) |
+| Health | 100,000 HP |
+| Damage | 160 a blow, 200 when it is furious. Some attacks multiply this. |
+| XP | 50,000 to the player who kills it |
+| Boss bar | Molten metal in a frame of riveted iron, with a fist at each end, vines along it and a poppy on top |
+
+### Whose side it is on
+
+- It leaves players alone, and so do its golems. It walks about and hunts the **other
+  titans**, whatever else is very big, and anything that strikes it. A Zombie Titan lasts
+  about three quarters of a minute against it.
+- **You become its enemy** if you hit it, one of its golems, or a villager, a wandering
+  trader, an iron golem or a snow golem within 48 blocks of it. A message tells you. From
+  then on it and its golems are after you, and nobody else.
+- It **forgives** you when you die, or when you haven't hit anything of its for 5 minutes.
+- It ignores players in Creative.
+
+### Spawning
+
+- **Spawn egg.** It climbs out of the ground at iron golem size and grows to full size over
+  10 seconds. While it is rising it can't be hurt.
+- **Growth Serum.** Throw one at an iron golem, or at one of its minions.
+- **Naturally.** At night, half as often as each of the other titans.
+
+### Attacks
+
+| Attack | What it does |
+|---|---|
+| **Uppercut** | The blow iron golems deal, from the ground up: 240 damage, and you fly into the sky. Whoever is above it gets 400. |
+| **Hammer** | Both fists come down 17 blocks ahead: 480 damage where they land, and a ring runs out through the ground for 38 blocks. **Jump the ring.** |
+| **Stomp** | Stamps twice, with a shockwave each time. Jump those too. |
+| **Rocket Fist** | Fires its fist at you. It flies up, **hangs in front of you for a moment**, then punches. When it is furious, it fires both. |
+| **Magnet** | Spreads its arms and drags in everything within 42 blocks, then claps its hands: 400 damage. Iron armor or an iron tool in your hand makes the pull twice as strong. Get behind something, or run before it starts. |
+| **Iron Hail** | Tears iron out of the ground and throws it up. Rings on the ground show where each lump will land: 112 damage each. |
+| **Cyclone** | Its body whirls round on its hips and it comes after you: 80 damage every half second within 20 blocks, and it throws you about. It does this when it is surrounded. |
+| **Call** | Up to 4 golems climb out of the ground round it. |
+| **Leap** | Jumps at you when you are far away. |
+| **Mend** | Kneels down with its chest open and heals about 4,800. **500 damage breaks it off.** |
+
+### How to beat it
+
+Its iron can be hurt at any time, but its weak spot is its **molten core**. While the doors of
+its chest stand open, **everything hurts it 4× as much** (**Dark Fists 20×**, against 5× on
+its iron). There are three ways to open them:
+
+1. **Send its fist back.** When the rocket fist hangs in front of you, hit it or shoot it. It
+   flies back into its owner's chest: 1,500 damage, and the doors are open for about 11 seconds.
+2. **Obsidian.** When its Hammer comes down on obsidian (or another block that breaks the
+   Zombie Titan's sword), the shock springs the doors open.
+3. **Catch it mending.** Hurt it while it kneels, and it breaks down with its chest open.
+
+Fire, lava, lightning, explosions and magic do nothing to it. Below 1/4 of its health it is
+furious: faster, stronger, and with both fists in the air.
+
+### Minions
+
+Iron golems with its marks, in the same four types: **Loyalist** (100 HP), **Priest** (120 HP,
+heals), **Zealot** (100 HP, fast) and **Templar** (250 HP, the strongest). They fling you into
+the air when they hit you, and like their master they only go for whoever attacked first. There
+is a spawn egg for them too.
+
+### Death and loot
+
+It sinks to its knees, its chest falls open, its fire goes out, and it goes over like a tower.
+Then the loot falls:
+
+- 24–48 iron blocks and 64–128 iron ingots
+- 24–48 gold ingots
+- 16–32 emeralds and 16–32 diamonds
+- 4–8 netherite scrap
+- 16–32 poppies and 8–24 vines
+- 50,000 XP for the player who killed it
+
+## The Necromancer Titan
+
+The mightiest of them all: a skull with great horns over 49 blocks of black robe, floating
+above the ground, with a ring of blue signs turning behind his head. In his fist is a staff as
+tall as he is, with a blue orb the size of a house burning over it.
+
+| | |
+|---|---|
+| Size | 49 blocks tall |
+| Health | 150,000 HP |
+| Damage | 180 a blow, 225 when he is furious. Some attacks multiply this. |
+| XP | 75,000 to the player who kills him |
+| Boss bar | Blue souls in a black frame, with his horned skull on top and an orb at each end. The three black notches show where he raises his obelisks |
+
+### Spawning
+
+- **Spawn egg.** He rises out of a circle of blue signs over 12 seconds.
+- **Growth Serum.** Throw one at a **Necromancer** (from the Dungeon Tower, the Dread Tower or
+  his spawn egg), or at one of the titan's own acolytes.
+- **Naturally.** At night, half as often as each of the other titans.
+
+### Attacks
+
+| Attack | What it does |
+|---|---|
+| **Sweep** | Sweeps the staff from his right to his left: about 200 damage, and you are thrown aside. Behind him you are safe. |
+| **Orbs** | 3 orbs (5 when he is furious) that bend their way after you: about 160 each. **Shoot or hit one and it bursts harmlessly.** |
+| **Beam** | His orb burns **white**, then a beam lands short of you and walks after you over the ground for 5 seconds: about 40 damage every quarter second. It is faster than you walk but slower than you sprint, and the first solid block stops it. |
+| **Grave Hands** | Blue marks appear on the ground, and giant hands burst out of them: about 200 damage, and you are slowed and withered. Keep walking. |
+| **Slam** | Brings the foot of his staff down: 360 damage close by, and furrows of blue fire run out about 50 blocks from it: about 126. Stand between two of them. |
+| **Nova** | He lets go of his orb. It turns **white**, swells for 6 seconds, and goes off: 72 to 720 damage within 56 blocks. **Get behind something solid**, or far away. |
+| **Drain** | Holds out his hand and drinks the life of everybody before him within 46 blocks: about 22 damage every half second, and it heals him. Get out of his sight. |
+| **Raise the dead** | Raises 4 armored undead (6 when he is furious, Dread ones and Dread Knights among them), 10 at most. **Once, when he is furious, he calls a dead Zombie Titan or Skeleton Titan back from its grave**: 7,000 HP, no minions and no loot. |
+| **Blink** | When you are far off or right under him, he is suddenly somewhere else. |
+| **The cold** | Under his robe it is cold as a grave: 36 damage, and withering. |
+
+### How to beat him
+
+1. **Break his Soul Obelisks.** At 3/4, 1/2 and 1/4 of his health he raises four of them round
+   himself. **While one stands, nothing hurts him, and they heal him.** Each has 300 HP. Break
+   the last one and he falls: 3,000 damage, and he is down for 14 seconds. (After two minutes
+   they crumble by themselves, but then he doesn't fall.)
+2. **Hit his orb while it is white.** Before a beam and during a nova it can be hit, with an
+   arrow, a blade or an ability. It bursts in his face: 3,000 damage, and he is down.
+3. **Hit him while he is down.** Everything does 5× the damage then, and the **Dark Fists 20×**
+   (on his feet, 5×).
+
+Fire, magic, withering, falls and his own side do nothing to him. When he meets the Ultima Iron
+Golem, he wins about six fights in ten, and the golem goes for his obelisks.
+
+### Minions
+
+Acolytes in hoods, in the same four types. They shoot blue orbs and keep their distance:
+**Loyalist** (40 HP), **Priest** (50 HP, heals), **Zealot** (60 HP, three orbs at a time, and it
+slips away when you come close) and **Templar** (150 HP, stronger orbs, and it raises armored
+dead of its own). There is a spawn egg for them too.
+
+### Death and loot
+
+His orb goes out and bursts, everything he raised crumbles, and his empty robe sinks to the
+ground. Then the loot falls:
+
+- a **Necromancer's Staff** and a **nether star**
+- 3–6 netherite ingots and 32–64 diamonds
+- 2–4 enchanted golden apples and 1–2 totems of undying
+- 48–64 bottles o' enchanting
+- 64–128 bones and 64–128 lapis lazuli
+- 75,000 XP for the player who killed him
+
 ## Dark Fists
 
 | | |
@@ -571,11 +726,14 @@ Throw it at a mob that has a titan form, and the mob grows into that titan over
 | Creeper, Creeper Minion | **Creeper Titan** |
 | Spider, Cave Spider, Spider Minion | **Spider Titan** |
 | Silverfish, Silverfish Minion | **Omegafish** |
+| Iron Golem, Iron Golem Minion | **Ultima Iron Golem** |
+| Necromancer, Necromancer Minion | **Necromancer Titan** |
 
 - Throw it with **Use**, like a splash potion. A near miss still works if the
   bottle breaks within 2½ blocks of the mob.
 - Other mobs have no titan form, so nothing happens to them.
-- The new titan is hostile, so be ready to fight it.
+- The new titan is hostile, so be ready to fight it. (Not the Ultima Iron Golem: it leaves you
+  alone until you attack it.)
 - To keep phones running smoothly, the serum fizzles if there are already
   **3 titans within 128 blocks**. You get the bottle back when that happens.
 
@@ -894,14 +1052,11 @@ as a player, so zombies, skeletons and creepers go after it.
 
 ### What a Player does
 
-- **Moves like a player.** It walks, sprints, jumps, swims, climbs ladders, and opens
-  doors and gates (and closes them behind it). It finds its way around, digs through
-  what's in the way (leaves, berry bushes), bridges gaps (sneaking at the edge) and
-  pillars up. It looks around as it goes.
-  - It measures how high its jumps go and pushes harder until a jump clears a block,
-    so it gets up steps however the game's physics treats it. If it still can't get
-    up a step, it climbs it. When there's no way forward it picks another way instead
-    of jumping on the spot.
+- **Moves like a player.** It walks, sprints, sprint-jumps, swims, climbs ladders, and opens
+  doors and gates (and closes them behind it). It finds its way round, digs through what's in
+  the way, bridges gaps (sneaking at the edge) and pillars up. It gets out of rivers with high
+  banks, and out of a mine the way it came in. When there's no way forward it picks another
+  way instead of jumping on the spot.
 - **Sees and hears.** It sees clearly within about 60° of where it's looking. Out to
   about 110° (its peripheral vision) it only notices things that move, and then turns
   to look. It sees nothing behind it, or through blocks.
@@ -909,24 +1064,27 @@ as a player, so zombies, skeletons and creepers go after it.
   - It hears footsteps (not if you sneak), fights, blocks breaking, doors, chests and
     explosions, even out of sight.
 - **Survives.** It gets wood, then wooden and stone tools, then food (it hunts animals
-  and cooks the meat in a furnace), coal and torches. Then it gets wool for a bed and
-  builds a small house with a door and a chest, and sleeps at night. Then it mines for
-  iron, makes iron tools and armor, a shield, a bucket and a bow, and digs for
-  diamonds.
-  - It leaves its crafting table and furnace where it put them, and goes back to them.
-  - For stone, coal and iron it digs a staircase down (or straight down onto solid
-    ground) to where they are, or goes into a cave, starting on dry ground. It only
-    mines what it can see. If coal won't turn up, it makes charcoal.
-  - It eats when it's hungry, and when it's hurt so it heals.
+  and cooks the meat), coal and torches. Then it gets wool for a bed and builds a small house
+  with a door and a chest. Then it mines for iron, makes iron tools and armor, a shield, a
+  bucket and a bow, and digs for diamonds.
+  - In 20-minute test games in eight worlds, it had a stone pickaxe after about 40 seconds, a
+    house with a bed after 5½ minutes and an iron pickaxe after 9. None of the eight died.
+  - It makes a sword before it goes down a mine. When its pickaxe breaks down there, it makes
+    another on the spot from what it carries.
+  - It loads several furnaces at once, does something useful while they cook, and takes them
+    along afterwards. If coal won't turn up, it makes charcoal.
+  - It heads for ground it hasn't seen yet instead of running in circles, and picks a new spot
+    for a mine when the last one was poor.
+  - It only cuts down trees. Village houses, log cabins and whatever you built stay as they are.
+  - Hurt in a tunnel with monsters in it, it walls itself in, eats, gets better, and goes on
+    another way if there are too many of them waiting. At night in the open it digs in.
   - It swims up for air, gets out of lava, and can land a fall with a water bucket.
 - **Fights.** It keeps a step outside a zombie's reach and hits it as it comes in, steps
-  away from a second attacker, and jumps for critical hits now and then. It shoots its
-  bow at what it can't reach, aiming ahead of moving targets. It raises its shield
-  against arrows, blasts and the fireballs it sees coming, whatever it's doing (unless
-  it's eating or has its bow drawn). It hears a creeper's hiss,
-  hits it once and runs out of its range before it goes off, then comes back for
-  another hit. It gets out of water to fight, runs when it's losing (out of sight of
-  what's shooting it before it eats), and helps its friends.
+  away from a second attacker, and jumps for critical hits. It works its way up to archers from
+  cover to cover or round them, raises its shield against arrows and fireballs, and shoots its
+  own bow at what it can't reach. It hits a creeper once and is out of its range before it goes
+  off. It weighs up who it's facing, leaves when it would lose (out of sight of what's shooting
+  it before it eats), and stays well away from titans and bosses.
 - **Uses blocks properly.** Crafting tables, furnaces, smokers and blast furnaces;
   chests (it stores things and takes them back out); the enchanting table (power from
   the bookshelves around it, levels and lapis); the anvil (repairs, combining, naming);
@@ -937,7 +1095,6 @@ as a player, so zombies, skeletons and creepers go after it.
 - **Handles its things.** You see what it's holding in its hand. It drinks potions
   (healing, fire resistance...) when it needs them, picks up what it wants, and drops
   junk when its inventory gets full.
-- **Stops to think** now and then, like a player deciding what to do next.
 - **Goes to the End**, one step at a time:
   1. It builds a Nether portal (it makes obsidian from lava and water if it must) and
      lights it.
@@ -954,33 +1111,80 @@ as a player, so zombies, skeletons and creepers go after it.
      chests and takes the elytra from the ship.
 - **Dies and respawns.** You get the death message, and its things drop. It respawns
   3 seconds later at its bed (or at the world spawn), and goes back for its things.
-  It remembers everything: its home, its friends, where it's been, how far it got.
+  It remembers everything: its home, its friends, where it's been, how far it got, and what you
+  asked it to do.
 - **Keeps going when you're away.** A Player far from everyone keeps a small ticking
   area around itself, so its part of the world keeps running. You can turn this off.
 
+### With you
+
+- **Follows you** a few blocks behind at whatever speed you go, sprints and jumps when you do,
+  comes up beside you when you stop, goes through portals after you, and gets into bed when you
+  do.
+- **Guards you.** It walks beside you, goes for what goes for you (archers too), steps between
+  you and what it can't reach, and tells you to take cover when it's too much. It doesn't run
+  off while it's guarding.
+- **Helps you.** *"Help me"* and it does what you do: chop next to you, mine, dig, fight, build
+  up a pile, and hands you its share when you stop.
+- **Fetches and makes things**: *"get me 10 iron"*, *"make me an iron sword and a shield"*, *"a
+  bed pls"*, *"5 coal from the chest"*. It works out what it takes, gets it, and brings it to
+  you. If it has what you want on it, it just gives it to you.
+- **Hands things over properly.** It walks up to you on your level and throws them to you, or
+  puts them at your feet by a ledge or a river, and says what they are. Walk off without them
+  and it brings them after you.
+- **Fetches your things when you die.** It stays by them, picks them up before they vanish, and
+  brings them to you when you're back.
+- **Remembers how you treat it.** Gifts and kind words make it like you more, and a friend does
+  more for you. Hit it by accident and it says *ow*. Keep hitting it and it hits back, but it
+  stops before it kills you. *"Sorry"* helps.
+
 ### Talking to a Player
 
-Tap a Player for its menu. It shows its health, hunger, armor, level and what it's
-doing. The buttons:
+**Tap a Player** for its menu. It shows its health, hunger, armor, level and what it's doing.
+An add-on can't read the normal chat box without Beta APIs, so this is where you talk to it.
 
 | Button | What it does |
 |---|---|
-| Talk | Say something to it. It answers in the chat. |
-| Befriend | Ask to be friends. It thinks about it. |
-| Follow me / Stop following me | It follows you around, or stops. |
-| Wait here / You can go | It stays put, or goes back to what it was doing. |
-| Give it what you're holding | It takes the item (and likes you more for it). |
-| Ask it for something | Pick something it has. A friend gives you some; a stranger may not. |
-| Its inventory | See everything it carries and wears. |
-| Ask it to... | Come here, go home, build a house, sleep, trade with villagers, enchant its gear, fix its gear, or drop its junk. |
+| **Yes / No** | There when it has asked you something. |
+| **Talk** | Type anything you like. It answers in the chat, and does it. |
+| **Befriend** | Ask to be friends. It thinks about it. |
+| **Follow me** / Stop following me | It follows you, or stops. |
+| **Wait here** / You can go | It stays put, or goes back to what it was doing. |
+| **Help me with this** / Stop helping me | It does what you're doing, alongside you. |
+| **Guard me** / Stop guarding me | It protects you. |
+| **Get me something...** | Pick from 44 things and how many, or type it. |
+| **Give it what you're holding** | It takes the item, and likes you more for it. |
+| **Ask it for something** | Pick something it has on it. A friend gives you some; a stranger may not. |
+| **Its inventory** | See everything it carries and wears. |
+| **Ask it to...** | Come here, take me to a place, go to coordinates, go home, get my things from where I died, kill the monsters here, guard this place, light this place up, build me a house, build itself a house, build a Nether portal, harvest the crops, sleep, trade with the villagers, enchant its gear, fix its gear, drop its junk, fight me for fun, step aside, or stop everything. |
 
-- **Friends.** Gifts, kind words and befriending make a Player like you more.
-  Friends share their things, do what you ask, and fight for you. Insults make it
-  like you less.
+The **Player API** item has buttons for **everyone at once**: follow me, come here, guard me,
+help me, wait here, stop.
+
+**Talk** understands ordinary words, typos and all. A few of the things you can say:
+
+| You say | It |
+|---|---|
+| *follow me*, *wait here*, *come here*, *ok come* | does that, and goes on following or guarding you afterwards |
+| *get me 10 iron*, *make me a bow and 20 arrows*, *full iron armor pls* | gets or makes it, tells you how it's going now and then, and brings it |
+| *10 more*, *make it 20*, *5 is enough*, *that's enough* | gets more or fewer, or brings what it has got by then |
+| *get me stone instead*, *stop*, *nvm keep going* | changes what it's doing |
+| *get me 5 coal from the chest*, *put that in the chest* | goes to the chest |
+| *cook this*, *can I have some food*, *give me your sword* | does it, or says why not |
+| *help me get wood*, *let's go mining* | comes along and works with you |
+| *guard me*, *guard this place*, *kill the zombies*, *kill that creeper* | fights |
+| *break this*, *put a chest here*, *light this place up*, *build me a house*, *harvest the crops* | works on the block you look at, or right there |
+| *take me to the village*, *lead me to spawn*, *go to 40 70 -30* | leads the way and waits for you, or goes there |
+| *I died, can you get my stuff*, *where did I die* | goes for your things, or tells you |
+| *where are you*, *what are you doing*, *do you have any iron*, *how much health do you have* | answers from what's true at that moment |
+| *how do I beat the Zombie Titan*, *what is Glowite*, *how do I make a shield* | explains |
+| *1v1 me* | fights you for fun: first to 5 hearts loses |
+| *whats 12 x 7*, *tell me a joke*, *i love you* | does its best |
+
+- It can take several requests, and does them one after another.
+- If it can't do something, it says what's wrong, and asks when it isn't sure what you mean.
 - **It chats by itself** about what happens: diamonds, creepers, dying, the Nether,
   the dragon. How much it talks is a setting.
-- An add-on can't read the normal chat box without Beta APIs, so talk to a Player with
-  **Talk** in its menu.
 
 ### Letting a Player talk through an AI
 
@@ -1009,9 +1213,8 @@ Notes:
 - Without the bridge, Players answer by themselves. Nothing breaks.
 - The default models are `claude-opus-5-5` for Claude, `gpt-5-mini` for OpenAI and
   `gemini-3.6-flash` for Gemini. To use another model, type its name.
-- The AI knows who the Player is, what it's doing, what it has and what's been said,
-  and can make it follow you, stay, come over, go home, build, sleep, trade, drop
-  its junk or give you something.
+- The AI knows who the Player is, what it's doing, what it has and what's been said, and can
+  make it do everything you can ask for in **Talk**.
 - Your key is saved in the world. **Anyone with the world file can read it.** Each
   answer uses your API account.
 
@@ -1020,6 +1223,8 @@ Notes:
 - **Finding a stronghold takes time.** An add-on can't look up where structures are,
   so a Player throws eyes of ender and follows them, as a player does. Strongholds
   are hundreds of blocks out, so the trip can be long.
+- **They aren't people.** A Player understands requests like the ones above, not every sentence
+  there is, and it plans with rules, not with an AI (unless you connect one, see above).
 - **Lag.** Every Player thinks every tick. On a phone, 2 to 4 Players is plenty.
 - **Ticking areas.** Minecraft allows 10 per world. Each Player far from everyone
   uses one, so you can run out if you also use your own.
@@ -1548,11 +1753,12 @@ with a **black staff**, a **blue orb** hanging at its tip.
 **Tips:** bring a shield and a bow, and keep a pillar between you and the skeletons. Kill what
 he summons before he can summon more.
 
-His spawn egg calls him up anywhere, and he fights the same way there.
+His spawn egg calls him up anywhere, and he fights the same way there. A **Growth Serum** turns
+him into the [Necromancer Titan](#the-necromancer-titan), so be careful what you throw.
 
 ### The Necromancer's Staff
 
-He always drops it. It never wears out, and fire and lava don't harm it. Hold it and:
+He always drops it (and so does the Necromancer Titan). It never wears out, and fire and lava don't harm it. Hold it and:
 
 - **Crouch** to switch between its two abilities. The screen shows which one you're on, and
   the staff remembers it.
@@ -1684,7 +1890,8 @@ doors and the Geiger counter) by `tools/gen_nuke_audio.py`. They are encoded wit
 The Dungeon Tower is built block by block by `tools/gen_tower.py`, and the Dread Tower by
 `tools/gen_dread.py`. They write the structure files and the world generation files that place
 them (a jigsaw structure, its set and its template pool each); `tools/towerkit.py` is what they
-share.
+share. The Ultima Iron Golem comes from `tools/gen_golem_*.py`, and the Necromancer Titan from
+`tools/gen_necrotitan_*.py`.
 
 Development checks:
 
@@ -1702,7 +1909,12 @@ Development checks:
   taiga, rivers, caves, ores at their heights; `ZT_WORLD`, `ZT_BIOME`, `ZT_NIGHT`),
   `botfight` zombies and creepers there, `botblaze` blazes at a fortress spawner,
   `botend` from a Nether portal to the dragon and the end cities, and `botai` runs the
-  AI bridge against fake AI services. `glowite` covers Glowite (its ore, the furnace,
+  AI bridge against fake AI services. `botpeople` plays someone who walks, sprints, swims,
+  dies, changes their mind and asks for things, and looks at what a Player does about it;
+  `botwords` checks how it reads the phrases in `tools/sim/phrases.txt`; `botsurvive` puts it
+  in tight spots: rivers with high banks, a worn pickaxe down a mine, a tunnel with zombies.
+  `golem` covers the Ultima Iron Golem and `necrotitan` the Necromancer Titan: every attack,
+  what makes them fall, their minions, their deaths, and a fight between the two. `glowite` covers Glowite (its ore, the furnace,
   the armor) and the Glowshroom Biome: its blocks, a whole cavern grown round its
   heart, its mobs, and Shroom Berries with Shroomy. `crabs` covers the caverns' ponds
   and the Shroomy Crabs, and a whole Shroom Fortress built beside a cavern with its
@@ -1727,6 +1939,35 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.15.0** (two more titans, and better Players)
+  - New: the **Ultima Iron Golem**, the iron golem titan: 100,000 health, ten attacks and iron
+    golem minions. It is on nobody's side but its own: it hunts the other titans, and leaves you
+    alone until you hit it, one of its golems or a villager.
+  - New: the **Necromancer Titan**, the mightiest of them all: 150,000 health, a staff with an
+    orb the size of a house, Soul Obelisks that protect him, and acolytes for minions. A Growth
+    Serum turns the towers' Necromancer into him.
+  - New: both have spawn eggs (and so do their minions), rise by themselves at night now and
+    then, and drop loot to match.
+  - Changed: **the Players' minds have been rebuilt**, from walking to talking.
+    - They move as people do: round things, through doors, over gaps, out of rivers and up out
+      of mines. No more jumping on the spot.
+    - They get on faster: an iron pickaxe after about 9 minutes and full iron armor after
+      about 15, they use several furnaces at once, and they look for new ground instead of
+      running in circles.
+    - They survive: they pick their fights, wall themselves in and rest when they're hurt,
+      dig in for the night, and arm themselves before they go down a mine.
+    - They fight: they dodge zombies, work their way up to archers behind cover or a shield,
+      and back out of a creeper's range in time.
+    - They follow at your speed, guard you, work alongside you, and hand you things properly.
+    - They understand far more of what you type, typos and all, and how you change your mind:
+      *10 more*, *make it 20*, *stone instead*, *that's enough*.
+    - New buttons in their menu: *Help me with this*, *Get me something...*, *Ask it to...*,
+      and in the Player API item *Everyone: follow me / come here / guard me...*
+    - They leave houses, villages and whatever you built alone.
+  - Fixed: the **Dread Knight's** sword went through his arm. He has a proper grip on it now.
+  - Fixed: after its first leap, every titan started the next one from the place where the last
+    one had begun, and shot across the map.
 
 - **1.14.0** (the Dread Tower)
   - New: the **Dread Tower**, a rotted tower of ten floors, only in snowy biomes, found with

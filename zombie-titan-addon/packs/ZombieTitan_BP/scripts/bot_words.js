@@ -12,8 +12,9 @@ const m = D.mc;
  *   item: an id or a group ("log", "food"); kind: gear with no material said ("sword", "armor")
  * @typedef {{act: string, things?: Thing[], unknown?: string, mobs?: string[], mob?: string, who?: string, place?: string,
  *   pos?: {x: number, y?: number, z: number}, what?: string, mine?: boolean, self?: boolean, all?: boolean, ask?: boolean, raw?: string,
- *   n?: number, last?: boolean, hungry?: boolean, instead?: boolean, from?: string}} Intent
- *   (n: "10 more"; last: of what it was asked for before; instead: in place of what it's on; from: "chest")
+ *   n?: number, set?: boolean, more?: boolean, last?: boolean, hungry?: boolean, instead?: boolean, from?: string}} Intent
+ *   (n: "10 more", and with set "make it 10"; more: of what it's getting them already; last: of what it
+ *   was asked for before; instead: in place of what it's on; from: "chest")
  */
 
 // ---------------------------------------------------------------- how people type
@@ -107,6 +108,8 @@ says("bring", "brng");
 says("some", "sum som");
 says("him", "em");
 says("until", "til till");
+says("that will", "thatll that'll");
+says("it will", "itll it'll");
 says("coordinates", "coords cords coord");
 
 /** Words that carry nothing by themselves at the start or end of a request. */
@@ -345,7 +348,12 @@ export function thing(phrase) {
 /** Words that never name a thing. */
 const NOISE = new Set(("a an the some any more of your my our his her their me us you i we it this that these those from for to in on at with please one more extra another good " +
   "nice new fresh best few lot spare own back out up down off over here there now real really very so and also just is are be have has had do does did not no yes ok can will would could " +
-  "if when then because kind sort type item items thing things stuff something anything ").split(" "));
+  "if when then because kind sort type item items thing things stuff something anything full whole complete entire set sets pair ").split(" "));
+/** What goes with a number that's all there is to it: "make it 20", "i only need 5", "5 is enough". */
+const NUMBER = new RegExp("^(?:(?:no|yes|ok|actually|wait|sorry|just|only|about|like|maybe|now|then|really|total|in total|enough|please|not \\d+|,|" +
+  "(?:of )?(?:them|those|it|that|these)|make (?:it|that|them)|(?:get|bring|give|find)(?: me| us)?(?: it| that| them)?|(?:it|that) (?:is|should be|was)|is|(?:will|would|should) (?:do|be enough|be fine|be ok)|" +
+  "(?:is|are) (?:enough|fine|ok|good|plenty|all i need)|(?:i|we) (?:only |just |really |actually )?(?:need|want|said|meant|mean)) ?)*$");
+
 /** What's left of a phrase besides the things it names. @param {string} t */
 function leftover(t) {
   return t.split(" ").filter((w) => w && !NOISE.has(w) && !/^\d+$|^[?,&+]$/.test(w) && NUMBERS[w] === undefined && !/^(?:stacks?|half|dozen|couple|all|every|x)$/.test(w) &&
@@ -357,6 +365,9 @@ function leftover(t) {
  * @param {string} t @returns {{things: Thing[], unknown?: string}}
  */
 export function things(t) {
+  // ("full diamond", "a full set of iron": the armor)
+  t = t.replace(/\b(?:full|set of|complete) (leather|iron|gold|golden|diamond|netherite)(?= |$)(?! (?:armor|gear|sets?|tools?|pickaxes?|axes?|swords?|shovels?|hoes?|blocks?|ingots?|ores?)\b)/, "$1 armor")
+    .replace(/\b(leather|iron|gold|golden|diamond|netherite) set\b/, "$1 armor");
   /** @type {Thing[]} */
   const out = [];
   let unknown;
@@ -474,10 +485,18 @@ function read(s, o) {
   // the same again, or more of it
   if (/^no more\b/.test(bare)) return done("stop");
   const again = (bare + " ").replace(START, "").trim();
-  if (/^(?:(?:do|try) (?:it|that|this) (?:again|once more)|again|once more|(?:the )?same again|(?:i (?:need|want) |get me |give me )?another(?: one)?|(?:get me |give me )?one more(?: time)?)$/.test(again) ||
+  if (/^(?:(?:do|try) (?:it|that|this) (?:again|once more)|again|once more|(?:the )?same again|(?:(?:i|we) (?:still )?(?:need|want) |(?:get|give|bring|make|craft|find|fetch) (?:me |us )?)?(?:another(?: one)?|one more(?: time)?))$/.test(again) ||
       /^(?:(?:i|we) (?:still )?(?:need|want) |(?:get|give|bring|make|craft|find|fetch) (?:me |us )?)?(?:(?:a )?(?!no\b|any\b)\S+ )?more(?: of (?:that|those|them|it|these))?(?: please)?$/.test(again)) {
-    return done("again", { n: amount(again.replace(/\b(?:one more|another)(?: one| time)?\b/, "")).n });
+    // ("one more" of ten is one)
+    return done("again", { n: /\b(?:one more|another one)(?! time)\b/.test(again) ? 1 : amount(again.replace(/\b(?:one more|another)(?: one| time)?\b/, "")).n });
   }
+  // another number of it: "another 10", "make it 20", "i only need 5", "that's enough"
+  if (/^(?:high|(?:give me|slap me) (?:a )?(?:high )?)(?: ?)(?:5|five)$/.test(bare)) return done("emote", { what: "five" });
+  const number = amount(again.replace(/^not \d+ (?:, )?(?:but )?(?=\d)/, ""));
+  if (number.n && /^(?:(?:(?:i|we) (?:still )?(?:need|want)|get(?: me)?|give me|bring(?: me)?) )?(?:another|(?:an )?(?:extra|additional))$/.test(number.rest)) return done("again", { n: number.n });
+  if (number.n && NUMBER.test(number.rest)) return done("again", { n: number.n, set: true });
+  const enough = /^(?:ok |alright )?(?:(?:that|this|it) (?:is|will be|should be) |you (?:have|got) |i (?:have|got) )?(?:enough|plenty)((?: \S+){0,3})$/.exec(bare);
+  if (/^(?:that|this|it) (?:will|should) do(?: it)?$/.test(bare) || (enough && !ask && !leftover((enough[1] ?? "").replace(/\b(?:already|for now|thanks)\b/g, " ")).length)) return done("enough");
   if (/^(?:ok |alright )?you (?:can|may) (?:go|leave)\b/.test(bare)) return done("free");
   // "let's ...": the two of them together
   const us = /^let us (.*)$/.exec(t)?.[1];
@@ -684,6 +703,7 @@ function read(s, o) {
   // ("get me 5 iron from the chest": out of a chest, not out of the ground)
   const inBox = /\b(?:from|out of|in|inside) (?:(?:the|my|your|our|that|this|a) )*(?:chests?|barrels?|storage)\b/;
   const box = inBox.test(t) ? { from: "chest" } : {};
+  const more = /\b(?:more|another|extra)\b/.test(t) ? { more: true } : {};
   const u = t.replace(inBox, " ").replace(/\s+/g, " ").trim();
   if (box.from && is(/^(?:take|pull|pick)\b/)) return done("get", { ...things(u.replace(/^(?:take|pull|pick)(?: out| up)?\b/, " ")), ...box });
   if (is(/^(?:give|hand|pass|share|toss|throw|lend|drop|spare|trade)\b/) || is(/\b(?:can|could|may) (?:i|we) (?:have|get|borrow|take|use)\b/) || is(/^i will take\b/)) {
@@ -713,7 +733,7 @@ function read(s, o) {
         if (out) Object.assign(x, { item: m(out), name: out.replace(/_/g, " ") });
       }
     }
-    if (w.things.length) return done("get", { ...w, self: forSelf });
+    if (w.things.length) return done("get", { ...w, self: forSelf, ...more });
     const mo = mobIn(phrase);
     // "find a village"
     const spot = placeIn(phrase);
@@ -744,13 +764,13 @@ function read(s, o) {
   if (mo && !ask && !said.length) return done("alert", { mobs: mo.ids, mob: mo.name });
   // just a thing: "iron?" asks if it has some, "10 wood" asks for it
   const w = things(t);
-  if (w.things.length && !leftover(t).length) return ask ? done("have", w) : done("get", w);
+  if (w.things.length && !leftover(t).length) return ask ? done("have", w) : done("get", { ...w, ...more });
   if (is(/^why\b/)) return done("why");
   return done("chat", { what: t });
 }
 
 /** Acts that make it do something (the rest it just answers). */
-export const DOES = new Set(["unfollow", "unguard", "unhelp", "stop", "goOn", "again", "stuck", "store", "away", "aside", "follow", "come", "stay", "free", "lead", "goto", "sleep", "home", "guard", "attack", "help",
+export const DOES = new Set(["unfollow", "unguard", "unhelp", "stop", "enough", "goOn", "again", "stuck", "store", "away", "aside", "follow", "come", "stay", "free", "lead", "goto", "sleep", "home", "guard", "attack", "help",
   "recover", "heal", "alert", "mineThat", "place", "offer", "light", "build", "drop", "trade", "enchant", "repair", "eat", "wear", "harvest", "give", "get", "emote", "duel", "peace"]);
 
 /** How someone who's changed their mind begins ("actually, ", "nvm, ", "forget the wood, "), and how they end. */

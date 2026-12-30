@@ -438,6 +438,23 @@ function rawOf(bot, t) {
   return best;
 }
 
+/** What it's out to get someone already, what they asked for last first. @param {any} bot @param {string} who @returns {any[]} */
+const errands = (bot, who) => [bot.job, ...(bot.requests ?? [])].filter((j) => j?.kind === "get" && j.who === who && !j.self && !j.told).reverse();
+/** "20 iron", "10 food". @param {Part} t */
+const counted = (t) => (t.item === "food" ? `${t.n} food` : some(t.n, t.item));
+/** Another number of a thing it's getting them. False if that's how many it was. @param {any} bot @param {any} job @param {Part} t @param {number} n */
+function recount(bot, job, t, n) {
+  const to = Math.min(512, howMany({ name: "", n }, t.item));
+  if (to === t.n) return false;
+  // (fewer: it looks at once whether it's got them by now)
+  if (to < t.n && job === bot.job) bot.restart = true;
+  t.n = to;
+  t.tries = 0;
+  t.short = undefined;
+  job.wait = 0;
+  return true;
+}
+
 /** To whoever asked, with what it got for them. @param {any} bot @param {any} job */
 function* deliver(bot, job) {
   /** @type {Part[]} */
@@ -480,6 +497,7 @@ function* deliver(bot, job) {
         t.n -= k;
         if (k) told.push(k === n ? words : some(k, t.item));
         if (k) job.gave = true;
+        if (k) bot.gaveAt = system.currentTick;
       }
     }
   } finally {
@@ -1233,6 +1251,12 @@ export const JOBS = {
             yield* S.wait(14);
           }
           break;
+        case "five":
+          if (p && B.dist(p.location, bot.entity.location) < 12) yield* People.goToPerson(bot, job.who, { level: true });
+          B.jump(bot);
+          B.swing(bot);
+          yield* S.wait(8);
+          break;
         case "wave":
           B.setUse(bot, 7);
           yield* S.wait(36);
@@ -1403,9 +1427,41 @@ function answer(bot, p, it) {
       }
       return "yep, still " + busyWith(bot, p);
     }
+    case "enough": {
+      // what it has by now will do: it brings that
+      const job = errands(bot, n)[0];
+      if (!job) return answer(bot, p, { act: "stop" });
+      const list = /** @type {Part[]} */ (job.list).map((t) => ({ ...t, keep: t.keep ?? keeps(bot, t.item) }));
+      for (const t of list) t.n = gotOf(bot, t) + (rawOf(bot, t)?.[1] ?? 0);
+      job.list = list.filter((t) => t.n > 0);
+      if (job === bot.job) bot.restart = true;
+      if (job.list.length) return { go: `I'll bring you the ${listed(job.list.map((/** @type {Part} */ t) => some(t.n, t.item)))} I've got`.replace("the a ", "the ") };
+      if (job === bot.job) bot.job = null;
+      bot.requests = bot.requests.filter((/** @type {any} */ j) => j !== job);
+      return pick(["ok, I'll leave it then", "ok, stopping"]);
+    }
     case "again": {
       const last = bot.lastAsk;
-      if (!last || (it.n && !last.things?.length)) return pick(["again what?", "more of what?", "what do you mean?"]);
+      // ("10 more", "make it 20", while it's out getting it: of several things, the last they named, be it a whole armor)
+      const on = errands(bot, n)[0];
+      if (on?.list.length) {
+        const all = /** @type {Part[]} */ (on.list);
+        const named = last?.things?.length ? itemsOf(bot, last.things[last.things.length - 1]) : [];
+        const ofIt = all.filter((t) => named.includes(t.item));
+        const parts = !it.n ? all : ofIt.length ? ofIt : all.slice(-1);
+        const again = (/** @type {Part} */ t) => (all.length > 1 ? Math.max(1, t.n) : last?.things?.[0]?.n ?? usual(t.item));
+        const other = parts.map((t) => recount(bot, on, t, it.set ? it.n ?? t.n : t.n + (it.n ?? again(t)))).some(Boolean);
+        const what = listed(parts.map(counted));
+        return other ? { go: pick([`${what} then`, `I'll make it ${what}`]) } : `yep, ${what}`;
+      }
+      if (it.set && last?.things?.length !== 1) return pick([`${it.n} what?`, `${it.n} of what?`]);
+      // ("make it 20", and it has just handed them 10)
+      const had = last?.things?.[0]?.n ?? 0;
+      if (it.set && had && now - (bot.gaveAt ?? -1e9) < 1200) {
+        if (it.n <= had) return pick(["you've got that many already", `I gave you ${had} already`]);
+        return answer(bot, p, { act: "again", n: it.n - had });
+      }
+      if (!last || (it.n && it.n > 1 && !last.things?.length)) return pick(["again what?", "more of what?", "what do you mean?"]);
       const things = last.things?.map((/** @type {Thing} */ t) => ({ ...t, n: it.n ?? t.n, all: undefined, half: undefined, lots: undefined }));
       return answer(bot, p, { ...last, act: last.act === "give" ? "get" : last.act, things, hungry: undefined, instead: undefined });
     }
@@ -1639,7 +1695,7 @@ function answer(bot, p, it) {
       return Inv.equipArmor(bot) ? "better?" : Inv.armorPoints(bot) ? "I'm wearing the best I've got" : "I don't have any armor. got some for me?";
     case "emote":
       add(bot, { kind: "emote", who: n, what: it.what });
-      return it.what === "wave" ? pick(["o/", "hi!"]) : it.what === "look" ? pick(["ooh", "what am I looking at?", "nice"]) : it.what === "dance" ? pick(["*dances*", "check this out"]) : pick(["ok lol", "like this?"]);
+      return it.what === "wave" ? pick(["o/", "hi!"]) : it.what === "look" ? pick(["ooh", "what am I looking at?", "nice"]) : it.what === "dance" ? pick(["*dances*", "check this out"]) : it.what === "five" ? pick(["o/ \\o", "*high five*", "*slap* yeah!"]) : pick(["ok lol", "like this?"]);
 
     // ---- asking it
     default:
@@ -1722,6 +1778,9 @@ function things(bot, p, it) {
   /** @type {Part[]} */
   const later = [];
   const no = [];
+  /** @type {Part[]} */
+  const changed = [];
+  let same = false;
   let lead = "";
   for (const t of it.things) {
     if (t.kind === "all") continue;
@@ -1740,6 +1799,14 @@ function things(bot, p, it) {
         have = Math.max(have, Math.min(t.n, own - (id === "food" || D.FOOD[D.bare(id)] ? (bot.hunger > 12 ? 1 : 2) : 0)));
       }
       const more = howMany(t, id);
+      // (it's getting them some already: another number of it, or so many more)
+      const on = it.self || it.act !== "get" ? undefined : errands(bot, to).find((j) => j.list.some((/** @type {Part} */ x) => x.item === id));
+      if (on) {
+        const part = on.list.find((/** @type {Part} */ x) => x.item === id);
+        if (recount(bot, on, part, it.more ? part.n + more : t.n ?? part.n)) changed.push(part);
+        else same = true;
+        continue;
+      }
       if (id === "food" && !t.n && !it.self && have >= (it.hungry ? 1 : 2)) {
         now.push({ item: id, n: Math.min(have, more), keep: Inv.count(bot, "meal") - have });
         if (it.hungry && have < 3) later.push({ item: id, n: more - have });
@@ -1778,7 +1845,8 @@ function things(bot, p, it) {
       later.push({ item: id, n: more });
     }
   }
-  if (!now.length && !later.length) return no[0] ?? "get what?";
+  const other = listed(changed.map(counted));
+  if (!now.length && !later.length) return other ? { go: pick([`${other} then`, `I'll make it ${other}`]) } : same ? "already on it" : no[0] ?? "get what?";
   if (now.length) add(bot, { kind: "give", who: to, list: now });
   if (later.length) {
     const busy = bot.job && !JOBS[bot.job.kind]?.soon ? JOBS[bot.job.kind]?.what?.(bot, bot.job) : undefined;
@@ -1786,7 +1854,7 @@ function things(bot, p, it) {
       if (!now.length) return bot.requests.length >= MOST ? "one thing at a time! I've got a list already" : "already on it";
     }
     const tool = later.map((t) => first(bot, t.item)).find(Boolean);
-    const what = listed(later.map((t) => some(t.n, t.item)));
+    const what = listed([...changed.map(counted), ...later.map((t) => some(t.n, t.item))]);
     const tail = tool ? `. need ${some(1, tool)} first though` : "";
     if (lead) return { go: lead + tail };
     if (now.length) return { go: `here's ${listed(now.map((t) => inWords(bot, t, t.n)))}, and I'll get you ${/^some food/.test(what) ? "some more" : what}` };

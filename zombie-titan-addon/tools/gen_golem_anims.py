@@ -208,7 +208,7 @@ def animations():
         (5.0, REST),
     ])
     # 13 rising: slumped in on itself while it grows, straightening a little with every breath
-    birth = {k: [BASE.get(k, [0, 0, 0])[i] + slump.get(k, [0, 0, 0])[i] for i in range(3)] for k in set(BASE) | set(slump) if k != "root_pos"}
+    birth = {k: [BASE.get(k, [0, 0, 0])[i] + slump.get(k, [0, 0, 0])[i] for i in range(3)] for k in dict.fromkeys([*BASE, *slump]) if k != "root_pos"}
     b = {k: {"rotation": v} for k, v in birth.items() if any(v)}
     b["torso"]["rotation"] = ["21 + math.sin(q.anim_time * 90) * 3", 0, 0]
     b["head"]["rotation"] = ["26 + math.sin(q.anim_time * 45) * 5", "math.sin(q.anim_time * 45) * 8", 0]
