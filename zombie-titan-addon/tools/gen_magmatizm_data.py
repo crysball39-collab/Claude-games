@@ -22,7 +22,7 @@ from gen_crab_data import EFFECT_IMMUNITY, billboard, particle  # noqa: E402
 from gen_fallout_data import drop, register, several, walker  # noqa: E402
 from gen_glowite_data import fade, shaped  # noqa: E402
 from gen_magmatizm_art import KIND, SCALE  # noqa: E402
-from gen_nuke_data import ENTITY_FORMAT, acting, bool_prop, drifting, dump, event, float_prop, int_prop, is_at, is_family  # noqa: E402
+from gen_nuke_data import ENTITY_FORMAT, acting, bool_prop, drifting, dump, event, float_prop, int_prop, is_family, told  # noqa: E402
 from gen_golem_data import still  # noqa: E402
 from gen_necrotitan_data import fading  # noqa: E402
 from gen_soul_lava import fireproof  # noqa: E402
@@ -144,11 +144,11 @@ def clients():
                                                 "main": "controller.animation.zt.magmatizm"}, ["main"], "controller.render.zt.magmatizm",
            spawn_egg={"base_color": "#3a1610", "overlay_color": "#ff9a24"},
            scripts={
-               "initialize": ["v.ring = 0.0;", "v.calm = 1.0;", "v.aim = 0.0;", "v.act = 0.0;"],
-               # v.act: what he's doing; v.calm: 1, or 0 while the script has to know where his shards are; v.ring: how far round
+               "initialize": ["v.ring = 0.0;", "v.calm = 1.0;", "v.aim = 0.0;", "v.act = 0.0;", "v.away = 0.0;"],
+               # v.act: what he's doing; v.away: which of his shards are away from him; v.calm: 1, or 0 while the script has to know where his shards are; v.ring: how far round
                # they've gone (it runs back to nothing then); v.aim: how far down he looks, without the jumps
                "pre_animation": [
-                   "v.act = math.max(q.property('zt:anim'), q.mark_variant);",
+                   *told("zt:anim", "act"), *told("zt:shards", "away", "q.variant"),
                    "v.calm = math.lerp(v.calm, %s ? 0.0 : 1.0, math.min(1.0, q.delta_time * 7.0));" % still_,
                    "v.ring = %s ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (v.act == 6 ? 260.0 : 30.0));" % still_,
                    "v.aim = math.lerp(v.aim, q.property('zt:aim'), math.min(1.0, q.delta_time * 9.0));"]})
@@ -165,8 +165,8 @@ def clients():
     light = ["spark", "dot"] + ["%s%d" % (n, i) for n in ("line", "spoke") for i in FIVE] + halos
     shone = [{"*": "Material.default"}] + [{b: "Material.halo"} for b in halos]
     dump(RP, "render_controllers/magmatizm.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {
-        "controller.render.zt.magmatizm": {**plain, "materials": shone, "part_visibility": [{"*": True}] + [{b: is_at("zt:anim", 3)} for b in light]
-                                           + [{"shard%d" % i: "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / %d), 2) < 0.5" % 2 ** i} for i in FIVE]},
+        "controller.render.zt.magmatizm": {**plain, "materials": shone, "part_visibility": [{"*": True}] + [{b: "v.act == 3"} for b in light]
+                                           + [{"shard%d" % i: "math.mod(math.floor(v.away / %d), 2) < 0.5" % 2 ** i} for i in FIVE]},
         "controller.render.zt.magmatizm_corpse": {**plain, "part_visibility": [{"*": True}] + [{b: False} for b in light]},
         "controller.render.zt.magma_shard": {**plain, "part_visibility": [{"*": True}] + [{"kind%d" % k: "q.property('zt:kind') == %d" % k} for k in (0, 1)]},
         "controller.render.zt.magma_light": {**plain, "materials": [{"*": "Material.default"}, {"halo": "Material.halo"}]},

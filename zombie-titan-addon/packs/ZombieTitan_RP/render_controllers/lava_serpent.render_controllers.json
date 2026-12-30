@@ -9,7 +9,7 @@
 				}
 			],
 			"textures": [
-				"(q.property('zt:look') == 1 || q.variant == 1) ? Texture.stone : Texture.default"
+				"v.look == 1 ? Texture.stone : Texture.default"
 			]
 		}
 	}

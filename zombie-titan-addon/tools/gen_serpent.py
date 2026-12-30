@@ -28,7 +28,7 @@ from gen_crab_data import billboard, particle  # noqa: E402
 from gen_dread_art import swirl  # noqa: E402
 from gen_fallout_data import register, several  # noqa: E402
 from gen_glowite_data import fade, shaped, shapeless  # noqa: E402
-from gen_nuke_data import ENTITY_FORMAT, acting, drifting, dump, event, float_prop, int_prop, is_at, not_at  # noqa: E402
+from gen_nuke_data import ENTITY_FORMAT, acting, drifting, dump, event, float_prop, int_prop, told  # noqa: E402
 from gen_soul_lava import fireproof  # noqa: E402
 from gen_tower_anims import keys  # noqa: E402
 from gen_tower_art import out  # noqa: E402
@@ -311,8 +311,8 @@ def chain_keys(frames):
 def anims():
     A = {}
     pre = "animation.zt.lava_serpent."
-    bend = "q.property('zt:bend')"
-    aim = "q.property('zt:aim')"
+    bend = "v.bend"
+    aim = "v.aim"
     # a wave runs down it as it swims, wider toward the tail; it turns by bending
     order = list(reversed(FRONT)) + ["b1"] + BEHIND
     swim = {"root": {"position": [0, "math.sin(q.life_time * 95) * 0.9", 0]}}
@@ -373,10 +373,10 @@ def anims():
                                            "math.sin(q.anim_time * 300 - %d) * %.1f * math.max(0, 1 - q.anim_time / 2.6)" % (i * 40, 6 + i), 0]
     A[pre + "death"] = {"animation_length": 3.0, "loop": "hold_on_last_frame", "bones": d}
     dump(RP, "animations/lava_serpent.animation.json", {"format_version": "1.10.0", "animations": A})
-    states = {"swim": {"animations": ["swim"], "transitions": [{"stone": STONY}, *({n: is_at("zt:anim", k + 1)} for k, n in enumerate(ACTS))], "blend_transition": 0.2}}
+    states = {"swim": {"animations": ["swim"], "transitions": [{"stone": "v.look == 1"}, *({n: "v.act == %d" % (k + 1)} for k, n in enumerate(ACTS))], "blend_transition": 0.2}}
     for k, n in enumerate(ACTS):
-        states[n] = {"animations": ["swim", n], "transitions": [{"stone": STONY}, {"swim": not_at("zt:anim", k + 1)}], "blend_transition": 0.15}
-    states["stone"] = {"animations": ["stone"], "transitions": [{"swim": not_at("zt:look", 1, "q.variant")}], "blend_transition": 0.25}
+        states[n] = {"animations": ["swim", n], "transitions": [{"stone": "v.look == 1"}, {"swim": "v.act != %d" % (k + 1)}], "blend_transition": 0.15}
+    states["stone"] = {"animations": ["stone"], "transitions": [{"swim": "v.look != 1"}], "blend_transition": 0.25}
     dump(RP, "animation_controllers/lava_serpent.animation_controllers.json", {"format_version": "1.10.0", "animation_controllers": {
         "controller.animation.zt.lava_serpent": {"initial_state": "swim", "states": states}}})
     return A
@@ -384,7 +384,10 @@ def anims():
 
 # zt:anim: 0, or one of these and one. Its mark variant says the same; and zt:look (0: alive, 1: stone) is its variant too
 ACTS = ("breath", "whip", "hiss")
-STONY = is_at("zt:look", 1, "q.variant")
+# what a screen makes of all that, before it moves anything: v.act, v.look, v.bend, v.aim
+SKIN = {"initialize": ["v.look = 0.0;"], "pre_animation": told("zt:look", "look", "q.variant")}
+KNOWS = {"initialize": [*SKIN["initialize"], "v.act = 0.0;", "v.bend = 0.0;", "v.aim = 0.0;"],
+         "pre_animation": [*SKIN["pre_animation"], *told("zt:anim", "act"), "v.bend = q.property('zt:bend');", "v.aim = q.property('zt:aim');"]}
 
 
 # =============================================================================
@@ -401,7 +404,7 @@ def entities():
         serpent(ident, kind)
     dump(RP, "render_controllers/lava_serpent.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {
         "controller.render.zt.lava_serpent": {
-            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["(%s) ? Texture.stone : Texture.default" % STONY]},
+            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["v.look == 1 ? Texture.stone : Texture.default"]},
     }})
 
 
@@ -473,13 +476,13 @@ def serpent(ident, kind):
     dump(RP, "entity/%s.entity.json" % ident, {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "zt:" + ident, **looks,
         "spawn_egg": {"base_color": kind["egg"][0], "overlay_color": kind["egg"][1]},
-        "scripts": {"scale": str(kind["scale"]), "animate": ["main"]},
+        "scripts": {"scale": str(kind["scale"]), **KNOWS, "animate": ["main"]},
         "animations": {**{n: p + n for n in ("swim", *ACTS, "stone")}, "main": "controller.animation.zt.lava_serpent"},
         "render_controllers": ["controller.render.zt.lava_serpent"],
     }}})
     dump(RP, "entity/%s_corpse.entity.json" % ident, {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "zt:%s_corpse" % ident, **looks,
-        "scripts": {"scale": str(kind["scale"]), "animate": ["death"]}, "animations": {"death": p + "death"},
+        "scripts": {"scale": str(kind["scale"]), **SKIN, "animate": ["death"]}, "animations": {"death": p + "death"},
         "render_controllers": ["controller.render.zt.lava_serpent"],
     }}})
 
@@ -682,7 +685,7 @@ def places(A):
         return round(ahead, 2), round(float(v[1]) * k, 2), round(float(v[0]) * k, 2)
 
     def ctx(aim, bend=0):
-        return {"zt:aim": aim, "zt:bend": bend, "life_time": 0, "anim_time": 0}
+        return {"v.aim": aim, "v.bend": bend, "life_time": 0, "anim_time": 0}
     out_ = {}
     z = -sum(d for *_, d in NECK)
     for aim in (0, 30, -30):
@@ -709,7 +712,7 @@ def draw(job):
     from preview import pose_from_anims, render
     name, skin, frames, yaw, pitch = job
     A = json.load(open(os.path.join(RP, "animations/lava_serpent.animation.json")))["animations"]
-    ctx = {"zt:aim": 0, "zt:bend": 11 if name == "turn" else 0, "life_time": frames[0][1], "anim_time": frames[-1][1]}
+    ctx = {"v.aim": 0, "v.bend": 11 if name == "turn" else 0, "life_time": frames[0][1], "anim_time": frames[-1][1]}
     pose = pose_from_anims([(A["animation.zt.lava_serpent." + a], t) for a, t in frames], ctx)
     render(os.path.join(RP, "models/entity/lava_serpent.geo.json"), os.path.join(RP, "textures/entity/zt_%slava_serpent%s.png" % ("soul_" if "soul" in name else "", skin)),
            os.path.join(os.environ.get("LOOK", "/tmp"), "serpent_%s.png" % name), pose, yaw=yaw, pitch=pitch, size=620)

@@ -12,22 +12,22 @@
 					],
 					"transitions": [
 						{
-							"bullets": "q.property('zt:anim') == 1 || q.mark_variant == 1"
+							"bullets": "v.act == 1"
 						},
 						{
-							"impale": "q.property('zt:anim') == 2 || q.mark_variant == 2"
+							"impale": "v.act == 2"
 						},
 						{
-							"beam": "q.property('zt:anim') == 3 || q.mark_variant == 3"
+							"beam": "v.act == 3"
 						},
 						{
-							"summon": "q.property('zt:anim') == 4 || q.mark_variant == 4"
+							"summon": "v.act == 4"
 						},
 						{
-							"rise": "q.property('zt:anim') == 5 || q.mark_variant == 5"
+							"rise": "v.act == 5"
 						},
 						{
-							"roar": "q.property('zt:anim') == 6 || q.mark_variant == 6"
+							"roar": "v.act == 6"
 						}
 					],
 					"blend_transition": 0.3
@@ -41,7 +41,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 1 && q.mark_variant != 1"
+							"float": "v.act != 1"
 						}
 					],
 					"blend_transition": 0.3
@@ -55,7 +55,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 2 && q.mark_variant != 2"
+							"float": "v.act != 2"
 						}
 					],
 					"blend_transition": 0.3
@@ -68,7 +68,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 3 && q.mark_variant != 3"
+							"float": "v.act != 3"
 						}
 					],
 					"blend_transition": 0.2
@@ -82,7 +82,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 4 && q.mark_variant != 4"
+							"float": "v.act != 4"
 						}
 					],
 					"blend_transition": 0.3
@@ -95,7 +95,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 5 && q.mark_variant != 5"
+							"float": "v.act != 5"
 						}
 					],
 					"blend_transition": 0.3
@@ -109,7 +109,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 6 && q.mark_variant != 6"
+							"float": "v.act != 6"
 						}
 					],
 					"blend_transition": 0.3

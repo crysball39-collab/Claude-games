@@ -2067,7 +2067,7 @@ A plain book gives you that enchant as an **enchanted book**, to keep or to give
 | Enchant | Goes on | What it does | Price (experience levels) |
 |---|---|---|---|
 | **Soul Aspect I, II** | swords, axes, maces, tridents, spears | sets what you hit on **soul fire** for 4 or 8 seconds: a heart a second, **twice as hot as Fire Aspect**. Even what fire can't hurt (blazes, Magma Cubes...) burns, half as fast. It takes Fire Aspect's place | 8, 16 |
-| **Electrical I, II** | the same, and bows and crossbows | 3 in 10 hits (nearly half with II) **leap on to 4 more enemies** (7 with II) within 6 blocks of each other, for 60% of the blow's damage (80%), and **stun them all for 3 seconds** (5 with II): they can't move or attack. Titans and bosses take the damage, but can't be stunned | 10, 20 |
+| **Electrical I, II** | the same, and bows and crossbows | 3 in 10 hits (nearly half with II) **leap on to 4 more enemies** (7 with II) within 6 blocks of each other, for 60% of the blow's damage (80%), and **stun them all for 3 seconds** (5 with II): they can't move or attack. Titans and bosses can't be stunned | 10, 20 |
 | **Elite Protection I to IV** | any piece of armor | the game's own Protection of that level, and on top of it 3% per level off all that still gets through, for each piece. **A full set of IV nearly halves what a full set of Protection IV lets through** | 6, 12, 18, 25 |
 | **Elite Fire, Blast and Projectile Protection I to IV** | any piece of armor | the same with the game's own Fire, Blast or Projectile Protection: 5% per level and piece off that kind of damage (80% at most) | 5, 10, 15, 20 |
 | **Lava Walker I, II** | boots | **lava turns to obsidian** 3 (4) blocks round your feet as you walk on it, and soul lava to crying obsidian. It stays that way. Crouch if you don't want it to | 10, 18 |
@@ -2102,8 +2102,8 @@ the menu) and tap the anvil again.
   on the item**, under its name. That's also why the game's own anvil screen can't put these books
   on anything, and this pack brings its own menu.
 - So that it shimmers, gear that had no enchantment at all also gets **Unbreaking I**.
-- Whoever wears Elite Protection has the **Resistance** effect some of the time, and with Agile
-  boots **Speed**: that's how it works, not a mistake.
+- With two or more good pieces of Elite Protection on, you'll see the **Resistance** effect, and
+  with Agile boots **Speed**. That's how they work, not a mistake.
 - A **grindstone** takes them off along with the game's own.
 
 ## Building from source

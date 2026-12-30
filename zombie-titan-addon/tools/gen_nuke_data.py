@@ -201,19 +201,17 @@ def acting(many, event="zt:act", component="minecraft:mark_variant"):
     """What a mob's doing, or how it looks, said the game's own old way, next to an int property that says the
     same: a component group for each number, that gives it a variant (0 to many - 1), and an event for each
     (event_0, event_1...), which its script triggers (util.js: signal). Its animations and its skin go
-    by either of the two, so that they still play should one not come through. -> (groups, events)"""
+    by either of the two (told), so that they still play should one not come through. -> (groups, events)"""
     groups = {"%s_%d" % (event, n): {component: {"value": n}} for n in range(many)}
     events = {g: {"remove": {"component_groups": [o for o in groups if o != g]}, "add": {"component_groups": [g]}} for g in groups}
     return groups, events
 
 
-def is_at(prop, n, query="q.mark_variant"):
-    """In Molang: is that number told, whichever way? (acting)"""
-    return "q.property('%s') == %d || %s == %d" % (prop, n, query, n)
-
-
-def not_at(prop, n, query="q.mark_variant"):
-    return "q.property('%s') != %d && %s != %d" % (prop, n, query, n)
+def told(prop, var, query="q.mark_variant"):
+    """Molang for a mob's pre_animation: v.<var> is that number, whichever way it comes through (acting). Its animations, their
+    controller and its skin go by the variable alone. In two steps, and the property last: should the game know nothing of the
+    property, and make nothing of the whole line for that, the variable still says what the variant does."""
+    return ["v.%s = %s;" % (var, query), "v.%s = v.%s > 0 ? v.%s : q.property('%s');" % (var, var, var, prop)]
 
 
 UNHURT = {"triggers": [{"cause": "all", "deals_damage": "no"}]}

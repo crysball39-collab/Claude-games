@@ -14,7 +14,6 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 from gen_magmatizm_art import CY, RING, SCALE, STAR, TIP, star  # noqa: E402
-from gen_nuke_data import is_at, not_at  # noqa: E402
 from gen_tower_anims import dump, keys  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -388,10 +387,10 @@ def anims():
 
 
 def controllers():
-    states = {"float": {"animations": ["float", "look", "dark"], "transitions": [{n: is_at("zt:anim", k + 1)} for k, n in enumerate(ACTS)], "blend_transition": 0.3}}
+    states = {"float": {"animations": ["float", "look", "dark"], "transitions": [{n: "v.act == %d" % (k + 1)} for k, n in enumerate(ACTS)], "blend_transition": 0.3}}
     for k, n in enumerate(ACTS):
         with_ = ["float"] + ([] if n == "rise" else ["look"]) + ([] if n == "beam" else ["dark"]) + [n]
-        states[n] = {"animations": with_, "transitions": [{"float": not_at("zt:anim", k + 1)}], "blend_transition": 0.2 if n == "beam" else 0.3}
+        states[n] = {"animations": with_, "transitions": [{"float": "v.act != %d" % (k + 1)}], "blend_transition": 0.2 if n == "beam" else 0.3}
     return {"controller.animation.zt.magmatizm": {"initial_state": "float", "states": states}}
 
 

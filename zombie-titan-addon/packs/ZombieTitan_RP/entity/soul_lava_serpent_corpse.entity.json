@@ -15,6 +15,13 @@
 			},
 			"scripts": {
 				"scale": "2.5",
+				"initialize": [
+					"v.look = 0.0;"
+				],
+				"pre_animation": [
+					"v.look = q.variant;",
+					"v.look = v.look > 0 ? v.look : q.property('zt:look');"
+				],
 				"animate": [
 					"death"
 				]

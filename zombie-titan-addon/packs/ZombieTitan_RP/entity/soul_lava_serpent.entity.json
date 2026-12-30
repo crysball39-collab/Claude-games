@@ -19,6 +19,20 @@
 			},
 			"scripts": {
 				"scale": "2.5",
+				"initialize": [
+					"v.look = 0.0;",
+					"v.act = 0.0;",
+					"v.bend = 0.0;",
+					"v.aim = 0.0;"
+				],
+				"pre_animation": [
+					"v.look = q.variant;",
+					"v.look = v.look > 0 ? v.look : q.property('zt:look');",
+					"v.act = q.mark_variant;",
+					"v.act = v.act > 0 ? v.act : q.property('zt:anim');",
+					"v.bend = q.property('zt:bend');",
+					"v.aim = q.property('zt:aim');"
+				],
 				"animate": [
 					"main"
 				]
