@@ -131,8 +131,8 @@ const DIAG_B = [2, 3, 2, 3];
  * @param {Dimension} dim
  * @param {Vector3} start its feet block
  * @param {{x?: number, y?: number, z?: number, r?: number, test?: (x: number, y: number, z: number) => boolean}} goal
- *   reach within r of (x, y, z); leave out y for "any height"; or a test (with x, z and r saying
- *   roughly where the places that pass it are, if they're far)
+ *   reach within r of (x, y, z); leave out y for "any height"; or a test (with x, z, r, and y if
+ *   that's known, saying roughly where the places that pass it are, if they're far)
  * @param {{mine?: (id: string) => number, blocks?: number, maxNodes?: number, protect?: (x: number, y: number, z: number, id: string) => boolean,
  *   maxDrop?: number, digDown?: boolean, avoidWater?: boolean, weight?: number, price?: number, portal?: boolean, blocked?: Set<string>, noLeap?: boolean,
  *   shun?: {x: number, y: number, z: number, r: number}[]}} o
@@ -304,7 +304,8 @@ function* run(me, dim, start, goal, o) {
     const dx = gx === undefined ? 0 : (i & 127) + ox - gx;
     const dz = gz === undefined ? 0 : ((i >> 7) & 127) + oz - gz;
     if (test) {
-      const d = Math.sqrt(dx * dx + dz * dz) - (goal.r ?? 0);
+      const dy = gy === undefined ? 0 : (i >> 14) + oy - gy;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - (goal.r ?? 0);
       return d > 0 ? d : 0;
     }
     const dy = gy === undefined ? 0 : (i >> 14) + oy - gy;

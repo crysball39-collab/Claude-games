@@ -788,14 +788,26 @@ export function* chase(bot, where, o = {}) {
       continue;
     }
     const at = B.blockPos(p);
-    const r = Math.max(o.level && near < 1 ? 0 : 1, near - 0.4);
-    // (level with them: once it's near, on the ground they're on, not in the river below it)
-    const goal = o.level && d < 8 && Math.abs(p.y - l.y) < 8
-      ? { x: at.x, z: at.z, r, test: (x, y, z) => Math.abs(y - at.y) <= high && Math.hypot(x - at.x, z - at.z) <= r && D.isFloor(idAt(bot, { x, y: y - 1, z })) }
-      : { ...at, r };
+    // near enough: never where it wouldn't be by the measure above (on the ledge over their heads).
+    // Level with them: on the ground they're on, not in the river below it
+    const r = Math.max(0.71, near - (near < 2 ? 0.25 : 0.4));
+    const level = o.level && d < 8 && Math.abs(p.y - l.y) < 8;
+    const goal = { ...at, r, test: (x, y, z) => Math.abs(y - p.y) <= high && Math.hypot(x + 0.5 - p.x, y - p.y, z + 0.5 - p.z) <= r && (!level || D.isFloor(idAt(bot, { x, y: y - 1, z }))) };
     const route = yield* plan(bot, goal, { ...o, maxNodes: Math.round((o.maxNodes ?? 1500) * wide), digMost: wide > 3 ? undefined : o.digMost });
     if (route.complete) wide = 1;
     if (!route.path.length) {
+      // (there but for half a step, on the edge of the block, or still on its way down)
+      const f = footing(bot);
+      let there = false;
+      for (let k = 0; route.complete && k < 14 && !there; k++) {
+        const m = bot.entity.location;
+        if (B.flat(m, p) > near) B.moveTo(bot, { x: f.x + 0.5, y: m.y, z: f.z + 0.5 }, { speed: "walk", tol: 0.08 });
+        t++;
+        yield;
+        const q = where();
+        there = !q || (B.flat(bot.entity.location, q) <= near && Math.abs(q.y - bot.entity.location.y) <= high);
+      }
+      if (there) continue;
       wider();
       if (++lost > 2) return false;
       yield* wait(4);
@@ -1126,7 +1138,7 @@ export function* collect(bot, at, r = 6, ticks = 120) {
       break;
     }
     const here = bot.entity.location;
-    items = items.filter((i) => (bot.tossed.get(i.id) ?? 0) <= now).sort((a, b) => B.dist(a.location, here) - B.dist(b.location, here));
+    items = items.filter((i) => Math.max(bot.tossed.get(i.id) ?? 0, bot.outOfReach.get(i.id) ?? 0) <= now).sort((a, b) => B.dist(a.location, here) - B.dist(b.location, here));
     const it = items[0];
     if (!it) break;
     const l = it.location;
@@ -1146,7 +1158,7 @@ export function* collect(bot, at, r = 6, ticks = 120) {
     let ok = yield* chase(bot, () => alive(it), { near: 0.8, high: 1.5, ticks: Math.min(100, until - now), maxNodes: 600, noPlace: true });
     // on top of it: it goes into its pockets in a moment, if there's room for it
     for (let t = 0; ok && t < 14 && alive(it); t++) yield;
-    if (alive(it)) bot.tossed.set(it.id, now + 1200);
+    if (alive(it)) bot.outOfReach.set(it.id, now + 1200);
     if (system.currentTick === now) yield;
   }
   B.stop(bot);

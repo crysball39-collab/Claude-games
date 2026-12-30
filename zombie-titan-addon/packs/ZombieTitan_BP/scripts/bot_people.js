@@ -1042,14 +1042,15 @@ export function* handOver(bot, p, want, n) {
       it.amount = k;
       Inv.add(bot, rest);
     }
-    // (where it'd fall off a ledge or into a river, it puts it at their feet)
+    // (where it'd fall off a ledge or into a river, or stay lying on a block between them, it
+    // puts it at their feet)
     const l = bot.entity.location;
     const q = ground(p);
     const far = B.flat(l, q);
     const falls = [0.7, 1, 1.35].some((k) => {
       const at = { x: l.x + (q.x - l.x) * k, z: l.z + (q.z - l.z) * k };
       return ![1, 0, -1, -2].some((dy) => D.isFloor(B.idAt(bot.entity.dimension, { ...at, y: q.y + dy - 0.5 })));
-    });
+    }) || [0.6, 0.8].some((k) => !D.isPassable(B.idAt(bot.entity.dimension, { x: l.x + (q.x - l.x) * k, y: q.y + 0.5, z: l.z + (q.z - l.z) * k })));
     const ent = Inv.drop(bot, it, true, falls || far < 1 ? { at: q } : { far });
     if (ent) {
       const now = system.currentTick;
@@ -1090,8 +1091,9 @@ function leftLying(bot, now) {
     return;
   }
   const p = personNamed(h.who);
-  // (they're by it still: it's theirs to pick up)
-  if (!p || !here(p, bot) || !upAndAbout(p) || left.some((e) => B.dist(e.location, p.location) < 8)) return;
+  // (they're by it still: it's theirs to pick up. But not if it has lain there for a while)
+  const by = now - h.at < 240 ? 8 : 3;
+  if (!p || !here(p, bot) || !upAndAbout(p) || left.some((e) => B.dist(e.location, p.location) < by)) return;
   const l = left[0].location;
   bot.handed = undefined;
   jobs.add(bot, { kind: "back", who: h.who, ids: left.map((e) => e.id), dim: p.dimension.id, pos: { x: l.x, y: l.y, z: l.z }, times: h.times + 1 });

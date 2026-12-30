@@ -654,6 +654,8 @@ export const JOBS = {
         const place = { dim: job.dim, pos: job.pos, name: "", r: 3 };
         if (bot.entity.dimension.id !== job.dim || B.dist(bot.entity.location, job.pos) > 5) if (!(yield* reach(bot, place))) return false;
         const before = People.hadBefore(bot, job);
+        // (what it couldn't get at a moment ago, it tries for again)
+        bot.outOfReach.clear();
         yield* S.collect(bot, job.pos, 8, 300);
         yield* S.wait(12);
         const got = [...People.tally(bot)].map(([id, n]) => ({ item: id, n: n - (before.get(id) ?? 0) })).filter((t) => t.n > 0);
@@ -685,6 +687,7 @@ export const JOBS = {
         }
         if (bot.entity.dimension.id !== job.dim || B.dist(bot.entity.location, job.pos) > 5) if (!(yield* reach(bot, { dim: job.dim, pos: job.pos, name: "", r: 3 }))) return false;
         const before = People.tally(bot);
+        bot.outOfReach.clear();
         yield* S.collect(bot, job.pos, 6, 200);
         yield* S.wait(12);
         const got = [...People.tally(bot)].map(([id, n]) => ({ item: id, n: n - (before.get(id) ?? 0) })).filter((t) => t.n > 0 && kinds.has(t.item));
@@ -1339,6 +1342,7 @@ function answer(bot, p, it) {
     case "follow": {
       const who = it.who ?? n;
       if (!People.personNamed(who)) return `who's ${who}?`;
+      if (bot.stay?.guard && who === n) bot.guard = { who };
       bot.follow = who;
       bot.stay = null;
       bot.helping = null;
@@ -1351,10 +1355,17 @@ function answer(bot, p, it) {
       if (bot.guard?.who) bot.guard = null;
       return by({ grumpy: "fine", cheerful: "ok! I'll be around" }, pick(["ok", "ok, I'll do my own thing then", "sure"]));
     case "come":
+      // (told to wait before: that's over, and it goes along with them again if it did before;
+      // guarding a place, it goes back to that)
+      if (bot.stay && !bot.guard?.pos && (bot.stay.by ?? n) === n) {
+        if (bot.stay.was === n) bot.follow = n;
+        if (bot.stay.guard) bot.guard = { who: n };
+        bot.stay = null;
+      }
       add(bot, { kind: "come", who: n });
       return { go: farFrom(bot, n) > 40 ? "on my way, I'm a bit far" : pick(["coming", "on my way", "omw"]) };
     case "stay":
-      bot.stay = { dim: bot.entity.dimension.id, pos: { ...bot.entity.location } };
+      bot.stay = { dim: bot.entity.dimension.id, pos: { ...bot.entity.location }, by: n, was: bot.follow ?? bot.stay?.was, guard: bot.guard ? bot.guard.who === n : bot.stay?.guard };
       bot.follow = null;
       bot.guard = null;
       bot.helping = null;

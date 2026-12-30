@@ -506,6 +506,7 @@ function lookTick(bot, now, want) {
 /** Items within reach go into its pockets (not ones it threw away itself, for a while). @param {any} bot @param {number} now */
 function pickUp(bot, now) {
   const e = bot.entity;
+  for (const old of [bot.tossed, bot.outOfReach]) if (old.size > 40) for (const [id, t] of old) if (t <= now) old.delete(id);
   let near = [];
   try {
     near = e.dimension.getEntities({ type: "minecraft:item", location: e.location, maxDistance: 1.8 });

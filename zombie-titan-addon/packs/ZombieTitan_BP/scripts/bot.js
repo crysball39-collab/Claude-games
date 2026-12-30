@@ -95,7 +95,7 @@ function wake(entity, state) {
     // (what it left in its furnaces is long done)
     smelting: (state.smelting ?? []).map((j) => ({ ...j, ready: 0 })),
     task: null, taskName: "", lastTask: "", busyLook: false, abort: false,
-    seen: new Map(), heard: [], events: [], picked: [], pocketed: [], angry: new Set(), tossed: new Map(),
+    seen: new Map(), heard: [], events: [], picked: [], pocketed: [], angry: new Set(), tossed: new Map(), outOfReach: new Map(),
     placed: new Set(state.placedList ?? []),
     phase: Math.floor(Math.random() * 20),
     chatQueue: [], lastChat: 0, hurtAt: 0, lastAttacker: undefined, history: [], greeted: {},

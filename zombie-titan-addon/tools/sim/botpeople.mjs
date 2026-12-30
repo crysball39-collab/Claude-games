@@ -184,6 +184,14 @@ if (scene("follow me", { land: 16 })) {
   check(B.dist(bot.entity.location, at) < 5 && B.dist(steve.location, at) > 15, "wait here: stays where it was told to");
   tell("ok come");
   check(until(() => B.flat(bot.entity.location, steve.location) < 4, 500), "ok come: and it comes");
+  until(() => false, 200);
+  check(bot.follow === "Steve" && !bot.stay && B.flat(bot.entity.location, steve.location) < 5, "and stays with them, as before (it doesn't go back to where it waited)");
+  tell("guard me");
+  until(() => bot.guard, 60);
+  tell("stay there");
+  until(() => bot.stay && !bot.guard, 60);
+  tell("come on");
+  check(until(() => bot.guard?.who === "Steve" && bot.follow === "Steve" && !bot.stay, 60), "guard me, stay there, come on: it guards them again");
 }
 
 if (scene("lead the way", { at: [70, 40], land: 16 })) {
