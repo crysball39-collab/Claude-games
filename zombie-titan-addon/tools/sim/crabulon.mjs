@@ -127,25 +127,45 @@ slots.Mainhand = undefined;
 
 console.log("it moves");
 fight.next = 1e9;
-const p0 = { ...crab.location };
 heal();
-runTicks(60);
-const moved = Math.hypot(crab.location.x - p0.x, crab.location.z - p0.z);
+let moved = 0;
+for (let i = 0; i < 60; i++) {
+  const from = { ...crab.location };
+  runTicks(1);
+  moved += Math.hypot(crab.location.x - from.x, crab.location.z - from.z);
+}
 const A = fight.arena;
 check(moved > 4, `it scuttles about (${moved.toFixed(1)} blocks in three seconds)`);
 check(crab.location.x >= A.x0 + 6.9 && crab.location.x <= A.x1 - 6.9 && crab.location.z >= A.z0 + 6.9 && crab.location.z <= A.z1 - 6.9,
   "keeping its legs out of the walls");
 check(crab.getProperty("zt:moving") === true, "its legs going");
 
-/** Puts the player at a spot relative to Crabulon (ahead, to its right), on the floor. */
+/** Lets it finish what it's begun, and nothing's left of it: it begins nothing more by itself. */
+function calm() {
+  for (let i = 0; i < 400 && (i < 2 || fight.attack); i++) {
+    fight.next = 1e9;
+    runTicks(1);
+  }
+  fight.next = 1e9;
+  for (const c of ow.getEntities({ type: CR.CRAB })) c.remove();
+  for (const b of Bullets.flying()) b.entity?.remove?.();
+  runTicks(1);
+  // (it stands by one side of the arena, facing along it: neither a wall nor the altar's lamp posts are in its way)
+  fight.pos = { x: A.x0 + 9, y: floor, z: A.z0 + 9 };
+  fight.yaw = -90;
+  crab.teleport(fight.pos, { rotation: { x: 0, y: fight.yaw } });
+}
+/** Puts the player at a spot relative to Crabulon (ahead, to its right), on the floor (of the arena: nobody's outside it). */
 function placePlayer(ahead, right = 0, up = 0) {
   const yaw = (crab.getRotation().y * Math.PI) / 180;
   const fw = { x: -Math.sin(yaw), z: Math.cos(yaw) };
   const rt = { x: -Math.cos(yaw), z: -Math.sin(yaw) };
-  player.teleport({ x: crab.location.x + fw.x * ahead + rt.x * right, y: floor + up, z: crab.location.z + fw.z * ahead + rt.z * right });
+  const within = (v, lo, hi) => Math.max(lo + 1.5, Math.min(hi - 0.5, v));
+  player.teleport({ x: within(crab.location.x + fw.x * ahead + rt.x * right, A.x0, A.x1), y: floor + up, z: within(crab.location.z + fw.z * ahead + rt.z * right, A.z0, A.z1) });
 }
 
 console.log("Bullet Barrage");
+calm();
 placePlayer(12);
 heal();
 CR.start(fight, "barrage", player);
@@ -164,11 +184,13 @@ for (const b of Bullets.flying()) b.entity?.remove?.();
 runTicks(90);
 
 console.log("Jump");
-fight.next = 1e9;
+calm();
 placePlayer(14);
 heal();
 const from = { ...crab.location };
 CR.start(fight, "jump", player);
+// (it comes down by the player six times in ten, and anywhere else in between)
+Object.assign(fight.jump.to, { x: player.location.x + 2, z: player.location.z });
 const target = fight.jump.to;
 check(crab.getProperty("zt:anim") === CR.ANIM.CROUCH, "it crouches");
 runTicks(CR.CFG.jumpCrouch + 2);
@@ -184,28 +206,25 @@ check(Math.hypot(crab.location.x - target.x, crab.location.z - target.z) < 0.01 
   "to another part of the arena");
 check(hp.currentValue < 20, `landing on (or right by) the player crushes them (${(20 - hp.currentValue).toFixed(0)} damage)`);
 // a shockwave runs out: a player on the floor is thrown; one in the air isn't touched
-runTicks(40);
-fight.next = 1e9;
 const landOn = () => {
   CR.start(fight, "jump", player);
   fight.jump.to = { x: crab.location.x, y: floor, z: crab.location.z };
 };
+calm();
 placePlayer(11, 0);
 heal();
 landOn();
 runTicks(CR.CFG.jumpCrouch + CR.CFG.jumpAir + 12);
 check(hp.currentValue < 20 && player.knockbacks.length > 0, `the shockwave throws a player standing on the floor ${11} blocks off (${(20 - hp.currentValue).toFixed(0)} damage)`);
-runTicks(40);
-fight.next = 1e9;
+calm();
 placePlayer(11, 0, 1.25);
 heal();
 landOn();
 runTicks(CR.CFG.jumpCrouch + CR.CFG.jumpAir + 12);
 check(hp.currentValue === 20, "a player in the air as it passes is untouched");
-runTicks(40);
 
 console.log("Summon");
-fight.next = 1e9;
+calm();
 placePlayer(14);
 heal();
 CR.start(fight, "summon", player);
@@ -218,11 +237,9 @@ runTicks(30);
 CR.start(fight, "summon", player);
 runTicks(20);
 check(ow.getEntities({ type: CR.CRAB }).filter((c) => CR.inArena(fight.arena, c.location)).length <= CR.CFG.crabCap, "no more than ten at once");
-for (const c of ow.getEntities({ type: CR.CRAB })) c.remove();
-runTicks(30);
 
 console.log("Shroom Rain");
-fight.next = 1e9;
+calm();
 placePlayer(12);
 heal();
 const pr = log.particleAt.length;
@@ -244,14 +261,13 @@ runTicks(40);
 check(hp.currentValue === 20, "one landing four blocks off misses");
 
 console.log("the claw");
-fight.next = 1e9;
+calm();
 placePlayer(7);
 heal();
 CR.start(fight, "claw", player);
 runTicks(20);
 check(hp.currentValue <= 20 - CR.CFG.clawDamage * 0.99, `it snaps at the player in front of it (${(20 - hp.currentValue).toFixed(0)})`);
-runTicks(30);
-fight.next = 1e9;
+calm();
 placePlayer(-7);
 heal();
 CR.start(fight, "claw", player);

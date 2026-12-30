@@ -9,6 +9,7 @@
 // goes. Also here: the spawners' behaviour (the zt:crab_spawner custom component) and the
 // fortresses the world remembers, which Crabulon's fights look up.
 import { BlockPermutation, BlockVolume, GameMode, ItemStack, system, world } from "@minecraft/server";
+import { found } from "./enchants.js";
 import * as Glow from "./glowshroom.js";
 import * as U from "./util.js";
 
@@ -344,6 +345,8 @@ function stockChest(dim, at) {
       slot += 2 + Math.floor(Math.random() * 2);
       if (slot >= c.size) break;
     }
+    // (and now and then one of the Nether Reinforced Enchantment Table's books)
+    if (U.chance(0.3)) c.setItem(c.size - 1, found(2));
     return true;
   } catch {
     return false;

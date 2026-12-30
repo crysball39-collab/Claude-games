@@ -14,6 +14,17 @@ import * as Inv from "./bot_inv.js";
 export const SPEED = { walk: 0.2158, sprint: 0.2806, sneak: 0.0655, swim: 0.1, slow: 0.13 };
 /** How fast a player gets along jumping as they sprint. */
 const HOP = 0.356;
+/** No faster than this, whatever's made it faster: it would run past its turnings. */
+const PACE = 1.4;
+/** How much faster than others it is, or slower: Speed (a potion, or boots with Agile) and Slowness. @param {Entity} e */
+function paceOf(e) {
+  try {
+    const level = (/** @type {string} */ id) => (e.getEffect(id)?.amplifier ?? -1) + 1;
+    return Math.min(PACE, 1 + 0.2 * level("speed")) * Math.max(0, 1 - 0.15 * level("slowness"));
+  } catch {
+    return 1;
+  }
+}
 /**
  * The upward push of a jump. A player's jump rises about 1.25 blocks; how high a push really
  * goes is up to the game's physics, so the Players measure their jumps and adjust this (shared
@@ -126,13 +137,13 @@ export function setPose(bot, n) {
  * Walk toward a point (its feet there). speed: "walk", "sprint", "sneak", or blocks a tick (at the
  * pace of someone it walks with). tol: how close is
  * there. noFall: don't step off an edge on the way (bridging, near drops). go: it goes on from
- * there, so it doesn't slow down for it.
- * @param {any} bot @param {Vector3} to @param {{speed?: string | number, tol?: number, noFall?: boolean, go?: boolean}} [o]
+ * there, so it doesn't slow down for it. leap: there's a gap to jump over on the way.
+ * @param {any} bot @param {Vector3} to @param {{speed?: string | number, tol?: number, noFall?: boolean, go?: boolean, leap?: boolean}} [o]
  */
 export function moveTo(bot, to, o = {}) {
   const rate = typeof o.speed === "number" ? o.speed : undefined;
   bot.move = { to: { x: to.x, y: to.y, z: to.z }, speed: rate === undefined ? o.speed ?? "walk" : rate > 0.25 ? "sprint" : "walk", rate,
-    tol: o.tol ?? 0.25, noFall: !!o.noFall, go: !!o.go };
+    tol: o.tol ?? 0.25, noFall: !!o.noFall, go: !!o.go, leap: !!o.leap };
 }
 /** @param {any} bot */
 export function stop(bot) {
@@ -227,6 +238,9 @@ export function bodyTick(bot, now) {
     speed = inWater ? SPEED.swim * (m.speed === "sprint" ? 1.6 : 1) : m.rate ?? SPEED[m.speed] ?? SPEED.walk;
     // (jumping along as it sprints, it gets on faster)
     if (bot.hopping && !onGround && !inWater && m.speed === "sprint") speed = HOP;
+    if ((now + bot.phase) % 10 === 0) bot.pace = paceOf(e);
+    // (over a gap as ever: any faster, and it would come down beyond where it means to)
+    speed *= m.leap ? Math.min(1, bot.pace ?? 1) : bot.pace ?? 1;
     // (behind its shield it walks slowly)
     if (bot.slow || bot.use === 3) speed = Math.min(speed, SPEED.slow);
     if (d > m.tol) {

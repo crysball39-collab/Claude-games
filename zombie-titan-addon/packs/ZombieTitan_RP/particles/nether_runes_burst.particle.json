@@ -1,0 +1,63 @@
+{
+	"format_version": "1.10.0",
+	"particle_effect": {
+		"description": {
+			"identifier": "zt:nether_runes_burst",
+			"basic_render_parameters": {
+				"material": "particles_add",
+				"texture": "textures/particle/zt_runes"
+			}
+		},
+		"components": {
+			"minecraft:emitter_rate_instant": {
+				"num_particles": 32
+			},
+			"minecraft:emitter_lifetime_once": {
+				"active_time": 0.05
+			},
+			"minecraft:emitter_shape_sphere": {
+				"radius": 0.3,
+				"direction": "outwards"
+			},
+			"minecraft:particle_lifetime_expression": {
+				"max_lifetime": "0.7 + v.particle_random_1 * 0.8"
+			},
+			"minecraft:particle_initial_speed": "1.5 + v.particle_random_2 * 2.5",
+			"minecraft:particle_motion_dynamic": {
+				"linear_acceleration": [
+					0,
+					0.9,
+					0
+				],
+				"linear_drag_coefficient": 2.2
+			},
+			"minecraft:particle_appearance_billboard": {
+				"size": [
+					"0.07 + v.particle_random_1 * 0.05",
+					"0.07 + v.particle_random_1 * 0.05"
+				],
+				"facing_camera_mode": "lookat_xyz",
+				"uv": {
+					"texture_width": 64,
+					"texture_height": 8,
+					"uv": [
+						"math.floor(v.particle_random_3 * 7.99) * 8",
+						0
+					],
+					"uv_size": [
+						8,
+						8
+					]
+				}
+			},
+			"minecraft:particle_appearance_tinting": {
+				"color": [
+					"v.particle_random_4 < 0.7 ? 0.35 : 1.0",
+					"v.particle_random_4 < 0.7 ? 0.95 : 0.6",
+					"v.particle_random_4 < 0.7 ? 1.0 : 0.2",
+					"math.clamp(math.min(v.particle_age / v.particle_lifetime * 5, (1 - v.particle_age / v.particle_lifetime) * 3), 0, 1)"
+				]
+			}
+		}
+	}
+}

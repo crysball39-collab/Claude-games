@@ -1,0 +1,73 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:nether_enchanting_table",
+			"menu_category": {
+				"category": "items"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "geometry.zt.nether_enchanting_table",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_nether_table_side",
+					"render_method": "opaque"
+				},
+				"up": {
+					"texture": "zt_nether_table_top",
+					"render_method": "opaque"
+				},
+				"down": {
+					"texture": "zt_nether_table_bottom",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:collision_box": {
+				"origin": [
+					-8,
+					0,
+					-8
+				],
+				"size": [
+					16,
+					12,
+					16
+				]
+			},
+			"minecraft:selection_box": {
+				"origin": [
+					-8,
+					0,
+					-8
+				],
+				"size": [
+					16,
+					12,
+					16
+				]
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 5
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 1200
+			},
+			"minecraft:light_emission": 9,
+			"minecraft:light_dampening": 0,
+			"minecraft:map_color": "#6e1220",
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible"
+			],
+			"minecraft:loot": "loot_tables/blocks/nether_enchanting_table.json",
+			"minecraft:tick": {
+				"interval_range": [
+					10,
+					10
+				],
+				"looping": true
+			},
+			"zt:nether_table": {}
+		}
+	}
+}

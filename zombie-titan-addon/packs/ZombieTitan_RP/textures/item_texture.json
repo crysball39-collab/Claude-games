@@ -313,6 +313,30 @@
 		},
 		"zt_soul_of_fire": {
 			"textures": "textures/items/zt_soul_of_fire"
+		},
+		"zt_book_soul_aspect": {
+			"textures": "textures/items/zt_book_soul_aspect"
+		},
+		"zt_book_electrical": {
+			"textures": "textures/items/zt_book_electrical"
+		},
+		"zt_book_elite_protection": {
+			"textures": "textures/items/zt_book_elite_protection"
+		},
+		"zt_book_elite_fire_protection": {
+			"textures": "textures/items/zt_book_elite_fire_protection"
+		},
+		"zt_book_elite_blast_protection": {
+			"textures": "textures/items/zt_book_elite_blast_protection"
+		},
+		"zt_book_elite_projectile_protection": {
+			"textures": "textures/items/zt_book_elite_projectile_protection"
+		},
+		"zt_book_lava_walker": {
+			"textures": "textures/items/zt_book_lava_walker"
+		},
+		"zt_book_agile": {
+			"textures": "textures/items/zt_book_agile"
 		}
 	}
 }

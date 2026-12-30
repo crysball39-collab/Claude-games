@@ -17,6 +17,7 @@ import * as People from "./bot_people.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
 import * as W from "./bot_world.js";
+import { stunned } from "./stun.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -288,10 +289,12 @@ export function playersTick(now) {
     try {
       // (was it already burning before anything that hits it this tick?)
       bot.burning = !!e.getComponent("minecraft:onfire");
-      B.bodyTick(bot, now);
+      // (stunned, it can only talk, till it wears off)
+      const held = stunned(e);
+      if (!held) B.bodyTick(bot, now);
       B.vitalsTick(bot, now);
-      if ((now + bot.phase) % 5 === 0) Sense.senseTick(bot, now);
-      Brain.brainTick(bot, now);
+      if (!held && (now + bot.phase) % 5 === 0) Sense.senseTick(bot, now);
+      if (!held) Brain.brainTick(bot, now);
       Chat.chatTick(bot, now);
       if ((now + bot.phase) % 200 === 0 || bot.saveNow) {
         bot.saveNow = false;

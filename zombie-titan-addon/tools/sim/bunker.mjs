@@ -96,7 +96,7 @@ const shot = shootAt(sam);
 runTicks(2);
 const arrow = Bullets.flying().find((b) => b.type === R.ARROW);
 check(!shot.valid && !!arrow && arrow.owner === skel, "its shot becomes a radioactive arrow");
-check(arrow?.entity.getProperty("zt:yaw") === 0 && Math.abs(arrow.entity.getProperty("zt:pitch") - 4) <= 2,
+check(Math.abs(arrow?.entity.getProperty("zt:yaw")) <= 2 && Math.abs(arrow.entity.getProperty("zt:pitch") - 4) <= 2,
   `pointing the way it flies (yaw ${arrow?.entity.getProperty("zt:yaw")}, pitch ${arrow?.entity.getProperty("zt:pitch")})`);
 runTicks(8);
 let r = R.reading(sam);

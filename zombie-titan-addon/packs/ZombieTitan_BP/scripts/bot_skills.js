@@ -642,7 +642,7 @@ export function* follow(bot, route, o = {}) {
         aim = { x: from.x + ux * along, y: s.y, z: from.z + uz * along };
       }
       if (still > 14 && still < 20) aim = { x: l.x + uz * (bot.phase % 2 ? 1 : -1), y: l.y, z: l.z - ux * (bot.phase % 2 ? 1 : -1) };
-      B.moveTo(bot, aim, { speed: s.how === "leap" ? (len > 2.5 || speed === "sprint" ? "sprint" : "walk") : speed, tol: 0.1, go: goes && s.how !== "leap" });
+      B.moveTo(bot, aim, { speed: s.how === "leap" ? (len > 2.5 || speed === "sprint" ? "sprint" : "walk") : speed, tol: 0.1, go: goes && s.how !== "leap", leap: s.how === "leap" });
       if (s.how === "leap") {
         // off the edge at a run
         if (firm && past + len > 0.15 && past < -0.9 && aside < 0.3) B.jump(bot);

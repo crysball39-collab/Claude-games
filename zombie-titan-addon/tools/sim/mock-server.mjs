@@ -181,15 +181,55 @@ const FOOD = { apple: [4, 0.3], bread: [5, 0.6], cooked_beef: [8, 0.8], beef: [3
   golden_carrot: [6, 1.2], rotten_flesh: [4, 0.1], cookie: [2, 0.1], melon_slice: [2, 0.3], sweet_berries: [2, 0.1],
   cooked_cod: [5, 0.6], cooked_salmon: [6, 0.8], cod: [2, 0.1], salmon: [2, 0.1], pumpkin_pie: [8, 0.3],
   beetroot: [1, 0.6], dried_kelp: [1, 0.3], cooked_rabbit: [5, 0.6], rabbit: [3, 0.3], mushroom_stew: [6, 0.6] };
+// the game's enchantments: how high each goes, what it goes on, and its rivals (a thing takes one of them)
+const ARMORS = "helmet chestplate leggings boots";
+const EDGES = "sword axe spear mace";
+const DIGS = "pickaxe axe shovel hoe shears";
+const ENCHANTMENTS = {
+  protection: [4, ARMORS, "ward"], fire_protection: [4, ARMORS, "ward"], blast_protection: [4, ARMORS, "ward"], projectile_protection: [4, ARMORS, "ward"],
+  thorns: [3, ARMORS], binding: [1, ARMORS + " elytra"], respiration: [3, "helmet"], aqua_affinity: [1, "helmet"], swift_sneak: [3, "leggings"],
+  feather_falling: [4, "boots"], soul_speed: [3, "boots"], depth_strider: [3, "boots", "step"], frost_walker: [2, "boots", "step"],
+  sharpness: [5, EDGES, "edge"], smite: [5, EDGES, "edge"], bane_of_arthropods: [5, EDGES, "edge"], density: [5, "mace", "edge"], breach: [4, "mace", "edge"],
+  fire_aspect: [2, "sword spear mace"], knockback: [2, "sword spear"], looting: [3, "sword spear"], wind_burst: [3, "mace"], lunge: [3, "spear"],
+  efficiency: [5, DIGS], silk_touch: [1, DIGS, "touch"], fortune: [3, DIGS, "touch"],
+  power: [5, "bow"], punch: [2, "bow"], flame: [1, "bow"], infinity: [1, "bow", "last"], multishot: [1, "crossbow", "shot"], piercing: [4, "crossbow", "shot"],
+  quick_charge: [3, "crossbow"], impaling: [5, "trident"], loyalty: [3, "trident"], riptide: [3, "trident", "call"], channeling: [1, "trident", "call"],
+  luck_of_the_sea: [3, "fishing_rod"], lure: [3, "fishing_rod"], unbreaking: [3], mending: [1, undefined, "last"], vanishing: [1],
+};
+const bare = (id) => id.replace(/^minecraft:/, "");
+const SLOT_OF = { helmet: "ArmorHead", chestplate: "ArmorTorso", leggings: "ArmorLegs", boots: "ArmorFeet", sword: "Sword", axe: "Axe", pickaxe: "Pickaxe", shovel: "Shovel",
+  hoe: "Hoe", spear: "MeleeSpear", bow: "Bow", crossbow: "Crossbow", trident: "Spear", mace: "Sword", shears: "Shears", shield: "Shield", elytra: "Elytra", fishing_rod: "FishingRod",
+  flint_and_steel: "Flintsteel" };
+const SLOT_NAMED = { armor_head: "helmet", armor_torso: "chestplate", armor_legs: "leggings", armor_feet: "boots" };
+/** What sort of thing an item is, to an enchantment ("book" takes any); undefined: it takes none. */
+function enchantSort(id) {
+  const own = ITEMS[id];
+  if (own) return own.slot && (SLOT_NAMED[own.slot] ?? own.slot);
+  const n = bare(id);
+  if (n === "book" || n === "enchanted_book") return "book";
+  const m = /^(?:[a-z]+_)?(helmet|chestplate|leggings|boots|sword|axe|pickaxe|shovel|hoe|spear)$/.exec(n);
+  return m ? m[1] : SLOT_OF[n] && n;
+}
 export const EnchantmentTypes = {
   get(id) {
-    const full = id.includes(":") ? id : "minecraft:" + id;
-    return { id: full, maxLevel: 5 };
+    const e = ENCHANTMENTS[bare(id)];
+    return e ? { id: "minecraft:" + bare(id), maxLevel: e[0] } : undefined;
   },
   getAll() {
-    return [];
+    return Object.keys(ENCHANTMENTS).map((id) => EnchantmentTypes.get(id));
   },
 };
+/** Why a thing won't take an enchantment ("" if it does). */
+function wontTake(item, { type, level }) {
+  const id = bare(typeof type === "string" ? type : type.id);
+  const e = ENCHANTMENTS[id];
+  if (!e) throw new Error("EnchantmentTypeUnknownIdError: " + id);
+  if (!Number.isInteger(level) || level < 1 || level > e[0]) throw new Error(`EnchantmentLevelOutOfBoundsError: ${id} ${level}`);
+  const sort = enchantSort(item.typeId);
+  if (sort !== "book" && e[1] && !e[1].split(" ").includes(sort)) return `${id} doesn't go on ${item.typeId}`;
+  const rival = e[2] && item.enchants.find((x) => bare(x.id) !== id && ENCHANTMENTS[bare(x.id)]?.[2] === e[2]);
+  return rival ? `${id} doesn't go with ${rival.id}` : "";
+}
 export class EnchantmentType {
   constructor(id) {
     this.id = id.includes(":") ? id : "minecraft:" + id;
@@ -264,29 +304,35 @@ export class ItemStack {
     }
     if (name === "enchantable") {
       const self = this;
+      const sort = enchantSort(this.typeId);
+      if (!sort) return undefined;
+      const find = (t) => {
+        const id = bare(typeof t === "string" ? t : t.id);
+        if (!ENCHANTMENTS[id]) throw new Error("EnchantmentTypeUnknownIdError: " + id);
+        return self.enchants.find((x) => bare(x.id) === id);
+      };
+      const told = (e) => e && { type: EnchantmentTypes.get(e.id), level: e.level };
       return {
-        getEnchantments: () => self.enchants.map((e) => ({ type: { id: e.id, maxLevel: 5 }, level: e.level })),
-        getEnchantment: (t) => {
-          const id = typeof t === "string" ? t : t.id;
-          const e = self.enchants.find((x) => x.id === id || x.id === "minecraft:" + id);
-          return e ? { type: { id: e.id, maxLevel: 5 }, level: e.level } : undefined;
-        },
-        hasEnchantment: (t) => self.enchants.some((x) => x.id === (typeof t === "string" ? t : t.id) || x.id === "minecraft:" + (typeof t === "string" ? t : t.id)),
+        slots: SLOT_OF[sort] ? [SLOT_OF[sort]] : [],
+        getEnchantments: () => self.enchants.map(told),
+        getEnchantment: (t) => told(find(t)),
+        hasEnchantment: (t) => !!find(t),
         addEnchantment: (e) => {
-          const id = typeof e.type === "string" ? e.type : e.type.id;
-          if (!Number.isInteger(e.level) || e.level < 1) throw new Error("bad enchantment level " + e.level);
+          const no = wontTake(self, e);
+          if (no) throw new Error("EnchantmentTypeNotCompatibleError: " + no);
+          const id = "minecraft:" + bare(typeof e.type === "string" ? e.type : e.type.id);
           self.enchants = self.enchants.filter((x) => x.id !== id);
           self.enchants.push({ id, level: e.level });
         },
         addEnchantments: (list) => list.forEach((e) => self.getComponent("enchantable").addEnchantment(e)),
         removeEnchantment: (t) => {
-          const id = typeof t === "string" ? t : t.id;
-          self.enchants = self.enchants.filter((x) => x.id !== id);
+          const had = find(t);
+          self.enchants = self.enchants.filter((x) => x !== had);
         },
         removeAllEnchantments: () => {
           self.enchants = [];
         },
-        canAddEnchantment: () => true,
+        canAddEnchantment: (e) => !wontTake(self, e),
       };
     }
     return undefined;
@@ -672,6 +718,26 @@ class Component {
   }
 }
 
+/** How fast somebody goes, one way or another. */
+class Speed extends Component {
+  constructor(owner, value) {
+    super(owner);
+    this.defaultValue = value;
+    this.currentValue = value;
+    this.effectiveMin = 0;
+    this.effectiveMax = 3.4e38;
+  }
+  setCurrentValue(v) {
+    if (!Number.isFinite(v) || v < 0) throw new Error("bad speed " + v);
+    // (the game keeps these as single floats)
+    this.currentValue = Math.fround(v);
+    return true;
+  }
+  resetToDefaultValue() {
+    this.currentValue = this.defaultValue;
+  }
+}
+
 class Health extends Component {
   constructor(owner, max) {
     super(owner);
@@ -736,19 +802,30 @@ class Equippable extends Component {
     super(owner);
     this.slots = { Mainhand: undefined };
   }
+  /** The bag, if what's in this slot is what a player's picked in it (tests that want that: sim.oneHand). */
+  bagFor(slot) {
+    return sim.oneHand && slot === "Mainhand" && this.owner?.typeId === "minecraft:player" ? this.owner.components["minecraft:inventory"].container : undefined;
+  }
   getEquipment(slot) {
     if (!EquipmentSlot[slot]) throw new Error("bad equipment slot " + slot);
+    const bag = this.bagFor(slot);
+    if (bag) return bag.getItem(this.owner.selectedSlotIndex);
     const it = this.slots[slot];
     return it?.clone ? it.clone() : it;
   }
   setEquipment(slot, item) {
     if (!EquipmentSlot[slot]) throw new Error("bad equipment slot " + slot);
-    this.slots[slot] = item?.clone ? item.clone() : item;
+    const bag = this.bagFor(slot);
+    if (bag) bag.setItem(this.owner.selectedSlotIndex, item);
+    else this.slots[slot] = item?.clone ? item.clone() : item;
     return true;
   }
   getEquipmentSlot(slot) {
     const self = this;
     return {
+      get typeId() {
+        return self.getEquipment(slot)?.typeId;
+      },
       getItem: () => self.getEquipment(slot),
       setItem: (it) => self.setEquipment(slot, it),
     };
@@ -807,6 +884,7 @@ const HEALTH = {
   "minecraft:zombie_pigman": 20, "minecraft:zombified_piglin": 20, "minecraft:piglin": 16, "minecraft:wither_skeleton": 20,
   "minecraft:magma_cube": 16, "minecraft:slime": 16, "minecraft:witch": 26, "minecraft:warden": 500, "minecraft:iron_golem": 100,
   "minecraft:ender_dragon": 200, "minecraft:ender_crystal": 1, "minecraft:shulker": 30, "minecraft:endermite": 8,
+  "minecraft:piglin_brute": 50, "minecraft:hoglin": 40, "minecraft:zoglin": 40,
 };
 const PROPS = {
   "zt:zombie_titan": { "zt:anim": 0, "zt:moving": false, "zt:armed": true, "zt:enraged": false, "zt:birth": false, "zt:grow": 1 },
@@ -852,8 +930,16 @@ export function componentNow(e, id) {
   for (const g of [...(e.groups ?? [])].reverse()) if (def.groups?.[g]?.[id]) return def.groups[g][id];
   return def.base?.[id];
 }
+/** The game's own mobs that fire doesn't hurt. */
+const FIREPROOF = new Set(["blaze", "ghast", "magma_cube", "strider", "wither", "wither_skeleton", "zombie_pigman", "ender_dragon", "warden", "shulker",
+  "zoglin", "vex", "creaking", "npc", "ender_crystal"].map((n) => "minecraft:" + n));
 /** An entity's families, as they are now. */
 const familiesOf = (e) => componentNow(e, "minecraft:type_family")?.family ?? FAMILIES[e.typeId] ?? [];
+/** An effect somebody's under, if it hasn't run out yet. */
+function feels(e, id) {
+  const i = e.effectInfo?.[id];
+  return i && !(i.until <= tickCounter) ? i : undefined;
+}
 /** Which groups an event gives an entity, and which it takes. */
 function doEvent(e, d, other) {
   if (!d || (d.filters && !sensorFilter(d.filters, e, other))) return;
@@ -952,7 +1038,7 @@ function arrowTick(dim, e) {
         e.flying = false;
         const dmg = fireball ? STRAIGHT[e.typeId] : e.mobDmg ?? Math.ceil(Math.hypot(v.x, v.y, v.z) * 2);
         // (a shot a shield stops sets nothing alight)
-        const hurt = dmg > 0 && t.applyDamage(dmg, { cause: "projectile", damagingEntity: owner });
+        const hurt = dmg > 0 && t.applyDamage(dmg, { cause: "projectile", damagingEntity: owner, damagingProjectile: e });
         if (e.typeId === "minecraft:small_fireball" && hurt && !FIRE_PROOF.has(t.typeId)) t.onFire = Math.max(t.onFire ?? 0, 5);
         world.afterEvents.projectileHitEntity.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner, getEntityHit: () => ({ entity: t }) });
         e.valid = false;
@@ -1022,7 +1108,7 @@ export class Entity {
     this.rotation = { x: (-Math.atan2(t.y - head.y, Math.hypot(dx, dz)) * 180) / Math.PI, y: (Math.atan2(-dx, dz) * 180) / Math.PI };
   }
   getEffects() {
-    return Object.entries(this.effectInfo).map(([typeId, e]) => ({ typeId, duration: e.duration, amplifier: e.amplifier }));
+    return Object.keys(this.effectInfo).map((id) => this.getEffect(id)).filter(Boolean);
   }
   extinguishFire() {
     this.onFire = 0;
@@ -1090,7 +1176,11 @@ export class Entity {
       return { getTypeFamilies: () => [...fams], hasTypeFamily: (f) => fams.includes(f) };
     }
     if (id === "minecraft:variant" || id === "minecraft:mark_variant") return this.components[id] ?? componentNow(this, id);
+    if (id === "minecraft:fire_immune") return componentNow(this, id) || FIREPROOF.has(this.typeId) ? {} : undefined;
     return this.components[id];
+  }
+  hasComponent(id) {
+    return !!this.getComponent(id);
   }
   applyDamage(amount, opts) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("bad damage " + amount);
@@ -1102,7 +1192,7 @@ export class Entity {
       if (amount <= 0) return false;
     }
     if (familiesOf(this).includes("zt_ally") && opts?.damagingEntity && familiesOf(opts.damagingEntity).includes("zt_ally")) return false;
-    if (this.effectInfo?.fire_resistance && /fire|lava/.test(String(opts?.cause))) return false;
+    if (feels(this, "fire_resistance") && /fire|lava/.test(String(opts?.cause))) return false;
     // worn armour takes the edge off blows, arrows and blasts, as in the game
     if (/entityAttack|projectile|Explosion/.test(String(opts?.cause))) {
       const eq = this.components["minecraft:equippable"];
@@ -1112,6 +1202,10 @@ export class Entity {
         if (m) armor += ({ leather: [1, 3, 2, 1], chainmail: [2, 5, 4, 1], iron: [2, 6, 5, 2], golden: [2, 5, 3, 1], diamond: [3, 8, 6, 3], netherite: [3, 8, 6, 3] })[m[1]][["helmet", "chestplate", "leggings", "boots"].indexOf(m[2])];
       }
       if (armor) amount *= 1 - Math.min(20, Math.max(armor / 5, armor - amount / 2)) / 25;
+    }
+    // Resistance: a fifth off for each of its levels, as long as it lasts
+    if (feels(this, "resistance") && !/void|starve|override|selfDestruct|none/.test(String(opts?.cause))) {
+      amount *= Math.max(0, 1 - 0.2 * (this.effectInfo.resistance.amplifier + 1));
     }
     // (the Player tests) hurt a moment ago: half a second in which only a harder blow counts,
     // and then only by what it's harder
@@ -1129,7 +1223,7 @@ export class Entity {
     this.damageTaken += amount;
     if (opts?.damagingEntity && opts.damagingEntity !== this) this.angryAt = opts.damagingEntity;
     hp.setCurrentValue(hp.currentValue - amount);
-    world.afterEvents.entityHurt.fire({ hurtEntity: this, damage: amount, damageSource: { cause: opts?.cause, damagingEntity: opts?.damagingEntity } });
+    world.afterEvents.entityHurt.fire({ hurtEntity: this, damage: amount, damageSource: { cause: opts?.cause, damagingEntity: opts?.damagingEntity, damagingProjectile: opts?.damagingProjectile } });
     if (hp.currentValue <= 0 && this.valid && !this.dead) {
       this.dead = true;
       dropLoot(this, opts?.damagingEntity);
@@ -1204,7 +1298,7 @@ export class Entity {
   addEffect(id, dur, o) {
     if (!Number.isFinite(dur) || dur <= 0) throw new Error("bad effect duration " + dur);
     this.effects.push(id);
-    this.effectInfo[id] = { duration: dur, amplifier: o?.amplifier ?? 0 };
+    this.effectInfo[id] = { duration: dur, amplifier: o?.amplifier ?? 0, until: tickCounter + dur };
   }
   removeEffect(id) {
     const had = id in this.effectInfo;
@@ -1213,7 +1307,8 @@ export class Entity {
     return had;
   }
   getEffect(id) {
-    return this.effectInfo[id];
+    const e = feels(this, id);
+    return e && { typeId: id, isValid: true, amplifier: e.amplifier, duration: e.until === undefined ? e.duration : e.until - tickCounter };
   }
   getEntitiesFromViewDirection(opts) {
     const from = this.getHeadLocation();
@@ -1271,7 +1366,9 @@ export class Player extends Entity {
     this.isSprinting = false;
     this.isJumping = false;
     this.isFlying = false;
+    this.isGliding = false;
     this.selectedSlotIndex = 0;
+    this.level = 0;
     this.music = null;
     this.permissions = {};
     this.cameraLog = [];
@@ -1303,6 +1400,7 @@ export class Player extends Entity {
     this.xp = 0;
     this.components["minecraft:equippable"] = new Equippable(this);
     this.components["minecraft:inventory"] = { container: new Container(36) };
+    this.components["minecraft:underwater_movement"] = new Speed(this, 0.02);
     this.hud = "Reset";
     this.onScreenDisplay = {
       setActionBar: (t) => {
@@ -1382,6 +1480,11 @@ export class Player extends Entity {
   addExperience(n) {
     this.xp += n;
     return this.xp;
+  }
+  addLevels(n) {
+    if (!Number.isInteger(n)) throw new Error("levels must be whole: " + n);
+    this.level = Math.max(0, this.level + n);
+    return this.level;
   }
 }
 
@@ -1596,14 +1699,14 @@ function stepBody(dim, e) {
   }
   if (inLava && e.typeId !== "minecraft:item") {
     e.onFire = 15;
-    if (!e.effectInfo?.fire_resistance && tickCounter % 10 === 0) e.applyDamage(4, { cause: "lava" });
+    if (!feels(e, "fire_resistance") && tickCounter % 10 === 0) e.applyDamage(4, { cause: "lava" });
   }
   if (e.typeId !== "minecraft:item" && cellsTouching(dim, e, (id) => /^minecraft:(fire|soul_fire)$/.test(id))) e.onFire = Math.max(e.onFire ?? 0, 8);
   if ((e.onFire ?? 0) > 0) {
     if (inWater) e.onFire = 0;
     else if (tickCounter % 20 === 0) {
       e.onFire--;
-      if (!e.effectInfo?.fire_resistance && e.typeId !== "minecraft:item" && !FIRE_PROOF.has(e.typeId)) e.applyDamage(1, { cause: "fireTick" });
+      if (!feels(e, "fire_resistance") && e.typeId !== "minecraft:item" && !FIRE_PROOF.has(e.typeId)) e.applyDamage(1, { cause: "fireTick" });
     }
   }
   if (e.location.y < dim.heightRange.min - 64 && e.valid) e.applyDamage(1000, { cause: "void" });
@@ -2434,6 +2537,7 @@ export const world = {
     projectileHitEntity: listeners(),
     itemUse: listeners(),
     itemStartUse: listeners(),
+    itemReleaseUse: listeners(),
     itemCompleteUse: listeners(),
     playerBreakBlock: listeners(),
     playerSpawn: listeners(),

@@ -92,6 +92,7 @@ GENERATORS = (
     "gen_magmatizm_art.py",
     "gen_magmatizm_anims.py",  # after the art: it reads the model, and writes the timings magmatizm.js goes by
     "gen_magmatizm_data.py",  # after gen_soul_lava.py and gen_serpent.py: it borrows from them, and adds to the same files
+    "gen_enchants.py",  # it adds to the same files
 )
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")
 STAMP = (2026, 1, 1, 0, 0, 0)

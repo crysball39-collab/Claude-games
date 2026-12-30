@@ -5,9 +5,10 @@
 //           it climbs a step, and stops at a wall
 //   whirl   the ring of green flames a whirling staff draws: whoever's caught in it burns
 //   green fire
-//           burns slowly, armor or no; water puts it out, and Fire Resistance halves it
+//           burns slowly, armor or no; water puts it out, and Fire Resistance halves it (fires.js)
 import { system } from "@minecraft/server";
 import * as Bullets from "./bullets.js";
+import * as Fires from "./fires.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -187,75 +188,12 @@ export function whirl(dim, at, t, by, o) {
 }
 
 // ---------------------------------------------------------------- green fire
-/** @typedef {{ ticks: number, damage: number }} Burn how long it burns, and how much it hurts each second */
-/** Whom it has hold of: entity id -> who lit it, till when, how hard, and when it next hurts. @type {Map<string, { e: Entity, by: Entity | undefined, until: number, damage: number, next: number }>} */
-const burning = new Map();
-/** For tests. */
-export const fires = () => burning;
-
-/** @param {Entity} e */
-function wet(e) {
-  try {
-    return e.isInWater;
-  } catch {
-    return false;
-  }
-}
-
+/** @typedef {Fires.Burn} Burn how long it burns, and how much it hurts each second */
 /** Sets somebody on green fire (or keeps it burning). @param {Entity} e @param {Entity | undefined} by @param {Burn} o */
-export function ignite(e, by, o) {
-  if (!U.isValid(e) || wet(e)) return;
-  const now = system.currentTick;
-  const b = burning.get(e.id);
-  if (b) {
-    b.until = Math.max(b.until, now + o.ticks);
-    b.damage = Math.max(b.damage, o.damage);
-    b.by = by;
-    return;
-  }
-  burning.set(e.id, { e, by, until: now + o.ticks, damage: o.damage, next: now + 14 });
-  U.sound(e.dimension, "zt.dread.fire", e.location);
-  if (e.typeId === "minecraft:player") U.actionbar(/** @type {Player} */ (e), "§aDread fire has hold of you! §7(water puts it out)");
-}
-
-/** @param {string} id */
-export function putOut(id) {
-  burning.delete(id);
-}
-
-/** @param {number} tick */
-function fireTick(tick) {
-  for (const [id, b] of [...burning]) {
-    if (!U.isValid(b.e) || tick >= b.until) {
-      burning.delete(id);
-      continue;
-    }
-    if (wet(b.e)) {
-      burning.delete(id);
-      U.sound(b.e.dimension, "random.fizz", b.e.location, 0.7);
-      continue;
-    }
-    const s = U.bodySize(b.e);
-    if (tick % 3 === 0) {
-      const l = b.e.location;
-      const half = Math.min(s.h, 6) / 2;
-      U.particle(b.e.dimension, "zt:dread_burn", { x: l.x, y: l.y + half, z: l.z }, { size: half * 0.9, wide: s.r * 0.9 });
-    }
-    if (tick < b.next) continue;
-    b.next = tick + 20;
-    let damage = b.damage;
-    try {
-      if (b.e.getEffect("fire_resistance")) damage /= 2;
-    } catch {
-      /* ignore */
-    }
-    U.hurt(b.e, damage, b.by, "magic");
-  }
-}
+export const ignite = (e, by, o) => Fires.ignite(e, by, Fires.GREEN, o);
 
 // ---------------------------------------------------------------- each tick
 /** @param {number} tick */
 export function dreadTick(tick) {
   if (running.length) running = running.filter(surgeTick);
-  if (burning.size) fireTick(tick);
 }

@@ -7848,6 +7848,72 @@
 					"pitch": 1.5
 				}
 			]
+		},
+		"zt.soul_fire.catch": {
+			"category": "player",
+			"min_distance": 6.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/particle/soulspeed1",
+					"volume": 0.7,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/particle/soulspeed3",
+					"volume": 0.7,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/particle/soulspeed5",
+					"volume": 0.7,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/fire/ignite",
+					"volume": 0.8,
+					"pitch": 1.35
+				}
+			]
+		},
+		"zt.electric.strike": {
+			"category": "player",
+			"min_distance": 8.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/item/trident/thunder1",
+					"volume": 0.55,
+					"pitch": 1.75
+				},
+				{
+					"name": "sounds/item/trident/thunder2",
+					"volume": 0.55,
+					"pitch": 1.75
+				}
+			]
+		},
+		"zt.electric.leap": {
+			"category": "player",
+			"min_distance": 6.0,
+			"max_distance": 28.0,
+			"sounds": [
+				{
+					"name": "sounds/block/conduit/attack1",
+					"volume": 0.8,
+					"pitch": 1.8
+				},
+				{
+					"name": "sounds/block/conduit/attack2",
+					"volume": 0.8,
+					"pitch": 1.8
+				},
+				{
+					"name": "sounds/block/conduit/attack3",
+					"volume": 0.8,
+					"pitch": 1.8
+				}
+			]
 		}
 	}
 }

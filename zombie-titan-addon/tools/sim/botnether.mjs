@@ -209,7 +209,8 @@ scene("a statue", () => {
   e.triggerEvent("zt:petrify");
   Serpent.states().get(e.id).look = Serpent.LOOK.STONE;
   const before = Inv.count(bot, "minecraft:arrow");
-  const r = watch(bot, e, 400);
+  // (nothing else comes by, or it'd fight that)
+  const r = watch(bot, e, 400, () => void nether.entities.filter((o) => o.valid && ![e.typeId, "zt:player", "minecraft:player", "minecraft:arrow"].includes(o.typeId)).forEach((o) => o.remove()));
   check(!r.tasks.fight && !r.tasks.flee && Inv.count(bot, "minecraft:arrow") === before && e.getComponent("minecraft:health").currentValue === 50, `one that's turned to stone it lets be (${JSON.stringify(r.tasks)})`);
   gone();
 });

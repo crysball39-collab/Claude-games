@@ -17,8 +17,9 @@ import { fileURLToPath } from "node:url";
 // staff: his staff in a player's hands, the undead it raises, and every archer's aim; dread: the
 // Dread Tower and the Dread Lich; dreaded: the staff he leaves; golem and necrotitan: the Ultima
 // Iron Golem and the Necromancer Titan, with their minions; nether: soul lava, where it lies, and
-// the Obsidian Piglin ships; serpent: the Lava Serpent and the Soul Lava Serpent; magmatizm: the Lava Totem, Magmatizm and the
-// Soul of Fire he leaves)
+// the Obsidian Piglin ships; serpent: the Lava Serpent and the Soul Lava Serpent; magmatizm: the
+// Lava Totem, Magmatizm and the Soul of Fire he leaves; enchants: the Nether Reinforced
+// Enchantment Table, its books, the anvil and all that the enchants do)
 // (the Players: bot is its senses, chat and menus; botwords what it makes of ~480 things people
 // say; botpeople following, guarding, helping and fetching for a person who walks about;
 // botsurvive rivers, mines, nights and furnaces when things go wrong; botpath
@@ -26,7 +27,7 @@ import { fileURLToPath } from "node:url";
 // the dragon; botfight and botblaze its fights, botnether those by the Nether's lava; botreal a life in
 // a world like the game's; botai the AI bridge)
 const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "golem", "necrotitan", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
-  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm"];
+  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm", "enchants"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "zt-sim-"));
@@ -105,7 +106,7 @@ for (const f of readdirSync(entitiesDir).filter((n) => n.endsWith(".json"))) {
     // (its component groups and what its events do with them: its family, its variants and its size go by those)
     groups: ent.component_groups ?? {},
     does: ent.events ?? {},
-    base: Object.fromEntries(["minecraft:type_family", "minecraft:variant", "minecraft:mark_variant", "minecraft:collision_box"].filter((c) => comps[c]).map((c) => [c, comps[c]])),
+    base: Object.fromEntries(["minecraft:type_family", "minecraft:variant", "minecraft:mark_variant", "minecraft:collision_box", "minecraft:fire_immune"].filter((c) => comps[c]).map((c) => [c, comps[c]])),
   };
 }
 writeFileSync(join(work, "entities.json"), JSON.stringify(entities));
@@ -116,7 +117,7 @@ for (const f of readdirSync(itemsDir).filter((n) => n.endsWith(".json"))) {
   const it = JSON.parse(readFileSync(join(itemsDir, f), "utf8"))["minecraft:item"];
   const c = it.components ?? {};
   items[it.description.identifier] = { maxStack: c["minecraft:max_stack_size"] ?? 64, durability: c["minecraft:durability"]?.max_durability,
-    tags: c["minecraft:tags"]?.tags ?? [] };
+    tags: c["minecraft:tags"]?.tags ?? [], slot: c["minecraft:enchantable"]?.slot };
 }
 writeFileSync(join(work, "items.json"), JSON.stringify(items));
 // a seeded Math.random, loaded before each test (mulberry32)

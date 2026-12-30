@@ -10,7 +10,9 @@
 // The Soul Lava Serpent, which lives in soul lava, does all of that too: it's bigger, has 100 health, hits
 // twice as hard, and Fire Resistance alone won't keep its blue fire out. (Lava of either kind will do for both.)
 import { ItemStack, system, world } from "@minecraft/server";
+import { found } from "./enchants.js";
 import * as Soul from "./soul_lava.js";
+import { stunned } from "./stun.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -46,16 +48,16 @@ export const CFG = {
 /**
  * What sets the two apart. size: how much bigger it is than a Lava Serpent (gen_serpent.py: KINDS); fire: what each half second in
  * its breath does, how much of that to someone with Fire Resistance, how long it burns on (seconds), and what it's made of; whip: what
- * its tail does; loot: how many of each, how often a head, and experience
+ * its tail does; loot: how many of each, how often a head, experience, and what book it leaves now and then
  * @typedef {{ name: string, corpse: string, size: number, fire: { damage: number, through: number, burn: number, look: string, pitch: number }, whip: number,
- *   loot: { patches: number[], goop: number[], head: number, xp: number } }} Kind
+ *   loot: { patches: number[], goop: number[], head: number, xp: number, book: string, often: number } }} Kind
  */
 /** @type {Record<string, Kind>} */
 export const KINDS = {
   [TYPE]: { name: "Lava Serpent", corpse: CORPSE, size: 1, fire: { damage: 3, through: 0, burn: 5, look: "zt:serpent_fire", pitch: 1 }, whip: 8,
-    loot: { patches: [1, 3], goop: [1, 3], head: 0.1, xp: 15 } },
+    loot: { patches: [1, 3], goop: [1, 3], head: 0.1, xp: 15, book: "lava_walker", often: 0.1 } },
   [SOUL]: { name: "Soul Lava Serpent", corpse: SOUL_CORPSE, size: 2.5 / 2.2, fire: { damage: 6, through: 3, burn: 10, look: "zt:serpent_soulfire", pitch: 0.8 }, whip: 16,
-    loot: { patches: [2, 5], goop: [2, 5], head: 0.2, xp: 30 } },
+    loot: { patches: [2, 5], goop: [2, 5], head: 0.2, xp: 30, book: "soul_aspect", often: 0.2 } },
 };
 /** Is it one of the two? @param {string} typeId */
 export const isSerpent = (typeId) => typeId === TYPE || typeId === SOUL;
@@ -628,12 +630,12 @@ function loot(dim, loc, killer, L) {
     const to = U.offsetFrom(k, U.yawTo(k, loc), 0.8, 0, 1);
     at = !Soul.lavaAt(dim, to.x, to.y - 1.2, to.z) && U.clearLine(dim, { x: k.x, y: k.y + 1, z: k.z }, to) ? to : { x: k.x, y: k.y + 0.6, z: k.z };
   }
-  /** @type {[string, number][]} */
-  const all = [[PATCH, U.randInt(L.patches[0], L.patches[1] + more)], [GOOP, U.randInt(L.goop[0], L.goop[1] + more)]];
-  if (U.chance(L.head + more * 0.02)) all.push([HEAD, 1]);
-  for (const [id, n] of all) {
+  const all = [new ItemStack(PATCH, U.randInt(L.patches[0], L.patches[1] + more)), new ItemStack(GOOP, U.randInt(L.goop[0], L.goop[1] + more))];
+  if (U.chance(L.head + more * 0.02)) all.push(new ItemStack(HEAD, 1));
+  if (killer && U.chance(L.often + more * 0.02)) all.push(found(2, [L.book]));
+  for (const item of all) {
     try {
-      dim.spawnItem(new ItemStack(id, n), at);
+      dim.spawnItem(item, at);
     } catch {
       /* ignore */
     }
@@ -737,6 +739,11 @@ function tickOne(s, tick) {
     s.top = surface(dim, l);
     choose(s, l, tick);
   } else if (!s.top) s.top = surface(dim, l);
+  if (stunned(e)) {
+    if (s.act) finish(s, [10, 20]);
+    swim(s, l, 0, CFG.depth[1], tick);
+    return;
+  }
   if (s.act) {
     actTick(s, l, tick);
     return;

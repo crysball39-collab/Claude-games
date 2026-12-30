@@ -4,6 +4,7 @@
 // one who ate them and shoot themselves at hostile mobs that come close.
 import { system, world } from "@minecraft/server";
 import * as Bullets from "./bullets.js";
+import { stunned } from "./stun.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -135,7 +136,7 @@ function zombieTick(tick) {
       continue;
     }
     for (const z of zombies) {
-      if (!U.isValid(z) || tick < (burstReady.get(z.id) ?? 0)) continue;
+      if (!U.isValid(z) || tick < (burstReady.get(z.id) ?? 0) || stunned(z)) continue;
       const target = burstTarget(z);
       if (!target) continue;
       burstReady.set(z.id, tick + U.randInt(BURST_COOLDOWN[0], BURST_COOLDOWN[1]));

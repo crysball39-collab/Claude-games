@@ -405,6 +405,15 @@
 		},
 		"zt_nether_heart": {
 			"textures": "textures/blocks/zt_nether_heart"
+		},
+		"zt_nether_table_side": {
+			"textures": "textures/blocks/zt_nether_table_side"
+		},
+		"zt_nether_table_top": {
+			"textures": "textures/blocks/zt_nether_table_top"
+		},
+		"zt_nether_table_bottom": {
+			"textures": "textures/blocks/zt_nether_table_bottom"
 		}
 	}
 }

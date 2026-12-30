@@ -16,6 +16,7 @@
 // from his animations: so the light's heard where it's seen, and a shard flies off from where it hung.
 import { ItemStack, system, world } from "@minecraft/server";
 import * as Bullets from "./bullets.js";
+import { found } from "./enchants.js";
 import { BEAM, BULLETS, DEATH, DOT, EYE, IMPALE, PUPIL, RISE, ROAR, SHARD_TIP, SHARDS, SUMMON, TIPS } from "./magmatizm_shape.js";
 import * as Necro from "./necromancer.js";
 import * as Soul from "./soul_lava.js";
@@ -914,8 +915,8 @@ function crumble(e) {
 }
 
 /**
- * What he leaves: the Soul of Fire, some netherite, and what he was made of, brought to whoever felled him (or whoever's nearest), since
- * he falls over lava; and experience.
+ * What he leaves: the Soul of Fire, some netherite, what he was made of, and an enchanted book, brought to whoever felled him
+ * (or whoever's nearest), since he falls over lava; and experience.
  * @param {Dimension} dim @param {Vector3} at @param {Entity | undefined} killer
  */
 function loot(dim, at, killer) {
@@ -934,10 +935,10 @@ function loot(dim, at, killer) {
   const to = who ? who.getHeadLocation() : at;
   // (a trail of embers, from him to them)
   for (let k = 0; k <= 14; k++) U.particle(dim, "zt:embers", U.add(at, U.scale(U.sub(to, at), k / 14)));
-  for (const [id, n] of /** @type {Array<[string, number]>} */ ([[PRIZE, 1], ["minecraft:netherite_ingot", U.randInt(1, 2)],
-    ["zt:magma_goop", U.randInt(4, 8)], ["zt:blackstone_patch", U.randInt(2, 5)]])) {
+  for (const item of [new ItemStack(PRIZE, 1), new ItemStack("minecraft:netherite_ingot", U.randInt(1, 2)), new ItemStack("zt:magma_goop", U.randInt(4, 8)),
+    new ItemStack("zt:blackstone_patch", U.randInt(2, 5)), found(4)]) {
     try {
-      dim.spawnItem(new ItemStack(id, n), to);
+      dim.spawnItem(item, to);
     } catch {
       /* ignore */
     }

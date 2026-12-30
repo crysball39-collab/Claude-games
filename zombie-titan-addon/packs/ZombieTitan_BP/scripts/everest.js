@@ -12,6 +12,7 @@
 // Each needs a rest before it can be used again.
 import { EquipmentSlot, system, world } from "@minecraft/server";
 import * as Doors from "./doors_common.js";
+import * as Enchants from "./enchants.js";
 import { atWar } from "./ultima_golem.js";
 import * as U from "./util.js";
 
@@ -94,7 +95,7 @@ function writeAbility(p, k) {
     const eq = p.getComponent("minecraft:equippable");
     const it = eq?.getEquipment(EquipmentSlot.Mainhand);
     if (!eq || it?.typeId !== ITEM) return;
-    it.setLore([`§r§bAbility: §f${ABILITIES[k]}`, "§r§7Use: unleash it", "§r§7Crouch + use: switch"]);
+    Enchants.relore(it, [`§r§bAbility: §f${ABILITIES[k]}`, "§r§7Use: unleash it", "§r§7Crouch + use: switch"]);
     eq.setEquipment(EquipmentSlot.Mainhand, it);
   } catch {
     /* ignore */

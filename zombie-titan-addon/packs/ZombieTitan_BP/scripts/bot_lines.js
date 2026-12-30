@@ -187,6 +187,23 @@ export const TIPS = {
   rush: ["get in a closet when the lights flicker"],
   ambush: ["get in a closet when the lights flicker, and stay ready: it comes back a few times"],
 };
+/**
+ * About the enchants of the Nether Reinforced Enchantment Table, whatever else is named with them ("a soul aspect book" is no
+ * book). True: nothing else goes by that name, so there's no fetching it either. @type {Array<[RegExp, string[], boolean?]>}
+ */
+export const ENCHANT_FACTS = [
+  [/^(?:so )?(?:what|whats|what's)\b.*\b(?:nether(?:ite)?|reinforced) (?:reinforced )?(?:enchant\w*|table)/, ["it's an enchanting table for soul aspect, electrical, the elite protections, lava walker and agile. takes levels and lapis. ask me how to make one"], true],
+  [/\b(?:nether(?:ite)?|reinforced) (?:reinforced )?(?:enchant\w*|table)/, ["netherite ingot, blaze rod, netherite ingot on top. crying obsidian, enchanting table, crying obsidian in the middle. 3 crying obsidian at the bottom"], true],
+  [/soul aspect/, ["like fire aspect but with soul fire, burns twice as hard. for swords, axes, maces, tridents and spears. from a nether reinforced enchantment table, or a book"], true],
+  [/\belectric(?:al|ity)?\b|\bstun (?:mobs?|monsters?|enem\w+|them|people|players?|things|some\w+)\b/, ["electrical: 3 in 10 hits jump to 4 more enemies and stun them all for 3 seconds. electrical 2 is nearly half your hits, 7 more and 5 seconds. bows can have it"], true],
+  [/\belite (?:\w+ )?(?:prot\w*|armou?r|enchant\w*)/, ["like the normal protections but stronger, and it counts on top of them. one kind on each piece. from a nether reinforced enchantment table, or a book"], true],
+  [/lava ?walk\w*|walk(?:ing)? (?:on|over) (?:the )?lava/, ["boots with lava walker. lava turns to obsidian when you walk on it, and soul lava to crying obsidian. crouch if you don't want that"], true],
+  [/\bagile\b/, ["it makes your boots faster. agile 3 is like a speed 3 potion that never runs out, and you swim faster too"], true],
+  [/best enchant/, ["sharpness 5 on a sword. or electrical 2 if there's a lot of them. and elite protection 4 on your armor"]],
+  [/(?:new|what|which|special|custom|nether) enchant\w*/, ["soul aspect, electrical, the elite protections, lava walker and agile. you need a nether reinforced enchantment table for those, or you find them as books"]],
+  [/\benchant (?:my|an?|this|the|things?|stuff|gear|armou?r|tools?|weapons?)\b/, ["an enchanting table, lapis and levels. bookshelves around it make it better, 15 is the most. or hold an enchanted book and tap an anvil"]],
+  [/enchant\w* books?|\bbooks? (?:on|onto|with|and|to) (?:my|an?|the)\b/, ["the new ones are in the chests of the towers, the piglin ships and shroom fortresses, and some nether mobs drop them. hold one and tap an anvil to put it on something"]],
+];
 /** Things people ask that have one answer. @type {Array<[RegExp, string[]]>} */
 export const FACTS = [
   [/best (?:armou?r|gear)|strongest armou?r/, ["netherite, then diamond. netherite doesn't burn in lava either"]],

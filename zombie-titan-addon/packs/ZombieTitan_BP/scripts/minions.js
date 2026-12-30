@@ -12,6 +12,7 @@ import * as Necro from "./necromancer.js";
 import { MINION as ACOLYTE } from "./necromancer_titan.js";
 import { MINION_IDS, sideOf } from "./titan.js";
 import { isFoe, MINION as GOLEM } from "./ultima_golem.js";
+import { stunned } from "./stun.js";
 import { RAISED } from "./titan_common.js";
 import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -89,7 +90,7 @@ function tickMinion(m, tick) {
       /* ignore */
     }
   }
-  if (tick < st.next) return;
+  if (tick < st.next || stunned(m)) return;
   if (m.typeId === ACOLYTE) {
     tickAcolyte(m, v, st, tick);
     return;

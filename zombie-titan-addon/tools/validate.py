@@ -625,6 +625,8 @@ def main():
                "zt:wards", "zt:called", "zt:of",
                # the Obsidian Piglin ships, which one a piglin's aboard, and the tag on their crews
                "zt:ships", "zt:ship", "zt:ship_crew",
+               # the enchants a thing carries (enchants.js)
+               "zt:enchants",
                # script events to and from the Player AI Bridge pack
                "zt:ai_ping", "zt:ai_pong", "zt:ai_request", "zt:ai_reply"}
     dynamic |= {"zt:" + os.path.basename(p)[:-len(".mcstructure")] for p in glob.glob(os.path.join(BP, "structures", "zt", "*.mcstructure"))}

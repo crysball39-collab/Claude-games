@@ -219,25 +219,32 @@ const PUSHED_BY = new Set(["entityAttack", "projectile", "entityExplosion", "blo
  * hit of 10 or more), given back at once. Knockback resistance: 15% a piece of the push the
  * hit gave, pushed back the other way.
  * @param {Player} p @param {number} damage @param {import("@minecraft/server").EntityDamageSource} source
+ * @returns {number} how much of the damage was given back
  */
 export function onPlayerHurt(p, damage, source) {
   const pieces = piecesWorn(p);
-  if (!pieces) return;
+  if (!pieces) return 0;
   let hp;
   try {
     hp = p.getComponent("minecraft:health");
   } catch {
-    return;
+    return 0;
   }
-  if (!hp || hp.currentValue <= 0) return;
+  if (!hp || hp.currentValue <= 0) return 0;
+  let back = 0;
   if (damage >= TOUGH_HIT) {
-    const back = damage * pieces * (damage >= BIG_HIT ? BIG_CUT : TOUGH_CUT);
+    back = damage * pieces * (damage >= BIG_HIT ? BIG_CUT : TOUGH_CUT);
     try {
       hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + back));
     } catch {
       /* ignore */
     }
   }
+  push(p, pieces, source);
+  return back;
+}
+/** Pushes them back the other way, by as much as their armor holds. @param {Player} p @param {number} pieces @param {import("@minecraft/server").EntityDamageSource} source */
+function push(p, pieces, source) {
   const by = source.damagingEntity;
   if (!by || !PUSHED_BY.has(source.cause)) return;
   let from;

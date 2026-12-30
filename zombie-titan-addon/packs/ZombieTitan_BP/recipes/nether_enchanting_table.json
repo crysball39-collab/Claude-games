@@ -1,0 +1,39 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:nether_enchanting_table"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"NBN",
+			"CTC",
+			"CCC"
+		],
+		"key": {
+			"N": {
+				"item": "minecraft:netherite_ingot"
+			},
+			"B": {
+				"item": "minecraft:blaze_rod"
+			},
+			"C": {
+				"item": "minecraft:crying_obsidian"
+			},
+			"T": {
+				"item": "minecraft:enchanting_table"
+			}
+		},
+		"unlock": [
+			{
+				"item": "minecraft:netherite_ingot"
+			}
+		],
+		"result": {
+			"item": "zt:nether_enchanting_table",
+			"count": 1
+		}
+	}
+}

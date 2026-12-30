@@ -21,6 +21,7 @@ await import("./scripts/main.js");
 const T = await import("./scripts/tower.js");
 const N = await import("./scripts/necromancer.js");
 const D = await import("./scripts/dread.js");
+const Fires = await import("./scripts/fires.js");
 const Lich = await import("./scripts/dread_lich.js");
 const U = await import("./scripts/util.js");
 const Bullets = await import("./scripts/bullets.js");
@@ -341,7 +342,7 @@ const idle = () => {
   only("");
   runTicks(200, () => alive() && !state().act);
   runTicks(60, () => alive() && !orbs().length && !D.surging().length);
-  D.fires().clear();
+  Fires.fires().clear();
   for (const e of ow.getEntities({ tags: [N.RAISED_TAG] })) strike(e);
 };
 /** Puts him in the middle and her `d` blocks off to one side. */
@@ -496,7 +497,7 @@ function spins(d, each = () => {}) {
   const P = Lich.PHASES[0];
   const parts = log.particleAt.length;
   let lit = false;
-  const { path, hurts, ticks } = spins(7, () => void (lit ||= D.fires().has(ann.id)));
+  const { path, hurts, ticks } = spins(7, () => void (lit ||= Fires.fires().has(ann.id)));
   const steps = path.slice(1).map((p, i) => U.dist2D(p, path[i]));
   const gone = U.dist2D(path[0], path[path.length - 1]);
   check(ticks >= P.spinTicks - 2 && ticks <= P.spinTicks + 2 && path.every((p) => p.y === home.y), "he comes down on the floor and spins his staff, six seconds of it");
@@ -504,7 +505,7 @@ function spins(d, each = () => {}) {
     `slowly after her all the while (${gone.toFixed(1)} blocks, ${(P.spinSpeed * 20).toFixed(1)} a second: she walks 4.3)`);
   const rings = log.particleAt.slice(parts).filter((p) => p.id === "zt:dread_ring");
   check(rings.length >= 30 && rings.every((p) => Math.abs(p.y - home.y) < 0.1), "a ring of green flames goes round with it");
-  check(lit && hurts >= P.spinDamage * 3 && D.fires().has(ann.id), `whoever it reaches is hurt again and again (${hurts}), and catches green fire`);
+  check(lit && hurts >= P.spinDamage * 3 && Fires.fires().has(ann.id), `whoever it reaches is hurt again and again (${hurts}), and catches green fire`);
   // which burns on
   ann.location = { x: home.x, y: home.y, z: home.z + 13 };
   him.location = { ...home };
@@ -516,7 +517,7 @@ function spins(d, each = () => {}) {
     alive();
     if (ann.damageTaken > last) burns.push(ann.damageTaken - last);
     last = ann.damageTaken;
-    return !D.fires().size;
+    return !Fires.fires().size;
   });
   check(burns.length >= 4 && burns.length <= 6 && burns.every((n) => n === P.burn.damage), `it burns on for five seconds: ${burns.join(", ")}`);
   const burn = () => D.ignite(ann, him, P.burn);
@@ -528,9 +529,9 @@ function spins(d, each = () => {}) {
   burn();
   ann.isInWater = true;
   runTicks(2);
-  check(!D.fires().size && log.sounds.includes("random.fizz"), "water puts it out");
+  check(!Fires.fires().size && log.sounds.includes("random.fizz"), "water puts it out");
   burn();
-  check(!D.fires().size, "(and nobody in water catches it)");
+  check(!Fires.fires().size, "(and nobody in water catches it)");
   ann.isInWater = false;
   const away = spins(7, (_, on) => {
     // (she walks away from him, round the hall)

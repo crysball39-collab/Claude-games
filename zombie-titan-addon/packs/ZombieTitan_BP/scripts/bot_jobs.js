@@ -11,7 +11,7 @@ import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
-import { FACTS, TIPS, aThing, called, line, listed, pick, say, some } from "./bot_lines.js";
+import { ENCHANT_FACTS, FACTS, TIPS, aThing, called, line, listed, pick, say, some } from "./bot_lines.js";
 import * as N from "./bot_nether.js";
 import * as People from "./bot_people.js";
 import * as Sense from "./bot_senses.js";
@@ -1346,6 +1346,17 @@ export function asking(bot, name) {
   return bot.asked?.who === name && system.currentTick - bot.asked.at < 700 ? bot.asked : undefined;
 }
 
+const ASKS = new Set(["how", "where", "chat", "goals", "what", "why", "have"]);
+const FETCHES = new Set(["get", "give", "chest", "build", "place", "offer"]);
+/** What it says to what's about the pack's own enchants, their table and their books, if that's what it is. @param {Intent} it */
+function aboutEnchants(it) {
+  const raw = it.raw ?? "";
+  const [, says, ours] = ENCHANT_FACTS.find(([re]) => re.test(raw)) ?? [];
+  if (!says || (it.act === "have" && !ours)) return "";
+  if (ASKS.has(it.act)) return pick(says);
+  return ours && FETCHES.has(it.act) ? "can't get you that one. " + pick(says) : "";
+}
+
 /**
  * What it says to one thing someone said, and whatever it does about it. A string is all it
  * says; {go} is something it's off to do ("16 wood coming up"), which it says yes to in its own way.
@@ -1361,6 +1372,8 @@ function answer(bot, p, it) {
     bot.why = "because you hit me";
     return line(bot, "cross", { n });
   }
+  const enchant = aboutEnchants(it);
+  if (enchant) return enchant;
   switch (it.act) {
     // ---- with someone
     case "follow": {

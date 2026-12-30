@@ -16,6 +16,7 @@ console.warn = (...a) => {
 await import("./scripts/main.js");
 const Dr = await import("./scripts/dreaded_staff.js");
 const D = await import("./scripts/dread.js");
+const Fires = await import("./scripts/fires.js");
 const Lich = await import("./scripts/dread_lich.js");
 const Bullets = await import("./scripts/bullets.js");
 const N = await import("./scripts/necromancer.js");
@@ -124,7 +125,7 @@ function friends(places) {
   const others = kinds.map((k, i) => dummy(places[i + 1][0], places[i + 1][1], k, 100));
   others[2].components["minecraft:is_tamed"] = {};
   return {
-    fine: () => friend.damageTaken === 0 && others.every((e) => hpOf(e) === 100) && [friend, ...others].every((e) => !D.fires().has(e.id)),
+    fine: () => friend.damageTaken === 0 && others.every((e) => hpOf(e) === 100) && [friend, ...others].every((e) => !Fires.fires().has(e.id)),
     who: () => [friend, ...others].filter((e) => e.damageTaken).map((e) => e.typeId).join(", "),
     gone: () => {
       friend.valid = false;
@@ -292,10 +293,10 @@ choose("Staff Spin");
   check(played(a0, "spin") && rings.length > 25 && rings.every((p) => p.y === 64), "round and round, with a ring of green flames about the player's feet");
   const hits = near.knockbacks.length;
   check(hits >= 7 && hits <= 9 && 500 - hpOf(near) >= hits * CFG.spinDamage && hpOf(far) === 500, `what's in it is hit ${hits} times in five seconds (${losses([near]).join()} damage); what isn't, isn't`);
-  check(D.fires().has(near.id), "and burns green");
+  check(Fires.fires().has(near.id), "and burns green");
   const was = hpOf(near);
   runTicks(CFG.burn.ticks + 10);
-  check(!D.fires().size && was - hpOf(near) >= CFG.burn.damage * 5, `for six seconds more (${was - hpOf(near)})`);
+  check(!Fires.fires().size && was - hpOf(near) >= CFG.burn.damage * 5, `for six seconds more (${was - hpOf(near)})`);
   near.remove();
   far.remove();
 
@@ -306,7 +307,7 @@ choose("Staff Spin");
   runTicks(CFG.spinTicks + 2, () => void (player.location.x += 0.2));
   check(path.every((e) => 500 - hpOf(e) > 0), `it goes with the player: everything they walk through is hit (${losses(path).join(", ")})`);
   for (const e of path) e.remove();
-  D.fires().clear();
+  Fires.fires().clear();
   player.location = { x: 0, y: 64, z: 0 };
 
   const f = friends([[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [2, 2], [-2, 2]]);
@@ -344,7 +345,7 @@ choose("Staff Spin");
   check(by.knockbacks.length <= k + 1, "when the player falls, so does it");
   player.respawn({ x: 0, y: 64, z: 0 });
   by.remove();
-  D.fires().clear();
+  Fires.fires().clear();
   runTicks(120);
 }
 

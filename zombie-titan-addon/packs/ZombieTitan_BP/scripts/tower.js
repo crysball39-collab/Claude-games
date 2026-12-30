@@ -17,6 +17,7 @@
 // hand works like one the world grew.
 import { BlockPermutation, BlockVolume, EnchantmentTypes, GameMode, ItemStack, system, world } from "@minecraft/server";
 import * as Lich from "./dread_lich.js";
+import * as Enchants from "./enchants.js";
 import * as Necro from "./necromancer.js";
 import * as U from "./util.js";
 
@@ -75,7 +76,8 @@ export const CFG = {
 
 /**
  * What a floor's chest holds: `sure`, and `rolls` more out of `some`. Each is
- * [item, least, most, weight, enchantments].
+ * [item, least, most, weight, enchantments]. A nether_book is one of the enchanted books of the Nether
+ * Reinforced Enchantment Table (enchants.js), any of them, at the best of level `best`.
  * @type {Array<{ rolls: [number, number], sure: any[][], some: any[][] }>}
  */
 export const LOOT = [
@@ -89,15 +91,15 @@ export const LOOT = [
   { rolls: [5, 7], sure: [["iron_sword", 1, 1, 0, { sharpness: 2, unbreaking: 1 }], ["iron_ingot", 5, 9]], some: [
     ["cooked_beef", 4, 8, 7], ["golden_apple", 1, 1, 6], ["arrow", 16, 32, 7], ["gold_ingot", 4, 8, 6], ["experience_bottle", 3, 6, 9], ["diamond", 1, 2, 7],
     ["iron_block", 1, 2, 4], ["bow", 1, 1, 5, { power: 2, unbreaking: 1 }], ["iron_chestplate", 1, 1, 5, { protection: 2 }],
-    ["iron_helmet", 1, 1, 4, { protection: 2, unbreaking: 1 }], ["iron_pickaxe", 1, 1, 4, { efficiency: 3 }]] },
+    ["iron_helmet", 1, 1, 4, { protection: 2, unbreaking: 1 }], ["iron_pickaxe", 1, 1, 4, { efficiency: 3 }], ["nether_book", 1, 1, 4, { best: 1 }]] },
   { rolls: [5, 8], sure: [["diamond", 2, 4], ["golden_apple", 1, 2]], some: [
     ["golden_carrot", 5, 10, 7], ["experience_bottle", 5, 10, 10], ["ender_pearl", 2, 4, 7], ["lapis_lazuli", 6, 14, 7], ["emerald", 3, 8, 6], ["book", 3, 6, 5],
     ["diamond", 1, 2, 6], ["iron_block", 1, 3, 4], ["diamond_sword", 1, 1, 4, { sharpness: 2 }], ["diamond_helmet", 1, 1, 4, { protection: 2 }],
-    ["diamond_boots", 1, 1, 4, { protection: 2, feather_falling: 2 }], ["bow", 1, 1, 4, { power: 3, unbreaking: 2 }]] },
+    ["diamond_boots", 1, 1, 4, { protection: 2, feather_falling: 2 }], ["bow", 1, 1, 4, { power: 3, unbreaking: 2 }], ["nether_book", 1, 1, 6, { best: 2 }]] },
   { rolls: [6, 8], sure: [["diamond", 4, 7], ["netherite_scrap", 1, 2], ["diamond_chestplate", 1, 1, 0, { protection: 3, unbreaking: 2 }]], some: [
     ["golden_apple", 2, 4, 8], ["enchanted_golden_apple", 1, 1, 3], ["experience_bottle", 8, 16, 10], ["ender_pearl", 3, 6, 6], ["emerald", 5, 12, 6],
     ["diamond", 2, 4, 7], ["netherite_scrap", 1, 1, 4], ["gold_block", 1, 3, 5], ["diamond_sword", 1, 1, 5, { sharpness: 4, unbreaking: 2 }],
-    ["diamond_leggings", 1, 1, 5, { protection: 3 }], ["bow", 1, 1, 5, { power: 4, punch: 1 }], ["diamond_pickaxe", 1, 1, 5, { efficiency: 4, unbreaking: 2 }]] },
+    ["diamond_leggings", 1, 1, 5, { protection: 3 }], ["bow", 1, 1, 5, { power: 4, punch: 1 }], ["diamond_pickaxe", 1, 1, 5, { efficiency: 4, unbreaking: 2 }], ["nether_book", 1, 1, 9, { best: 3 }]] },
 ];
 /** And in the Dread Tower. @type {typeof LOOT} */
 export const DREAD_LOOT = [
@@ -109,33 +111,33 @@ export const DREAD_LOOT = [
     ["bow", 1, 1, 5, { power: 2 }], ["iron_leggings", 1, 1, 4, { protection: 2 }], ["iron_boots", 1, 1, 4, { protection: 2, feather_falling: 2 }], ["diamond", 1, 2, 5]] },
   { rolls: [5, 8], sure: [["bone_block", 3, 6], ["diamond", 1, 3], ["golden_apple", 1, 2]], some: [
     ["golden_carrot", 5, 10, 7], ["experience_bottle", 4, 8, 9], ["emerald", 3, 8, 6], ["ender_pearl", 2, 4, 6], ["iron_block", 1, 2, 5], ["arrow", 24, 48, 7],
-    ["bow", 1, 1, 5, { power: 3, unbreaking: 2 }], ["iron_sword", 1, 1, 4, { sharpness: 3, looting: 1 }], ["diamond_boots", 1, 1, 3, { protection: 1 }]] },
+    ["bow", 1, 1, 5, { power: 3, unbreaking: 2 }], ["iron_sword", 1, 1, 4, { sharpness: 3, looting: 1 }], ["diamond_boots", 1, 1, 3, { protection: 1 }], ["nether_book", 1, 1, 3, { best: 1 }]] },
   { rolls: [5, 8], sure: [["iron_block", 2, 4], ["diamond", 2, 4]], some: [
     ["golden_apple", 1, 2, 7], ["experience_bottle", 5, 10, 9], ["gold_block", 1, 2, 5], ["diamond", 1, 2, 7], ["iron_chestplate", 1, 1, 4, { protection: 4, unbreaking: 2 }],
     ["diamond_sword", 1, 1, 5, { sharpness: 2 }], ["diamond_helmet", 1, 1, 4, { protection: 2 }], ["shield", 1, 1, 4, { unbreaking: 3 }],
-    ["diamond_axe", 1, 1, 4, { sharpness: 2, efficiency: 2 }], ["anvil", 1, 1, 3]] },
+    ["diamond_axe", 1, 1, 4, { sharpness: 2, efficiency: 2 }], ["anvil", 1, 1, 3], ["nether_book", 1, 1, 5, { best: 2 }]] },
   { rolls: [6, 8], sure: [["diamond", 4, 7], ["netherite_scrap", 1, 2], ["golden_apple", 2, 3]], some: [
     ["experience_bottle", 8, 16, 9], ["lapis_lazuli", 8, 18, 6], ["ender_pearl", 3, 6, 6], ["emerald", 5, 12, 6], ["diamond", 2, 4, 7], ["book", 4, 8, 4],
     ["diamond_chestplate", 1, 1, 5, { protection: 3 }], ["diamond_sword", 1, 1, 5, { sharpness: 3, unbreaking: 2 }], ["bow", 1, 1, 5, { power: 4 }],
-    ["enchanted_golden_apple", 1, 1, 2]] },
+    ["enchanted_golden_apple", 1, 1, 2], ["nether_book", 1, 1, 6, { best: 2 }]] },
   { rolls: [6, 8], sure: [["diamond", 4, 8], ["golden_apple", 2, 4]], some: [
     ["experience_bottle", 8, 18, 9], ["golden_carrot", 8, 16, 7], ["emerald", 6, 14, 6], ["netherite_scrap", 1, 2, 5], ["gold_block", 1, 3, 5],
     ["diamond_leggings", 1, 1, 5, { protection: 3 }], ["diamond_boots", 1, 1, 5, { protection: 3, feather_falling: 4 }], ["diamond_pickaxe", 1, 1, 5, { efficiency: 4, unbreaking: 3 }],
-    ["trident", 1, 1, 3, { impaling: 3 }]] },
+    ["trident", 1, 1, 3, { impaling: 3 }], ["nether_book", 1, 1, 6, { best: 3 }]] },
   { rolls: [6, 9], sure: [["diamond", 5, 9], ["netherite_scrap", 1, 2]], some: [
     ["golden_apple", 2, 5, 8], ["experience_bottle", 10, 20, 9], ["ender_pearl", 4, 8, 6], ["emerald_block", 1, 2, 5], ["diamond", 3, 5, 7], ["enchanted_golden_apple", 1, 1, 3],
     ["diamond_helmet", 1, 1, 5, { protection: 4, unbreaking: 2 }], ["diamond_chestplate", 1, 1, 5, { protection: 4, unbreaking: 2 }],
-    ["crossbow", 1, 1, 4, { quick_charge: 3, piercing: 2 }]] },
-  { rolls: [6, 9], sure: [["diamond", 6, 10], ["netherite_scrap", 2, 3], ["lapis_lazuli", 16, 32]], some: [
+    ["crossbow", 1, 1, 4, { quick_charge: 3, piercing: 2 }], ["nether_book", 1, 1, 6, { best: 3 }]] },
+  { rolls: [6, 9], sure: [["diamond", 6, 10], ["netherite_scrap", 2, 3], ["lapis_lazuli", 16, 32], ["nether_book", 1, 1, 0, { best: 3 }]], some: [
     ["experience_bottle", 14, 28, 10], ["bookshelf", 4, 8, 5], ["golden_apple", 3, 6, 7], ["emerald_block", 1, 3, 5], ["enchanted_golden_apple", 1, 1, 4],
     ["diamond_sword", 1, 1, 5, { sharpness: 5, unbreaking: 3 }], ["bow", 1, 1, 5, { power: 5, unbreaking: 3 }], ["diamond_pickaxe", 1, 1, 5, { efficiency: 5, unbreaking: 3 }],
     ["diamond_leggings", 1, 1, 4, { protection: 4, unbreaking: 3 }]] },
   { rolls: [7, 9], sure: [["diamond_block", 1, 2], ["netherite_ingot", 1, 1], ["golden_apple", 3, 5]], some: [
     ["experience_bottle", 16, 32, 9], ["netherite_scrap", 2, 4, 8], ["enchanted_golden_apple", 1, 1, 5], ["emerald_block", 2, 4, 5], ["diamond", 5, 9, 8],
     ["netherite_sword", 1, 1, 4, { sharpness: 3 }], ["netherite_axe", 1, 1, 4, { sharpness: 3, efficiency: 3 }], ["netherite_helmet", 1, 1, 4, { protection: 3 }],
-    ["netherite_boots", 1, 1, 4, { protection: 3, feather_falling: 4 }]] },
+    ["netherite_boots", 1, 1, 4, { protection: 3, feather_falling: 4 }], ["nether_book", 1, 1, 6, { best: 4 }]] },
   { rolls: [8, 10], sure: [["diamond_block", 2, 4], ["netherite_ingot", 2, 3], ["enchanted_golden_apple", 1, 2],
-    ["netherite_chestplate", 1, 1, 0, { protection: 4, unbreaking: 3, mending: 1 }]], some: [
+    ["netherite_chestplate", 1, 1, 0, { protection: 4, unbreaking: 3, mending: 1 }], ["nether_book", 1, 1, 0, { best: 4 }]], some: [
     ["experience_bottle", 24, 48, 9], ["netherite_ingot", 1, 1, 6], ["emerald_block", 3, 6, 6], ["gold_block", 3, 7, 5], ["golden_apple", 4, 8, 7], ["nether_star", 1, 1, 2],
     ["totem_of_undying", 1, 1, 4], ["netherite_sword", 1, 1, 5, { sharpness: 5, unbreaking: 3, mending: 1 }], ["netherite_leggings", 1, 1, 5, { protection: 4, unbreaking: 3 }],
     ["netherite_helmet", 1, 1, 5, { protection: 4, unbreaking: 3 }], ["bow", 1, 1, 4, { power: 5, unbreaking: 3, mending: 1 }], ["elytra", 1, 1, 2]] },
@@ -543,6 +545,8 @@ function wonTick(f) {
 /** @param {any[]} row @returns {ItemStack | undefined} */
 function stackOf([name, lo, hi, , enchants]) {
   try {
+    // (a book of the Nether Reinforced Enchantment Table's: any, up to a level)
+    if (name === "nether_book") return Enchants.found(enchants.best);
     const it = new ItemStack("minecraft:" + name, U.randInt(lo, hi));
     if (enchants) {
       const comp = it.getComponent("minecraft:enchantable");

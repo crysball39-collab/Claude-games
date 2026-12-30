@@ -17,6 +17,9 @@ import * as Doors from "./doors_common.js";
 import * as Dread from "./dread.js";
 import * as Lich from "./dread_lich.js";
 import * as Dreaded from "./dreaded_staff.js";
+import * as Powers from "./enchant_powers.js";
+import * as Table from "./enchant_table.js";
+import { bookOf } from "./enchants.js";
 import * as Everest from "./everest.js";
 import * as Floor from "./doors_floor1.js";
 import * as Items from "./doors_items.js";
@@ -27,6 +30,7 @@ import * as Lobby from "./doors_lobby.js";
 import * as Seek from "./doors_seek.js";
 import * as FallGuard from "./fallguard.js";
 import * as Fig from "./figure.js";
+import * as Fires from "./fires.js";
 import * as Fortress from "./fortress.js";
 import * as Glow from "./glowshroom.js";
 import * as Glowite from "./glowite.js";
@@ -44,6 +48,7 @@ import * as Shroom from "./shroom.js";
 import * as Soul from "./soul_lava.js";
 import * as SoulOfFire from "./soul_of_fire.js";
 import * as Staff from "./staff.js";
+import * as Stun from "./stun.js";
 import * as Titan from "./titan.js";
 import * as Tower from "./tower.js";
 import * as Golem from "./ultima_golem.js";
@@ -67,6 +72,7 @@ function safe(fn) {
 
 world.afterEvents.entitySpawn.subscribe(
   safe(({ entity, cause }) => {
+    if (Stun.onShot(entity)) return;
     const type = entity.typeId;
     if (Titan.isTitan(type)) Titan.onTitanSpawned(entity, cause);
     else if (type === Bot.TYPE) Bot.onSpawn(entity, cause);
@@ -95,6 +101,7 @@ world.afterEvents.entityDie.subscribe(
     }
     // (what radiation killed may rise again)
     Radiation.onDeath(deadEntity, damageSource);
+    Table.onKilled(deadEntity, damageSource);
   }),
 );
 world.afterEvents.entityHurt.subscribe(
@@ -102,6 +109,8 @@ world.afterEvents.entityHurt.subscribe(
     Bot.onHurt(hurtEntity, damageSource, damage);
     Radiation.onHurt(hurtEntity, damageSource);
     Golem.onAnyHurt(hurtEntity, damageSource.damagingEntity);
+    Powers.onHurt(hurtEntity, damage, damageSource);
+    if (hurtEntity.typeId === Bot.TYPE) Powers.onWearerHurt(hurtEntity, damage, damageSource);
   }),
 );
 // the Necromancer Titan's orbs, and the obelisks that shield him
@@ -209,7 +218,8 @@ world.afterEvents.entityHurt.subscribe(
   safe(({ hurtEntity, damage, damageSource }) => {
     const p = /** @type {import("@minecraft/server").Player} */ (hurtEntity);
     if (damageSource.cause === "fall") FallGuard.onFall(p, damage);
-    Glowite.onPlayerHurt(p, damage, damageSource);
+    const back = Glowite.onPlayerHurt(p, damage, damageSource);
+    Powers.onWearerHurt(p, damage - back, damageSource);
   }),
   { entityTypes: ["minecraft:player"] },
 );
@@ -224,7 +234,8 @@ world.afterEvents.entityDie.subscribe(
     Staff.onPlayerDeath(p.id);
     Dreaded.onPlayerDeath(p.id);
     SoulOfFire.onPlayerDeath(p.id);
-    Dread.putOut(p.id);
+    Fires.putOut(p.id);
+    Powers.forget(p.id);
   }),
   { entityTypes: ["minecraft:player"] },
 );
@@ -299,6 +310,7 @@ function itemUsed({ source, itemStack }) {
   else if (id === SoulOfFire.ITEM) SoulOfFire.onUse(source);
   else if (id === Totem.TOTEM) Totem.onUse(source);
   else if (id === "minecraft:bucket") Soul.bucketUsed(source);
+  else if (bookOf(id)) Table.onBookUsed(source, /** @type {string} */ (id));
   else if (id === Radiation.DETECTOR) {
     const now = system.currentTick;
     if (now - (doorsUsedAt.get(source.id) ?? -99) < 10) return;
@@ -320,6 +332,8 @@ function itemUsed({ source, itemStack }) {
 }
 world.afterEvents.itemUse.subscribe(safe(itemUsed));
 world.afterEvents.itemStartUse.subscribe(safe(itemUsed));
+// a bow drawn and let go, a trident thrown
+world.afterEvents.itemReleaseUse.subscribe(safe((ev) => Powers.onLetGo(ev)));
 
 // eating the Gum Gum Fruit, or Shroom Berries
 world.afterEvents.itemCompleteUse.subscribe(
@@ -329,8 +343,9 @@ world.afterEvents.itemCompleteUse.subscribe(
   }),
 );
 
-// hoes and bone meal on the Glowshroom Biome's blocks
+// hoes and bone meal on the Glowshroom Biome's blocks; and an anvil, for whoever has one of the Nether's enchanted books
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Glow.beforeInteract(ev)));
+world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Table.atAnvil(ev)));
 
 // one leaf block in 100,000 drops a Gum Gum Fruit
 world.afterEvents.playerBreakBlock.subscribe(
@@ -389,7 +404,9 @@ world.afterEvents.playerLeave.subscribe(
     Tower.forgetPlayer(playerId);
     Staff.forgetPlayer(playerId);
     Dreaded.forgetPlayer(playerId);
-    Dread.putOut(playerId);
+    Fires.putOut(playerId);
+    Powers.forget(playerId);
+    Table.forget(playerId);
     Soul.forgetPlayer(playerId);
     SoulOfFire.forgetPlayer(playerId);
     Totem.forgetPlayer(playerId);
@@ -437,7 +454,8 @@ const EACH_TICK = [
   ["Glowite", Glowite.furnaceTick], ["Glowshroom", Glow.glowshroomTick], ["Shroom Fortress", Fortress.fortressTick], ["Crabulon", Crabulon.crabulonTick],
   ["Everest", Everest.everestTick], ["Shroom", Shroom.shroomTick], ["nukes", Nukes.nukesTick], ["radiation", Radiation.radiationTick],
   ["towers", Tower.towerTick], ["Necromancer", Necro.necromancerTick], ["Dread Lich", Lich.lichTick], ["Necromancer's Staff", Staff.staffTick],
-  ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["soul lava", Soul.soulTick], ["Nether", Nether.netherTick],
+  ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["fires", Fires.firesTick], ["enchants", Powers.powersTick], ["enchanting table", Table.tableTick],
+  ["soul lava", Soul.soulTick], ["Nether", Nether.netherTick],
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
 ];
 system.runInterval(() => {

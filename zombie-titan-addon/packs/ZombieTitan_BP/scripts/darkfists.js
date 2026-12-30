@@ -4,6 +4,7 @@
 //   Barrage:   a flurry of dark punches in front of you for 7 seconds
 //   Dark Beam: a giant dark beam that fires for 5 seconds
 import { EquipmentSlot, system, world } from "@minecraft/server";
+import * as Enchants from "./enchants.js";
 import { isTitan, notifyTitanBlocked } from "./titan.js";
 import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -129,8 +130,8 @@ function onEquip(p, s) {
   try {
     const slot = p.getComponent("minecraft:equippable")?.getEquipmentSlot(EquipmentSlot.Mainhand);
     const it = slot?.getItem();
-    if (slot && it && it.typeId === ITEM && it.getLore().length === 0) {
-      it.setLore([
+    if (slot && it && it.typeId === ITEM && !Enchants.others(it).length) {
+      Enchants.relore(it, [
         "§59 damage per punch",
         "§dCrouch§7: switch ability",
         "§dUse§7: unleash it",

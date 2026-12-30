@@ -224,5 +224,8 @@
 	},
 	"zt:nether_heart_ship": {
 		"sound": "netherrack"
+	},
+	"zt:nether_enchanting_table": {
+		"sound": "netherite"
 	}
 }

@@ -17,6 +17,7 @@ import { MolangVariableMap, system, world } from "@minecraft/server";
 import * as Bullets from "./bullets.js";
 import * as Nukes from "./nukes.js";
 import * as Shelter from "./shelter.js";
+import { stunned } from "./stun.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -627,7 +628,7 @@ function zombiesTick(tick) {
       continue;
     }
     for (const z of zombies) {
-      if (tick < (spitAt.get(z.id) ?? 0)) continue;
+      if (tick < (spitAt.get(z.id) ?? 0) || stunned(z)) continue;
       const t = preyFor(z);
       if (t && canSee(z, t)) spit(z, t);
     }

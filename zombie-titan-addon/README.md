@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants
 
-**Version 1.16.0**
+**Version 1.17.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -42,15 +42,20 @@ bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron gole
   the **Dread Lich**: 500 health, four attacks and a second phase. He leaves **the Dreaded
   Staff**, which does everything he did
 - **The Nether's lava**: **Lava Serpents**, giant segmented snakes of magma and blackstone in the
-  lava oceans; **soul lava**, hotter than lava, in pools, lakes and now and then a whole ocean;
+  lava oceans; **soul lava**, hotter than lava, in pools, lakes and now and then a whole ocean,
+  with **Soul Lava Serpents** in it;
   **Obsidian Piglin ships** with 10 to 15 Piglins, a Brute or two and chests aboard; and
   **Magmatizm**, a boss of 750 health who sleeps under the lava until you throw a **Lava Totem**
   in it. He leaves the **Soul of Fire**
+- The **Nether Reinforced Enchantment Table** and eight new enchants: **Soul Aspect**,
+  **Electrical**, four **Elite Protections**, **Lava Walker** and **Agile**. Each comes as an
+  **enchanted book** too, to be found in towers, ships and fortresses and merged with your gear
+  at an anvil
 
 Made for the current Minecraft Bedrock (**26.71**) on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
-Glowshroom blocks, the Shroom Fortress's blocks and the bunker blocks and soul lava need
-1.26.20 or newer, what Lava Serpents and Magmatizm drop 1.26.30 or newer, and the Glowshroom
+Glowshroom blocks, the Shroom Fortress's blocks, the bunker blocks, soul lava and the Nether
+Reinforced Enchantment Table need 1.26.20 or newer, what Lava Serpents and Magmatizm drop 1.26.30 or newer, and the Glowshroom
 Door and the blast doors 1.26.40 or newer. The two towers and the Piglin ships appear in the
 world on 1.21.120 or newer.
 
@@ -59,7 +64,7 @@ world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.16.0*).
+   start with the version number (*Version 1.17.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -95,9 +100,11 @@ world on 1.21.120 or newer.
    - **Dread Zombie**, **Dread Skeleton**, **Dread Knight** and **Dread Lich**: with the other
      spawn eggs. **The Dreaded Staff**: in the Equipment tab. The Dread Tower's bricks, glass,
      cloth, carpet, lanterns, braziers and lights: in the Construction tab.
-   - **Lava Serpent**, **Magmatizm** and **Mini Shard**: with the other spawn eggs. The **Soul
-     Lava Bucket**, Blackstone Patches, Magma Goop, the Lava Serpent Head and the **Lava Totem**:
-     in the Items tab. The **Soul of Fire**: in the Equipment tab.
+   - **Lava Serpent**, **Soul Lava Serpent**, **Magmatizm** and **Mini Shard**: with the other
+     spawn eggs. The **Soul Lava Bucket**, Blackstone Patches, Magma Goop, the Lava Serpent Head
+     and the **Lava Totem**: in the Items tab. The **Soul of Fire**: in the Equipment tab.
+   - The **Nether Reinforced Enchantment Table** and the 25 **enchanted books**: in the Items tab,
+     the books with the game's own enchanted books.
    - The **Dungeon Tower** and the **Dread Tower** aren't items: find them with `/locate
      structure zt:dungeon_tower` and `/locate structure zt:dread_tower` (see
      [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)). Nor are
@@ -112,7 +119,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.16.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.17.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -1103,6 +1110,8 @@ as a player, so zombies, skeletons and creepers go after it.
   the bookshelves around it, levels and lapis); the anvil (repairs, combining, naming);
   the smithing table (diamond to netherite); the brewing stand (it brews real
   potions); the grindstone, stonecutter, composter, cauldron, bell and beds.
+  It makes use of the [new enchants](#the-nether-reinforced-enchantment-table) on what you give
+  it, and can tell you about each of them. It can't make the Nether table or its books.
 - **Trades.** With villagers, by their job and level, for emeralds and what it
   needs. It barters gold with piglins.
 - **Handles its things.** You see what it's holding in its hand. It drinks potions
@@ -1888,7 +1897,12 @@ and hold, or right click) to cast.
 
 Lava Serpents and the ships are where the Nether's lava oceans are. Soul lava's pools and lakes
 are all over it. All but the serpents **only appear in parts of the Nether nobody has been to
-yet**, so go a few hundred blocks farther out in an old world.
+yet**, so go a few hundred blocks farther out in an old world. (1.16.0 put slabs of soul lava
+where ships belonged, and hung some pools in mid-air. Come near one of those and it's put right:
+the ship is built, the pool goes.)
+
+**Serpents and Magmatizm don't attack anybody in Creative**, like every mob. They swim and float
+about and that's all. Play in Survival to see what they do.
 
 ### Lava Serpents
 
@@ -1905,8 +1919,6 @@ the lava in two ways:
 - **Out of lava it turns to stone**: a statue. Only a pickaxe can hurt it then, and every blow
   moves it a little. Pour lava on it, or push it back in, and it **wakes**.
 - Hit it again and again from out of its reach and it dives for a few seconds.
-- In **soul lava** it turns blue. Its fire is hotter there (2 and a half hearts), and Fire
-  Resistance alone doesn't stop it.
 - **Piglins** and Piglin Brutes attack it on sight, and it fights back.
 - They come up while you're near a lava ocean, two near you at most, at any difficulty but
   Peaceful.
@@ -1917,6 +1929,26 @@ the lava in two ways:
 - 1 to 3 **Magma Goop**. Four make a Magma Block, three and a bucket make a **Lava Bucket**, and
   one burns in a furnace for a minute.
 - **1 time in 10**, its **head**. Each level of Looting adds 2 in 100.
+- **1 time in 10**, a **Lava Walker** book.
+
+### Soul Lava Serpents
+
+What lives in soul lava. It's a head longer (25 blocks), glows blue between its plates, and does
+all a Lava Serpent does, only harder:
+
+| | Lava Serpent | Soul Lava Serpent |
+|---|---|---|
+| Health | 50 (25 hearts) | **100** (50 hearts) |
+| Fire breath, every half second | a heart and a half, and you burn for 5 seconds | **3 hearts**, and you burn for **10** |
+| ... with Fire Resistance | nothing | still a heart and a half |
+| Tail whip | 4 hearts | **8 hearts** |
+| Blackstone Patches, Magma Goop | 1 to 3 of each | 2 to 5 of each |
+| Head | 1 in 10 | 1 in 5 |
+| Book | Lava Walker, 1 in 10 | **Soul Aspect**, 1 in 5 |
+
+- It comes up wherever soul lava is as big as an ocean. It turns to stone out of lava too, and
+  lava of either kind wakes it.
+- Piglins go for it just the same.
 
 ### Soul lava
 
@@ -1948,7 +1980,8 @@ from end to end, with a deck, a hold and the captain's cabin.
   gold). The Brutes don't care.
 - **Five chests**: four in the hold (gold, obsidian, quartz, magma cream, golden apples...), and
   the captain's in the cabin, with blocks of gold, ancient debris, netherite scrap, enchanted
-  gear and, once in a while, a netherite ingot or an enchanted golden apple.
+  gear, **books of the new enchants** and, once in a while, a netherite ingot or an enchanted
+  golden apple.
 - The crew you've killed stay dead.
 
 ### Summoning Magmatizm
@@ -1985,7 +2018,8 @@ half his time over solid ground, low enough for a sword.
 
 **When he dies** his shards fall, he cracks and bursts, and his Mini Shards go with him. He leaves,
 at your feet and not in the lava, the **Soul of Fire**, 1 or 2 **Netherite Ingots**, 4 to 8 Magma
-Goop, 2 to 5 Blackstone Patches and a great deal of experience.
+Goop, 2 to 5 Blackstone Patches, a **book** with one of the new enchants, and a great deal of
+experience.
 
 His spawn egg calls him up anywhere, without the totem.
 
@@ -2003,6 +2037,74 @@ His spawn egg calls him up anywhere, without the totem.
 
 - It never wears out, and nothing burns it.
 - Neither harms players, villagers, golems, pets or allies.
+
+## The Nether Reinforced Enchantment Table
+
+An enchanting table that the Nether has got into: a blackstone frame with glowing corners, soul
+fire in the cracks of its obsidian, a ring of runes on red cloth, and a book over it that opens when
+you come near and turns to you. It has eight enchants no other table knows.
+
+### Crafting (crafting table)
+
+| | | |
+|---|---|---|
+| Netherite Ingot | Blaze Rod | Netherite Ingot |
+| Crying Obsidian | Enchanting Table | Crying Obsidian |
+| Crying Obsidian | Crying Obsidian | Crying Obsidian |
+
+Break it with a pickaxe to take it with you. It needs no bookshelves.
+
+### Enchanting
+
+1. **Tap the table with a weapon, a piece of armor or a plain book in hand.** (With anything else
+   in hand, it lists what you have with you that it can enchant.)
+2. Choose the enchant, then the level. There's no luck in it: you get what you choose.
+3. It takes **experience levels** and **3 lapis lazuli per level** of the enchant. In Creative it
+   takes nothing. Making one you have better costs only the difference.
+
+A plain book gives you that enchant as an **enchanted book**, to keep or to give away.
+
+| Enchant | Goes on | What it does | Price (experience levels) |
+|---|---|---|---|
+| **Soul Aspect I, II** | swords, axes, maces, tridents, spears | sets what you hit on **soul fire** for 4 or 8 seconds: a heart a second, **twice as hot as Fire Aspect**. Even what fire can't hurt (blazes, Magma Cubes...) burns, half as fast. It takes Fire Aspect's place | 8, 16 |
+| **Electrical I, II** | the same, and bows and crossbows | 3 in 10 hits (nearly half with II) **leap on to 4 more enemies** (7 with II) within 6 blocks of each other, for 60% of the blow's damage (80%), and **stun them all for 3 seconds** (5 with II): they can't move or attack. Titans and bosses take the damage, but can't be stunned | 10, 20 |
+| **Elite Protection I to IV** | any piece of armor | the game's own Protection of that level, and on top of it 3% per level off all that still gets through, for each piece. **A full set of IV nearly halves what a full set of Protection IV lets through** | 6, 12, 18, 25 |
+| **Elite Fire, Blast and Projectile Protection I to IV** | any piece of armor | the same with the game's own Fire, Blast or Projectile Protection: 5% per level and piece off that kind of damage (80% at most) | 5, 10, 15, 20 |
+| **Lava Walker I, II** | boots | **lava turns to obsidian** 3 (4) blocks round your feet as you walk on it, and soul lava to crying obsidian. It stays that way. Crouch if you don't want it to | 10, 18 |
+| **Agile I, II, III** | boots | you walk, sprint, sneak and swim **20%, 40% or 60% faster** | 6, 12, 20 |
+
+- Armor takes **one kind of protection** per piece, as ever: an Elite one takes the place of another.
+- They work on the pack's own gear too: Obsidian, Glowite, Everest, the Dark Fists...
+- They work with everything the game's own table gives: Sharpness, Unbreaking, Mending and the rest.
+
+### Enchanted books, and the anvil
+
+There's a book of every enchant at every level: 25 of them. You find them
+
+- in the chests of the **Dungeon Tower's** upper three floors, the **Dread Tower** from the third
+  floor up, the **Piglin ships** and the **Shroom Fortress**;
+- on what lives in the Nether, now and then: Piglin Brutes, Ghasts, Wither Skeletons, Zoglins,
+  Blazes, Hoglins and Magma Cubes (when a player kills them), Lava Serpents and Soul Lava Serpents;
+- on **Magmatizm**, always.
+
+**To merge one with your gear: hold the book and tap an anvil.** A menu lists everything you have
+that it goes on. It costs a third of what the table would take in levels, and no lapis. Two books
+of the same level make one of the next, and so does a book on a thing that has that level already.
+The anvil wears a little, as it does.
+
+Tapping an anvil with anything else in hand opens the same menu as long as you have such a book and
+something it goes on. For the **anvil's own screen**, choose *The anvil's own screen* (or just close
+the menu) and tap the anvil again.
+
+### Good to know
+
+- Minecraft doesn't let an add-on make enchantments of the game's own kind, so these are **written
+  on the item**, under its name. That's also why the game's own anvil screen can't put these books
+  on anything, and this pack brings its own menu.
+- So that it shimmers, gear that had no enchantment at all also gets **Unbreaking I**.
+- Whoever wears Elite Protection has the **Resistance** effect some of the time, and with Agile
+  boots **Speed**: that's how it works, not a mistake.
+- A **grindstone** takes them off along with the game's own.
 
 ## Building from source
 
@@ -2026,8 +2128,9 @@ The Dungeon Tower is built block by block by `tools/gen_tower.py`, and the Dread
 them (a jigsaw structure, its set and its template pool each); `tools/towerkit.py` is what they
 share. The Ultima Iron Golem comes from `tools/gen_golem_*.py`, and the Necromancer Titan from
 `tools/gen_necrotitan_*.py`. In the Nether, `tools/gen_piglin_ship.py` builds the ships,
-`tools/gen_soul_lava.py` soul lava and its ocean, `tools/gen_serpent.py` the Lava Serpent and
-`tools/gen_magmatizm_*.py` Magmatizm and what belongs to him.
+`tools/gen_soul_lava.py` soul lava and its ocean, `tools/gen_serpent.py` the two serpents and
+`tools/gen_magmatizm_*.py` Magmatizm and what belongs to him. `tools/gen_enchants.py` makes the
+Nether Reinforced Enchantment Table and the enchanted books.
 
 Development checks:
 
@@ -2066,9 +2169,10 @@ Development checks:
   the Dread Lich, each of his attacks in both phases, in the snow that lies in his hall;
   `dreaded` the staff he leaves. `nether` covers soul lava (how it runs, what it burns, its
   bucket), its pools, lakes and ocean, and the Piglin ships with their crews and chests;
-  `serpent` the Lava Serpent, in lava, in soul lava and turned to stone; `magmatizm` the Lava
-  Totem, the shaking, all he does and the Soul of Fire; and `botnether` what a Player makes of
-  them all.
+  `serpent` the two serpents, in lava, in soul lava and turned to stone; `magmatizm` the Lava
+  Totem, the shaking, all he does and the Soul of Fire; `botnether` what a Player makes of
+  them all; and `enchants` the Nether Reinforced Enchantment Table, its books, the anvil, and
+  what every enchant does to whom.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -2079,6 +2183,29 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.17.0** (Nether enchants, and repairs)
+  - Fixed: where **Piglin ships** should have been there were only square slabs of soul lava. The
+    game sets a structure down a block lower than it was asked to, and the pack took the mark of a
+    ship for a piece of soul lava ocean. Slabs that are there already turn back to lava when you
+    come near, and the ship is built.
+  - Fixed: some **soul lava pools** hung in mid-air. They only form in solid ground now, and those
+    that hang there already are taken away when you come near.
+  - Fixed: **Lava Serpents** and **Magmatizm** only ever played their idle animations, and a serpent
+    didn't turn to stone. What they're doing now reaches your screen in two separate ways, so
+    that either is enough.
+  - Changed: what goes wrong in one part of the add-on no longer stops the others, and a line in the
+    chat says what it was (*[Titans] Something went wrong in...*).
+  - Changed: when one of them comes up beside you in Creative, where no mob attacks, the pack says so.
+  - New: the **Soul Lava Serpent**, in soul lava: 100 health and twice a Lava Serpent's damage.
+  - New: the **Nether Reinforced Enchantment Table**, with eight new enchants: **Soul Aspect** I and
+    II, **Electrical** I and II, **Elite Protection**, **Elite Fire Protection**, **Elite Blast
+    Protection** and **Elite Projectile Protection** I to IV, **Lava Walker** I and II, and **Agile**
+    I to III.
+  - New: an **enchanted book** for each of them, in the towers, the ships and the Shroom Fortress and
+    from what lives in the Nether. Hold one and tap an anvil to merge it with your gear.
+  - Changed: Players fight and flee Soul Lava Serpents, use the new enchants on what you give them,
+    and answer questions about them.
 
 - **1.16.0** (the Nether's lava)
   - New: the **Lava Serpent**, a giant segmented snake of magma with blackstone patches, in the
