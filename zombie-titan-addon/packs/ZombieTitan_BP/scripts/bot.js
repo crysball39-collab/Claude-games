@@ -51,7 +51,7 @@ export function saveSettings(s) {
 // ---------------------------------------------------------------- a Player's state
 // (tick counts restart when a world loads: what's kept uses the world's clock, or nothing)
 const PERSIST = ["uid", "name", "skin", "style", "persona", "hunger", "sat", "exhaust", "level", "xp", "spawn", "home", "friends",
-  "follow", "stay", "known", "progress", "stats", "deathSpot", "firsts"];
+  "follow", "stay", "known", "progress", "stats", "deathSpot", "firsts", "smelting"];
 
 function newUid() {
   return Math.floor(Math.random() * 0xffffffff).toString(36) + Date.now().toString(36).slice(-4);
@@ -90,6 +90,8 @@ function wake(entity, state) {
     move: undefined, look: undefined, glance: undefined, jumpReq: 0, sneak: false, slow: false,
     onGround: true, inWater: false, headInWater: false, airTicks: 0, steps: [],
     progress: state.progress ?? { stage: "wood", done: [] },
+    // (what it left in its furnaces is long done)
+    smelting: (state.smelting ?? []).map((j) => ({ ...j, ready: 0 })),
     task: null, taskName: "", lastTask: "", busyLook: false, abort: false,
     seen: new Map(), heard: [], events: [], picked: [], angry: new Set(), tossed: new Map(),
     placed: new Set(state.placedList ?? []),
@@ -528,7 +530,7 @@ function presence(bot, now) {
   if (nearestRealPlayer(bot) < 96) return;
   let near = 0;
   try {
-    near = dim.getEntities({ location: l, maxDistance: 32 }).filter((x) => Sense.HOSTILE.has(x.typeId) || x.typeId === "minecraft:enderman").length;
+    near = dim.getEntities({ location: l, maxDistance: 32 }).filter((x) => Sense.hostile(x) || x.typeId === "minecraft:enderman").length;
   } catch {
     return;
   }
@@ -639,7 +641,8 @@ export function onHurt(hurt, source, damage) {
   if (by && by.id !== hurt.id) {
     bot.lastAttacker = by;
     bot.lastAttackerAt = now;
-    if (!Sense.HOSTILE.has(by.typeId)) bot.angry.add(by.id);
+    if (!Sense.hostile(by)) bot.angry.add(by.id);
+    Sense.feel(bot, by, now);
     if (by.typeId === "minecraft:player") Chat.onHurtBy(bot, /** @type {Player} */ (by));
   }
   // armour wears as it takes hits
@@ -699,6 +702,9 @@ export function onShieldBlock(e) {
   const bot = botOf(e);
   if (!bot) return;
   bot.blockedAt = system.currentTick;
+  // who was that?
+  const by = C.whoShot(bot);
+  if (by) Sense.feel(bot, by, system.currentTick);
   // a blocked fireball sets nothing alight (as for a player)
   if (!bot.burning) {
     try {

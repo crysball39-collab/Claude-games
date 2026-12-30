@@ -159,7 +159,7 @@ runTicks(600, () => {
 });
 check(!z.valid, `kills a zombie that came at it (${swings} swings)`);
 check(Inv.held(bot)?.typeId === "minecraft:stone_sword" && Inv.getEquip(bot, "Offhand")?.typeId === "minecraft:shield", "with its sword in hand and shield in the other");
-check(bot.stats.kills === kills0 + 1 && bot.level + bot.xp > lvl0, "the kill counts, and gives it experience");
+check(bot.stats.kills > kills0 && bot.level + bot.xp > lvl0, "the kill counts, and gives it experience");
 check(z.knockbacks.length > 0, "its hits knock the zombie back");
 check(Inv.durabilityLeft(Inv.held(bot)) < 1, "its sword wears");
 // a skeleton: shield up

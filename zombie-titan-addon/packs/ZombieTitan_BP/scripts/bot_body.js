@@ -19,6 +19,14 @@ export const SPEED = { walk: 0.2158, sprint: 0.2806, sneak: 0.0655, swim: 0.1, s
  * no harm, one too low gets it nowhere.
  */
 export const JUMP = { power: 0.5 };
+/**
+ * How hard to push to go at the speed it means to: 1 when the game moves a body just as far as
+ * it's pushed. If ground friction takes some of it off first, they find that out as they walk
+ * and push harder (shared by all of them, like the jump).
+ */
+export const PUSH = { ground: 1 };
+/** How much a body can change its speed in a tick while it's in the air (as a player steers). */
+const AIR = 0.045;
 export const EYE = 1.62;
 const DEG = Math.PI / 180;
 
@@ -114,11 +122,12 @@ export function setPose(bot, n) {
 // ---------------------------------------------------------------- what the brain asks for
 /**
  * Walk toward a point (its feet there). speed: "walk", "sprint", "sneak". tol: how close is
- * there. noFall: don't step off an edge on the way (bridging, near drops).
- * @param {any} bot @param {Vector3} to @param {{speed?: string, tol?: number, noFall?: boolean}} [o]
+ * there. noFall: don't step off an edge on the way (bridging, near drops). go: it goes on from
+ * there, so it doesn't slow down for it.
+ * @param {any} bot @param {Vector3} to @param {{speed?: string, tol?: number, noFall?: boolean, go?: boolean}} [o]
  */
 export function moveTo(bot, to, o = {}) {
-  bot.move = { to: { x: to.x, y: to.y, z: to.z }, speed: o.speed ?? "walk", tol: o.tol ?? 0.25, noFall: !!o.noFall };
+  bot.move = { to: { x: to.x, y: to.y, z: to.z }, speed: o.speed ?? "walk", tol: o.tol ?? 0.25, noFall: !!o.noFall, go: !!o.go };
 }
 /** @param {any} bot */
 export function stop(bot) {
@@ -185,6 +194,21 @@ export function bodyTick(bot, now) {
   const climbing = /ladder|vine|scaffolding/.test(feetId) || /ladder|vine/.test(headId);
   bot.headInWater = /water/.test(headId);
 
+  // how far the last push took it: less than it meant to go (friction), and it pushes harder
+  const pushed = bot.pushed;
+  if (pushed && onGround && bot.lastLoc) {
+    const f = Math.hypot(pushed.x, pushed.z);
+    const dx = loc.x - bot.lastLoc.x;
+    const dz = loc.z - bot.lastLoc.z;
+    const ratio = (dx * pushed.x + dz * pushed.z) / (f * f);
+    const aside = Math.abs(dx * pushed.z - dz * pushed.x) / f;
+    if (ratio > 0.25 && ratio < 3 && aside < 0.02) {
+      bot.evens = (bot.evens ?? 0) + 1;
+      if (bot.evens > 6 && ratio < 0.94) PUSH.ground = Math.min(2.2, PUSH.ground * 1.02);
+      else if (bot.evens > 6 && ratio > 1.06) PUSH.ground = Math.max(0.5, PUSH.ground * 0.98);
+    } else bot.evens = 0;
+  } else bot.evens = 0;
+
   // ---------------------------------------------------------------- where it goes
   let want = { x: 0, z: 0 };
   let speed = 0;
@@ -196,9 +220,12 @@ export function bodyTick(bot, now) {
     const dz = m.to.z - loc.z;
     const d = Math.hypot(dx, dz);
     speed = inWater ? SPEED.swim * (m.speed === "sprint" ? 1.6 : 1) : SPEED[m.speed] ?? SPEED.walk;
-    if (bot.slow) speed = Math.min(speed, SPEED.slow);
+    // (behind its shield it walks slowly)
+    if (bot.slow || bot.use === 3) speed = Math.min(speed, SPEED.slow);
     if (d > m.tol) {
-      const k = Math.min(speed, d * 0.6) / d;
+      // stopping there: just the step that's left (in the air and in water it takes longer to stop)
+      const fast = m.go ? speed : onGround ? Math.min(speed, d) : inWater ? Math.min(speed, d * 0.6) : Math.min(speed, 0.3 * Math.sqrt(d));
+      const k = fast / d;
       want = { x: dx * k, z: dz * k };
     }
     wantUp = m.to.y > loc.y + 0.6;
@@ -241,7 +268,8 @@ export function bodyTick(bot, now) {
   }
   // in the air on its way up a step, it keeps going for the step (as a player holding forward)
   const stepping = !!(bot.jumpRec?.step && now - bot.jumpRec.at < 14);
-  const accel = onGround ? 1.0 : inWater ? 0.35 : stepping ? 0.5 : 0.12;
+  // (a blow throws it back: it doesn't stop dead)
+  const accel = onGround ? (now - (bot.hurtAt || -99) < 5 ? 0.3 : 1.0) : inWater ? 0.35 : stepping || climbing ? 0.5 : 0;
   let iy = 0;
   const jumpAsked = bot.jumpReq && now - bot.jumpReq < 3;
   if (inWater) {
@@ -293,8 +321,17 @@ export function bodyTick(bot, now) {
       want.z *= 1.25;
     }
   }
-  const ix = (want.x - v.x) * accel;
-  const iz = (want.z - v.z) * accel;
+  const gain = onGround ? PUSH.ground : 1;
+  let ix = (want.x * gain - v.x) * accel;
+  let iz = (want.z * gain - v.z) * accel;
+  if (!accel) {
+    // in the air it can only nudge itself along (a jump takes its run with it)
+    const f = Math.hypot(want.x - v.x, want.z - v.z);
+    const k = f ? Math.min(1, (bot.jumpRec && now - bot.jumpRec.at < 4 ? AIR * 2.5 : AIR) / f) : 0;
+    ix = (want.x - v.x) * k;
+    iz = (want.z - v.z) * k;
+  }
+  bot.pushed = accel === 1 && !iy && Math.hypot(want.x, want.z) > 0.1 ? { x: want.x, z: want.z } : undefined;
   if (Math.abs(ix) > 1e-4 || Math.abs(iz) > 1e-4 || iy) {
     try {
       e.applyImpulse({ x: ix, y: iy, z: iz });
@@ -303,13 +340,20 @@ export function bodyTick(bot, now) {
     }
   }
   // auto-jump up a one-block step, as players do (with room to stand on it)
-  if (onGround && !inWater && Math.hypot(want.x, want.z) > 0.03 && m && !bot.jumpRec && now >= (bot.noStepUntil ?? 0)) {
+  // (the faster it goes, the sooner: a runner jumps before it reaches the step)
+  if (onGround && !inWater && Math.hypot(want.x, want.z) > 0.03 && m && !bot.jumpRec && now >= (bot.noStepUntil ?? 0) && m.to.y > loc.y - 0.5) {
     const f = Math.hypot(want.x, want.z);
-    const ahead = { x: loc.x + (want.x / f) * 0.6, y: loc.y + 0.5, z: loc.z + (want.z / f) * 0.6 };
-    if (D.isFloor(idAt(dim, ahead)) && D.isPassable(idAt(dim, { ...ahead, y: loc.y + 1.5 })) && D.isPassable(idAt(dim, { ...ahead, y: loc.y + 2.5 })) &&
-        D.isPassable(idAt(dim, { x: loc.x, y: loc.y + 2.2, z: loc.z })) && m.to.y > loc.y - 0.5) {
-      jump(bot);
-      bot.stepJump = true;
+    const far = Math.min(0.35 + f * 3, Math.hypot(m.to.x - loc.x, m.to.z - loc.z) + 0.2);
+    for (const k of far > 0.8 ? [0.6, far] : [Math.min(0.6, far)]) {
+      const ahead = { x: loc.x + (want.x / f) * k, y: loc.y + 0.5, z: loc.z + (want.z / f) * k };
+      if (Math.floor(ahead.x) === Math.floor(loc.x) && Math.floor(ahead.z) === Math.floor(loc.z)) continue;
+      if (!D.isFloor(idAt(dim, ahead))) continue;
+      if (D.isPassable(idAt(dim, { ...ahead, y: loc.y + 1.5 })) && D.isPassable(idAt(dim, { ...ahead, y: loc.y + 2.5 })) &&
+          D.isPassable(idAt(dim, { x: loc.x, y: loc.y + 2.2, z: loc.z }))) {
+        jump(bot);
+        bot.stepJump = true;
+      }
+      break;
     }
   }
 

@@ -1,10 +1,10 @@
 // A Player's mind: what it does from moment to moment. Every half second it weighs what needs
 // doing, most urgent first: getting out of lava or a wall, running from what it can't fight,
 // fighting off what attacks it (or its friends), eating, drinking a potion, what friends ask,
-// following or waiting for a friend, sleeping at night, greeting people, chores (a full
+// following or waiting for a friend, going to bed when people do, greeting people, chores (a full
 // inventory, a furnace to empty, torches, repairs, trades), getting on with the game, and when
-// there's nothing else, wandering about. A more urgent thing interrupts a less urgent one; now
-// and then, between things, it stops to think.
+// there's nothing else, hanging around. A more urgent thing interrupts a less urgent one, and it
+// goes straight from one thing to the next.
 import { ItemStack, system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as Build from "./bot_build.js";
@@ -24,7 +24,7 @@ import * as W from "./bot_world.js";
 
 const m = D.mc;
 export const PRIO = { danger: 100, flee: 90, fight: 80, heal: 75, eat: 70, request: 60, sleep: 55, follow: 50, greet: 45, recover: 44,
-  chores: 40, progress: 30, think: 20, idle: 5 };
+  chores: 40, progress: 30, idle: 5 };
 
 // ---------------------------------------------------------------- running tasks
 /** End the task it's doing (its `finally` blocks run: it lets go of what it held). @param {any} bot */
@@ -65,10 +65,9 @@ function finishTask(bot, ok, now) {
   bot.slow = false;
   bot.busyLook = false;
   if (bot.use !== 0 && bot.use !== 7) B.setUse(bot, 0);
-  // a breather between things
-  const thoughtful = 0.1 + (1 - bot.persona.chatty) * 0.15;
-  if (t && t.name !== "think" && t.name !== "idle" && (!ok || Math.random() < thoughtful)) bot.thinkNext = true;
-  if (t && !ok) (bot.driveCool ??= {})[t.name] = now + (t.name === "progress" ? 60 : 100);
+  // (a step of the game that failed rests by itself: straight on to another; and a fight that came
+  // to nothing doesn't stop it from fighting the next one)
+  if (t && !ok && !/^(progress|fight|flee)$/.test(t.name)) (bot.driveCool ??= {})[t.name] = now + 60;
 }
 
 // ---------------------------------------------------------------- the drives
@@ -217,57 +216,43 @@ function* clutch(bot) {
 
 /** Run from what it can't beat. @param {any} bot @returns {Offer | undefined} */
 function flee(bot) {
-  const dread = Sense.seenWhere(bot, (s) => Sense.DREAD.has(s.typeId) && B.dist(s.entity.location, bot.entity.location) < 24, 60);
-  if (dread.length) return { name: "flee", prio: PRIO.flee, gen: () => C.flee(bot, dread.map((s) => s.entity.location), 30), ttl: 400 };
-  // hurt: away from what's attacking (out of a skeleton's sight)
-  const hp = B.health(bot);
-  if (hp < 14) {
-    const shooters = Sense.seenWhere(bot, (s) => C.RANGED.has(s.typeId) && Sense.isThreat(bot, s) && B.dist(s.entity.location, bot.entity.location) < 18, 60);
-    const fiery = shooters.filter((s) => /blaze|ghast/.test(s.typeId)).length;
-    // hurt: two skeletons, or one blaze or ghast, are enough to run from; with a shield to hide
-    // behind it holds its ground, unless it's badly hurt
-    // (fire throwers come in bursts and set it alight: away from them sooner)
-    const shield = Inv.getEquip(bot, "Offhand")?.typeId === m("shield");
-    if (shield ? (hp < 8 && shooters.length >= 2) || (hp < 11 && fiery > 0) : shooters.length >= 2 || fiery > 0) {
-      bot.cautious = true;
-      return { name: "flee", prio: PRIO.flee, ttl: 400, gen: () => C.flee(bot, shooters.map((s) => s.entity.location), 28) };
-    }
+  const dread = Sense.seenWhere(bot, (s) => {
+    const r = Sense.fearOf(bot, s);
+    return r > 0 && B.dist(s.entity.location, bot.entity.location) < r;
+  }, 60);
+  if (dread.length) {
+    const far = Math.max(...dread.map((s) => Sense.fearOf(bot, s))) + 8;
+    return { name: "flee", prio: PRIO.flee, gen: () => C.flee(bot, dread.map((s) => s.entity.location), Math.min(48, far)), ttl: 400 };
   }
-  // nothing to fight with: away from what's after it (a sprinting player outruns a zombie)
+  const now = system.currentTick;
+  const l = bot.entity.location;
+  const foes = C.foesNear(bot, 18).filter((f) => {
+    const s = bot.seen.get(f.e.id);
+    return s && now - s.at < 80 && Sense.isThreat(bot, s);
+  });
+  if (!foes.length) return undefined;
+  const hp = B.health(bot);
   const weapon = Inv.bestWeapon(bot);
   const unarmed = !weapon || D.toolInfo(weapon).damage < 4;
-  // a creeper coming at it when it's too hurt (or has nothing) to fight it: away, out of its range
-  if (hp <= 8 || unarmed) {
-    const boom = Sense.seenWhere(bot, (s) => Sense.CREEPERS.has(s.typeId) && B.dist(s.entity.location, bot.entity.location) < 6, 40);
-    if (boom.length) return { name: "flee", prio: PRIO.flee, ttl: 200, gen: () => C.flee(bot, boom.map((s) => s.entity.location), 12) };
-  }
-  if (unarmed && hp < 18) {
-    const after = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !C.RANGED.has(s.typeId) && !Sense.CREEPERS.has(s.typeId) &&
-      /zombie|husk|drowned|spider|skeleton|stray|vindicator|piglin_brute|zoglin|hoglin/.test(s.typeId) && B.dist(s.entity.location, bot.entity.location) < 8, 40);
-    if (after.length) return { name: "flee", prio: PRIO.flee, ttl: 300, gen: () => C.flee(bot, after.map((s) => s.entity.location), 24) };
-  }
-  // shot at with no shield and hurt: out of its sight
-  const shield = Inv.getEquip(bot, "Offhand")?.typeId === m("shield");
-  const shotLately = bot.lastAttacker && C.RANGED.has(bot.lastAttacker.typeId) && system.currentTick - (bot.lastAttackerAt ?? 0) < 100;
-  if (hp <= 6 || (hp < 10 && shotLately) || (hp < 12 && shotLately && !shield)) {
-    const near = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && B.dist(s.entity.location, bot.entity.location) < (C.RANGED.has(s.typeId) ? 18 : 10), 40);
-    // no running from what it can't outrun (a zombie, swimming), or from one a blow or two
-    // will finish: it fights on
-    const melee = near.every((s) => !C.RANGED.has(s.typeId));
-    const finishable = near.length === 1 && C.hpOf(near[0].entity) <= 2 * D.toolInfo(weapon).damage;
-    if (near.length && !(melee && (bot.inWater || finishable))) {
-      return { name: "flee", prio: PRIO.flee, gen: function* () {
-        // cornered with blocks to hand: up out of reach; else run
-        if (S.scaffoldCount(bot) >= 4 && near.every((s) => !C.RANGED.has(s.typeId)) && near.length > 1) {
-          if (yield* C.towerUp(bot, 3)) {
-            yield* S.wait(200);
-            return true;
-          }
-        }
-        return yield* C.flee(bot, near.map((s) => s.entity.location), 24);
-      }, ttl: 400 };
+  const away = (list, far) => ({ name: "flee", prio: PRIO.flee, ttl: 400, gen: function* () {
+    bot.cautious = true;
+    // blocks to hand, and only things that can't reach it up there or shoot it: up a pillar
+    if (list.length > 1 && list.every((f) => f.how === "melee" && !/spider/.test(f.id)) && S.scaffoldCount(bot) >= 3 && bot.world.build && (yield* C.towerUp(bot, 3))) {
+      yield* C.fromTower(bot);
+      return true;
     }
+    return yield* C.flee(bot, list.map((f) => f.e.location), far);
+  } });
+  // nothing to fight with: away from what's after it (a sprinting player outruns a zombie)
+  if (unarmed) {
+    const near = foes.filter((f) => f.how !== "boom" ? hp < 18 && f.how === "melee" && B.dist(f.e.location, l) < 8 : B.dist(f.e.location, l) < 6);
+    if (near.length) return away(near, near.every((f) => f.how === "boom") ? 12 : 24);
   }
+  // it's losing, or about to: away while it can
+  if (C.losing(bot, foes)) return away(foes, foes.some((f) => f.how === "shoot" || f.how === "fly") ? 26 : 22);
+  // hurt, with nothing to hide behind: out of the sight of what shoots, until it's better
+  const archers = foes.filter((f) => f.how === "shoot" || f.how === "fly");
+  if (bot.cautious && archers.length && hp < 16 && archers.some((f) => B.dist(f.e.location, l) > 3.5) && Inv.getEquip(bot, "Offhand")?.typeId !== m("shield")) return away(archers, 26);
   return undefined;
 }
 
@@ -309,9 +294,12 @@ function fight(bot, now) {
   return { name: "fight", prio: PRIO.fight, ttl: 1200, gen: function* () {
     const r = yield* C.fight(bot, t);
     // what it dropped (not with others still shooting at it: later)
-    if (r === "killed" && bot.lastTargetPos && !C.shootersNear(bot, 20)) yield* S.collect(bot, bot.lastTargetPos, 5, 40);
+    if (r === "killed" && bot.lastTargetPos && !C.shootersNear(bot, 20)) yield* S.collect(bot, bot.lastTargetPos, 7, 60);
     else if (r === "lost" || r === "timeout") bot.ignore.set(t.id, system.currentTick + 400);
-    else if (r === "flee") yield* C.flee(bot, [bot.lastTargetPos ?? t.location], 24);
+    else if (r === "flee") {
+      bot.cautious = true;
+      yield* C.flee(bot, [bot.lastTargetPos ?? t.location], 22);
+    }
     if (bot.defend === t) bot.defend = undefined;
     return r === "killed";
   } };
@@ -356,17 +344,38 @@ function isNight() {
   const t = world.getTimeOfDay();
   return t >= 12542 && t <= 23400;
 }
-/** @param {any} bot @param {number} now @returns {Offer | undefined} */
+/** Is a person near it in bed (they want the night over)? @param {any} bot */
+function peopleAsleep(bot) {
+  try {
+    return bot.entity.dimension.getPlayers({ location: bot.entity.location, maxDistance: 96 }).some((p) => p.isSleeping);
+  } catch {
+    return false;
+  }
+}
+/**
+ * Bed: when the people about go to bed it goes too. By itself it only lies down for a moment
+ * each evening (its bed is where it comes back if it dies): the night is for mining.
+ * @param {any} bot @param {number} now @returns {Offer | undefined}
+ */
 function sleep(bot, now) {
   const e = bot.entity;
-  if (e.dimension.id !== "minecraft:overworld" || !isNight() || bot.pose === 3) return undefined;
-  if (bot.follow || target(bot, now)) return undefined;
+  if (e.dimension.id !== "minecraft:overworld" || !isNight() || bot.pose === 3 || target(bot, now)) return undefined;
+  const together = peopleAsleep(bot);
+  if (!together && (bot.follow || now - (bot.sleptAt ?? -1e9) < 12000)) return undefined;
   // a bed it knows nearby, or one it carries
-  const bed = bot.spawn?.dim === e.dimension.id && B.dist(bot.spawn.pos, e.location) < 64 && /bed/.test(B.idAt(e.dimension, bot.spawn.pos)) ? bot.spawn.pos
-    : bot.home?.bed && bot.home.dim === e.dimension.id && B.dist(bot.home.bed, e.location) < 64 && /bed/.test(B.idAt(e.dimension, bot.home.bed)) ? bot.home.bed : undefined;
-  if (bed) return { name: "sleep", prio: PRIO.sleep, ttl: 13000, gen: () => S.sleep(bot, bed) };
-  if (Inv.has(bot, (id) => /bed$/.test(id)) && !G.underground(bot)) {
+  const isBed = (pos) => /bed/.test(B.idAt(e.dimension, pos));
+  const bed = bot.spawn?.dim === e.dimension.id && B.dist(bot.spawn.pos, e.location) < 64 && isBed(bot.spawn.pos) ? bot.spawn.pos
+    : bot.home?.bed && bot.home.dim === e.dimension.id && B.dist(bot.home.bed, e.location) < 64 && isBed(bot.home.bed) ? bot.home.bed : undefined;
+  const long = together ? undefined : 160 + Math.floor(Math.random() * 160);
+  if (bed && (together || B.dist(bed, e.location) < 24)) {
     return { name: "sleep", prio: PRIO.sleep, ttl: 13000, gen: function* () {
+      bot.sleptAt = system.currentTick;
+      return yield* S.sleep(bot, bed, long);
+    } };
+  }
+  if (together && Inv.has(bot, (id) => /bed$/.test(id)) && !G.underground(bot)) {
+    return { name: "sleep", prio: PRIO.sleep, ttl: 13000, gen: function* () {
+      bot.sleptAt = system.currentTick;
       const spot = S.spotNear(bot, 2);
       if (!spot) return false;
       if (!(yield* S.placeBlock(bot, spot, (id) => /bed$/.test(id)))) return false;
@@ -379,15 +388,25 @@ function sleep(bot, now) {
       return true;
     } };
   }
-  // no bed, out in the open and in no state to fight: dig in until morning
-  if (!G.underground(bot) && (Inv.armorPoints(bot) < 6 || B.health(bot) < 12) && bot.persona.brave < 0.7 && bot.world.build) {
-    return { name: "shelter", prio: PRIO.sleep, ttl: 13000, gen: () => shelter(bot) };
-  }
   return undefined;
+}
+/**
+ * Caught out in the dark with nothing to dig a mine with and in no state to fight: a hole to wait
+ * in until it's better, or until morning.
+ * @param {any} bot @param {number} now @returns {Offer | undefined}
+ */
+function hide(bot, now) {
+  if (bot.entity.dimension.id !== "minecraft:overworld" || !isNight() || bot.follow || !bot.world.build) return undefined;
+  if (G.pickTier(bot) >= 1 && B.health(bot) >= 10) return undefined;
+  if (now - (bot.hidAt ?? -1e9) < 3000 || G.underground(bot) || bot.inWater) return undefined;
+  if (B.health(bot) >= 14 && (bot.persona.brave > 0.6 || !Sense.seenWhere(bot, (x) => Sense.isThreat(bot, x), 200).length)) return undefined;
+  if (target(bot, now)) return undefined;
+  bot.hidAt = now;
+  return { name: "shelter", prio: PRIO.sleep, ttl: 4000, gen: () => shelter(bot) };
 }
 /** Dig two blocks down and cover its head: a hole to wait out the night in, as players do. @param {any} bot */
 function* shelter(bot) {
-  G.doing(bot, "waiting out the night in a hole");
+  G.doing(bot, "hiding in a hole until it's better");
   const f = B.feet(bot);
   const dim = bot.entity.dimension;
   for (let dy = 1; dy <= 2; dy++) {
@@ -398,9 +417,10 @@ function* shelter(bot) {
   }
   const top = { x: f.x, y: f.y, z: f.z };
   if (D.blockInfo(B.idAt(dim, top)).kind === "air") yield* S.placeBlock(bot, top, S.SCAFFOLD);
-  for (let t = 0; t < 12000 && isNight(); t++) {
+  for (let t = 0; t < 3000 && isNight(); t++) {
     if (t % 100 === 0) B.lookAt(bot, { ...bot.entity.location, y: bot.entity.location.y + 1, x: bot.entity.location.x + Math.random() * 2 - 1 }, 60, 1);
-    if (bot.hunger <= 10 || B.health(bot) < 6) break;
+    // well again (or too hungry to get well)
+    if (t > 100 && (B.health(bot) >= 18 || bot.hunger < 18)) break;
     yield;
   }
   // out again
@@ -538,6 +558,7 @@ function* doRequest(bot, req) {
     case "build":
       return yield* Build.buildHome(bot);
     case "sleep": {
+      bot.sleptAt = undefined;
       const o = sleep(bot, system.currentTick);
       if (!o) return false;
       return yield* o.gen();
@@ -580,12 +601,14 @@ function chores(bot, now) {
   const e = bot.entity;
   const dim = e.dimension;
   // things left smelting
-  if (bot.pendingSmelt && bot.pendingSmelt.dim === dim.id && B.dist(bot.pendingSmelt.pos, e.location) < 48 && ready(bot, "furnace", now, 600)) {
-    const ps = bot.pendingSmelt;
-    return { name: "chores", prio: PRIO.chores, ttl: 1200, gen: function* () {
-      const c = yield* S.withdraw(bot, ps.pos, () => true, 64 * 3);
-      bot.pendingSmelt = undefined;
-      return c > 0;
+  const job = (bot.smelting ?? []).find((j) => j.dim === dim.id && j.ready <= now && B.dist(j.pos, e.location) < 64);
+  if (job && ready(bot, "furnace", now, 200)) {
+    return { name: "chores", prio: PRIO.chores, ttl: 1600, gen: function* () {
+      G.doing(bot, "getting what it left in the furnace");
+      const n = yield* S.takeSmelted(bot, job);
+      // (nothing in it, or no way back to it: that's that)
+      bot.smelting = (bot.smelting ?? []).filter((j) => j !== job);
+      return n > 0;
     } };
   }
   // pockets full: put things away at home, or throw out junk
@@ -682,7 +705,7 @@ function chores(bot, now) {
 }
 
 // ---------------------------------------------------------------- idle
-/** Nothing to do: wander a little near home, look at things, think. @param {any} bot */
+/** Nothing to do: wander a little near home, look at things. @param {any} bot */
 function* idle(bot) {
   G.doing(bot, "hanging around");
   const l = bot.entity.location;
@@ -692,7 +715,9 @@ function* idle(bot) {
   yield* S.goTo(bot, { x: Math.floor(base.x + Math.cos(a) * r), z: Math.floor(base.z + Math.sin(a) * r), r: 2 }, { tries: 1, maxNodes: 600, noBuild: true });
   const near = Sense.seenWhere(bot, (s) => s.typeId === "minecraft:player" || s.typeId === "zt:player" || Sense.FOOD_ANIMALS.has(s.typeId), 80)[0];
   if (near) B.lookAtEntity(bot, near.entity, 60, 1);
-  yield* S.wait(60 + Math.floor(Math.random() * 140));
+  const pause = 20 + Math.floor(Math.random() * 60);
+  if (!near && Math.random() < 0.3) yield* S.think(bot, pause);
+  else yield* S.wait(pause);
   return true;
 }
 
@@ -796,8 +821,12 @@ function shieldReflex(bot, now) {
   }
   if (bot.use !== 0 && bot.use !== 4 && bot.use !== 6 && bot.use !== 7 && !bot.reflexUntil) return;
   if (bot.pose === 3 || Inv.getEquip(bot, "Offhand")?.typeId !== m("shield")) return;
-  if (!C.incoming(bot)) return;
+  const shot = C.incoming(bot);
+  if (!shot) return;
   if (bot.use !== 3) B.setUse(bot, 3);
+  // and it looks where it comes from
+  const by = C.whoShot(bot);
+  if (by) Sense.feel(bot, by, now);
   bot.reflexUntil = now + 5;
 }
 
@@ -820,17 +849,13 @@ function choose(bot, now) {
   if (floor < PRIO.fight) consider(fight(bot, now));
   if (floor < PRIO.eat) consider(eat(bot, now));
   if (floor < PRIO.request) consider(social(bot, now));
-  if (floor < PRIO.sleep) consider(sleep(bot, now));
+  if (floor < PRIO.sleep) consider(sleep(bot, now) ?? hide(bot, now));
   if (cur) {
     if (best && best.prio > cur.prio && best.name !== cur.name) startTask(bot, best, now);
     return;
   }
   consider(chores(bot, now));
   if (!bot.follow && !bot.stay) {
-    if (bot.thinkNext) {
-      bot.thinkNext = false;
-      consider({ name: "think", prio: PRIO.think, ttl: 200, gen: () => S.think(bot, 30 + Math.floor(Math.random() * 50)) });
-    }
     consider({ name: "progress", prio: PRIO.progress, ttl: 36000, gen: () => P.progressTask(bot) });
   }
   consider({ name: "idle", prio: PRIO.idle, ttl: 1200, gen: () => idle(bot) });

@@ -64,7 +64,7 @@ const ORES = [
 export function realWorld(seed = 1, o = {}) {
   const biome = o.biome ?? "mixed";
   const S = (k) => seed * 31 + k;
-  /** @type {Map<string, any>} */
+  /** @type {Map<number, any>} */
   const columns = new Map();
 
   /** the ground's height and what kind of land it is, for a column */
@@ -125,11 +125,12 @@ export function realWorld(seed = 1, o = {}) {
 
   /** everything about a column, worked out once */
   function column(x, z) {
-    const k = x + "," + z;
+    const k = (x + 1000000) * 4000000 + z + 1000000;
     let c = columns.get(k);
     if (c) return c;
     const l = land(x, z);
-    c = { ...l, trees: [] };
+    // (ids: its blocks from the bottom up, each worked out once)
+    c = { ...l, trees: [], ids: [] };
     const cx = Math.floor(x / 5);
     const cz = Math.floor(z / 5);
     for (let i = cx - 1; i <= cx + 1; i++) {
@@ -202,6 +203,12 @@ export function realWorld(seed = 1, o = {}) {
     if (dim !== "minecraft:overworld") return undefined;
     if (y < -64) return undefined;
     const c = column(x, z);
+    // (air said out loud: for a height it says nothing about, the simulator puts its old flat
+    // world's stone, which put a lid on every river and filled every cave)
+    return (c.ids[y + 64] ??= blockIn(c, x, y, z) ?? "minecraft:air");
+  }
+  /** what a column holds at a height */
+  function blockIn(c, x, y, z) {
     const h = c.h;
     if (y > h) {
       // above the ground: water up to sea level, trees, plants

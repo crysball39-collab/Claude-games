@@ -1,6 +1,7 @@
-// Building, as a player builds: its first house (a little hut of planks or cobblestone with a
-// door, a bed, a chest, a crafting table, a furnace and torches, put up block by block from
-// inside), a Nether portal (an obsidian frame set into the ground, lit with flint and steel),
+// Building, as a player builds: its first house (a cottage of planks or cobblestone with log
+// posts at its corners and a stepped roof, a door, a bed, a chest, a crafting table, a furnace and
+// torches, put up block by block from inside; called away halfway, it comes back and finishes
+// it), a Nether portal (an obsidian frame set into the ground, lit with flint and steel),
 // and the End portal in a stronghold (an eye of ender in each frame).
 import { system } from "@minecraft/server";
 import * as B from "./bot_body.js";
@@ -13,8 +14,9 @@ import { perm } from "./doors_build.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
 const m = D.mc;
-/** Blocks a hut takes (walls, roof and a few to fill the floor). */
-export const HUT_BLOCKS = 75;
+/** Blocks a hut takes (walls, roof and a few to fill the floor), and the logs for its corner posts. */
+export const HUT_BLOCKS = 74;
+export const HUT_POSTS = 12;
 const mid = (p) => ({ x: p.x + 0.5, y: p.y + 0.5, z: p.z + 0.5 });
 const add = (o, x, y, z) => ({ x: o.x + x, y: o.y + y, z: o.z + z });
 
@@ -25,15 +27,18 @@ export function wallMaterial(bot) {
 
 /**
  * Somewhere for a 5 by 5 hut near a point: level ground, little to clear, no water, nobody's
- * build in the way. Its corner (at floor level), or undefined.
+ * build in the way. Its corner (at floor level), or undefined. (It looks at one place a tick.)
  * @param {any} bot @param {Vector3} around
+ * @returns {Generator<undefined, Vector3 | undefined>}
  */
-export function hutSite(bot, around) {
+export function* hutSite(bot, around) {
   const dim = bot.entity.dimension;
   const protect = S.protector(bot);
   let best;
   let bestScore = Infinity;
   for (let r = 0; r <= 15; r += 3) {
+    // (further off only if there's nothing good nearer)
+    if (bestScore < r * 0.4 + 3) break;
     for (let a = 0; a < (r ? 8 : 1); a++) {
       const cx = Math.floor(around.x + Math.cos((a * Math.PI) / 4) * r);
       const cz = Math.floor(around.z + Math.sin((a * Math.PI) / 4) * r);
@@ -55,8 +60,9 @@ export function hutSite(bot, around) {
           const below = B.idAt(dim, { x, y: y - 1, z });
           if (/water|lava/.test(below)) bad = true;
           if (inside && !D.isFloor(below)) score += 2;
-          for (let dy = 0; dy < (inside ? 4 : 2); dy++) {
+          for (let dy = 0; dy < (inside ? 5 : 2); dy++) {
             const id = B.idAt(dim, { x, y: y + dy, z });
+            if (id === "minecraft:air") continue;
             const k = D.blockInfo(id).kind;
             if (k === "liquid" || k === "lava" || k === "portal") bad = true;
             else if (k !== "air" && k !== "pass") {
@@ -64,68 +70,109 @@ export function hutSite(bot, around) {
               else score += inside ? 1 : 0.5;
             }
           }
+          if (score >= bestScore) bad = true;
         }
       }
-      if (bad) continue;
-      if (score < bestScore) {
+      if (!bad) {
         bestScore = score;
         best = { x: cx - 2, y, z: cz - 2 };
       }
+      yield;
     }
   }
   return bestScore < 30 ? best : undefined;
 }
 
+/** The blocks of a hut in the order it puts them up: where, and whether it's a corner post. */
+const HUT = (() => {
+  /** @type {Array<[number, number, number, boolean]>} */
+  const out = [];
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x <= 4; x++) {
+      for (let z = 0; z <= 4; z++) {
+        const edge = x === 0 || x === 4 || z === 0 || z === 4;
+        if (!edge || (x === 2 && z === 0 && y <= 1)) continue;
+        out.push([x, y, z, (x === 0 || x === 4) && (z === 0 || z === 4)]);
+      }
+    }
+  }
+  // the top of the roof before the rest of it (it stands inside)
+  for (let x = 1; x <= 3; x++) for (let z = 1; z <= 3; z++) out.push([x, 4, z, false]);
+  for (let x = 0; x <= 4; x++) for (let z = 0; z <= 4; z++) out.push([x, 3, z, false]);
+  return out;
+})();
+
 /**
- * Its first house: get the blocks and furniture together, find a spot, clear it, and build
- * from inside: walls three high with a door, a flat roof, then a bed, a chest, a crafting
- * table, a furnace and torches. The bed becomes where it respawns.
+ * Its first house: get the furniture and the blocks together, find a spot, clear it, and build
+ * from inside: walls three high with log posts and a door, a stepped roof, then a bed, a chest, a
+ * crafting table, a furnace and torches. The bed becomes where it respawns. It remembers the spot
+ * until it's done, and goes on with what's there when it comes back to it.
  * @param {any} bot
  */
 export function* buildHome(bot) {
   if (!bot.world.build || bot.entity.dimension.id !== "minecraft:overworld") return false;
+  const dim = bot.entity.dimension;
   G.doing(bot, "building a house");
-  const mat = wallMaterial(bot);
-  if (!(yield* G.obtain(bot, mat, HUT_BLOCKS))) return false;
+  let site = bot.known.site;
+  if (site && (site.dim !== dim.id || B.flat(site.o, bot.entity.location) > 160)) site = bot.known.site = undefined;
+  const mat = site?.mat ?? wallMaterial(bot);
+  const test = mat === "planks" ? (id) => D.GROUPS.planks.includes(id) : (id) => id === mat;
+  // furniture first (it takes wood too)
   for (const [id, n] of /** @type {Array<[string, number]>} */ ([[m("wooden_door"), 1], [m("bed"), 1], [m("chest"), 1], [m("crafting_table"), 1],
     [m("furnace"), 1], [m("torch"), 3]])) {
     // a bed if it can get one soon (no sheep about: the house first, the bed when it finds some)
     const bed = id === m("bed");
     if (bed && Inv.has(bot, (x) => /bed$/.test(x))) continue;
-    if (Inv.count(bot, id) < n && !(yield* G.obtain(bot, id, n, bed ? { deadline: system.currentTick + 3600 } : undefined))) {
+    if (Inv.count(bot, id) < n && !(yield* G.obtain(bot, id, n, bed || id === m("torch") ? { deadline: system.currentTick + 2400 } : undefined))) {
       if (id === m("torch") || bed) continue;
       return false;
     }
   }
+  // what's still to go up
+  const missing = (o, post) => HUT.filter(([x, y, z, p]) => p === post && !D.isFloor(B.idAt(dim, add(o, x, y, z)))).length;
+  const blocks = site ? missing(site.o, false) + 2 : HUT_BLOCKS;
+  if (!(yield* G.obtain(bot, mat, blocks))) return false;
+  const posts = site ? missing(site.o, true) : HUT_POSTS;
+  if (posts && Inv.count(bot, "log") < posts) yield* G.obtain(bot, "log", posts, { deadline: system.currentTick + 2400 });
   if (G.underground(bot)) yield* G.toSurface(bot);
-  const o = hutSite(bot, bot.entity.location);
-  if (!o) {
-    yield* G.explore(bot, { far: 32 });
-    return false;
+  if (!site) {
+    const o = yield* hutSite(bot, bot.entity.location);
+    if (!o) {
+      yield* G.explore(bot, { far: 32 });
+      return false;
+    }
+    site = bot.known.site = { dim: dim.id, o, mat };
   }
+  const o = site.o;
   G.doing(bot, "building a house");
   const centre = add(o, 2, 0, 2);
-  if (!(yield* S.goTo(bot, { ...centre, r: 0.4 }, { tries: 3 }))) return false;
-  const dim = bot.entity.dimension;
+  if (!(yield* S.goTo(bot, { ...centre, r: 0.4 }, { tries: 3 }))) {
+    // no way in: somewhere else, if it hadn't started
+    if ((site.fails = (site.fails ?? 0) + 1) > 2) bot.known.site = undefined;
+    return false;
+  }
   const isWall = (x, z) => x === 0 || x === 4 || z === 0 || z === 4;
   const isDoor = (x, y, z) => x === 2 && z === 0 && y <= 1;
+  const built = new Set(HUT.map(([x, y, z]) => `${x},${y},${z}`));
   // clear the inside, the doorway and the step in front of it; flowers and grass where walls go
-  for (let y = 3; y >= 0; y--) {
+  for (let y = 4; y >= 0; y--) {
     for (let x = 0; x <= 4; x++) {
       for (let z = -1; z <= 4; z++) {
         if (z === -1 && (x !== 2 || y > 1)) continue;
         const p = add(o, x, y, z);
-        const k = D.blockInfo(B.idAt(dim, p)).kind;
-        if (k === "air") continue;
+        const id = B.idAt(dim, p);
+        const k = D.blockInfo(id).kind;
+        if (k === "air" || (k === "door" && isDoor(x, y, z))) continue;
+        // (its own furniture and walls from before stay)
+        if (bot.placed.has(S.placedKey(dim, p)) && (built.has(`${x},${y},${z}`) || y === 0)) continue;
         const mustClear = !isWall(x, z) || isDoor(x, y, z) || z === -1 || k === "pass" || k === "climb";
-        if (y === 3 && k !== "pass") continue;
+        if (y >= 3 && k !== "pass") continue;
         if (mustClear && !(yield* S.mineBlock(bot, p, { noCollect: true }))) return false;
       }
     }
   }
   yield* S.collect(bot, centre, 4, 40);
   if (!(yield* S.goTo(bot, { ...centre, r: 0.4 }, { tries: 2 }))) return false;
-  const test = mat === "planks" ? (id) => D.GROUPS.planks.includes(id) : (id) => id === mat;
   // a floor where the ground has holes
   for (let x = 1; x <= 3; x++) {
     for (let z = 1; z <= 3; z++) {
@@ -134,22 +181,22 @@ export function* buildHome(bot) {
     }
   }
   // walls, bottom up, then the roof
-  for (let y = 0; y <= 3; y++) {
-    for (let x = 0; x <= 4; x++) {
-      for (let z = 0; z <= 4; z++) {
-        if (y < 3 && (!isWall(x, z) || isDoor(x, y, z))) continue;
-        const p = add(o, x, y, z);
-        if (D.isFloor(B.idAt(dim, p))) continue;
-        if (!(yield* S.placeBlock(bot, p, test))) {
-          if (!Inv.has(bot, test)) return false;
-        }
-      }
+  const isLog = (id) => D.GROUPS.log.includes(id);
+  let level = 0;
+  for (const [x, y, z, post] of HUT) {
+    const p = add(o, x, y, z);
+    if (D.isFloor(B.idAt(dim, p))) continue;
+    if (y !== level) {
+      // keep standing in the middle
+      level = y;
+      if (B.flat(bot.entity.location, { x: centre.x + 0.5, z: centre.z + 0.5 }) > 0.6) yield* S.goTo(bot, { ...centre, r: 0.3 }, { tries: 1 });
     }
-    // keep standing in the middle
-    if (B.flat(bot.entity.location, { x: centre.x + 0.5, z: centre.z + 0.5 }) > 0.6) yield* S.goTo(bot, { ...centre, r: 0.3 }, { tries: 1 });
+    if (post && Inv.has(bot, isLog) && (yield* S.placeBlock(bot, p, isLog))) continue;
+    // out of blocks: more of them, and back to it (it knows where it was)
+    if (!(yield* S.placeBlock(bot, p, test)) && !Inv.has(bot, test)) return false;
   }
   // the door, facing out
-  yield* S.placeBlock(bot, add(o, 2, 0, 0), m("wooden_door"), { yaw: 180 });
+  if (D.blockInfo(B.idAt(dim, add(o, 2, 0, 0))).kind !== "door") yield* S.placeBlock(bot, add(o, 2, 0, 0), m("wooden_door"), { yaw: 180 });
   // inside: the bed along the left wall, the chest, crafting table and furnace at the back
   const bed = add(o, 1, 0, 2);
   yield* S.placeBlock(bot, bed, (id) => id === m("bed") || /_bed$/.test(id), { yaw: 0 });
@@ -165,6 +212,7 @@ export function* buildHome(bot) {
     const p = add(o, tx, 0, -1);
     if (D.isFloor(B.idAt(dim, { ...p, y: p.y - 1 })) && B.blockAt(dim, p)?.isAir) yield* S.placeBlock(bot, p, m("torch"));
   }
+  bot.known.site = undefined;
   bot.home = { dim: dim.id, pos: centre, corner: o, door: add(o, 2, 0, 0), bed, chests: [chest], stash: {},
     stations: { crafting_table: table, furnace } };
   if (B.idAt(dim, bed).includes("bed")) bot.spawn = { dim: dim.id, pos: bed };

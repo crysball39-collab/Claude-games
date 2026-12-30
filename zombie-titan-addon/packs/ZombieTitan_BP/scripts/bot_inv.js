@@ -12,12 +12,17 @@ const OFFHAND = EquipmentSlot.Offhand;
 export const EQUIP = [EquipmentSlot.Mainhand, EquipmentSlot.Offhand, EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet];
 
 /** @param {any} bot @returns {Container | undefined} */
-export function container(bot) {
+function slots(bot) {
   try {
     return bot.entity.getComponent("minecraft:inventory")?.container;
   } catch {
     return undefined;
   }
+}
+/** Its slots (whoever asks for them may change them, so what was known about them is forgotten). @param {any} bot */
+export function container(bot) {
+  bot.stackList = undefined;
+  return slots(bot);
 }
 /** @param {any} bot */
 export function equippable(bot) {
@@ -37,6 +42,7 @@ export function getEquip(bot, slot) {
 }
 /** @param {any} bot @param {string} slot @param {ItemStack | undefined} item */
 export function setEquip(bot, slot, item) {
+  bot.stackList = undefined;
   try {
     equippable(bot)?.setEquipment(/** @type {any} */ (slot), item);
     return true;
@@ -57,11 +63,16 @@ export function matches(id, want) {
   return id === D.mc(want);
 }
 
-/** Every stack: in the inventory (slot 0-35) or a piece of equipment. @param {any} bot */
+/**
+ * Every stack: in the inventory (slot 0-35) or a piece of equipment. (Going through all the slots
+ * is slow work for a script: it's done once a tick, unless something changes.)
+ * @param {any} bot
+ */
 export function stacks(bot) {
+  if (bot.stackList && bot.stacksAt === system.currentTick) return bot.stackList;
   /** @type {Array<{slot: number | string, item: ItemStack}>} */
   const out = [];
-  const c = container(bot);
+  const c = slots(bot);
   if (c) {
     for (let i = 0; i < c.size; i++) {
       const it = c.getItem(i);
@@ -72,6 +83,8 @@ export function stacks(bot) {
     const it = getEquip(bot, s);
     if (it) out.push({ slot: s, item: it });
   }
+  bot.stackList = out;
+  bot.stacksAt = system.currentTick;
   return out;
 }
 
@@ -372,7 +385,7 @@ export function durabilityLeft(it) {
 
 /** Free slots. @param {any} bot */
 export function freeSlots(bot) {
-  return container(bot)?.emptySlotsCount ?? 0;
+  return slots(bot)?.emptySlotsCount ?? 0;
 }
 
 // ---------------------------------------------------------------- dropping

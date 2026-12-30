@@ -135,11 +135,11 @@ if (bot.home) {
   check(blockId(ow, h.chests[0].x, h.chests[0].y, h.chests[0].z) === "minecraft:chest", "and a chest");
   check(/door/.test(blockId(ow, h.door.x, h.door.y, h.door.z)), "and a door");
   let walls = 0;
-  for (let x = 0; x <= 4; x++) for (let z = 0; z <= 4; z++) for (let y = 0; y <= 3; y++) {
+  for (let x = 0; x <= 4; x++) for (let z = 0; z <= 4; z++) for (let y = 0; y <= 4; y++) {
     const id = blockId(ow, h.corner.x + x, h.corner.y + y, h.corner.z + z);
-    if (/planks|cobblestone/.test(id)) walls++;
+    if (/planks|cobblestone|_log$/.test(id)) walls++;
   }
-  check(walls >= 60, `walls and a roof (${walls} blocks)`);
+  check(walls >= 70, `walls, corner posts and a roof (${walls} blocks)`);
   check(bot.spawn && /bed/.test(blockId(ow, bot.spawn.pos.x, bot.spawn.pos.y, bot.spawn.pos.z)), "its bed is where it will respawn");
 }
 

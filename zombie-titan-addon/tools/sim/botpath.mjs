@@ -36,12 +36,16 @@ r = find({ x: 25, y: 65, z: 0 }, { x: 35, y: 64, z: 0 });
 check(r.complete && r.path.some((s) => s.how === "down"), "steps down off it");
 
 console.log("a wall in the way");
-box(40, 64, -30, 40, 67, 30, "minecraft:stone");
-r = find({ x: 35, y: 64, z: 0 }, { x: 45, y: 64, z: 0 }, { maxNodes: 1500 });
+box(40, 64, -70, 40, 67, 70, "minecraft:stone");
+r = find({ x: 35, y: 64, z: 0 }, { x: 45, y: 64, z: 0 }, { maxNodes: 6000 });
 check(!r.complete, "can't get past a long wall with nothing to dig with");
+box(40, 64, 20, 40, 67, 70, "minecraft:air");
+r = find({ x: 35, y: 64, z: 0 }, { x: 45, y: 64, z: 0 }, { maxNodes: 3000 });
+check(r.complete && r.path.some((s) => s.z >= 20), "goes round the end of a wall (" + r.path.length + " steps, " + r.way.length + " straight stretches)");
+check(r.way.length <= 8, "walks it in straight stretches, not block by block");
 r = find({ x: 35, y: 64, z: 0 }, { x: 45, y: 64, z: 0 }, { mine });
 check(r.complete && r.path.some((s) => s.how === "dig" && s.mine?.length === 2), "tunnels through it with a pickaxe (" + hows(r.path) + ")");
-box(40, 64, -30, 40, 67, 30, "minecraft:air");
+box(40, 64, -70, 40, 67, 70, "minecraft:air");
 
 console.log("a door");
 box(50, 64, -30, 50, 66, 30, "minecraft:oak_planks");
@@ -58,6 +62,40 @@ check(!r.complete || !r.path.some((s) => s.how === "bridge"), "no blocks: no bri
 r = find({ x: 58, y: 64, z: 0 }, { x: 64, y: 64, z: 0 }, { blocks: 16 });
 const bridges = r.path.filter((s) => s.how === "bridge");
 check(r.complete && bridges.length === 3 && bridges.every((s) => s.place[1] === 63), "bridges the 3-block gap (" + bridges.length + " blocks)");
+
+box(60, 54, -30, 62, 63, 30, "minecraft:dirt");
+
+console.log("jumping over gaps");
+box(60, 50, -70, 60, 63, 70, "minecraft:air");
+r = find({ x: 57, y: 64, z: 0 }, { x: 64, y: 64, z: 0 });
+check(r.complete && r.path.some((s) => s.how === "leap" && s.x === 61), "jumps over a gap a block wide (" + hows(r.path) + ")");
+box(60, 60, -70, 61, 63, 70, "minecraft:air");
+box(60, 60, -70, 61, 60, 70, "minecraft:stone");
+r = find({ x: 57, y: 64, z: 0 }, { x: 65, y: 64, z: 0 });
+check(r.complete && r.path.some((s) => s.how === "leap" && s.x === 62), "and two blocks wide where falling in wouldn't hurt it (" + hows(r.path) + ")");
+box(60, 50, -70, 61, 60, 70, "minecraft:air");
+box(60, 50, -70, 61, 50, 70, "minecraft:lava");
+r = find({ x: 57, y: 64, z: 0 }, { x: 65, y: 64, z: 0 });
+check(!r.path.some((s) => s.how === "leap"), "but not over lava");
+box(60, 50, -70, 61, 63, 70, "minecraft:dirt");
+
+console.log("on the diagonal");
+for (let k = 0; k < 6; k++) box(64 + k, 64, -40 + k, 64 + k, 64 + k, -40 + k, "minecraft:stone");
+r = find({ x: 63, y: 64, z: -41 }, { x: 69, y: 70, z: -35 });
+check(r.complete && r.path.length === 6, "climbs a hill cornerwise (" + r.path.length + " steps, " + hows(r.path) + ")");
+r = find({ x: 69, y: 70, z: -35 }, { x: 63, y: 64, z: -41 });
+check(r.complete && r.path.length === 6, "and comes down it the same way (" + r.path.length + " steps, " + hows(r.path) + ")");
+box(63, 64, -41, 70, 70, -34, "minecraft:air");
+box(60, 64, -50, 60, 65, -50, "minecraft:stone");
+r = find({ x: 59, y: 64, z: -50 }, { x: 60, y: 64, z: -51 });
+check(r.path.length === 2 || r.path.every((s, k) => k || s.x === 59), "never cuts a corner that's in its way (" + r.path.length + " steps)");
+box(60, 64, -50, 60, 65, -50, "minecraft:air");
+
+console.log("bushes");
+box(60, 64, -62, 60, 64, -58, "minecraft:sweet_berry_bush");
+r = find({ x: 57, y: 64, z: -60 }, { x: 63, y: 64, z: -60 });
+check(r.complete && r.path.every((s) => blockId(ow, s.x, s.y, s.z) !== "minecraft:sweet_berry_bush"), "walks round berry bushes (" + r.path.length + " steps)");
+box(60, 64, -62, 60, 64, -58, "minecraft:air");
 
 console.log("up onto a tower");
 box(70, 64, 0, 70, 67, 0, "minecraft:stone");

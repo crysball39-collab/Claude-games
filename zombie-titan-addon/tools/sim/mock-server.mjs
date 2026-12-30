@@ -41,6 +41,10 @@ export const HudVisibility = { Hide: "Hide", Reset: "Reset" };
 
 let nextId = 1;
 let tickCounter = 0;
+// what a script may do in a tick by the clock, it does by the simulator's clock: a run comes out the
+// same however busy the computer is
+const clockStart = Date.now();
+Date.now = () => clockStart + tickCounter * 50;
 const intervals = [];
 const timeouts = [];
 
@@ -417,7 +421,18 @@ function dimIdOf(dim) {
 function keyOf(dim, x, y, z) {
   return (DIM_PREFIX[dimIdOf(dim)] ?? "") + `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
 }
-export const blockOverrides = new Map();
+/** Which 16-block sections of the world hold something in a map of blocks (a look-up in any other needn't build a key). */
+const sectionNo = (dim, x, y, z) => (((x >> 4) + 131072) * 262144 + (z >> 4) + 131072) * 192 + ((y >> 4) + 16) * 3 + dim;
+class BlockMap extends Map {
+  sections = new Set();
+  set(k, v) {
+    const dim = k[1] === "|" ? (k[0] === "n" ? 1 : 2) : 0;
+    const [x, y, z] = (dim ? k.slice(2) : k).split(",");
+    this.sections.add(sectionNo(dim, Number(x), Number(y), Number(z)));
+    return super.set(k, v);
+  }
+}
+export const blockOverrides = new BlockMap();
 /** Redstone power at blocks, as tests set it: "x,y,z" (dimension prefixed as in placed) -> power. */
 export const redstone = new Map();
 /** @param {any} dim @param {number} x @param {number} y @param {number} z @param {number} power */
@@ -425,21 +440,30 @@ export function setRedstone(dim, x, y, z, power) {
   redstone.set(keyOf(dim, x, y, z), power);
 }
 /** every block a script placed: "x,y,z" -> permutation ("n|x,y,z" in the Nether, "e|x,y,z" in the End) */
-export const placed = new Map();
+export const placed = new BlockMap();
 /** The kinds of block ever placed (a search for others needn't look). */
 const everPlaced = new Set();
 /** Blocks with water in them as well ("x,y,z", as placed). */
 export const waterlogged = new Set();
+const DIM_NO = { "minecraft:overworld": 0, "minecraft:nether": 1, "minecraft:the_end": 2 };
 function blockAt(dim, x, y, z) {
-  const key = keyOf(dim, x, y, z);
-  if (blockOverrides.has(key)) return blockOverrides.get(key);
-  const p = placed.get(key);
-  if (p) return p.type.id;
-  const t = sim.terrain?.(dimIdOf(dim), Math.floor(x), Math.floor(y), Math.floor(z));
+  const id = dimIdOf(dim);
+  x = Math.floor(x);
+  y = Math.floor(y);
+  z = Math.floor(z);
+  const sec = sectionNo(DIM_NO[id] ?? 0, x, y, z);
+  if (blockOverrides.sections.has(sec) || placed.sections.has(sec)) {
+    const key = (DIM_PREFIX[id] ?? "") + `${x},${y},${z}`;
+    if (blockOverrides.has(key)) return blockOverrides.get(key);
+    const p = placed.get(key);
+    if (p) return p.type.id;
+  }
+  const t = sim.terrain?.(id, x, y, z);
   if (t) return t;
   return y < stoneTop ? "minecraft:stone" : "minecraft:air";
 }
 export function blockPerm(x, y, z, dim) {
+  if (!placed.sections.has(sectionNo(DIM_NO[dimIdOf(dim)] ?? 0, Math.floor(x), Math.floor(y), Math.floor(z)))) return undefined;
   return placed.get(keyOf(dim, x, y, z));
 }
 /** A block's id, for tests. */
@@ -510,7 +534,14 @@ function liquidsMeet(dim, loc, id) {
 }
 
 /** Blocks a body passes through (everything else is a full cube to the physics here). */
-const PASSABLE = /^minecraft:(air|cave_air|void_air|light_block.*|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|grass|fern|large_fern|deadbush|dead_bush|seagrass|kelp|vine|ladder|torch|wall_torch|soul_torch|redstone_torch|lantern|fire|soul_fire|portal|end_portal|end_gateway|snow_layer|.*_carpet|carpet|rail|.*_rail|redstone_wire|.*pressure_plate|.*_button|lever|.*_sign|.*standing_sign|.*wall_sign|.*_banner|standing_banner|wall_banner|.*_sapling|sapling|dandelion|poppy|.*_tulip|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|sunflower|lilac|rose_bush|peony|.*_mushroom|wheat|carrots|potatoes|beetroot|sweet_berry_bush|web|cobweb|tripwire|string|nether_wart|crimson_roots|warped_roots|nether_sprouts|twisting_vines|weeping_vines|glow_lichen|hanging_roots|cave_vines.*|pink_petals|leaf_litter|wildflowers|bush|firefly_bush|short_dry_grass|tall_dry_grass|cactus_flower|closed_eyeblossom|open_eyeblossom|torchflower|pitcher_plant|golden_dandelion|reeds)$/;
+const PASSES = /^minecraft:(air|cave_air|void_air|light_block.*|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|grass|fern|large_fern|deadbush|dead_bush|seagrass|kelp|vine|ladder|torch|wall_torch|soul_torch|redstone_torch|lantern|fire|soul_fire|portal|end_portal|end_gateway|snow_layer|.*_carpet|carpet|rail|.*_rail|redstone_wire|.*pressure_plate|.*_button|lever|.*_sign|.*standing_sign|.*wall_sign|.*_banner|standing_banner|wall_banner|.*_sapling|sapling|dandelion|poppy|.*_tulip|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|sunflower|lilac|rose_bush|peony|.*_mushroom|wheat|carrots|potatoes|beetroot|sweet_berry_bush|web|cobweb|tripwire|string|nether_wart|crimson_roots|warped_roots|nether_sprouts|twisting_vines|weeping_vines|glow_lichen|hanging_roots|cave_vines.*|pink_petals|leaf_litter|wildflowers|bush|firefly_bush|short_dry_grass|tall_dry_grass|cactus_flower|closed_eyeblossom|open_eyeblossom|torchflower|pitcher_plant|golden_dandelion|reeds)$/;
+/** (each kind of block worked out once) */
+const passes = new Map();
+const PASSABLE = { test(id) {
+  let v = passes.get(id);
+  if (v === undefined) passes.set(id, v = PASSES.test(id));
+  return v;
+} };
 const OPENABLE = /door|trapdoor|fence_gate/;
 function collides(id, perm, dim, x, y, z) {
   if (PASSABLE.test(id)) return false;
@@ -869,7 +900,7 @@ function arrowTick(dim, e) {
       const l = t.location;
       if (Math.abs(e.location.x - l.x) <= w / 2 + 0.3 && Math.abs(e.location.z - l.z) <= w / 2 + 0.3 && e.location.y >= l.y - 0.3 && e.location.y <= l.y + h + 0.3) {
         e.flying = false;
-        const dmg = fireball ? STRAIGHT[e.typeId] : Math.ceil(Math.hypot(v.x, v.y, v.z) * 2);
+        const dmg = fireball ? STRAIGHT[e.typeId] : e.mobDmg ?? Math.ceil(Math.hypot(v.x, v.y, v.z) * 2);
         // (a shot a shield stops sets nothing alight)
         const hurt = dmg > 0 && t.applyDamage(dmg, { cause: "projectile", damagingEntity: owner });
         if (e.typeId === "minecraft:small_fireball" && hurt && !FIRE_PROOF.has(t.typeId)) t.onFire = Math.max(t.onFire ?? 0, 5);
@@ -1029,6 +1060,19 @@ export class Entity {
       }
       if (armor) amount *= 1 - Math.min(20, Math.max(armor / 5, armor - amount / 2)) / 25;
     }
+    // (the Player tests) hurt a moment ago: half a second in which only a harder blow counts,
+    // and then only by what it's harder
+    if (sim.mobs && (MOB_AI[this.typeId] || BODIES.has(this.typeId)) && !/fire|lava|void|fall|override/.test(String(opts?.cause))) {
+      if (tickCounter - (this.hurtTick ?? -99) < 10) {
+        if (amount <= this.hurtBy) return false;
+        const more = amount - this.hurtBy;
+        this.hurtBy = amount;
+        amount = more;
+      } else {
+        this.hurtTick = tickCounter;
+        this.hurtBy = amount;
+      }
+    }
     this.damageTaken += amount;
     if (opts?.damagingEntity && opts.damagingEntity !== this) this.angryAt = opts.damagingEntity;
     hp.setCurrentValue(hp.currentValue - amount);
@@ -1087,10 +1131,11 @@ export class Entity {
     this.knockbacks.push({ x: h.x, z: h.z, y: v, tick: tickCounter });
     // with bodies simulated (the Player tests), a knock moves them
     if (sim.mobs && (MOB_AI[this.typeId] || BODIES.has(this.typeId))) {
-      this.velocity.x += h.x;
-      this.velocity.z += h.z;
+      this.velocity.x = this.velocity.x / 2 + h.x;
+      this.velocity.z = this.velocity.z / 2 + h.z;
       this.velocity.y = Math.max(this.velocity.y, v);
-      if (this.typeId === "minecraft:creeper") this.fuse = Math.max(0, (this.fuse ?? 0) - 10);
+      // (it can't steer till it lands)
+      this.knockedAt = tickCounter;
     }
   }
   applyImpulse(v) {
@@ -1505,14 +1550,15 @@ const FIRE_PROOF = new Set(["minecraft:blaze", "minecraft:ender_dragon", "minecr
   "minecraft:zombie_pigman", "minecraft:zombified_piglin", "minecraft:ghast", "minecraft:strider"]);
 
 // ---------------------------------------------------------------- mobs (sim.mobs)
+// (from the game's behaviour files: a movement of m makes m * m / 0.454 blocks a tick)
 const MOB_AI = {
   "minecraft:zombie": { kind: "melee", speed: 0.115, dmg: 3, reach: 1.7 },
   "minecraft:husk": { kind: "melee", speed: 0.115, dmg: 3, reach: 1.7 },
-  "minecraft:spider": { kind: "melee", speed: 0.15, dmg: 2, reach: 1.7 },
-  "minecraft:cave_spider": { kind: "melee", speed: 0.15, dmg: 2, reach: 1.5 },
-  "minecraft:skeleton": { kind: "ranged", speed: 0.12, dmg: 3, range: 15, cooldown: 40 },
-  "minecraft:stray": { kind: "ranged", speed: 0.12, dmg: 3, range: 15, cooldown: 40 },
-  "minecraft:creeper": { kind: "creeper", speed: 0.1 },
+  "minecraft:spider": { kind: "melee", speed: 0.195, dmg: 2, reach: 1.7, leaps: true },
+  "minecraft:cave_spider": { kind: "melee", speed: 0.195, dmg: 2, reach: 1.5, leaps: true },
+  "minecraft:skeleton": { kind: "ranged", speed: 0.135, dmg: 3, range: 15, cooldown: 60 },
+  "minecraft:stray": { kind: "ranged", speed: 0.135, dmg: 3, range: 15, cooldown: 60 },
+  "minecraft:creeper": { kind: "creeper", speed: 0.125 },
   // as its behaviour file has it: bursts of three fireballs 0.3 s apart every 3 to 5 s, and a
   // hit (6) when something is within 2 blocks
   "minecraft:blaze": { kind: "blaze", speed: 0.05, dmg: 6, range: 24, cooldown: 60, hover: 3 },
@@ -1589,12 +1635,71 @@ function lineOfSight(dim, from, to) {
   }
   return true;
 }
+/**
+ * The way a mob on foot takes round what's between it and its target, as the game's mobs find one:
+ * the places to go through, nearest first (to the nearest place it can get to, if not all the way).
+ */
+function mobWay(dim, e, target) {
+  const open = (x, y, z) => {
+    const id = blockAt(dim, x, y, z);
+    return id === "minecraft:air" || PASSABLE.test(id);
+  };
+  const wet = (x, y, z) => /water|lava/.test(blockAt(dim, x, y, z));
+  const floor = (x, y, z) => !open(x, y, z) && !wet(x, y, z);
+  const at = { x: Math.floor(e.location.x), y: Math.floor(e.location.y + 0.4), z: Math.floor(e.location.z) };
+  const to = { x: Math.floor(target.location.x), y: Math.floor(target.location.y + 0.4), z: Math.floor(target.location.z) };
+  const from = new Map();
+  const key = (x, y, z) => `${x},${y},${z}`;
+  from.set(key(at.x, at.y, at.z), null);
+  let edge = [at];
+  let best = at;
+  let bestD = Infinity;
+  while (edge.length && from.size < 700) {
+    const next = [];
+    for (const n of edge) {
+      const d = Math.hypot(n.x - to.x, (n.y - to.y) * 1.5, n.z - to.z);
+      if (d < bestD) {
+        bestD = d;
+        best = n;
+      }
+      if (d < 1.1) {
+        next.length = 0;
+        edge = [];
+        break;
+      }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = n.x + dx;
+        const z = n.z + dz;
+        let y;
+        if (!open(x, n.y + 1, z)) continue;
+        if (floor(x, n.y, z)) {
+          if (!open(x, n.y + 2, z) || !open(n.x, n.y + 2, n.z)) continue;
+          y = n.y + 1;
+        } else if (!open(x, n.y, z)) continue;
+        else {
+          let down = 0;
+          while (down <= 3 && open(x, n.y - 1 - down, z)) down++;
+          if (down > 3 || !floor(x, n.y - 1 - down, z)) continue;
+          y = n.y - down;
+        }
+        const k = key(x, y, z);
+        if (from.has(k)) continue;
+        from.set(k, n);
+        next.push({ x, y, z });
+      }
+    }
+    edge = next;
+  }
+  const way = [];
+  for (let n = best; n; n = from.get(key(n.x, n.y, n.z))) way.unshift(n);
+  return way.slice(1);
+}
 function mobTick(dim, e) {
   const ai = MOB_AI[e.typeId];
   if (!ai || e.dead) return;
   e.cool = Math.max(0, (e.cool ?? 0) - 1);
   // by day, out under the sky, the undead burn
-  if (SUN_BURNS.has(e.typeId) && dim.id === "minecraft:overworld" && tickCounter % 20 === 0 && !e.isInWater) {
+  if (SUN_BURNS.has(e.typeId) && !sim.noSunBurn && dim.id === "minecraft:overworld" && tickCounter % 20 === 0 && !e.isInWater) {
     const t = world.timeOfDay % 24000;
     if (t < 12500 && underSky(dim, Math.floor(e.location.x), e.location.y, Math.floor(e.location.z))) e.onFire = Math.max(e.onFire ?? 0, 8);
   }
@@ -1624,21 +1729,64 @@ function mobTick(dim, e) {
   const flat = Math.hypot(dx, dz) || 1;
   e.rotation = { x: 0, y: (Math.atan2(-dx, dz) * 180) / Math.PI };
   if (ai.kind === "blaze") return blazeTick(dim, e, ai, target, d);
-  const keepAway = ai.kind === "ranged" && d < 8;
-  const sp = keepAway ? -ai.speed : d > (ai.reach ?? 1.2) * 0.8 ? ai.speed : 0;
-  e.velocity.x = (dx / flat) * sp;
-  e.velocity.z = (dz / flat) * sp;
-  if (ai.hover !== undefined) e.velocity.y = Math.max(-0.08, Math.min(0.08, (target.location.y + ai.hover - e.location.y) * 0.05));
-  else if (e.blockedSideways && e.physOnGround) e.velocity.y = 0.42;
+  // knocked back: it flies till it lands
+  if (e.knockedAt !== undefined) {
+    if (e.physOnGround && tickCounter - e.knockedAt > 2) e.knockedAt = undefined;
+    else if (tickCounter - e.knockedAt > 30) e.knockedAt = undefined;
+  }
+  const flying = e.knockedAt !== undefined;
+  // an archer comes within range and in sight of what it's after, and gives ground when it's close
+  const sees = ai.kind === "ranged" && lineOfSight(dim, { x: e.location.x, y: e.location.y + 1.5, z: e.location.z }, { x: target.location.x, y: target.location.y + 1.4, z: target.location.z });
+  const sp = ai.kind === "ranged" ? (!sees || d > ai.range - 3 ? ai.speed : d < 7 ? -ai.speed : 0)
+    : ai.kind === "creeper" && e.fuse > 0 ? 0 : d > (ai.reach ?? 1.2) * 0.8 ? ai.speed : 0;
+  if (!flying) {
+    let hx = dx / flat;
+    let hz = dz / flat;
+    if (sp > 0 && flat > 1.5) {
+      // straight at it, unless something has stopped it or it can't see it: then the way round
+      if (e.blockedSideways) e.held = (e.held ?? 0) + 1;
+      if (tickCounter - (e.wayAt ?? -99) >= 20 && (e.held > 6 || e.way || !lineOfSight(dim, { x: e.location.x, y: e.location.y + 1.4, z: e.location.z }, { x: target.location.x, y: target.location.y + 1.4, z: target.location.z }))) {
+        e.wayAt = tickCounter + Math.floor(Math.random() * 5);
+        e.way = mobWay(dim, e, target);
+        e.held = 0;
+        if (e.way.length < 2) e.way = undefined;
+      }
+      while (e.way?.length && Math.hypot(e.way[0].x + 0.5 - e.location.x, e.way[0].z + 0.5 - e.location.z) < 0.35) e.way.shift();
+      if (e.way && !e.way.length) e.way = undefined;
+      if (e.way) {
+        const wx = e.way[0].x + 0.5 - e.location.x;
+        const wz = e.way[0].z + 0.5 - e.location.z;
+        const w = Math.hypot(wx, wz) || 1;
+        hx = wx / w;
+        hz = wz / w;
+      }
+    }
+    e.velocity.x = hx * sp;
+    e.velocity.z = hz * sp;
+    if (ai.hover !== undefined) e.velocity.y = Math.max(-0.08, Math.min(0.08, (target.location.y + ai.hover - e.location.y) * 0.05));
+    else if (e.blockedSideways && e.physOnGround) e.velocity.y = 0.42;
+    // a spider jumps at what it's after
+    else if (ai.leaps && e.physOnGround && d > 2 && d < 4 && Math.random() < 0.1) {
+      e.velocity.x = (dx / flat) * 0.4;
+      e.velocity.z = (dz / flat) * 0.4;
+      e.velocity.y = 0.4;
+      e.knockedAt = tickCounter;
+    }
+  }
   if (ai.kind === "creeper") {
-    if (d < 3) e.fuse = (e.fuse ?? 0) + 1;
-    else if (d > 7) e.fuse = 0;
+    // it lights its fuse within two and a half blocks, stands still while it hisses, and gives
+    // up when what it's after gets six away (or out of its sight)
+    const near = d < 6 && lineOfSight(dim, { x: e.location.x, y: e.location.y + 1.4, z: e.location.z }, { x: target.location.x, y: target.location.y + 1.4, z: target.location.z });
+    if ((e.fuse ?? 0) > 0 ? near : d < 2.5 && near) e.fuse = (e.fuse ?? 0) + 1;
+    else e.fuse = 0;
     if ((e.fuse ?? 0) >= 30) {
       dim.createExplosion(e.location, 3, { breaksBlocks: false, source: e });
       for (const v of [...dim.entities]) {
         if (!v.valid || v === e || !v.components["minecraft:health"]) continue;
         const r = Math.hypot(v.location.x - e.location.x, v.location.y - e.location.y, v.location.z - e.location.z);
-        if (r < 6) v.applyDamage(Math.max(1, Math.round((1 - r / 6) * 22)), { cause: "entityExplosion", damagingEntity: e });
+        if (r >= 6) continue;
+        const i = 1 - r / 6;
+        v.applyDamage(Math.round(((i * i + i) / 2) * 42 + 1), { cause: "entityExplosion", damagingEntity: e });
       }
       e.valid = false;
     }
@@ -1647,16 +1795,28 @@ function mobTick(dim, e) {
   if (e.cool > 0) return;
   if (ai.kind === "ranged" && d <= ai.range) {
     // it has to see what it shoots at
-    if (!lineOfSight(dim, { x: e.location.x, y: e.location.y + 1.5, z: e.location.z }, { x: target.location.x, y: target.location.y + 1.4, z: target.location.z })) return;
+    if (!sees) return;
     e.cool = ai.cooldown;
-    // a shot takes time to fly: the farther, the likelier it misses
-    if (Math.random() > (d < 8 ? 0.8 : 0.55)) return;
-    // (a shot a shield stops sets nothing alight)
-    const hurt = target.applyDamage(ai.dmg, { cause: "projectile", damagingEntity: e });
-    if (ai.fire && hurt) target.onFire = Math.max(target.onFire ?? 0, 5);
+    // a real arrow at where its target is now (a little high, for the drop), its aim off a bit
+    const from = { x: e.location.x, y: e.location.y + 1.5, z: e.location.z };
+    const g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.09;
+    const to = { x: target.location.x, y: target.location.y + 1.1 + flat * 0.12, z: target.location.z };
+    const len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1;
+    const v = { x: (to.x - from.x) / len + g(), y: (to.y - from.y) / len + g(), z: (to.z - from.z) / len + g() };
+    const arrow = new Entity(dim, "minecraft:arrow", { x: from.x + v.x, y: from.y + v.y, z: from.z + v.z });
+    arrow.spawnTick = tickCounter;
+    arrow.mobDmg = ai.dmg;
+    arrow.components["minecraft:projectile"].owner = e;
+    arrow.components["minecraft:projectile"].shoot({ x: v.x * 1.6, y: v.y * 1.6, z: v.z * 1.6 });
+    dim.entities.push(arrow);
   } else if (d <= (ai.reach ?? 1.7)) {
     e.cool = 20;
-    target.applyDamage(ai.dmg, { cause: "entityAttack", damagingEntity: e });
+    // a blow throws it back
+    if (target.applyDamage(ai.dmg, { cause: "entityAttack", damagingEntity: e }) && BODIES.has(target.typeId)) {
+      target.velocity.x = target.velocity.x / 2 + (dx / flat) * 0.4;
+      target.velocity.z = target.velocity.z / 2 + (dz / flat) * 0.4;
+      target.velocity.y = Math.max(target.velocity.y, 0.36);
+    }
   }
 }
 /**
@@ -1873,8 +2033,12 @@ class Dimension {
     this.heightRange = id === "minecraft:nether" ? { min: 0, max: 128 } : id === "minecraft:the_end" ? { min: 0, max: 256 } : { min: -64, max: 320 };
   }
   _physics() {
+    const people = this.entities.filter((e) => e.valid && (e.typeId === "zt:player" || e.typeId === "minecraft:player"));
     for (const e of [...this.entities]) {
       if (!e.valid || e.dimension !== this) continue;
+      // an animal standing far from everyone isn't ticked (as beyond the game's simulation distance)
+      if (sim.mobs && e.physOnGround && MOB_AI[e.typeId]?.kind === "passive" && people.length &&
+          !people.some((p) => Math.abs(p.location.x - e.location.x) < 72 && Math.abs(p.location.z - e.location.z) < 72)) continue;
       if (sim.mobs && MOB_AI[e.typeId]) mobTick(this, e);
       if (sim.portals) portalTick(this, e);
       if (e.dimension !== this) continue;

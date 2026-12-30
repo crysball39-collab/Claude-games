@@ -1,12 +1,16 @@
-// How a Player fights, as a Bedrock player does: it closes in and hits as fast as a blow can
-// land (Bedrock has no attack cooldown, but a mob can only be hurt twice a second), jumps for
-// critical hits, raises its shield against arrows and blasts, hits a creeper and backs off,
-// shoots its bow at what it can't reach (and leads a moving target), and runs when a fight
-// goes badly.
+// How a Player fights, as a good Bedrock player does. It takes on everything about it at once: it
+// picks whom to hit next (a creeper close by first), stays just out of a zombie's reach and just
+// within its own, hits as fast as a blow can land (Bedrock has no attack cooldown, but a mob can
+// only be hurt twice a second) and follows up as the mob is knocked back, or steps back when
+// several press it, jumps for critical hits, runs zigzag at a skeleton so its arrows go by,
+// raises its shield against shots, blasts and heavy blows, hits a creeper and is gone before it
+// goes off, shoots its bow at what it can't reach (and leads a moving target), pillars up out of
+// the reach of a crowd and hits it from up there, and runs when a fight goes badly.
 import { system } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
+import * as P from "./bot_path.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -16,8 +20,9 @@ import * as S from "./bot_skills.js";
 export const REACH = 3;
 /** Mobs that fight from a distance (a shield is worth raising). */
 export const RANGED = new Set(["minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:pillager", "minecraft:blaze",
-  "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "zt:skeleton_minion", "zt:shroom_skeleton",
-  "zt:radioactive_skeleton", "zt:armored_skeleton", "zt:necromancer"]);
+  "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "minecraft:parched", "minecraft:evocation_illager",
+  "zt:skeleton_minion", "zt:shroom_skeleton", "zt:radioactive_skeleton", "zt:armored_skeleton", "zt:dread_skeleton",
+  "zt:necromancer", "zt:necromancer_minion"]);
 /** Mobs a sword can't reach: bow work. */
 export const FLYING = new Set(["minecraft:ghast", "minecraft:phantom", "minecraft:ender_dragon", "minecraft:ender_crystal"]);
 const UNDEAD = /zombie|husk|drowned|skeleton|stray|wither|phantom|zoglin|bogged|zombified/;
@@ -29,6 +34,16 @@ const SIZE = {
   "minecraft:pig": [0.45, 0.9], "minecraft:cow": [0.45, 1.3], "minecraft:sheep": [0.45, 1.3], "minecraft:ender_crystal": [1, 2],
   "minecraft:hoglin": [0.7, 1.4], "minecraft:silverfish": [0.2, 0.3], "minecraft:endermite": [0.2, 0.3], "minecraft:wolf": [0.3, 0.8],
   "minecraft:rabbit": [0.2, 0.5], "minecraft:creeper": [0.3, 1.7], "zt:radioactive_creeper": [0.3, 1.7], "minecraft:iron_golem": [0.7, 2.9], "minecraft:ravager": [1, 2.2],
+  "minecraft:phantom": [0.45, 0.5], "minecraft:vex": [0.2, 0.8], "minecraft:guardian": [0.42, 0.85], "minecraft:zoglin": [0.7, 1.4], "minecraft:blaze": [0.25, 1.8],
+  "zt:dread_knight": [0.42, 2.5], "zt:necromancer": [0.35, 2.3], "zt:dread_lich": [0.45, 3.2], "zt:crabulon": [4.5, 6], "zt:shroomy_crab": [0.4, 0.55],
+  "zt:spider_minion": [0.7, 0.9], "zt:silverfish_minion": [0.3, 0.4], "zt:iron_golem_minion": [0.7, 2.9],
+};
+/** How hard a mob hits (3 if it isn't here). */
+const BLOW = {
+  "minecraft:spider": 2, "minecraft:silverfish": 1, "minecraft:enderman": 7, "minecraft:vindicator": 8, "minecraft:piglin_brute": 7, "minecraft:hoglin": 6,
+  "minecraft:zoglin": 6, "minecraft:wither_skeleton": 6, "minecraft:iron_golem": 14, "minecraft:phantom": 6, "minecraft:blaze": 5, "minecraft:magma_cube": 4,
+  "minecraft:zombie_pigman": 5, "minecraft:zombified_piglin": 5, "minecraft:piglin": 5,
+  "zt:dread_knight": 11, "zt:zombie_minion": 5, "zt:dread_zombie": 4, "zt:radiation_zombie": 4, "zt:shroom_zombie": 4, "zt:iron_golem_minion": 12, "zt:necromancer": 6,
 };
 /** Experience a player gets for a kill. */
 export function killXp(typeId) {
@@ -101,7 +116,8 @@ export function hit(bot, t, now) {
   if (now - (bot.lastHit ?? -99) < (bot.hitGap ?? 10)) return false;
   if (!inReach(bot, t)) return false;
   bot.lastHit = now;
-  bot.hitGap = 8 + Math.floor(Math.random() * 4);
+  // (what's been hurt can't be hurt again for half a second)
+  bot.hitGap = 10 + Math.floor(Math.random() * 2);
   if (bot.use === 3) B.setUse(bot, 0);
   B.lookAt(bot, centre(t), 8, 5);
   B.swing(bot);
@@ -131,7 +147,11 @@ export function hit(bot, t, now) {
   } catch {
     /* ignore */
   }
-  if (!ok) return false;
+  if (!ok) {
+    // someone else has just hit it: again in a moment
+    bot.hitGap = 3;
+    return false;
+  }
   const l = bot.entity.location;
   const dx = t.location.x - l.x;
   const dz = t.location.z - l.z;
@@ -242,6 +262,25 @@ export function incoming(bot) {
   return undefined;
 }
 
+/** Who shot at it: whoever's shot it sees coming, or the nearest thing about that shoots and has a clear line to it. @param {any} bot */
+export function whoShot(bot) {
+  const p = incoming(bot);
+  try {
+    const owner = p?.getComponent("minecraft:projectile")?.owner;
+    if (owner?.isValid) return owner;
+  } catch {
+    /* it's gone */
+  }
+  try {
+    const eye = B.eye(bot);
+    const near = bot.entity.dimension.getEntities({ location: eye, maxDistance: 30 }).filter((e) => RANGED.has(e.typeId) && alive(e));
+    near.sort((a, b) => B.dist(a.location, eye) - B.dist(b.location, eye));
+    return near.slice(0, 6).find((e) => Sense.clearSight(bot.entity.dimension, eye, e.getHeadLocation()));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Is anything that shoots or throws (a blaze, a skeleton) about and after it? @param {any} bot @param {number} r */
 export function shootersNear(bot, r) {
   try {
@@ -251,6 +290,29 @@ export function shootersNear(bot, r) {
   }
 }
 
+/** Would an arrow at t get there: nothing in its way? @param {any} bot @param {Entity} t */
+export function lineOfFire(bot, t) {
+  const eye = B.eye(bot);
+  const to = centre(t);
+  const len = B.dist(eye, to);
+  const a = aim(eye, to, 3);
+  if (!a.ok) return false;
+  const dim = bot.entity.dimension;
+  const h = Math.hypot(to.x - eye.x, to.z - eye.z) || 1;
+  let last = "";
+  for (let d = 0.8; d < len - 0.6; d += 0.7) {
+    // (the way an arrow goes: up a little, then down)
+    const f = (d / len) * h;
+    const p = { x: Math.floor(eye.x + ((to.x - eye.x) / h) * f), y: Math.floor(eye.y - 0.1 + Math.tan(a.pitch) * f - 0.0028 * f * f),
+      z: Math.floor(eye.z + ((to.z - eye.z) / h) * f) };
+    const k = `${p.x},${p.y},${p.z}`;
+    if (k === last) continue;
+    last = k;
+    if (!D.isPassable(B.idAt(dim, p))) return false;
+  }
+  return true;
+}
+
 /** Has it a bow and arrows? @param {any} bot */
 export function canShoot(bot) {
   return Inv.has(bot, "minecraft:bow") && Inv.has(bot, "minecraft:arrow");
@@ -258,8 +320,9 @@ export function canShoot(bot) {
 
 /**
  * Draw the bow, aim (leading a moving target) and loose an arrow. True if it shot. Wary, it
- * lets the draw go when it sees something coming at it (to get its shield up).
- * @param {any} bot @param {Entity} t @param {{draw?: number, wary?: boolean}} [o]
+ * lets the draw go when it sees something coming at it (to get its shield up); with `dodge` (which
+ * side it's going) it steps to the side while it draws.
+ * @param {any} bot @param {Entity} t @param {{draw?: number, wary?: boolean, dodge?: {side: number}}} [o]
  */
 export function* shoot(bot, t, o = {}) {
   if (!canShoot(bot) || !Inv.hold(bot, "minecraft:bow")) return false;
@@ -272,9 +335,22 @@ export function* shoot(bot, t, o = {}) {
       return false;
     }
     B.lookAt(bot, centre(t), 6, 6);
+    if (o.dodge && i % 5 === 0 && bot.onGround) {
+      const l = bot.entity.location;
+      const d = Math.max(0.5, B.flat(l, t.location));
+      const x = (-(t.location.z - l.z) / d) * o.dodge.side;
+      const z = ((t.location.x - l.x) / d) * o.dodge.side;
+      const w = P.wayAhead(bot.entity.dimension, l, x, z, 1.2);
+      if (w.d >= 1.2) B.moveTo(bot, { x: l.x + x * 1.2, y: w.y, z: l.z + z * 1.2 }, { speed: "slow", tol: 0.1, go: true });
+      else {
+        o.dodge.side = -o.dodge.side;
+        B.stop(bot);
+      }
+    }
     yield;
   }
   B.setUse(bot, 0);
+  B.stop(bot);
   const e = bot.entity;
   const eye = B.eye(bot);
   let target = centre(t);
@@ -313,245 +389,425 @@ export function* shoot(bot, t, o = {}) {
 // ---------------------------------------------------------------- a fight
 /** Hold its best weapon and get its shield on. @param {any} bot */
 export function armUp(bot) {
+  drawSword(bot);
+  Inv.equipArmor(bot);
+}
+/** @param {any} bot */
+function drawSword(bot) {
   const w = Inv.bestWeapon(bot);
   if (w) Inv.holdId(bot, w);
-  Inv.equipArmor(bot);
 }
 /** @param {any} bot */
 function hasShield(bot) {
   return Inv.getEquip(bot, "Offhand")?.typeId === "minecraft:shield";
 }
 
+/** What a mob does in a fight: "boom" (a creeper), "fly", "shoot" or "melee". @param {string} id */
+const styleOf = (id) => (Sense.CREEPERS.has(id) ? "boom" : FLYING.has(id) ? "fly" : RANGED.has(id) ? "shoot" : "melee");
+const halfOf = (id) => SIZE[id]?.[0] ?? 0.3;
+const blowOf = (id) => BLOW[id] ?? 3;
+
+/** @typedef {{e: Entity, id: string, how: string}} Foe */
 /**
- * Fight one mob until it dies, gets away, or the fight goes badly.
+ * The foes about it that it knows of: what attacks on sight, and what it has a quarrel with (not
+ * what's too much for it: that it runs from). Looked up a few times a second.
+ * @param {any} bot @param {number} [r] @returns {Foe[]}
+ */
+export function foesNear(bot, r = 12) {
+  const now = system.currentTick;
+  const l = bot.entity.location;
+  if (!bot.foes || now - bot.foes.at >= 4 || now < bot.foes.at || bot.foes.r < r) {
+    /** @type {Foe[]} */
+    const list = [];
+    let found = [];
+    try {
+      found = bot.entity.dimension.getEntities({ location: l, maxDistance: r, excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"] });
+    } catch {
+      /* not loaded */
+    }
+    for (const e of found) {
+      const id = e.typeId;
+      const kind = Sense.kindOf(e, id);
+      if (kind === "thing" || kind === "other" || kind === "dread" || e.id === bot.entity.id) continue;
+      if (kind !== "hostile" && !bot.angry.has(e.id)) continue;
+      if ((!bot.seen.has(e.id) && B.dist(e.location, l) > 4) || !alive(e)) continue;
+      list.push({ e, id, how: styleOf(id) });
+    }
+    bot.foes = { at: now, r, list };
+  }
+  return bot.foes.list.filter((f) => f.e.isValid);
+}
+/** Whom to go for: the nearest, a creeper that's close before anything, one a blow will finish sooner. @param {any} bot @param {Entity | undefined} cur @param {Foe[]} foes */
+function pickFoe(bot, cur, foes) {
+  const now = system.currentTick;
+  const l = bot.entity.location;
+  const strike = Inv.heldDamage(bot);
+  const pressed = foes.some((f) => f.how === "melee" && B.dist(f.e.location, l) < 4);
+  let best;
+  let score = Infinity;
+  for (const f of foes) {
+    if (!alive(f.e)) continue;
+    const p = f.e.location;
+    const d = B.dist(p, l);
+    if ((bot.ignore?.get(f.e.id) ?? 0) > now && d > 3.5) continue;
+    let s = d;
+    if (f.how === "boom") s += d < 6 ? -5 : 2;
+    else if (f.how !== "melee") s += pressed ? 4 : 0;
+    if (Math.abs(p.y - l.y) > 3.5) s += 5;
+    if (f.e.id === cur?.id) s -= 1.5;
+    if (d < 6 && hpOf(f.e) <= strike) s -= 1.5;
+    if (s < score) {
+      score = s;
+      best = f.e;
+    }
+  }
+  return best;
+}
+/**
+ * How bad it looks: about how much of the health it can spare a fight with all of these will cost
+ * (1: all of it). What shoots costs the most, unless it has a shield.
+ * @param {any} bot @param {Foe[]} foes
+ */
+export function outlook(bot, foes) {
+  const mine = Math.max(1, D.toolInfo(Inv.bestWeapon(bot)).damage) / 11;
+  const soak = 1 - Math.min(20, Inv.armorPoints(bot)) * 0.032;
+  const shield = hasShield(bot);
+  const l = bot.entity.location;
+  let t = 0;
+  let harm = 0;
+  for (const f of [...foes].sort((a, b) => B.dist(a.e.location, l) - B.dist(b.e.location, l))) {
+    if (f.how === "boom") {
+      harm += 2 * soak;
+      continue;
+    }
+    t += hpOf(f.e) / mine;
+    harm += blowOf(f.id) * soak * (t / 20) * (f.how === "melee" ? 0.14 : shield ? 0.2 : 0.9);
+  }
+  return harm / Math.max(1, B.health(bot) - 4);
+}
+/**
+ * Is it time to run? It's badly hurt, or it would be by the end of this (unless what's left of
+ * them is all but dead, or there's no outrunning them).
+ * @param {any} bot @param {Foe[]} foes @param {number} [least] the health it won't go below
+ */
+export function losing(bot, foes, least) {
+  if (!foes.length) return false;
+  const hp = B.health(bot);
+  const l = bot.entity.location;
+  const near = foes.filter((f) => B.dist(f.e.location, l) < (f.how === "melee" || f.how === "boom" ? 10 : 18));
+  if (!near.length) return false;
+  const one = near.length === 1 && near[0].how === "melee";
+  const low = least ?? (one ? 4 : bot.persona.brave > 0.7 ? 5 : 7) - (Inv.armorPoints(bot) >= 12 ? 2 : 0);
+  // one more blow (or two, if it can take what comes back) and that's that
+  if (near.length === 1 && near[0].how !== "boom" && inReach(bot, near[0].e) && hpOf(near[0].e) <= Inv.heldDamage(bot) * (hp > 4 ? 2 : 1)) return false;
+  // swimming it's no faster than they are
+  if (bot.inWater && near.every((f) => f.how === "melee") && hp > 3) return false;
+  return hp <= low || outlook(bot, near) > 1;
+}
+
+/**
+ * Where to step next in a fight: away from what's about to hit it (far away from a hissing
+ * creeper), toward the one it's after until that's just within its reach, and to the side: round
+ * a crowd, across a skeleton's aim. The ground has the last word (no walls, no holes).
+ * @param {any} bot @param {Entity} t @param {Foe[]} foes @param {any} st @param {number} now
+ */
+function footwork(bot, t, foes, st, now) {
+  const l = bot.entity.location;
+  const dim = bot.entity.dimension;
+  let x = 0;
+  let z = 0;
+  let run = false;
+  for (const f of foes) {
+    const p = f.e.location;
+    if (Math.abs(p.y - l.y) > 4) continue;
+    const d = Math.max(0.01, B.flat(l, p));
+    let k = 0;
+    if (f.how === "boom") {
+      const lit = st.lit.has(f.e.id);
+      const keep = lit ? 7 : 3.05;
+      if (d < keep) k = lit ? 4 : 0.6 + (keep - d) * 2;
+      if (d < keep && (lit || d < 2.7)) run = true;
+    } else if (f.how === "melee") {
+      // its arm's length, and a bit
+      const keep = halfOf(f.id) + 1.75;
+      if (d < keep) k = 0.5 + (keep - d) * 1.6;
+      else if (f.e.id !== t.id && d < keep + 1.4) k = 0.35;
+      if (d < keep - 0.7) run = true;
+    }
+    x += ((l.x - p.x) / d) * k;
+    z += ((l.z - p.z) / d) * k;
+  }
+  const p = t.location;
+  const how = styleOf(t.typeId);
+  const half = halfOf(t.typeId);
+  const d = Math.max(0.01, B.flat(l, p));
+  // just within its reach (nearer to one that's lower or higher)
+  const eye = B.eye(bot);
+  const high = Math.abs(nearestPoint(t, eye).y - eye.y);
+  const want = Math.min(how === "boom" ? 3.15 : how === "melee" ? half + 2.45 : half + 1.7, half + Math.sqrt(Math.max(0.1, 8.2 - high * high)));
+  const ux = (p.x - l.x) / d;
+  const uz = (p.z - l.z) / d;
+  if (d > want && !st.lit.has(t.id)) {
+    const k = Math.min(1, 0.35 + (d - want) * 0.5);
+    x += ux * k;
+    z += uz * k;
+  }
+  if (now >= st.turnAt) {
+    if (st.turnAt && Math.random() < 0.8) st.side = -st.side;
+    st.turnAt = now + (how === "shoot" ? 8 + Math.floor(Math.random() * 9) : 25 + Math.floor(Math.random() * 35));
+  }
+  const across = (how === "shoot" && d > 3.5 ? 0.9 : foes.length > 1 ? 0.5 : 0.2) * st.side;
+  x -= uz * across;
+  z += ux * across;
+  const m = Math.hypot(x, z);
+  if (m < 0.15) {
+    B.stop(bot);
+    return;
+  }
+  x /= m;
+  z /= m;
+  const sprint = (run || d > want + 1.6 || (how === "shoot" && d > want + 0.4)) && bot.hunger > 6;
+  const near = d - want;
+  const far = sprint ? 2.2 : !run && near > 0 && near < 1.3 ? Math.max(0.5, near) : 1.3;
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
+    const cs = Math.cos(turn * st.side);
+    const sn = Math.sin(turn * st.side);
+    const vx = x * cs - z * sn;
+    const vz = x * sn + z * cs;
+    const w = P.wayAhead(dim, l, vx, vz, far, { drop: 2, wet: bot.inWater });
+    if (w.d < far - 0.01) continue;
+    if (/lava|fire|magma|cactus|sweet_berry|powder_snow/.test(B.idAt(dim, { x: l.x + vx * far, y: w.y - 0.5, z: l.z + vz * far }) +
+        B.idAt(dim, { x: l.x + vx * far, y: w.y + 0.5, z: l.z + vz * far }))) continue;
+    B.moveTo(bot, { x: l.x + vx * far, y: w.y, z: l.z + vz * far }, { speed: sprint ? "sprint" : "walk", tol: 0.1, go: true });
+    // no room that way: next time round it goes the other
+    if (Math.abs(turn) >= 1) st.turnAt = Math.min(st.turnAt, now + 4);
+    return;
+  }
+  // cornered
+  st.side = -st.side;
+  B.stop(bot);
+}
+
+/**
+ * Fight: this mob, and whatever else is after it, until there's none left, they get away, or it
+ * goes badly.
  * Returns "killed", "gone", "lost" (out of reach), "flee" (it should run) or "timeout".
  * @param {any} bot @param {Entity} t @param {{ticks?: number, fleeHp?: number, giveUp?: number, bow?: boolean}} [o]
  */
 export function* fight(bot, t, o = {}) {
   const limit = o.ticks ?? 900;
-  const fleeHp = o.fleeHp ?? (bot.persona.brave > 0.7 ? 4 : 7);
-  let id = t.id;
+  const first = t.id;
+  // (an animal it's hunting is no battle: it keeps after that one)
+  const battle = Sense.hostile(t) || bot.angry.has(t.id);
+  bot.ignore ??= new Map();
   armUp(bot);
   bot.busyLook = true;
-  // a creeper's fuse, as near as it can tell (when it came close enough to light it), and
-  // whether it got its blow in this time
-  let lit = 0;
-  let struck = false;
-  // times it came in on a creeper and couldn't land a blow (one down a hole it can't reach)
-  let misses = 0;
-  /** where it's backing off to (kept a few ticks, so it doesn't dither) */
-  let retreat;
-  let retreatUntil = 0;
-  let lastPos;
-  let stillFor = 0;
-  let stuck = 0;
-  let lastD = Infinity;
-  // a fight going nowhere: shot again and again, no blow landed
-  const hp0 = B.health(bot);
-  let tHp0;
-  try {
-    tHp0 = t.getComponent("minecraft:health")?.currentValue;
-  } catch {
-    tHp0 = undefined;
-  }
-  // arrows that did it no harm: after twenty (stuck in a wall, out of true range) it gives up,
-  // unless things are shooting at it (a blaze is hard to hit, but it has to be fought)
-  let shots = 0;
-  let hpAtShot = tHp0;
-  const futile = () => {
-    let hp;
-    try {
-      hp = t.getComponent("minecraft:health")?.currentValue;
-    } catch {
-      hp = undefined;
-    }
-    if (hp === undefined || hpAtShot === undefined || hp < hpAtShot) {
-      hpAtShot = hp;
-      shots = 0;
-      return false;
-    }
-    const underFire = bot.lastAttacker && RANGED.has(bot.lastAttacker.typeId) && system.currentTick - (bot.lastAttackerAt ?? -1e9) < 200;
-    return shots >= 20 && !underFire;
+  const st = {
+    side: Math.random() < 0.5 ? 1 : -1, turnAt: 0,
+    // when each creeper lit its fuse, as near as it can tell
+    lit: new Map(),
+    // arrows that did it no harm, and its health then
+    shots: 0, hpThen: hpOf(t),
+    // when it last got anywhere with this one, and the nearest it's been
+    gain: system.currentTick, best: Infinity,
+    clear: false, looked: -99, steer: 0, jumped: 0, towered: false,
   };
-  const started = system.currentTick;
+  /** @param {Entity} next */
+  const turnTo = (next) => {
+    t = next;
+    st.shots = 0;
+    st.hpThen = hpOf(t);
+    st.gain = system.currentTick;
+    st.best = Infinity;
+    st.looked = -99;
+  };
+  let foes = battle ? foesNear(bot) : [];
+  const done = () => (bot.lastKill === first || !alive(t) ? "killed" : "gone");
   try {
     for (let i = 0; i < limit; i++) {
       const now = system.currentTick;
-      if (!alive(t)) return bot.lastKill === id ? "killed" : t.isValid ? "killed" : "gone";
-      if (B.health(bot) <= fleeHp && !o.fleeHp) return "flee";
-      if (RANGED.has(t.typeId) && now - started > 120 && hp0 - B.health(bot) >= 7) {
-        let tHp;
-        try {
-          tHp = t.getComponent("minecraft:health")?.currentValue;
-        } catch {
-          tHp = undefined;
-        }
-        if (tHp !== undefined && tHp0 !== undefined && tHp >= tHp0) return "lost";
-      }
-      // a creeper creeping up on it while it fights something else: that first
-      if (!Sense.CREEPERS.has(t.typeId)) {
-        const boom = creeperNear(bot, 4.5);
-        if (boom) {
-          t = boom;
-          id = t.id;
-          lit = 0;
-          struck = false;
-          hpAtShot = undefined;
-          continue;
+      if (battle) {
+        if (i % 4 === 0 || !alive(t)) {
+          foes = foesNear(bot);
+          const next = pickFoe(bot, t, foes);
+          if (next && next.id !== t.id) turnTo(next);
         }
       }
-      bot.lastTargetPos = { ...t.location };
+      if (!alive(t)) return bot.lastKill === t.id || bot.lastKill === first || t.isValid ? "killed" : "gone";
       const l = bot.entity.location;
-      const c = centre(t);
-      const d = B.dist(B.eye(bot), nearestPoint(t, B.eye(bot)));
-      if (d > (o.giveUp ?? 24) || t.dimension.id !== bot.entity.dimension.id) return "lost";
-      B.lookAt(bot, c, 6, 5);
-      const creeper = Sense.CREEPERS.has(t.typeId);
-      // a creeper lights its fuse when it gets within about three blocks, and it goes off a
-      // second and a half later unless what it's after gets more than six or seven away. So:
-      // one blow as it comes in (it knocks it back), then away out of its range, and again
-      if (creeper) {
-        const fd = B.dist(l, t.location);
-        if (fd < 3.3 && !lit) {
-          lit = now;
-          if (!inReach(bot, t) && ++misses >= 3) return "lost";
-        } else if (fd > 7.2) lit = 0;
-        // in water it can't get away fast enough: out onto dry land first
-        if (lit || (bot.inWater && fd < 7.5)) {
-          if (!struck && lit && now - lit < 6 && (bot.onGround || bot.inWater)) {
-            struck = hit(bot, t, now);
-            if (struck) misses = 0;
-          }
-          // which way (the same way a few ticks, unless it's got nowhere)
-          const moved = lastPos ? B.flat(lastPos, l) : 1;
-          if (!retreat || now >= retreatUntil || (moved < 0.03 && now - retreatUntil > -6)) {
-            // (away from whatever else is at it too)
-            retreat = awayFrom(bot, [t.location, ...closeBy(bot, t)], 5);
-            retreatUntil = now + 10;
-          }
-          // one more blow finishes it, or it's cornered (nowhere to go, or not getting anywhere):
-          // hit it, and again (each blow knocks it back)
-          stillFor = moved < 0.03 ? stillFor + 1 : 0;
-          lastPos = { ...l };
-          let left = 20;
-          try {
-            left = t.getComponent("minecraft:health")?.currentValue ?? 20;
-          } catch {
-            left = 20;
-          }
-          const finish = left <= D.toolInfo(Inv.held(bot)?.typeId).damage;
-          if ((finish || !retreat || stillFor > 8) && inReach(bot, t)) {
-            hit(bot, t, now);
-            if (finish || !retreat) B.stop(bot);
-          } else if (retreat) B.moveTo(bot, retreat, { speed: "sprint" });
-          // it can't get clear in time: its shield between them
-          if (fd < 4.5 && now - lit > 16 && hasShield(bot)) B.setUse(bot, 3);
-          else if (bot.use === 3) B.setUse(bot, 0);
-          yield;
-          continue;
-        }
-        struck = false;
-        retreat = undefined;
-        if (bot.use === 3) B.setUse(bot, 0);
-      }
-      // out of a sword's reach: a bow if it's up in the air (or across a gap, or it shoots back),
-      // else close in
-      const above = c.y - l.y > 3.5;
-      const shooter = (t.typeId === "minecraft:blaze" || t.typeId === "minecraft:ghast") && canShoot(bot);
-      // a blaze or a ghast: its shield up to what it throws (a blaze's come in threes), and the
-      // bow in the seconds between
-      if (shooter && d > REACH - 0.3) {
-        const shield = hasShield(bot);
-        const thrown = now - Math.max(bot.blockedAt ?? -1e9, bot.shotAt ?? -1e9);
-        if (shield && (thrown < 14 || incoming(bot))) {
-          if (bot.use !== 3) B.setUse(bot, 3);
-          B.stop(bot);
-          yield;
-          continue;
-        }
-        if (futile()) return "lost";
-        const shot = yield* shoot(bot, t, { draw: 16, wary: shield });
-        if (shot) shots++;
-        armUp(bot);
-        if (!shot) {
-          if (shield) B.setUse(bot, 3);
-          yield;
-        }
-        continue;
-      }
-      if ((FLYING.has(t.typeId) || above || o.bow || (creeper && d > 5)) && canShoot(bot) && d > 4) {
-        if (futile()) return "lost";
-        yield* shoot(bot, t);
-        shots++;
-        armUp(bot);
-        // between shots, its shield up against what the thing throws back
-        if (RANGED.has(t.typeId) && hasShield(bot)) B.setUse(bot, 3);
-        yield* S.wait(8 + Math.floor(Math.random() * 10));
-        if (bot.use === 3) B.setUse(bot, 0);
-        continue;
-      }
-      if (d > REACH - 0.3) {
-        // shield up against arrows while it walks in
-        if (RANGED.has(t.typeId) && hasShield(bot) && d > 5) {
-          B.setUse(bot, 3);
-          bot.slow = true;
-        } else if (bot.use === 3) {
-          B.setUse(bot, 0);
-          bot.slow = false;
-        }
-        if (d > 7 || stuck > 20) {
-          // a proper way round whatever's between
-          bot.slow = false;
-          // (on foot: no pillaring up to a thing in the air, no bridging; under it will do)
-          const p = B.blockPos(t.location);
-          const air = FLYING.has(t.typeId) || t.typeId === "minecraft:blaze" || c.y - l.y > 2.5;
-          const r = yield* S.plan(bot, air ? { x: p.x, z: p.z, r: 2.5 } : { ...p, r: 1.5 }, { maxNodes: 700, noPlace: true });
-          const watch = Sense.CREEPERS.has(t.typeId) ? undefined : () => !!creeperNear(bot, 4.5);
-          if (r.path.length) yield* S.follow(bot, r.path.slice(0, 4), { speed: "sprint", interrupt: watch });
-          else if (++stuck > 60) return "lost";
-          if (r.path.length) stuck = 0;
-        } else {
-          B.moveTo(bot, c, { speed: bot.slow ? "walk" : "sprint", tol: 1.6 });
-          if (d >= lastD - 0.01) stuck++;
-          else stuck = Math.max(0, stuck - 1);
-          if (c.y > l.y + 0.8 && bot.onGround) B.jump(bot);
-        }
-        lastD = d;
-        yield;
-        continue;
-      }
-      bot.slow = false;
-      if (bot.use === 3) B.setUse(bot, 0);
-      // in reach. Others closing in on it too (a second zombie at its side)?
-      const crowd = closeBy(bot, t);
+      const id = t.typeId;
+      const how = styleOf(id);
+      const eye = B.eye(bot);
+      const spot = nearestPoint(t, eye);
+      const reach = B.dist(eye, spot);
       const fd = B.flat(l, t.location);
-      // a jump for a critical hit now and then, timed to come down as the next blow is due (not
-      // with others about: it keeps its feet, to step away)
-      const due = now - (bot.lastHit ?? -99) >= (bot.hitGap ?? 10) - 7;
-      if (bot.onGround && due && !crowd.length && fd > 2 && Math.random() < 0.08) B.jump(bot);
-      const falling = !bot.onGround && !bot.inWater;
+      bot.lastTargetPos = { ...t.location };
+      if (reach > (o.giveUp ?? 24) || t.dimension.id !== bot.entity.dimension.id) return "lost";
+      // going badly: away
+      if (battle ? i % 4 === 0 && losing(bot, foes, o.fleeHp) : B.health(bot) <= (o.fleeHp ?? 6)) return "flee";
+      // getting nowhere: it lets this one be
+      const tHp = hpOf(t);
+      if (tHp < st.hpThen) {
+        st.hpThen = tHp;
+        st.shots = 0;
+        st.gain = now;
+      }
+      if (reach < st.best - 1) {
+        st.best = reach;
+        st.gain = now;
+      }
+      const underFire = now - Math.max(bot.shotAt ?? -1e9, bot.blockedAt ?? -1e9) < 100;
+      if (now - st.gain > (underFire ? 500 : 240) || st.shots >= (underFire ? 40 : 16)) {
+        bot.ignore.set(t.id, now + 400);
+        const next = battle ? pickFoe(bot, undefined, foes) : undefined;
+        if (!next || next.id === t.id) return "lost";
+        turnTo(next);
+        continue;
+      }
+      B.lookAt(bot, centre(t), 6, 5);
+
+      // ---- creepers' fuses
+      let blast = false;
+      for (const f of foes) {
+        if (f.how !== "boom" || !f.e.isValid) continue;
+        const d = B.dist(f.e.location, l);
+        const lit = st.lit.get(f.e.id);
+        if (d < 3 && lit === undefined) st.lit.set(f.e.id, now);
+        else if (d > 6.4) st.lit.delete(f.e.id);
+        else if (lit !== undefined && now - lit > 21 && now - lit < 40 && d < 5.6) blast = true;
+      }
+
+      // ---- down a hole with them coming in on top of it: it shuts the hole over its head
+      if (battle && i % 4 === 2 && holeAbove(bot, foes)) {
+        const f = B.feet(bot);
+        const shut = yield* S.placeBlock(bot, { x: f.x, y: f.y + 2, z: f.z }, S.SCAFFOLD);
+        drawSword(bot);
+        if (shut) {
+          for (const f2 of foes) bot.ignore.set(f2.e.id, now + 300);
+          bot.shutIn = now;
+          return "gone";
+        }
+      }
+
+      // ---- a crowd it can't well handle on the ground: up out of its reach
+      if (battle && !st.towered && i % 8 === 0 && worthTower(bot, foes)) {
+        st.towered = true;
+        const up = yield* towerUp(bot, 3);
+        // (its sword back in its hand, after the blocks)
+        drawSword(bot);
+        if (up) {
+          yield* fromTower(bot);
+          foes = foesNear(bot);
+          continue;
+        }
+      } else if (i % 16 === 4) drawSword(bot);
+
+      // ---- a blow
+      const since = now - (bot.lastHit ?? -99);
+      const due = since >= (bot.hitGap ?? 10);
       let vy = 0;
       try {
         vy = bot.entity.getVelocity().y;
       } catch {
         vy = 0;
       }
-      if (!falling || vy < -0.05) hit(bot, t, now);
-      // a step outside its reach, as good players keep (its own knockback holds it there), and
-      // away from any other closing in; else a step to the side now and then
-      const narrow = (SIZE[t.typeId]?.[0] ?? 0.3) <= 0.35;
-      const pressing = [...(narrow && fd < 2.4 ? [t.location] : []), ...crowd.filter((p) => B.flat(l, p) < 2.6)];
-      if (pressing.length || d < 1.2) {
-        const to = awayFrom(bot, pressing.length ? pressing : [t.location], 2);
-        if (to) B.moveTo(bot, to, { speed: "walk" });
-        else B.stop(bot);
-      } else if (Math.random() < 0.1) {
-        const side = Math.random() < 0.5 ? 1 : -1;
-        B.moveTo(bot, { x: l.x + (c.z - l.z) * 0.4 * side, y: l.y, z: l.z - (c.x - l.x) * 0.4 * side }, { speed: "walk", noFall: true });
-      } else B.stop(bot);
+      const flying = !bot.onGround && !bot.inWater;
+      if (due) {
+        // (on its way up from a jump it waits for the fall, for a harder blow, if nothing's on it)
+        const rising = flying && vy >= -0.05 && fd > 1.9 && how === "melee";
+        // whatever's in reach will do if the one it's after isn't
+        const at = reach <= REACH ? t : foes.find((f) => inReach(bot, f.e) && alive(f.e))?.e;
+        if (at && !rising) hit(bot, at, now);
+      }
+      // ---- its shield up between blows when it's pressed, and against a blast it can't outrun
+      if (hasShield(bot)) {
+        const close = foes.filter((f) => f.how === "melee" && B.dist(f.e.location, l) < halfOf(f.id) + 1.6);
+        const heavy = close.some((f) => blowOf(f.id) >= 6);
+        const up = blast || ((close.length > 1 || heavy) && since >= 4 && since < (bot.hitGap ?? 10) - 1);
+        if (up) {
+          if (bot.use !== 3) B.setUse(bot, 3);
+        } else if (bot.use === 3 && !bot.reflexUntil) B.setUse(bot, 0);
+      }
+
+      // ---- the bow: at what's out of a sword's reach, or still a way off
+      const crowd = foes.some((f) => f.e.id !== t.id && f.how !== "shoot" && f.how !== "fly" && B.dist(f.e.location, l) < 6);
+      const thrower = id === "minecraft:blaze" || id === "minecraft:ghast";
+      const high = spot.y - eye.y > 2.7;
+      if (reach > REACH && canShoot(bot) && !(crowd && !thrower) && !st.lit.size &&
+          (how === "fly" || thrower || o.bow || high || (reach > 5 && how === "boom") || (battle && how === "shoot" && reach > (bot.inWater ? 4 : 7)) ||
+            (battle && reach > 8 && how === "melee" && Inv.count(bot, "minecraft:arrow") >= 8))) {
+        // (its shield up to what they throw, and the bow in the seconds between)
+        const shield = hasShield(bot);
+        if (shield && how !== "melee" && (incoming(bot) || (thrower && now - Math.max(bot.blockedAt ?? -1e9, bot.shotAt ?? -1e9) < 14))) {
+          if (bot.use !== 3) B.setUse(bot, 3);
+          B.stop(bot);
+          yield;
+          continue;
+        }
+        if (lineOfFire(bot, t)) {
+          if (yield* shoot(bot, t, { draw: thrower ? 16 : 20, wary: shield && how !== "melee", dodge: how !== "melee" && how !== "boom" ? st : undefined })) st.shots++;
+          armUp(bot);
+          yield;
+          continue;
+        }
+        // (no clear shot from here: nearer)
+      }
+
+      // ---- its feet
+      if (reach > REACH && now - st.looked >= 6) {
+        st.looked = now;
+        st.clear = fd < 16 && P.clearWay(bot.entity.dimension, l, t.location, { drop: 3 });
+      }
+      const direct = reach <= REACH + 0.5 || st.clear || (fd < 5 && foes.length > 1);
+      // in deep water, and it isn't: on dry land first, where it can move
+      if (bot.inWater && battle && reach > REACH + 1 && now - (st.ashore ?? -999) > 200) {
+        st.ashore = now;
+        yield* S.ashore(bot, () => foes.some((f) => f.e.isValid && B.dist(f.e.location, bot.entity.location) < 3));
+        st.looked = -99;
+        yield;
+        continue;
+      }
+      // it's in the water: let it come out
+      if (!bot.inWater && battle && how !== "shoot" && reach > REACH && /water/.test(B.idAt(bot.entity.dimension, t.location))) {
+        if (bot.move) B.stop(bot);
+        yield;
+        continue;
+      }
+      if (!direct || (fd > 9 && how !== "shoot")) {
+        // the way round whatever's between (on foot: no pillaring up to a thing in the air; under it will do)
+        const air = how === "fly" || thrower || high;
+        const got = yield* S.chase(bot, () => (alive(t) ? air ? { x: t.location.x, y: bot.entity.location.y, z: t.location.z } : t.location : undefined), {
+          near: air ? 2.4 : how === "boom" ? 3.4 : 2.7, high: 3, ticks: 80, noPlace: true, maxNodes: 900,
+          interrupt: () => {
+            const q = system.currentTick;
+            if ((q + bot.phase) % 4) return false;
+            foes = battle ? foesNear(bot) : [];
+            const m = bot.entity.location;
+            if ((battle && losing(bot, foes, o.fleeHp)) || foes.some((f) => f.e.id !== t.id && B.dist(f.e.location, m) < (f.how === "boom" ? 5 : 3.5))) return true;
+            // near enough to go at it by itself
+            return alive(t) && B.flat(m, t.location) < (how === "shoot" ? 12 : 6) && P.clearWay(bot.entity.dimension, m, t.location, { drop: 3 });
+          },
+        });
+        if (!got && !alive(t)) continue;
+        st.looked = -99;
+        // (there, by its feet, and still out of reach: it can't be got at from here)
+        if (got && B.dist(B.eye(bot), nearestPoint(t, B.eye(bot))) > REACH + 0.6) st.gain -= 60;
+        yield;
+        continue;
+      }
+      if (now >= st.steer || !bot.move) {
+        st.steer = now + 3;
+        footwork(bot, t, foes, st, now);
+      }
+      // a jump for a critical hit, timed to come down as the next blow is due (one to one only: in
+      // the air it can't step away)
+      if (bot.onGround && how === "melee" && foes.length <= 1 && since >= 2 && since <= 6 && fd > 1.9 && fd < 4.4 && st.jumped !== bot.lastHit) {
+        st.jumped = bot.lastHit;
+        if (Math.random() < 0.6) B.jump(bot);
+      } else if (bot.onGround && !flying && reach > REACH && t.location.y > l.y + 0.8 && fd < 2.5) B.jump(bot);
       yield;
     }
-    return "timeout";
+    return alive(t) ? "timeout" : done();
   } finally {
     bot.busyLook = false;
     bot.slow = false;
@@ -560,143 +816,137 @@ export function* fight(bot, t, o = {}) {
   }
 }
 
-/** The nearest creeper within r blocks. @param {any} bot @param {number} r @returns {Entity | undefined} */
-function creeperNear(bot, r) {
-  try {
-    const near = [...Sense.CREEPERS].flatMap((type) => bot.entity.dimension.getEntities({ type, location: bot.entity.location, maxDistance: r })).filter(alive);
-    near.sort((a, b) => B.dist(a.location, bot.entity.location) - B.dist(b.location, bot.entity.location));
-    return near[0];
-  } catch {
-    return undefined;
-  }
-}
-
-/** Where the other hostile mobs closing in on it are (not the one it's fighting). @param {any} bot @param {Entity} t */
-function closeBy(bot, t) {
-  /** @type {Vector3[]} */
-  const out = [];
-  try {
-    for (const e of bot.entity.dimension.getEntities({ location: bot.entity.location, maxDistance: 4 })) {
-      if (e.id === t.id || !HOSTILE_MELEE.test(e.typeId) || !alive(e)) continue;
-      out.push(e.location);
-    }
-  } catch {
-    /* ignore */
-  }
-  return out;
-}
-const HOSTILE_MELEE = /^minecraft:(zombie|husk|drowned|zombie_villager|zombie_villager_v2|spider|cave_spider|creeper|vindicator|piglin_brute|zoglin|hoglin|wither_skeleton|silverfish|endermite|slime|magma_cube)$|^zt:(.*_minion|shroom_zombie|radiation_zombie|radioactive_creeper|armored_zombie)$/;
-
 /**
- * A spot a few blocks away from some threats it can get to on foot: straight away from them if
- * the ground allows (no wall, no drop of more than two blocks), else off to one side.
- * @param {any} bot @param {Vector3[]} from @param {number} [far]
+ * Is it at the bottom of a hole (walls all round it, open above) with foes up there coming down
+ * at it, and none in there with it?
+ * @param {any} bot @param {Foe[]} foes
  */
-function awayFrom(bot, from, far = 4) {
+function holeAbove(bot, foes) {
+  if (!foes.length || !bot.onGround || !bot.world.build || S.scaffoldCount(bot) < 1) return false;
   const l = bot.entity.location;
+  const f = B.feet(bot);
+  if (foes.some((q) => q.e.location.y - l.y < 1.7 && B.flat(q.e.location, l) < 6)) return false;
+  if (!foes.some((q) => B.flat(q.e.location, l) < 5)) return false;
   const dim = bot.entity.dimension;
-  let ax = 0;
-  let az = 0;
-  for (const p of from) {
-    const k = 1 / Math.max(0.5, B.flat(l, p));
-    ax += (l.x - p.x) * k;
-    az += (l.z - p.z) * k;
+  const wall = (x, y, z) => !D.isPassable(B.idAt(dim, { x: f.x + x, y: f.y + y, z: f.z + z }));
+  if (!D.isPassable(B.idAt(dim, { x: f.x, y: f.y + 2, z: f.z }))) return false;
+  let shut = 0;
+  let side = false;
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (wall(x, 1, z) || (wall(x, 0, z) && wall(x, 2, z))) shut++;
+    if (wall(x, 2, z)) side = true;
   }
-  const n = Math.hypot(ax, az);
-  if (n < 1e-6) {
-    // right on top of it: back the way it faces
-    const f = B.forward(bot.yaw);
-    ax = -f.x;
-    az = -f.z;
-  } else {
-    ax /= n;
-    az /= n;
-  }
-  // each way it could go: straight away best, then off to the sides; dry land over water
-  let best;
-  let bestScore = Infinity;
-  for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]) {
-    const cs = Math.cos(turn);
-    const sn = Math.sin(turn);
-    const dx = ax * cs - az * sn;
-    const dz = ax * sn + az * cs;
-    let y = Math.floor(l.y);
-    let px = Math.floor(l.x);
-    let pz = Math.floor(l.z);
-    let ok = true;
-    let wet = 0;
-    for (let k = 1; k <= Math.ceil(far) && ok; k++) {
-      const x = Math.floor(l.x + dx * k);
-      const z = Math.floor(l.z + dz * k);
-      if (x === px && z === pz) continue;
-      const at = (yy) => B.idAt(dim, { x, y: yy, z });
-      const open = (yy) => D.isPassable(at(yy)) || /water/.test(at(yy));
-      ok = false;
-      if (open(y) && open(y + 1)) {
-        // in at this height, then down to the ground (two blocks at most) or into water
-        let yy = y;
-        while (yy > y - 3 && !/water/.test(at(yy)) && open(yy - 1)) yy--;
-        if (yy >= y - 2 && (D.isFloor(at(yy - 1)) || /water/.test(at(yy)))) {
-          y = yy;
-          ok = true;
-        }
-      } else if (D.isFloor(at(y)) && open(y + 1) && open(y + 2) && D.isPassable(B.idAt(dim, { x: px, y: y + 2, z: pz }))) {
-        // a step up (with room over its head to jump)
-        y += 1;
-        ok = true;
-      }
-      if (ok && /water/.test(at(y))) wet++;
-      ok = ok && !/lava|fire|magma|cactus|sweet_berry/.test(at(y) + at(y - 1));
-      px = x;
-      pz = z;
+  return shut === 4 && side;
+}
+/** Would it do better up a pillar? Three or more after it that can only hit what's in front of them. @param {any} bot @param {Foe[]} foes */
+function worthTower(bot, foes) {
+  if (foes.length < 3 || !bot.world.build || !bot.onGround || bot.inWater || S.scaffoldCount(bot) < 3) return false;
+  const l = bot.entity.location;
+  // (a spider climbs, a creeper would blow it down, arrows find it up there)
+  if (foes.some((f) => f.how !== "melee" || /spider/.test(f.id) || halfOf(f.id) > 0.5)) return false;
+  if (Math.min(...foes.map((f) => B.dist(f.e.location, l))) < 3) return false;
+  return outlook(bot, foes) > (Inv.armorPoints(bot) >= 12 ? 1 : 0.55);
+}
+/** Up on its pillar: it hits what comes to the foot of it, until there's nothing left there. @param {any} bot */
+export function* fromTower(bot) {
+  let quiet = 0;
+  armUp(bot);
+  const top = bot.entity.location.y;
+  for (let i = 0; i < 1200; i++) {
+    const now = system.currentTick;
+    if (bot.entity.location.y < top - 1.5) return;     // knocked off it
+    const foes = foesNear(bot).filter((f) => alive(f.e));
+    const l = bot.entity.location;
+    if (foes.some((f) => f.how === "shoot" || /spider/.test(f.id))) return;
+    const t = foes.filter((f) => inReach(bot, f.e)).sort((a, b) => hpOf(a.e) - hpOf(b.e))[0]?.e ??
+      foes.sort((a, b) => B.dist(a.e.location, l) - B.dist(b.e.location, l))[0]?.e;
+    if (!t || B.dist(t.location, l) > 11) {
+      if (++quiet > 50) return;
+    } else {
+      quiet = 0;
+      bot.lastTargetPos = { ...t.location };
+      B.lookAt(bot, centre(t), 6, 5);
+      if (now - (bot.lastHit ?? -99) >= (bot.hitGap ?? 10)) hit(bot, t, now);
+      // none of them comes near: down to them
+      if (!inReach(bot, t) && now - (bot.lastHit ?? -99) > 160) return;
     }
-    if (!ok) continue;
-    const score = Math.abs(turn) + wet * 0.8;
-    if (score < bestScore) {
-      bestScore = score;
-      best = { x: l.x + dx * far, y, z: l.z + dz * far };
-    }
+    yield;
   }
-  return best;
 }
 
 /**
- * Run from danger: sprint away from what threatens it, around whatever is in the way.
+ * Run from danger: sprint the way that takes it furthest from what's after it, over open ground,
+ * looking again as they come after it; round whatever is in the way if it's boxed in.
  * @param {any} bot @param {Vector3[]} from @param {number} [far]
  */
 export function* flee(bot, from, far = 20) {
-  if (!from.length) return true;
-  const l = bot.entity.location;
-  const c = { x: 0, z: 0 };
-  for (const p of from) {
-    c.x += p.x / from.length;
-    c.z += p.z / from.length;
-  }
-  let dx = l.x - c.x;
-  let dz = l.z - c.z;
-  const d = Math.hypot(dx, dz) || 1;
-  dx /= d;
-  dz /= d;
-  // try straight away first, then off to the sides
-  for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
-    const cs = Math.cos(turn);
-    const sn = Math.sin(turn);
-    const goal = { x: Math.floor(l.x + (dx * cs - dz * sn) * far), z: Math.floor(l.z + (dx * sn + dz * cs) * far), r: 4 };
-    const ok = yield* S.goTo(bot, goal, { tries: 1, maxNodes: 900, speed: bot.hunger > 6 ? "sprint" : "walk", noBuild: true });
-    if (ok) return true;
-    const now = bot.entity.location;
-    if (Math.min(...from.map((p) => B.flat(p, now))) > far * 0.7) return true;
+  const start = system.currentTick;
+  const dim = bot.entity.dimension;
+  let head;
+  let hidden = 0;
+  for (let t = 0; t < 300; t++) {
+    if (t % 8 === 0) {
+      const l = bot.entity.location;
+      const foes = foesNear(bot, 20);
+      const bad = [...foes.map((f) => f.e.location), ...(system.currentTick - start < 60 || !foes.length ? from : [])];
+      if (!bad.length || Math.min(...bad.map((p) => B.flat(p, l))) >= far) return true;
+      // out of the sight of all that shoot, and nothing on its heels: far enough
+      const archers = foes.filter((f) => f.how === "shoot" || f.how === "fly");
+      const seen = (p) => archers.filter((f) => Sense.clearSight(dim, { x: f.e.location.x, y: f.e.location.y + 1.5, z: f.e.location.z }, { x: p.x, y: p.y + 1.4, z: p.z })).length;
+      if (archers.length && t > 30 && archers.length === foes.length && !seen(l) && Math.min(...bad.map((p) => B.flat(p, l))) > 9) {
+        if (++hidden > 4) return true;
+        B.stop(bot);
+        yield;
+        continue;
+      }
+      let ax = 0;
+      let az = 0;
+      for (const p of bad) {
+        const d = Math.max(0.5, B.flat(l, p));
+        ax += (l.x - p.x) / (d * d);
+        az += (l.z - p.z) / (d * d);
+      }
+      const a0 = Math.hypot(ax, az) < 1e-6 ? Math.random() * 6.28 : Math.atan2(az, ax);
+      let best;
+      let score = -Infinity;
+      for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5]) {
+        const a = a0 + turn;
+        const w = P.wayAhead(dim, l, Math.cos(a), Math.sin(a), 12, { drop: 3, wet: bot.inWater });
+        if (w.d < 2.5) continue;
+        const to = { x: l.x + Math.cos(a) * w.d, y: w.y, z: l.z + Math.sin(a) * w.d };
+        const s = Math.min(...bad.map((p) => B.flat(p, to))) + w.d * 0.4 - (head === undefined ? 0 : Math.abs(Math.atan2(Math.sin(a - head), Math.cos(a - head))) * 1.5) -
+          (/water/.test(B.idAt(dim, { ...to, y: to.y - 0.5 })) ? 8 : 0) - seen(to) * 5;
+        if (s > score) {
+          score = s;
+          best = { a, to, d: w.d };
+        }
+        // (good enough: no need to look further round)
+        if (w.d >= 10 && Math.abs(turn) < 1 && !archers.length && !bot.inWater) break;
+      }
+      if (!best) {
+        // boxed in: the long way round
+        head = undefined;
+        const d = Math.hypot(ax, az) || 1;
+        const goal = { x: Math.floor(l.x + (ax / d) * far), z: Math.floor(l.z + (az / d) * far), r: 5 };
+        if (!(yield* S.goTo(bot, goal, { tries: 1, maxNodes: 900, speed: "sprint", noBuild: !bot.world.build }))) return false;
+        continue;
+      }
+      head = best.a;
+      B.moveTo(bot, best.to, { speed: bot.hunger > 6 ? "sprint" : "walk", go: true });
+    }
+    yield;
   }
   return false;
 }
 
 /**
- * Cornered with blocks to hand: pillar straight up out of reach (three blocks), as players do.
+ * Cornered or outnumbered, with blocks to hand: pillar straight up out of reach (three blocks), as
+ * players do.
  * @param {any} bot @param {number} [height]
  */
 export function* towerUp(bot, height = 3) {
   const f = B.feet(bot);
   const r = yield* S.plan(bot, { x: f.x, y: f.y + height, z: f.z, r: 0.5 }, { maxNodes: 200 });
-  if (!r.complete) return false;
-  return yield* S.follow(bot, r.path);
+  if (!r.complete || r.path.some((s) => s.how !== "pillar")) return false;
+  return yield* S.follow(bot, r);
 }

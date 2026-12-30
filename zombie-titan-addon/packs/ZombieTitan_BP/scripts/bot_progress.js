@@ -1,10 +1,13 @@
 // A Player's way through the game, the way players go: wood and a crafting table, stone tools,
-// food, a furnace and torches, a bed and a house, iron tools, a shield, a bucket, iron armour,
+// food, a furnace and torches, iron tools, a shield, a bucket, a bed and a house, iron armour,
 // a bow and arrows, diamonds, a Nether portal, blaze rods from a fortress, ender pearls, eyes of
 // ender, a stronghold, the dragon; then a better life (enchanting, potions, netherite).
-// Each step says when it's needed; the brain runs the first one that is (a step that fails
-// waits a while before it's tried again, so a Player stuck on one thing gets on with others).
-import { system } from "@minecraft/server";
+// Each step says when it's needed. Which of them it does next depends on how things stand: as a
+// rule the first, but it makes its house as the sun goes down, spends the night underground
+// (mining what it needs next) unless it's armed well enough to walk about in the dark, eats
+// before it starves, and has tastes of its own. A step that fails waits a while before it's
+// tried again, so a Player stuck on one thing gets on with others.
+import { system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as Build from "./bot_build.js";
 import * as D from "./bot_data.js";
@@ -94,27 +97,28 @@ function* prepare(bot) {
 }
 
 /**
- * @typedef {{id: string, say: string, need: (bot: any) => boolean, go: (bot: any) => Generator<undefined, boolean>, cool?: number, nether?: boolean}} Step
+ * @typedef {{id: string, say: string, need: (bot: any) => boolean, go: (bot: any) => Generator<undefined, boolean>, cool?: number, nether?: boolean, up?: boolean}} Step
+ *   cool: how long it rests after failing; nether: done there; up: done out in the open
  * @type {Step[]}
  */
 export const STEPS = [
-  { id: "wood", say: "getting wood", need: (b) => G.pickTier(b) < 1, go: (b) => G.obtain(b, m("wooden_pickaxe")) },
+  { id: "wood", up: true, say: "getting wood", need: (b) => G.pickTier(b) < 1, go: (b) => G.obtain(b, G.pickFor(b, 1)) },
   { id: "table", say: "making a crafting table", need: (b) => !b.home && !Inv.has(b, m("crafting_table")), go: (b) => G.obtain(b, m("crafting_table")) },
   { id: "stone", say: "getting stone tools", need: (b) => G.pickTier(b) < 2, go: (b) => G.obtain(b, m("stone_pickaxe")) },
   { id: "sword", say: "making a sword", need: (b) => swordTier(b) < 2, go: (b) => G.obtain(b, m("stone_sword")) },
   { id: "axe", say: "making an axe", need: (b) => !hasTool(b, "axe"), go: (b) => G.obtain(b, m("stone_axe")), cool: 6000 },
-  { id: "food", say: "getting food", need: (b) => foodCount(b) < 5, go: (b) => G.getFood(b, 10, {}) },
+  { id: "food", up: true, say: "getting food", need: (b) => foodCount(b) < 5, go: (b) => G.getFood(b, 10, {}) },
   { id: "furnace", say: "making a furnace", need: (b) => !hasOrHome(b, m("furnace")), go: (b) => G.obtain(b, m("furnace")) },
   { id: "torches", say: "making torches", need: (b) => Inv.count(b, m("torch")) < 8, go: (b) => G.obtain(b, m("torch"), 20), cool: 4800 },
-  { id: "bed", say: "making a bed", need: (b) => !b.home && !Inv.has(b, (id) => /bed$/.test(id)), go: (b) => G.obtain(b, m("bed")), cool: 4800 },
-  { id: "home", say: "building a house", need: (b) => !b.home && b.world.build, go: (b) => Build.buildHome(b), cool: 4800 },
-  // (a house built without one gets its bed once it has a bed, or the wool for one)
-  { id: "bed_home", say: "putting a bed in its house", need: (b) => !!b.home && !b.spawn && b.world.build &&
-    (Inv.has(b, (id) => /bed$/.test(id)) || Inv.count(b, "wool") >= 3), go: (b) => Build.bedAtHome(b), cool: 4800 },
   { id: "iron", say: "getting iron", need: (b) => G.pickTier(b) < 3, go: (b) => G.obtain(b, m("iron_pickaxe")) },
   { id: "iron_sword", say: "making an iron sword", need: (b) => swordTier(b) < 3, go: (b) => G.obtain(b, m("iron_sword")) },
   { id: "shield", say: "making a shield", need: (b) => !Inv.has(b, m("shield")), go: (b) => G.obtain(b, m("shield")) },
-  { id: "bucket", say: "making a bucket", need: (b) => !Inv.has(b, m("water_bucket")) && !Inv.has(b, m("bucket")), go: (b) => G.obtain(b, m("water_bucket")) },
+  { id: "bucket", up: true, say: "making a bucket", need: (b) => !Inv.has(b, m("water_bucket")) && !Inv.has(b, m("bucket")), go: (b) => G.obtain(b, m("water_bucket")) },
+  { id: "bed", up: true, say: "making a bed", need: (b) => !b.home && !Inv.has(b, (id) => /bed$/.test(id)), go: (b) => G.obtain(b, m("bed")), cool: 4800 },
+  { id: "home", up: true, say: "building a house", need: (b) => !b.home && b.world.build, go: (b) => Build.buildHome(b), cool: 4800 },
+  // (a house built without one gets its bed once it has a bed, or the wool for one)
+  { id: "bed_home", up: true, say: "putting a bed in its house", need: (b) => !!b.home && !b.spawn && b.world.build &&
+    (Inv.has(b, (id) => /bed$/.test(id)) || Inv.count(b, "wool") >= 3), go: (b) => Build.bedAtHome(b), cool: 4800 },
   {
     id: "armor", say: "making iron armour", need: (b) => goodArmor(b).size < 4,
     go: function* (b) {
@@ -128,12 +132,12 @@ export const STEPS = [
       return true;
     },
   },
-  { id: "bow", say: "making a bow", need: (b) => !Inv.has(b, m("bow")), go: (b) => G.obtain(b, m("bow")), cool: 6000 },
-  { id: "arrows", say: "making arrows", need: (b) => Inv.has(b, m("bow")) && Inv.count(b, m("arrow")) < 24, go: (b) => G.obtain(b, m("arrow"), 48), cool: 6000 },
+  { id: "bow", up: true, say: "making a bow", need: (b) => !Inv.has(b, m("bow")), go: (b) => G.obtain(b, m("bow")), cool: 6000 },
+  { id: "arrows", up: true, say: "making arrows", need: (b) => Inv.has(b, m("bow")) && Inv.count(b, m("arrow")) < 24, go: (b) => G.obtain(b, m("arrow"), 48), cool: 6000 },
   { id: "diamonds", say: "mining for diamonds", need: (b) => G.pickTier(b) < 4, go: (b) => G.obtain(b, m("diamond_pickaxe")) },
   { id: "diamond_sword", say: "making a diamond sword", need: (b) => swordTier(b) < 4, go: (b) => G.obtain(b, m("diamond_sword")), cool: 6000 },
   {
-    id: "portal", say: "building a Nether portal", need: (b) => !b.known.portal && !W.recall("portal", OW, b.entity.location).length,
+    id: "portal", up: true, say: "building a Nether portal", need: (b) => !b.known.portal && !W.recall("portal", OW, b.entity.location).length,
     go: (b) => Build.buildPortal(b),
   },
   {
@@ -147,7 +151,7 @@ export const STEPS = [
       [m("nether_wart")]: 2 }),
   },
   {
-    id: "pearls", say: "hunting for ender pearls",
+    id: "pearls", up: true, say: "hunting for ender pearls",
     need: (b) => toTheEnd(b) && Inv.count(b, m("ender_pearl")) + Inv.count(b, m("ender_eye")) < eyesWanted(b),
     go: (b) => getPearls(b, eyesWanted(b) - Inv.count(b, m("ender_eye"))),
   },
@@ -157,7 +161,7 @@ export const STEPS = [
   },
   { id: "prepare", say: "getting ready for the End", need: (b) => !b.progress.dragon && Inv.count(b, m("cobblestone")) < 64, go: (b) => prepare(b), cool: 6000 },
   {
-    id: "stronghold", say: "looking for a stronghold",
+    id: "stronghold", up: true, say: "looking for a stronghold",
     need: (b) => !b.progress.dragon && !End.dragonDead() && !W.recall("stronghold", OW).some((s) => s.room),
     go: (b) => End.findStronghold(b),
   },
@@ -176,22 +180,68 @@ export const STEPS = [
     },
     cool: 12000,
   },
-  { id: "netherite", say: "making netherite gear", need: (b) => Inv.has(b, m("netherite_upgrade_smithing_template")) && Inv.has(b, m("netherite_ingot")), go: (b) => St.smithNetherite(b), cool: 6000 },
+  { id: "netherite", up: true, say: "making netherite gear", need: (b) => Inv.has(b, m("netherite_upgrade_smithing_template")) && Inv.has(b, m("netherite_ingot")), go: (b) => St.smithNetherite(b), cool: 6000 },
+  // and there's always something to stock up on
+  { id: "timber", up: true, say: "chopping wood", need: (b) => Inv.count(b, "log") * 4 + Inv.count(b, "planks") < 48, go: (b) => G.obtain(b, "log", Inv.count(b, "log") + 10), cool: 2400 },
+  { id: "pantry", up: true, say: "stocking up on food", need: (b) => foodCount(b) < 16, go: (b) => G.getFood(b, 20, {}), cool: 4800 },
+  { id: "mine", say: "mining", need: (b) => G.pickTier(b) >= 1 && b.world.build, go: (b) => mineShift(b), cool: 600 },
 ];
+
+/** A while down the mine for the best thing its pickaxe can dig. @param {any} bot */
+function* mineShift(bot) {
+  const tier = G.pickTier(bot);
+  const o = { deadline: system.currentTick + 5000 };
+  if (tier >= 3) return yield* G.obtain(bot, m("diamond"), Inv.count(bot, m("diamond")) + 3, o);
+  if (tier >= 2) return yield* G.obtain(bot, m("raw_iron"), Inv.count(bot, m("raw_iron")) + 6, o);
+  return yield* G.obtain(bot, m("cobblestone"), Inv.count(bot, m("cobblestone")) + 24, o);
+}
+
+/** Is it armed well enough to go about in the dark (a bold one with less)? @param {any} bot */
+export function nightReady(bot) {
+  const armor = Inv.armorPoints(bot);
+  return B.health(bot) >= 14 && ((armor >= 11 && swordTier(bot) >= 3) || (bot.persona.brave > 0.8 && armor >= 6 && swordTier(bot) >= 2));
+}
+/** What each kind of Player goes for sooner (steps earlier) than the others. */
+const TASTES = {
+  competitive: { iron: 3, iron_sword: 3, shield: 3, armor: 4, diamonds: 3 },
+  chill: { home: 6, bed: 6, food: 1 },
+  cheerful: { food: 2, home: 3, bow: 3 },
+  nerdy: { torches: 2, furnace: 1, enchanting_table: 6, enchant: 6 },
+  grumpy: { iron_sword: 2, shield: 4 },
+};
 
 /** The step it should be on (not one resting after a failure). @param {any} bot */
 export function nextStep(bot) {
   const now = system.currentTick;
   bot.stepCool ??= {};
-  for (const s of STEPS) {
+  const outside = bot.entity.dimension.id === OW;
+  const time = world.getTimeOfDay();
+  const dark = outside && G.isNight() && !nightReady(bot) && G.pickTier(bot) >= 1 && bot.world.build;
+  const dusk = outside && time > 9600 && time < 12800;
+  const taste = TASTES[bot.style] ?? {};
+  let best;
+  let bestAt = Infinity;
+  for (let i = 0; i < STEPS.length; i++) {
+    const s = STEPS[i];
+    // (nothing further down the list can come first any more)
+    if (i - 10 > bestAt) break;
     if ((bot.stepCool[s.id] ?? 0) > now) continue;
+    if (dark && s.up) continue;
+    let at = i;
+    // the first tools come before anything, whatever its tastes
+    if (i > 3) at -= taste[s.id] ?? 0;
+    if (dusk && (s.id === "home" || s.id === "bed" || s.id === "bed_home")) at -= 8;
+    if (s.id === "food" && foodCount(bot) < 2 && bot.hunger <= 12) at -= 12;
+    if (at >= bestAt) continue;
     try {
-      if (s.need(bot)) return s;
+      if (!s.need(bot)) continue;
     } catch {
-      /* a check that can't be made now */
+      continue;          // a check that can't be made now
     }
+    best = s;
+    bestAt = at;
   }
-  return undefined;
+  return best;
 }
 
 /**
@@ -224,7 +274,7 @@ export function* progressTask(bot) {
       if (!bot.progress.done.includes(step.id)) bot.progress.done.push(step.id);
     } else if (!bot.abort) {
       const fails = (bot.stepFails[step.id] = (bot.stepFails[step.id] ?? 0) + 1);
-      bot.stepCool[step.id] = now + Math.min(24000, (step.cool ?? 1200) * fails);
+      bot.stepCool[step.id] = now + Math.min(12000, (step.cool ?? 800) * fails);
     }
   }
   return ok;

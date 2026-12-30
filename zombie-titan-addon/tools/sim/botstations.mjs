@@ -3,7 +3,7 @@
 // combining, naming, wearing out), a smithing table (netherite), a grindstone, a stonecutter,
 // a brewing stand (real brewing: water bottles, nether wart, an ingredient, blaze powder), a
 // composter; trading with villagers by profession and level; drinking potions; dropping junk;
-// sleeping in its bed at night; stopping to think; doors it opens and closes.
+// sleeping in its bed at night; never standing about with nothing going on; doors it opens and closes.
 //   node tools/sim/run.mjs botstations
 import { blockId, blockContainer, ItemStack, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
 
@@ -240,14 +240,20 @@ runTicks(40);
 check(bot.pose !== 3, "and gets up in the morning");
 world.timeOfDay = 1000;
 
-console.log("thinking");
-let thought = false;
+console.log("always at something");
 bot.task = null;
+let still = 0;
+let longest = 0;
+let was = { ...egg.location, swing: egg.getProperty("zt:swing") };
 runTicks(3000, () => {
-  if (egg.getProperty("zt:use") === 6) thought = true;
-  return thought;
+  const l = egg.location;
+  const swing = egg.getProperty("zt:swing");
+  if (Math.hypot(l.x - was.x, l.y - was.y, l.z - was.z) > 0.8 || swing !== was.swing) {
+    was = { ...l, swing };
+    still = 0;
+  } else longest = Math.max(longest, ++still);
 });
-check(thought, "now and then it stops to think");
+check(longest < 260, `it doesn't stand about: never still for long (${(longest / 20).toFixed(1)} s at most)`);
 
 console.log("");
 check(warnings.length === 0, "no script errors" + (warnings.length ? ": " + warnings.slice(0, 3).join(" | ") : ""));

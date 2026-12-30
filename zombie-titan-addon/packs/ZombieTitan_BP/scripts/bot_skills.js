@@ -1,14 +1,16 @@
 // What a Player can do, one tick at a time: each skill is a generator that the brain steps
 // once a tick (`yield` waits a tick) and that returns true when it worked.
-//   goTo        find a way (bot_path.js) and follow it: walk, jump, swim, climb, open doors,
-//               mine through, bridge and pillar
+//   goTo        find a way (bot_path.js) and follow it: walk, run, jump, leap gaps, swim, climb,
+//               open doors (and shut them), mine through, bridge and pillar
+//   chase       after something that moves, or an item on the ground
 //   mineBlock   pick the right tool, look at the block, swing until it breaks (as long as a
 //               player takes), drop what it drops, wear the tool
 //   placeBlock  put a block down from its inventory, facing the right way
 //   craft       at a crafting table (or in its hands for small recipes)
-//   smelt       in a real furnace (or smoker, blast furnace): fuel and items in, wait, take out
+//   smelt       in a real furnace (or smoker, blast furnace): fuel and items in, something useful
+//               to do close by while it works, then what's done out of it
 //   deposit, withdraw, lootChest   chests and barrels
-//   eat, sleep, toss, collect, openDoor, closeDoor, wait, think
+//   eat, sleep, toss, collect, ashore, wait, think
 import { BlockTypes, BlockVolume, ItemStack, system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as D from "./bot_data.js";
@@ -158,32 +160,47 @@ export function scaffoldCount(bot) {
 }
 
 // ---------------------------------------------------------------- getting about
+/** How far ahead it plans: further off than this it goes a stretch at a time. */
+const LEG = 44;
+
+/** The block it stands in (on a slab, a path or farmland its feet are a little into the block below). @param {any} bot */
+export function footing(bot) {
+  const l = bot.entity.location;
+  const f = B.blockPos(l);
+  if (l.y - f.y > 0.05 && D.isFloor(idAt(bot, f))) f.y++;
+  return f;
+}
+
+/** Does it run there? Players run nearly everywhere, unless they're hungry with nothing to eat. @param {any} bot @param {number} left */
+export function runs(bot, left) {
+  if (bot.hunger <= 6 || left < 3) return false;
+  return bot.hunger > 12 || left > 20 || !!Inv.bestFood(bot, 8);
+}
+
 /**
- * Plan a way (a few hundred search steps a tick, so the game doesn't stall).
- * @param {any} bot @param {any} goal @param {any} [o]
+ * Plan a way (a few milliseconds a tick, so the game doesn't stall).
+ * @param {any} bot @param {any} goal @param {any} [o] from: where it'll be when it sets out (else where it is)
+ * @returns {Generator<undefined, P.Route>}
  */
 export function* plan(bot, goal, o = {}) {
-  const dim = bot.entity.dimension;
   const build = bot.world.build && !o.noBuild;
-  bot.now = `planning a way to ${goal.x ?? "?"},${goal.y ?? "?"},${goal.z ?? "?"}`;
-  const gen = P.search(dim, B.feet(bot), goal, {
-    mine: build ? mineTimer(bot) : undefined,
-    blocks: build && !o.noPlace ? scaffoldCount(bot) : 0,
-    protect: o.digAny ? structureProtector(bot) : protector(bot),
-    maxNodes: o.maxNodes ?? 3000,
-    weight: o.weight,
-    maxDrop: B.health(bot) > 14 ? 3 : 2,
-    avoidWater: o.avoidWater,
-    portal: o.portal,
-    blocked: blockedNow(bot),
-    // on its way down it may dig straight down (onto a floor it can see), where a staircase won't do
-    digDown: build && goal.y !== undefined && goal.y < B.feet(bot).y - 1,
-  });
+  if (!o.from) bot.now = `planning a way to ${goal.x ?? "?"},${goal.y ?? "?"},${goal.z ?? "?"}`;
   for (;;) {
-    for (let k = 0; k < 3; k++) {
-      const r = gen.next();
-      if (r.done) return r.value;
-    }
+    const from = o.from ?? footing(bot);
+    const r = yield* P.search(bot.entity.dimension, from, goal, {
+      mine: build ? mineTimer(bot) : undefined,
+      blocks: build && !o.noPlace ? scaffoldCount(bot) : 0,
+      protect: o.digAny ? structureProtector(bot) : protector(bot),
+      maxNodes: o.maxNodes ?? 4000,
+      weight: o.weight,
+      maxDrop: B.health(bot) > 14 ? 3 : 2,
+      avoidWater: o.avoidWater,
+      portal: o.portal,
+      blocked: blockedNow(bot),
+      // on its way down it may dig straight down (onto a floor it can see), where a staircase won't do
+      digDown: build && goal.y !== undefined && goal.y < from.y - 1,
+    });
+    if (!r.lost) return r;
     yield;
   }
 }
@@ -198,7 +215,7 @@ export function wedged(bot) {
 /** Is it at (or close enough to) a goal? @param {any} bot @param {any} goal */
 export function atGoal(bot, goal) {
   const l = bot.entity.location;
-  const f = B.feet(bot);
+  const f = footing(bot);
   if (goal.test) return goal.test(f.x, f.y, f.z);
   const dx = goal.x === undefined ? 0 : l.x - (goal.x + 0.5);
   const dy = goal.y === undefined ? 0 : f.y - goal.y;
@@ -206,25 +223,47 @@ export function atGoal(bot, goal) {
   return Math.sqrt(dx * dx + dy * dy + dz * dz) <= (goal.r ?? 0.5) + 0.6;
 }
 
+/** The next stretch of the way to a goal: the goal itself, or a point part of the way if it's far off. @param {Vector3} from @param {any} goal */
+function stretch(from, goal) {
+  if (goal.test || goal.x === undefined || goal.z === undefined) return { goal, last: true };
+  const dx = goal.x - from.x;
+  const dz = goal.z - from.z;
+  const d = Math.hypot(dx, dz);
+  if (d > LEG + 8 + (goal.r ?? 0)) return { goal: { x: Math.floor(from.x + (dx * LEG) / d), z: Math.floor(from.z + (dz * LEG) / d), r: 5 }, last: false };
+  if (goal.y !== undefined && Math.abs(goal.y - from.y) > LEG) return { goal: { ...goal, y: from.y + Math.sign(goal.y - from.y) * 36, r: Math.max(6, goal.r ?? 0) }, last: false };
+  return { goal, last: true };
+}
+
 /**
- * Go somewhere: plan, follow, re-plan when the way is blocked or the plan only got part way.
+ * Go somewhere: plan, follow, plan again when the way is blocked or the plan only got part way.
+ * The stretch after the one it's on is planned while it walks, so it doesn't stop on a long way.
  * goal: {x, y, z, r} in block coordinates (leave out y for any height), or {test}.
  * @param {any} bot @param {any} goal
- * @param {{tries?: number, speed?: string, maxNodes?: number, weight?: number, noBuild?: boolean, noPlace?: boolean, portal?: boolean, digAny?: boolean}} [o]
+ * @param {{tries?: number, speed?: string, maxNodes?: number, weight?: number, noBuild?: boolean, noPlace?: boolean, portal?: boolean,
+ *   digAny?: boolean, interrupt?: () => any, avoidWater?: boolean}} [o]
  */
 export function* goTo(bot, goal, o = {}) {
   const tries = o.tries ?? 5;
   let fails = 0;
   let nowhere = 0;
-  for (let attempt = 0; attempt < tries * 3 && fails < tries; attempt++) {
+  /** @type {P.Route | undefined} */
+  let route;
+  for (let leg = 0; leg < 10 + tries * 4 && fails < tries; leg++) {
+    if (bot.abort || o.interrupt?.()) break;
     if (atGoal(bot, goal)) {
       B.stop(bot);
       return true;
     }
-    // the second time it finds nowhere nearer to go, it looks harder (further, less straight)
-    const r = yield* plan(bot, goal, nowhere ? { ...o, maxNodes: (o.maxNodes ?? 3000) * 2, weight: 1.1 } : o);
-    if (!r.path.length) {
+    if (!route) {
+      const to = stretch(footing(bot), goal);
+      B.stop(bot);
+      // the second time it finds nowhere nearer to go, it looks harder (further, less straight)
+      route = yield* plan(bot, to.goal, nowhere ? { ...o, maxNodes: (o.maxNodes ?? 4000) * 2, weight: 1.1 } : o);
+      route.last = to.last;
+    }
+    if (!route.path.length) {
       fails++;
+      route = undefined;
       // wedged in a block: a jump frees it. Else there's no way nearer from here, and jumping on
       // the spot gets it nowhere: once it has looked harder, that's that
       if (wedged(bot)) {
@@ -233,45 +272,348 @@ export function* goTo(bot, goal, o = {}) {
       } else if (++nowhere > 1) break;
       continue;
     }
-    const ok = yield* follow(bot, r.path, o);
+    const end = route.path[route.path.length - 1];
+    /** @type {P.Route | undefined} */
+    let next;
+    /** @type {Generator<undefined, P.Route> | undefined} */
+    let ahead;
+    const more = route.complete && route.last ? undefined : (left) => {
+      if (!next && left < 20) {
+        ahead ??= plan(bot, stretch(end, goal).goal, { ...o, from: { x: end.x, y: end.y, z: end.z } });
+        const r = ahead.next();
+        if (r.done) {
+          next = r.value;
+          next.last = stretch(end, goal).last;
+        }
+      }
+      return !!next?.path.length;
+    };
+    let ok = false;
+    try {
+      ok = yield* follow(bot, route, { ...o, more });
+      const rest = /** @type {Generator<undefined, P.Route> | undefined} */ (ahead);
+      if (ok && rest && !next) {
+        const r = yield* rest;
+        r.last = stretch(end, goal).last;
+        next = r;
+      }
+    } finally {
+      /** @type {any} */ (ahead)?.return(undefined);
+    }
     if (!ok) fails++;
-    else if (!r.complete && r.path.length < 2) fails++;
+    else if (!route.complete && route.path.length < 2) fails++;
+    route = ok && next?.path.length ? next : undefined;
   }
   B.stop(bot);
   return atGoal(bot, goal);
 }
 
 /**
- * Walk a planned way, step by step. False if a step can't be done (the caller plans again).
- * @param {any} bot @param {P.Step[]} path @param {any} [o]
+ * What's in the way of a step: a block to break first, undefined if it's open, or false if it
+ * may not break it (then it needs another way).
+ * @param {any} bot @param {P.Step} s @param {any} o @returns {Vector3 | undefined | false}
  */
-export function* follow(bot, path, o = {}) {
-  /** a door it opened, to shut behind it once through */
+function inTheWay(bot, s, o) {
+  const list = s.mine ? s.mine.map(vec) : [];
+  list.push({ x: s.x, y: s.y + 1, z: s.z }, { x: s.x, y: s.y, z: s.z });
+  for (const p of list) {
+    const id = idAt(bot, p);
+    const info = D.blockInfo(id);
+    if (info.kind === "air" || info.kind === "pass" || info.kind === "liquid" || info.kind === "climb" || info.kind === "portal") continue;
+    if (info.kind === "door") continue;
+    if (info.h < 0 || info.kind === "lava" || !bot.world.build) return false;
+    // (a block it didn't expect: sand that fell in, say)
+    if (!s.mine && (o.noBuild || (o.digAny ? structureProtector(bot) : protector(bot))(p.x, p.y, p.z, id))) return false;
+    return p;
+  }
+  return undefined;
+}
+
+/**
+ * Walk a planned way. It doesn't stop at each turn: it heads on as it gets there, breaks what's in
+ * its way further along as it comes, jumps as it runs, and shuts the doors it opened. False if it
+ * can't get on (the caller plans again).
+ * @param {any} bot @param {P.Route | P.Step[]} route
+ * @param {{speed?: string, noBuild?: boolean, digAny?: boolean, interrupt?: () => any, more?: (left: number) => boolean}} [o]
+ *   more: called every tick with how far is left; true once there's more of the way after this
+ */
+export function* follow(bot, route, o = {}) {
+  const steps = Array.isArray(route) ? route : route.way;
+  const e = bot.entity;
+  const dim = e.dimension;
+  const at = (s) => ({ x: s.x + 0.5, y: s.y, z: s.z + 0.5 });
+  // how far it is from each step to the end of the way
+  const rest = new Array(steps.length).fill(0);
+  for (let i = steps.length - 2; i >= 0; i--) rest[i] = rest[i + 1] + B.dist(at(steps[i]), at(steps[i + 1]));
+  /** where the step it's on set out from */
+  let from = at(footing(bot));
+  /** its hands: breaking a block of the way (for step `work`) */
+  let hands;
+  let work = -1;
+  let digs = 0;
+  /** a door it opened, to shut behind it */
   let shut;
-  for (let i = 0; i < path.length; i++) {
-    const s = path[i];
-    if (s.door && !(yield* openDoor(bot, vec(s.door)))) return false;
-    for (const m of s.mine ?? []) {
-      if (!(yield* mineBlock(bot, vec(m), { pathing: true }))) return false;
+  let best = Infinity;
+  let still = 0;
+  // some of them hop along as they run
+  const hops = bot.persona.brave + (bot.style === "competitive" ? 0.4 : bot.style === "cheerful" ? 0.2 : 0) > 0.75 + Math.random() * 0.6;
+  let i = 0;
+  const on = () => {
+    from = at(steps[i]);
+    i++;
+    best = Infinity;
+    still = 0;
+  };
+  try {
+    while (i < steps.length) {
+      const s = steps[i];
+      if (bot.abort || o.interrupt?.()) return false;
+      bot.stepNow = s;
+      const l = e.location;
+      const to = at(s);
+      const h = B.flat(l, to);
+      const dy = l.y - s.y;
+      const next = steps[i + 1];
+      const goesOn = o.more?.(rest[i] + h) ?? false;
+
+      // ---------------------------------------------------------------- its hands
+      if (!hands) {
+        for (let j = i; j < steps.length && j < i + 3; j++) {
+          const t = steps[j];
+          if (j > i && (t.place || !t.mine)) {
+            if (t.place) break;
+            continue;
+          }
+          const p = inTheWay(bot, t, o);
+          if (p === false) {
+            if (j === i) return false;
+            break;
+          }
+          if (!p) continue;
+          if (B.dist(B.eye(bot), mid(p)) <= 4.4 && (j === i || canSee(bot, p))) {
+            hands = mineBlock(bot, p, { pathing: true, walking: true });
+            work = j;
+          }
+          break;
+        }
+      }
+      const blocked = !!hands && work === i;
+      if (hands) {
+        const r = hands.next();
+        if (r.done) {
+          hands = undefined;
+          if (!r.value && ++digs > 3) return false;
+        }
+      }
+
+      // ---------------------------------------------------------------- doors, blocks to put down
+      if (s.door && B.dist(l, mid(vec(s.door))) < 2.6 && pushDoor(bot, vec(s.door))) shut = vec(s.door);
+      if (shut && B.dist(l, mid(shut)) > 1.7 && B.dist(from, mid(shut)) < 1.7) {
+        closeDoor(bot, shut);
+        shut = undefined;
+      }
+      if (s.place) {
+        if (blocked || hands) {
+          yield;
+          continue;
+        }
+        if (B.flat(l, from) > 0.6) {
+          B.moveTo(bot, from, { speed: "walk", tol: 0.2 });
+          if (++still > 60) return false;
+          yield;
+          continue;
+        }
+        const ok = s.how === "bridge" ? yield* bridgeStep(bot, s) : yield* pillarStep(bot, s);
+        if (!ok) return false;
+        on();
+        continue;
+      }
+
+      // ---------------------------------------------------------------- its legs
+      if (blocked) {
+        // (standing where it can reach it)
+        B.moveTo(bot, from, { speed: "walk", tol: 0.2 });
+        yield;
+        continue;
+      }
+      // which way it's going, and which way after that
+      const len = B.flat(from, to);
+      const ux = len > 0.1 ? (to.x - from.x) / len : 0;
+      const uz = len > 0.1 ? (to.z - from.z) / len : 0;
+      const past = (l.x - to.x) * ux + (l.z - to.z) * uz;
+      const aside = Math.abs((l.x - to.x) * uz - (l.z - to.z) * ux);
+      let turn = goesOn ? 0.8 : -1;
+      if (next && !next.place) {
+        const n = at(next);
+        const k = B.flat(to, n);
+        turn = k > 0.1 && len > 0.1 ? ((n.x - to.x) * ux + (n.z - to.z) * uz) / k : 0;
+      }
+      const goes = turn > 0.5;
+      const firm = bot.onGround || bot.inWater;
+      let there;
+      if (s.how === "up") {
+        there = Math.abs(dy) < 0.8 && firm && h < (goes ? 0.8 : 0.35);
+      } else if (s.how === "down") {
+        there = dy < 0.7 && (goes ? past > -0.3 && aside < 0.5 : h < 0.35 && firm);
+      } else if (s.how === "swim") {
+        there = h < 0.5 && Math.abs(dy) < 1.1;
+      } else if (s.how === "climb") {
+        there = h < 0.4 && Math.abs(dy) < 0.6;
+      } else if (s.how === "leap") {
+        there = firm && Math.abs(dy) < 0.8 && past > -0.8 && aside < 0.8;
+      } else {
+        there = Math.abs(dy) < 1.1 && (h < 0.3 || (goes && past > -0.12 && aside < 0.4)) && (goes || firm);
+        // (a step up straight ahead: it jumps for it as it comes)
+        if (next?.how === "up" && turn > 0.9 && !next.mine && h < 0.75 && aside < 0.3 && firm) there = true;
+      }
+      if (there) {
+        on();
+        continue;
+      }
+      // fallen off the way, or it's a leap that fell short
+      if (firm && dy < -1.5 && s.how !== "climb" && s.how !== "swim" && !bot.inWater) return false;
+
+      const left = rest[i] + h + (goesOn ? 20 : 0);
+      const speed = o.speed ?? (s.how === "down" && from.y - s.y > 1 ? "walk" : runs(bot, left) ? "sprint" : "walk");
+      let aim = to;
+      if (still > 5 && len > 0.6 && (s.how === "walk" || s.how === "dig")) {
+        // snagged on a corner: back onto the line it should be on
+        const along = Math.min(len, Math.max(0, len + past) + 0.25);
+        aim = { x: from.x + ux * along, y: s.y, z: from.z + uz * along };
+      }
+      if (still > 14 && still < 20) aim = { x: l.x + uz * (bot.phase % 2 ? 1 : -1), y: l.y, z: l.z - ux * (bot.phase % 2 ? 1 : -1) };
+      B.moveTo(bot, aim, { speed: s.how === "leap" ? (len > 2.5 || speed === "sprint" ? "sprint" : "walk") : speed, tol: 0.1, go: goes && s.how !== "leap" });
+      if (s.how === "leap") {
+        // off the edge at a run
+        if (firm && past + len > 0.15 && past < -0.9 && aside < 0.3) B.jump(bot);
+      } else if (s.how === "up") {
+        if (firm && dy < -0.3 && h < 1.5 && !bot.jumpRec) {
+          B.jump(bot);
+          bot.stepJump = true;
+        }
+      } else if (s.how === "swim") {
+        if (dy < -0.4) B.jump(bot);
+      } else if (hops && s.how === "walk" && speed === "sprint" && !hands && h > 4.6 && bot.onGround && bot.hunger > 13 && headroom(bot, ux, uz)) B.jump(bot);
+
+      // ---------------------------------------------------------------- is it getting anywhere?
+      const d = B.dist(l, to);
+      if (d < best - 0.05) {
+        best = d;
+        still = 0;
+      } else if (++still === 10 || still === 24) B.jump(bot);
+      else if (still > 34) {
+        // a one-block step it can't get up however it jumps: up it goes, as the jump should have
+        // taken it (the game's physics can fall short of a player's)
+        if (s.how === "up" && h < 1.6 && dy < -0.5 && dy > -1.5 && bot.onGround && roomAt(bot, s)) {
+          try {
+            e.teleport(to);
+            bot.hops = (bot.hops ?? 0) + 1;
+            on();
+            continue;
+          } catch {
+            return false;
+          }
+        }
+        // right beside a block it took for open and can't get into: it isn't open (a plant
+        // with a body to it, say). The next way it plans goes through it or round it.
+        if (h < 1.4 && (s.how === "walk" || s.how === "down")) {
+          bot.blocked ??= new Map();
+          for (const y of [s.y, s.y + 1]) {
+            if (D.blockInfo(idAt(bot, { x: s.x, y, z: s.z })).kind === "pass") bot.blocked.set(`${s.x},${y},${s.z}`, system.currentTick + 2400);
+          }
+        }
+        return false;
+      }
+      yield;
     }
-    let ok;
-    if (s.how === "bridge") ok = yield* bridgeStep(bot, s);
-    else if (s.how === "pillar") ok = yield* pillarStep(bot, s);
-    else ok = yield* walkStep(bot, s, path.length - i, o);
-    if (!ok) return false;
-    if (shut && shut.step < i) {
-      closeDoor(bot, shut.at);
-      shut = undefined;
+    if (shut) {
+      yield* wait(4);
+      closeDoor(bot, shut);
     }
-    if (s.door && bot.openedDoor) shut = { at: vec(s.door), step: i };
-    if (bot.abort) return false;
+    if (!o.more?.(0)) B.stop(bot);
+    return true;
+  } finally {
+    hands?.return(/** @type {any} */ (undefined));
   }
-  if (shut) {
-    yield* wait(4);
-    closeDoor(bot, shut.at);
+}
+
+/** Room over its head to hop along? @param {any} bot @param {number} ux @param {number} uz */
+function headroom(bot, ux, uz) {
+  const l = bot.entity.location;
+  return [0, 1.2, 2.4].every((k) => D.isPassable(idAt(bot, { x: l.x + ux * k, y: l.y + 2.3, z: l.z + uz * k })));
+}
+
+/**
+ * Go after someone or something that moves (a person it follows, an animal, a foe) or an item on
+ * the ground: straight at it while the ground between lets it, finding a way when not. True once
+ * it's within `near`.
+ * @param {any} bot @param {() => (Vector3 | undefined)} where where it is now (undefined: gone)
+ * @param {{near?: number, high?: number, speed?: string, ticks?: number, interrupt?: () => any, maxNodes?: number, noBuild?: boolean, noPlace?: boolean, go?: boolean}} [o]
+ *   high: how much higher or lower still counts; go: don't slow down for it (it runs on into a fight)
+ */
+export function* chase(bot, where, o = {}) {
+  const near = o.near ?? 2;
+  const high = o.high ?? 2;
+  const dim = bot.entity.dimension;
+  let lost = 0;
+  let clear = false;
+  let looked = -99;
+  let stuckUntil = 0;
+  let last;
+  let still = 0;
+  for (let t = 0; t < (o.ticks ?? 600); t++) {
+    if (bot.abort || o.interrupt?.()) return false;
+    const p = where();
+    if (!p) return false;
+    const l = bot.entity.location;
+    const d = B.flat(l, p);
+    if (d <= near && Math.abs(p.y - l.y) <= high) return true;
+    if (t - looked >= 4) {
+      looked = t;
+      clear = t >= stuckUntil && d < 18 && !bot.inWater && P.clearWay(dim, l, p, { drop: 2 });
+    }
+    if (clear) {
+      B.moveTo(bot, p, { speed: o.speed ?? (runs(bot, d - near + 1) ? "sprint" : "walk"), tol: Math.min(0.3, near * 0.5), go: o.go });
+      // up against something it didn't see: look for a way round
+      if (last && B.flat(l, last) < 0.04 && !bot.jumpRec) {
+        if (++still > 8) {
+          stuckUntil = t + 40;
+          clear = false;
+          still = 0;
+        }
+      } else still = 0;
+      last = { ...l };
+      lost = 0;
+      yield;
+      continue;
+    }
+    const goal = { ...B.blockPos(p), r: Math.max(1, near - 0.4) };
+    const route = yield* plan(bot, goal, { ...o, maxNodes: o.maxNodes ?? 1500 });
+    if (!route.path.length) {
+      if (++lost > 2) return false;
+      yield* wait(4);
+      t += 5;
+      continue;
+    }
+    let ticks = 0;
+    const ok = yield* follow(bot, route, { speed: o.speed, noBuild: o.noBuild, interrupt: () => {
+      if (o.interrupt?.()) return true;
+      ticks++;
+      const q = where();
+      if (!q) return true;
+      const m = bot.entity.location;
+      const far = B.flat(m, q);
+      if (far <= near && Math.abs(q.y - m.y) <= high) return true;
+      // it has moved on: another way. Or there's a clear way straight to it now
+      if (B.flat(q, goal) > 3 + far * 0.25) return true;
+      return ticks % 6 === 5 && t + ticks >= stuckUntil && far < 14 && !bot.inWater && bot.onGround && P.clearWay(dim, m, q, { drop: 2 });
+    } });
+    t += ticks;
+    looked = -99;
+    if (!ok && ticks < 3 && ++lost > 4) return false;
+    if (ok && !route.complete && ++lost > 3) return false;
   }
-  B.stop(bot);
-  return true;
+  return false;
 }
 
 /** Shut a door behind it (unless someone stands in the doorway). @param {any} bot @param {Vector3} p */
@@ -296,63 +638,6 @@ export function closeDoor(bot, p) {
   }
 }
 
-/** @param {any} bot @param {P.Step} s @param {number} left @param {any} o */
-function* walkStep(bot, s, left, o) {
-  const target = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
-  bot.stepNow = s;
-  const e = bot.entity;
-  const speed = o.speed ?? (left > 6 && bot.hunger > 6 && s.how === "walk" ? "sprint" : "walk");
-  const far = B.dist(e.location, target);
-  const limit = Math.ceil(far / 0.1) + 40;
-  let best = far;
-  let still = 0;
-  for (let t = 0; t < limit; t++) {
-    // (something more pressing come up: a creeper creeping up mid-fight)
-    if (o.interrupt?.()) return false;
-    const l = e.location;
-    const h = B.flat(l, target);
-    const dy = l.y - s.y;
-    if (h < 0.35 && Math.abs(dy) < (s.how === "down" ? 0.6 : 0.9) && (bot.onGround || bot.inWater || s.how === "climb" || s.how === "swim")) return true;
-    B.moveTo(bot, target, { speed, tol: 0.15 });
-    if (s.how === "up" && h < 1.3 && (bot.onGround || bot.inWater) && dy < -0.3 && !bot.jumpRec) {
-      B.jump(bot);
-      bot.stepJump = true;
-    }
-    if (s.how === "swim" && dy < -0.4) B.jump(bot);
-    const d = B.dist(l, target);
-    if (d < best - 0.05) {
-      best = d;
-      still = 0;
-    } else if (++still > 30) {
-      // stuck: one jump, then give up and re-plan
-      if (still === 31) B.jump(bot);
-      if (still > 50) {
-        // a one-block step it can't get up however it jumps: up it goes, as the jump should have
-        // taken it (the game's physics can fall short of a player's)
-        if (s.how === "up" && h < 1.5 && dy < -0.5 && dy > -1.5 && bot.onGround && roomAt(bot, s)) {
-          try {
-            e.teleport(target);
-            bot.hops = (bot.hops ?? 0) + 1;
-            return true;
-          } catch {
-            return false;
-          }
-        }
-        // right beside a block it took for open and can't get into: it isn't open (a plant
-        // with a body to it, say). The next way it plans goes through it or round it.
-        if (h < 1.4 && (s.how === "walk" || s.how === "down")) {
-          bot.blocked ??= new Map();
-          for (const y of [s.y, s.y + 1]) {
-            if (D.blockInfo(idAt(bot, { x: s.x, y, z: s.z })).kind === "pass") bot.blocked.set(`${s.x},${y},${s.z}`, system.currentTick + 2400);
-          }
-        }
-        return false;
-      }
-    }
-    yield;
-  }
-  return false;
-}
 /** The blocks it has found it can't walk through, though it took them for open. @param {any} bot */
 function blockedNow(bot) {
   if (!bot.blocked?.size) return undefined;
@@ -387,9 +672,16 @@ function* bridgeStep(bot, s) {
       return false;
     }
   }
-  const r = yield* walkStep(bot, s, 1, { speed: "sneak" });
+  // and onto it
+  const on = { x: s.x + 0.5, y: s.y, z: s.z + 0.5 };
+  let ok = false;
+  for (let t = 0; t < 40 && !ok; t++) {
+    B.moveTo(bot, on, { speed: "sneak", tol: 0.05 });
+    ok = B.flat(bot.entity.location, on) < 0.3;
+    if (!ok) yield;
+  }
   bot.sneak = false;
-  return r;
+  return ok;
 }
 
 /** Pillar: jump, and place a block where it stood. @param {any} bot @param {P.Step} s */
@@ -416,37 +708,22 @@ function* pillarStep(bot, s) {
   return yield* until(() => bot.onGround && e.location.y >= s.y - 0.1, 20);
 }
 
-/** Open a closed wooden door (or trapdoor, gate) in its way. @param {any} bot @param {Vector3} p */
-export function* openDoor(bot, p) {
+/** Open a closed wooden door (or trapdoor, gate) in reach as it walks up to it. True if it was shut. @param {any} bot @param {Vector3} p */
+export function pushDoor(bot, p) {
   const b = blockAt(bot, p);
-  if (!b || D.blockInfo(b.typeId).kind !== "door") return true;
-  let lower = b;
+  if (!b || D.blockInfo(b.typeId).kind !== "door") return false;
   try {
-    if (b.permutation.getState("upper_block_bit")) lower = b.below();
-  } catch {
-    /* not a door with halves */
-  }
-  // walk up to it
-  if (B.dist(bot.entity.location, mid(p)) > 3) {
-    const ok = yield* goTo(bot, { x: p.x, y: p.y, z: p.z, r: 2.5 }, { noBuild: true, tries: 2 });
-    if (!ok) return false;
-  }
-  B.lookAt(bot, mid(p), 15, 3);
-  yield* wait(3);
-  B.swing(bot);
-  bot.openedDoor = false;
-  try {
-    if (!lower.permutation.getState("open_bit")) {
-      lower.setPermutation(lower.permutation.withState("open_bit", true));
-      bot.openedDoor = true;
-      bot.entity.dimension.playSound(/fence_gate/.test(b.typeId) ? "open.fence_gate" : /trapdoor/.test(b.typeId) ? "open.wooden_trapdoor" : "open.wooden_door",
-        mid(p), { volume: 0.8, pitch: 1.0 });
-    }
+    const lower = b.permutation.getState("upper_block_bit") && /_door$/.test(b.typeId) ? b.below() : b;
+    if (!lower || lower.permutation.getState("open_bit")) return false;
+    B.lookAt(bot, mid(p), 8, 3);
+    B.swing(bot);
+    lower.setPermutation(lower.permutation.withState("open_bit", true));
+    bot.entity.dimension.playSound(/fence_gate/.test(b.typeId) ? "open.fence_gate" : /trapdoor/.test(b.typeId) ? "open.wooden_trapdoor" : "open.wooden_door",
+      mid(p), { volume: 0.8, pitch: 1.0 });
+    return true;
   } catch {
     return false;
   }
-  yield* wait(2);
-  return true;
 }
 
 // ---------------------------------------------------------------- mining
@@ -486,7 +763,8 @@ function material(id) {
 /**
  * Break a block: the right tool in hand, look at it, swing until it gives (as long as a player
  * would take), then it breaks with its sound and drops. Containers spill what they hold.
- * @param {any} bot @param {Vector3} p @param {{pathing?: boolean, noCollect?: boolean}} [o]
+ * @param {any} bot @param {Vector3} p @param {{pathing?: boolean, noCollect?: boolean, walking?: boolean}} [o]
+ *   pathing: it's in its way (it must be in reach); walking: its legs are busy with something else
  */
 export function* mineBlock(bot, p, o = {}) {
   const dim = bot.entity.dimension;
@@ -516,14 +794,19 @@ export function* mineBlock(bot, p, o = {}) {
   const tool = Inv.bestTool(bot, id);
   if (tool) Inv.holdId(bot, tool);
   else if (D.toolInfo(Inv.held(bot)?.typeId).type !== "hand") Inv.hold(bot, "nothing");
-  B.stop(bot);
-  B.lookAt(bot, mid(pos), 400, 4);
-  yield* until(() => B.facing(bot, mid(pos), 25), 8);
+  if (!o.walking) B.stop(bot);
+  B.lookAt(bot, mid(pos), 10, 4);
+  for (let t = 0; t < 8 && !B.facing(bot, mid(pos), 25); t++) {
+    B.lookAt(bot, mid(pos), 10, 4);
+    yield;
+  }
   const held = Inv.held(bot);
-  const ticks = D.breakTicks(id, held?.typeId, { efficiency: Inv.enchantLevel(held, "efficiency"), inWater: bot.headInWater,
-    onGround: bot.onGround || bot.inWater });
+  const efficiency = Inv.enchantLevel(held, "efficiency");
   const mat = material(id);
-  for (let t = 0; t < ticks; t++) {
+  let done = 0;
+  for (let t = 0; done < 0.999; t++) {
+    done += 1 / D.breakTicks(id, held?.typeId, { efficiency, inWater: bot.headInWater, onGround: bot.onGround || bot.inWater });
+    if (t > 4000) return false;
     b = blockAt(bot, pos);
     if (!b || b.typeId !== id) return true;     // someone else broke it
     if (t % 5 === 0) B.swing(bot);
@@ -614,60 +897,60 @@ export function onToolBroke(bot, id) {
  */
 export function* collect(bot, at, r = 6, ticks = 120) {
   const dim = bot.entity.dimension;
-  let chasing;
-  let best = Infinity;
-  let still = 0;
-  for (let t = 0; t < ticks; t++) {
+  const until = system.currentTick + ticks;
+  const alive = (it) => {
+    try {
+      return it.isValid ? it.location : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  while (system.currentTick < until && !bot.abort) {
+    const now = system.currentTick;
     let items = [];
     try {
       items = dim.getEntities({ type: "minecraft:item", location: at, maxDistance: r });
     } catch {
-      return;
+      break;
     }
-    const now = system.currentTick;
-    items = items.filter((i) => (bot.tossed.get(i.id) ?? 0) <= now);
-    if (!items.length) {
-      B.stop(bot);
-      return;
-    }
-    items.sort((a, b) => B.dist(a.location, bot.entity.location) - B.dist(b.location, bot.entity.location));
+    const here = bot.entity.location;
+    items = items.filter((i) => (bot.tossed.get(i.id) ?? 0) <= now).sort((a, b) => B.dist(a.location, here) - B.dist(b.location, here));
     const it = items[0];
+    if (!it) break;
     const l = it.location;
-    const d = B.dist(l, bot.entity.location);
-    if (it.id !== chasing) {
-      chasing = it.id;
-      best = d;
-      still = 0;
-    } else if (d < best - 0.1) {
-      best = d;
-      still = 0;
-    } else if (++still > 20) {
-      // it isn't getting any closer: leave that one
-      bot.tossed.set(it.id, now + 1200);
-      continue;
-    }
     // still falling: under it, and wait for it to land
     let falling = false;
     try {
-      falling = Math.abs(it.getVelocity().y) > 0.05 && !D.isFloor(idAt(bot, { ...l, y: l.y - 0.3 }));
+      falling = l.y > here.y + 1.5 && Math.abs(it.getVelocity().y) > 0.05 && !D.isFloor(idAt(bot, { ...l, y: l.y - 0.3 }));
     } catch {
       falling = false;
     }
-    // far off, or down a hole (or up on a ledge) it can't just walk to: it finds a way there
-    // (on foot or digging: never a pillar up for a thing)
-    const y = bot.entity.location.y;
-    if (falling) {
-      B.moveTo(bot, { x: l.x, y, z: l.z }, { tol: 0.3, noFall: true });
-      still = 0;
-    } else if (d > 6 || l.y < y - 1.2 || l.y > y + 1.5) {
-      if (!(yield* goTo(bot, { ...B.blockPos(l), r: 1 }, { tries: 1, maxNodes: 600, noPlace: true }))) bot.tossed.set(it.id, now + 1200);
-    } else {
-      B.moveTo(bot, l, { tol: 0.1 });
-      if (l.y > bot.entity.location.y + 0.8 && bot.onGround) B.jump(bot);
+    if (falling && B.flat(l, here) < 6) {
+      B.moveTo(bot, { x: l.x, y: here.y, z: l.z }, { tol: 0.3, noFall: true });
+      yield;
+      continue;
     }
-    yield;
+    // (on foot or digging: never a pillar up for a thing)
+    let ok = yield* chase(bot, () => alive(it), { near: 0.8, high: 1.5, ticks: Math.min(100, until - now), maxNodes: 600, noPlace: true });
+    // on top of it: it goes into its pockets in a moment, if there's room for it
+    for (let t = 0; ok && t < 8 && alive(it); t++) yield;
+    if (alive(it)) bot.tossed.set(it.id, now + 1200);
+    if (system.currentTick === now) yield;
   }
   B.stop(bot);
+}
+
+/**
+ * Out of the water, onto the nearest dry ground: nobody makes, builds or digs things while
+ * swimming. True once it's out.
+ * @param {any} bot @param {() => boolean} [interrupt]
+ */
+export function* ashore(bot, interrupt = undefined) {
+  if (!bot.inWater) return true;
+  const wet = (x, y, z) => /water/.test(idAt(bot, { x, y, z }));
+  const dry = (x, y, z) => !wet(x, y, z) && !wet(x, y - 1, z) && D.isFloor(idAt(bot, { x, y: y - 1, z }));
+  yield* goTo(bot, { test: dry }, { tries: 2, maxNodes: 1600, noPlace: true, interrupt });
+  return !bot.inWater;
 }
 
 const FACES = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
@@ -850,23 +1133,23 @@ export function spotNear(bot, r = 3) {
 // ---------------------------------------------------------------- crafting
 /**
  * A crafting table (or another station) within reach: one it can see nearby, or one it places.
- * @param {any} bot @param {string} blockId @param {string} [item]
+ * @param {any} bot @param {string} blockId @param {string} [item] @param {boolean} [another] put down one more, whatever stands about
  * @returns {Generator<undefined, Vector3 | undefined>}
  */
-export function* station(bot, blockId, item = blockId) {
+export function* station(bot, blockId, item = blockId, another = false) {
   const dim = bot.entity.dimension;
   const ids = blockId === "minecraft:furnace" ? ["minecraft:furnace", "minecraft:lit_furnace"]
     : blockId === "minecraft:smoker" ? ["minecraft:smoker", "minecraft:lit_smoker"]
     : blockId === "minecraft:blast_furnace" ? ["minecraft:blast_furnace", "minecraft:lit_blast_furnace"]
     : blockId === "minecraft:anvil" ? ["minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil"] : [blockId];
-  const near = findBlocks(dim, bot.entity.location, ids, 12, 5);
+  const near = another ? [] : findBlocks(dim, bot.entity.location, ids, 12, 5);
   for (const p of near) {
     if (B.dist(bot.entity.location, mid(p)) <= 4) return p;
     const ok = yield* goTo(bot, { ...p, r: 2.5 }, { tries: 2, maxNodes: 1500 });
     if (ok) return p;
   }
   // one it put down a little way off (players leave their tables and furnaces about)
-  for (const known of knownStations(bot, blockId, 32)) {
+  for (const known of another ? [] : knownStations(bot, blockId, 32)) {
     if (!ids.includes(B.idAt(dim, known.pos))) {
       W.forget("station", known);
       continue;
@@ -874,6 +1157,7 @@ export function* station(bot, blockId, item = blockId) {
     if (yield* goTo(bot, { ...known.pos, r: 2.5 }, { tries: 1, maxNodes: 2000 })) return known.pos;
   }
   if (!Inv.has(bot, item)) return undefined;
+  if (bot.inWater && !(yield* ashore(bot))) return undefined;
   let spot = spotNear(bot);
   if (!spot) {
     // boxed in (a tunnel, a pit): dig a nook in the wall beside it for the table
@@ -930,7 +1214,7 @@ export function* craft(bot, rec, times = 1) {
   }
   B.stop(bot);
   B.setUse(bot, 4);
-  yield* wait(10 + Math.min(30, 3 * times));
+  yield* wait(8 + Math.min(12, times));
   if (missingFor(bot, rec, times).length) {
     B.setUse(bot, 0);
     return false;
@@ -956,91 +1240,175 @@ export function* craft(bot, rec, times = 1) {
 }
 
 // ---------------------------------------------------------------- smelting
-/**
- * Smelt items in a real furnace (a smoker for food, a blast furnace for ores, if it has one):
- * it walks up, puts the items and fuel in, waits beside it, and takes the results out.
- * @param {any} bot @param {string} input @param {number} n
- */
-export function* smelt(bot, input, n) {
-  const kind = D.smelterFor(input);
-  let at;
-  if (kind !== "furnace") at = yield* station(bot, "minecraft:" + kind);
-  if (!at) at = yield* station(bot, "minecraft:furnace");
-  if (!at) return false;
-  const dim = bot.entity.dimension;
-  const out = D.mc(D.SMELT[D.bare(input)]);
-  const block = () => B.blockAt(dim, at);
-  const cont = () => {
-    try {
-      return block()?.getComponent("minecraft:inventory")?.container;
-    } catch {
-      return undefined;
-    }
-  };
-  let c = cont();
-  if (!c) return false;
-  B.lookAt(bot, mid(at), 40, 3);
-  yield* wait(6);
-  B.swing(bot);
-  // clear out whatever someone left in it
-  for (const i of [0, 2]) {
-    const it = c.getItem(i);
-    if (it && (i === 2 || it.typeId !== input)) {
-      c.setItem(i, undefined);
-      Inv.add(bot, it);
-    }
+/** @param {any} bot @param {Vector3} at */
+function furnaceContainer(bot, at) {
+  try {
+    return blockAt(bot, at)?.getComponent("minecraft:inventory")?.container;
+  } catch {
+    return undefined;
   }
-  const fast = !/^minecraft:(lit_)?furnace$/.test(block()?.typeId ?? "");
-  const per = fast ? 100 : 200;
-  let put = 0;
+}
+
+/** Is a furnace free for it to use (nothing of someone else's in it)? @param {any} bot @param {Vector3} at @param {string} input */
+function furnaceFree(bot, at, input) {
+  const c = furnaceContainer(bot, at);
+  if (!c) return false;
+  if ((bot.smelting ?? []).some((j) => j.pos.x === at.x && j.pos.y === at.y && j.pos.z === at.z)) return true;
+  const inside = c.getItem(0);
+  return (!inside || inside.typeId === input) && !c.getItem(2);
+}
+/** Put items and fuel in a furnace. Returns the job to come back for, or undefined. @param {any} bot @param {Vector3} at @param {string} input @param {number} n */
+function* loadFurnace(bot, at, input, n) {
+  if (B.dist(bot.entity.location, mid(at)) > 4 && !(yield* goTo(bot, { ...at, r: 2.5 }, { tries: 2 }))) return undefined;
+  const c = furnaceContainer(bot, at);
+  if (!c) return undefined;
+  B.stop(bot);
+  B.lookAt(bot, mid(at), 30, 3);
+  yield* wait(4);
+  B.swing(bot);
+  // its own, from before
+  const out = c.getItem(2);
+  if (out) {
+    c.setItem(2, undefined);
+    Inv.add(bot, out);
+  }
+  const per = /^minecraft:(lit_)?furnace$/.test(idAt(bot, at)) ? 200 : 100;
   const cur = c.getItem(0);
-  const room = cur ? cur.maxAmount - cur.amount : new ItemStack(input).maxAmount;
-  put = Math.min(n, room, Inv.count(bot, input));
-  if (put <= 0) return false;
+  if (cur && cur.typeId !== input) return undefined;
+  const put = Math.min(n, cur ? cur.maxAmount - cur.amount : new ItemStack(input).maxAmount, Inv.count(bot, input));
+  if (put <= 0) return undefined;
   Inv.take(bot, input, put);
   c.setItem(0, new ItemStack(input, put + (cur?.amount ?? 0)));
-  const fuelNeed = put * per;
-  if (!(yield* fuelUp(bot, c, fuelNeed))) {
+  if (!fuelUp(bot, c, put * per)) {
     // no fuel: take the items back
-    const back = c.getItem(0);
-    if (back) {
-      c.setItem(0, undefined);
-      Inv.add(bot, back);
-    }
-    return false;
+    c.setItem(0, cur);
+    Inv.add(bot, new ItemStack(input, put));
+    return undefined;
   }
   try {
-    dim.playSound("random.chestclosed", mid(at), { volume: 0.3, pitch: 1.4 });
+    bot.entity.dimension.playSound("random.chestclosed", mid(at), { volume: 0.3, pitch: 1.4 });
   } catch {
     /* ignore */
   }
-  // wait by it, glancing at it now and then
-  const limit = put * per + 200;
-  for (let t = 0; t < limit; t++) {
-    c = cont();
-    if (!c) return false;
-    const left = c.getItem(0);
-    if (!left || left.typeId !== input) break;
-    if (t % 60 === 0) B.lookAt(bot, mid(at), 20, 2);
-    if (t % 200 === 199 && !c.getItem(1)) yield* fuelUp(bot, c, left.amount * per);
-    yield;
+  return { dim: bot.entity.dimension.id, pos: at, input, id: D.mc(D.SMELT[D.bare(input)]), n: put, per, ready: system.currentTick + put * per + 20 };
+}
+
+/**
+ * Smelt items in a real furnace (a smoker for food, a blast furnace for ores, if it has one), or in
+ * several side by side for a big batch: it walks up, puts the items and fuel in, gets on with
+ * something close by while they cook, and takes the results out. Called away meanwhile, it
+ * remembers its furnaces and comes back for them.
+ * @param {any} bot @param {string} input @param {number} n
+ * @param {{meanwhile?: (at: Vector3, until: number) => Generator<undefined, any>}} [o]
+ */
+export function* smelt(bot, input, n, o = {}) {
+  const kind = D.smelterFor(input);
+  const dim = bot.entity.dimension;
+  const out = D.mc(D.SMELT[D.bare(input)]);
+  /** @type {Vector3[]} */
+  const at = [];
+  for (const id of kind === "furnace" ? ["furnace"] : [kind, "furnace"]) {
+    if (at.length) break;
+    // those standing about it, then the ones it carries
+    for (const p of findBlocks(dim, bot.entity.location, [`minecraft:${id}`, `minecraft:lit_${id}`], 8, 3)) {
+      if (at.length < 3 && furnaceFree(bot, p, input) && (!at.length || B.dist(p, at[0]) < 6)) at.push(p);
+    }
+    while (at.length < Math.min(3, Math.ceil(n / 3)) && Inv.has(bot, "minecraft:" + id)) {
+      const p = yield* station(bot, "minecraft:" + id, "minecraft:" + id, true);
+      if (!p) break;
+      at.push(p);
+    }
+    if (!at.length) {
+      const p = yield* station(bot, "minecraft:" + id);
+      if (p && furnaceFree(bot, p, input)) at.push(p);
+    }
   }
-  c = cont();
-  if (!c) return false;
+  if (!at.length) return false;
+  bot.smelting ??= [];
+  const had = Inv.count(bot, out);
+  /** @type {any[]} */
+  const jobs = [];
+  let left = Math.min(n, Inv.count(bot, input));
+  for (let i = 0; i < at.length && left > 0; i++) {
+    const job = yield* loadFurnace(bot, at[i], input, Math.ceil(left / (at.length - i)));
+    if (!job) continue;
+    left -= job.n;
+    jobs.push(job);
+    bot.smelting.push(job);
+  }
+  if (!jobs.length) return false;
+  const home = mid(jobs[0].pos);
+  const ready = Math.max(...jobs.map((j) => j.ready));
+  let work = o.meanwhile?.(home, ready);
+  let again = 0;
+  try {
+    while (system.currentTick < ready + 200) {
+      const now = system.currentTick;
+      if (now % 10 === 0) {
+        let cooking = false;
+        for (const j of jobs) {
+          const c = furnaceContainer(bot, j.pos);
+          const raw = c?.getItem(0);
+          if (!raw || raw.typeId !== input) continue;
+          cooking = true;
+          if (now % 100 === 0 && !c.getItem(1) && B.dist(bot.entity.location, mid(j.pos)) < 5) fuelUp(bot, c, raw.amount * j.per);
+        }
+        if (!cooking) break;
+      }
+      if (work) {
+        if (!work.next().done) {
+          yield;
+          continue;
+        }
+        work = undefined;
+        again = now + 100;
+      } else if (o.meanwhile && now >= again && ready - now > 120) {
+        work = o.meanwhile(home, ready);
+        continue;
+      }
+      // nothing to do about it: it waits by the furnace, glancing at it now and then
+      bot.now = "waiting for the furnace";
+      if (B.dist(bot.entity.location, home) > 4 && !(yield* goTo(bot, { ...jobs[0].pos, r: 2.5 }, { tries: 2 }))) return false;
+      if (now % 60 === 0) B.lookAt(bot, home, 20, 2);
+      yield;
+    }
+  } finally {
+    work?.return(undefined);
+  }
+  for (const j of jobs) yield* takeSmelted(bot, j);
+  return Inv.count(bot, out) > had;
+}
+
+/** Take what a furnace it loaded has made (it walks back to it). Returns how many it got. @param {any} bot @param {any} job */
+export function* takeSmelted(bot, job) {
+  const at = job.pos;
+  bot.now = "going back to its furnace";
+  if (B.dist(bot.entity.location, mid(at)) > 4 && !(yield* goTo(bot, { ...at, r: 2.5 }, { tries: 3 }))) return 0;
+  bot.smelting = (bot.smelting ?? []).filter((j) => j !== job);
+  const c = furnaceContainer(bot, at);
+  if (!c) return 0;
   B.lookAt(bot, mid(at), 20, 3);
-  yield* wait(5);
+  yield* wait(4);
+  B.swing(bot);
+  let n = 0;
   const res = c.getItem(2);
   if (res) {
     c.setItem(2, undefined);
+    n = res.amount;
     Inv.add(bot, res);
-    B.addXp(bot, Math.max(1, Math.round(res.amount * (/ingot/.test(res.typeId) ? 0.7 : 0.35))));
+    B.addXp(bot, Math.max(1, Math.round(n * (/ingot/.test(res.typeId) ? 0.7 : 0.35))));
   }
-  B.swing(bot);
-  return Inv.count(bot, out) > 0;
+  // (and what hasn't cooked, if it isn't going to wait for it)
+  const raw = c.getItem(0);
+  if (raw && !c.getItem(1) && !/lit_/.test(idAt(bot, at))) {
+    c.setItem(0, undefined);
+    Inv.add(bot, raw);
+  }
+  return n;
 }
 
 /** Fuel a furnace for `ticks` of burning, with the cheapest fuel it has. @param {any} bot @param {any} c @param {number} ticks */
-function* fuelUp(bot, c, ticks) {
+function fuelUp(bot, c, ticks) {
   const have = c.getItem(1);
   if (have && D.fuelTicks(have.typeId) * have.amount >= ticks) return true;
   const order = ["minecraft:coal", "minecraft:charcoal", "planks", "log", "minecraft:stick", "minecraft:coal_block", "minecraft:blaze_rod",
@@ -1206,7 +1574,7 @@ export function* eat(bot, id) {
  * bed is where it comes back if it dies).
  * @param {any} bot @param {Vector3} bedPos
  */
-export function* sleep(bot, bedPos) {
+export function* sleep(bot, bedPos, ticks = 12000) {
   const ok = yield* goTo(bot, { ...B.blockPos(bedPos), r: 2 }, { tries: 3 });
   if (!ok) return false;
   const e = bot.entity;
@@ -1219,7 +1587,7 @@ export function* sleep(bot, bedPos) {
   }
   B.setPose(bot, 3);
   bot.events.push({ kind: "sleep", at: system.currentTick });
-  for (let t = 0; t < 12000; t++) {
+  for (let t = 0; t < ticks; t++) {
     const time = world.getTimeOfDay();
     if (time < 12500 || time > 23400) break;
     if (bot.hurtAt && system.currentTick - bot.hurtAt < 5) break;
