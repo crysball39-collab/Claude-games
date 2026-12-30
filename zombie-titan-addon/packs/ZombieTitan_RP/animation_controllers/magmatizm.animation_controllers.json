@@ -12,22 +12,22 @@
 					],
 					"transitions": [
 						{
-							"bullets": "q.property('zt:anim') == 1"
+							"bullets": "q.property('zt:anim') == 1 || q.mark_variant == 1"
 						},
 						{
-							"impale": "q.property('zt:anim') == 2"
+							"impale": "q.property('zt:anim') == 2 || q.mark_variant == 2"
 						},
 						{
-							"beam": "q.property('zt:anim') == 3"
+							"beam": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 						},
 						{
-							"summon": "q.property('zt:anim') == 4"
+							"summon": "q.property('zt:anim') == 4 || q.mark_variant == 4"
 						},
 						{
-							"rise": "q.property('zt:anim') == 5"
+							"rise": "q.property('zt:anim') == 5 || q.mark_variant == 5"
 						},
 						{
-							"roar": "q.property('zt:anim') == 6"
+							"roar": "q.property('zt:anim') == 6 || q.mark_variant == 6"
 						}
 					],
 					"blend_transition": 0.3
@@ -41,7 +41,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 1"
+							"float": "q.property('zt:anim') != 1 && q.mark_variant != 1"
 						}
 					],
 					"blend_transition": 0.3
@@ -55,7 +55,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 2"
+							"float": "q.property('zt:anim') != 2 && q.mark_variant != 2"
 						}
 					],
 					"blend_transition": 0.3
@@ -68,7 +68,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 3"
+							"float": "q.property('zt:anim') != 3 && q.mark_variant != 3"
 						}
 					],
 					"blend_transition": 0.2
@@ -82,7 +82,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 4"
+							"float": "q.property('zt:anim') != 4 && q.mark_variant != 4"
 						}
 					],
 					"blend_transition": 0.3
@@ -95,7 +95,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 5"
+							"float": "q.property('zt:anim') != 5 && q.mark_variant != 5"
 						}
 					],
 					"blend_transition": 0.3
@@ -109,7 +109,7 @@
 					],
 					"transitions": [
 						{
-							"float": "q.property('zt:anim') != 6"
+							"float": "q.property('zt:anim') != 6 && q.mark_variant != 6"
 						}
 					],
 					"blend_transition": 0.3

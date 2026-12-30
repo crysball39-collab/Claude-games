@@ -22,7 +22,7 @@ from gen_crab_data import EFFECT_IMMUNITY, billboard, particle  # noqa: E402
 from gen_fallout_data import drop, register, several, walker  # noqa: E402
 from gen_glowite_data import fade, shaped  # noqa: E402
 from gen_magmatizm_art import KIND, SCALE  # noqa: E402
-from gen_nuke_data import ENTITY_FORMAT, bool_prop, drifting, dump, event, float_prop, int_prop, is_family  # noqa: E402
+from gen_nuke_data import ENTITY_FORMAT, acting, bool_prop, drifting, dump, event, float_prop, int_prop, is_at, is_family  # noqa: E402
 from gen_golem_data import still  # noqa: E402
 from gen_necrotitan_data import fading  # noqa: E402
 from gen_soul_lava import fireproof  # noqa: E402
@@ -46,19 +46,28 @@ def entity(ident, body):
 # =============================================================================
 # What the game has to know of them
 # =============================================================================
+FAMILY = ["magmatizm", "lava_born", "boss", "monster", "mob"]
+
+
 def boss():
-    unhurt = [{"on_damage": {"filters": {"test": "bool_property", "domain": "zt:ward", "value": True}}, "deals_damage": "no"},
+    unhurt = [{"on_damage": {"filters": {"test": "is_family", "subject": "self", "value": "warded"}}, "deals_damage": "no"},
               # (the lava's own don't hurt each other)
               {"on_damage": {"filters": is_family("lava_born")}, "deals_damage": "no"}]
     unhurt += [{"cause": c, "deals_damage": "no"} for c in HARMLESS]
+    # (what he's doing, and which of his shards are away, told the other way as well)
+    acts, act_events = acting(7)
+    aways, away_events = acting(32, "zt:away", "minecraft:variant")
     entity("zt:magmatizm", {
         "description": {"identifier": "zt:magmatizm", "is_spawnable": True, "is_summonable": True, "spawn_category": "monster", "properties": {
             # what he's doing (gen_magmatizm_anims.py: ACTS), how far down he looks (degrees), and which of his shards are away (a bit each)
-            "zt:anim": int_prop(0, 6), "zt:aim": float_prop(-60, 60, 0.0), "zt:shards": int_prop(0, 31),
+            "zt:anim": int_prop(0, 6), "zt:aim": float_prop(-60, 60), "zt:shards": int_prop(0, 31)}},
+        "component_groups": {
             # nothing hurts him as he comes
-            "zt:ward": bool_prop()}},
+            "zt:warded": {"minecraft:type_family": {"family": FAMILY + ["warded"]}},
+            **acts, **aways,
+        },
         "components": {
-            "minecraft:type_family": {"family": ["magmatizm", "lava_born", "boss", "monster", "mob"]},
+            "minecraft:type_family": {"family": FAMILY},
             "minecraft:health": {"value": HP, "max": HP},
             "minecraft:collision_box": {"width": 4.6, "height": 6.2},
             "minecraft:physics": {"has_gravity": False, "has_collision": False},
@@ -75,7 +84,11 @@ def boss():
             "minecraft:loot": {"table": "loot_tables/entities/dungeon_nothing.json"},
             "minecraft:damage_sensor": {"triggers": unhurt},
         },
-        "events": {},
+        "events": {
+            "zt:ward": {"add": {"component_groups": ["zt:warded"]}},
+            "zt:unward": {"remove": {"component_groups": ["zt:warded"]}},
+            **act_events, **away_events,
+        },
     })
     entity("zt:magmatizm_corpse", {"description": {"identifier": "zt:magmatizm_corpse", "is_spawnable": False, "is_summonable": True},
                                    **drifting(["inanimate"], 8, (0.5, 0.5))})
@@ -126,17 +139,18 @@ def clients():
             "textures": {"default": "textures/entity/zt_" + model}, "geometry": {"default": "geometry.zt." + model},
             **more, "scripts": {"scale": "%.1f" % scale, **more.get("scripts", {}), "animate": animate},
             "animations": animations, "render_controllers": [controller]}}})
-    still_ = "(q.property('zt:anim') == 2 || q.property('zt:anim') == 3)"
+    still_ = "(v.act == 2 || v.act == 3)"
     client("zt:magmatizm", "magmatizm", SCALE, {**{n: A + n for n in ("float", "look", "dark", "bullets", "impale", "beam", "summon", "rise", "roar")},
                                                 "main": "controller.animation.zt.magmatizm"}, ["main"], "controller.render.zt.magmatizm",
            spawn_egg={"base_color": "#3a1610", "overlay_color": "#ff9a24"},
            scripts={
-               "initialize": ["v.ring = 0.0;", "v.calm = 1.0;", "v.aim = 0.0;"],
-               # v.calm: 1, or 0 while the script has to know where his shards are; v.ring: how far round they've gone (it runs
-               # back to nothing then); v.aim: how far down he looks, without the jumps
+               "initialize": ["v.ring = 0.0;", "v.calm = 1.0;", "v.aim = 0.0;", "v.act = 0.0;"],
+               # v.act: what he's doing; v.calm: 1, or 0 while the script has to know where his shards are; v.ring: how far round
+               # they've gone (it runs back to nothing then); v.aim: how far down he looks, without the jumps
                "pre_animation": [
+                   "v.act = math.max(q.property('zt:anim'), q.mark_variant);",
                    "v.calm = math.lerp(v.calm, %s ? 0.0 : 1.0, math.min(1.0, q.delta_time * 7.0));" % still_,
-                   "v.ring = %s ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (q.property('zt:anim') == 6 ? 260.0 : 30.0));" % still_,
+                   "v.ring = %s ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (v.act == 6 ? 260.0 : 30.0));" % still_,
                    "v.aim = math.lerp(v.aim, q.property('zt:aim'), math.min(1.0, q.delta_time * 9.0));"]})
     client("zt:magmatizm_corpse", "magmatizm", SCALE, {"death": A + "death"}, ["death"], "controller.render.zt.magmatizm_corpse")
     client("zt:magma_shard", "magma_shard", SCALE, {"fly": "animation.zt.magma_shard.fly"}, ["fly"], "controller.render.zt.magma_shard")
@@ -151,8 +165,8 @@ def clients():
     light = ["spark", "dot"] + ["%s%d" % (n, i) for n in ("line", "spoke") for i in FIVE] + halos
     shone = [{"*": "Material.default"}] + [{b: "Material.halo"} for b in halos]
     dump(RP, "render_controllers/magmatizm.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {
-        "controller.render.zt.magmatizm": {**plain, "materials": shone, "part_visibility": [{"*": True}] + [{b: "q.property('zt:anim') == 3"} for b in light]
-                                           + [{"shard%d" % i: "math.mod(math.floor(q.property('zt:shards') / %d), 2) < 0.5" % 2 ** i} for i in FIVE]},
+        "controller.render.zt.magmatizm": {**plain, "materials": shone, "part_visibility": [{"*": True}] + [{b: is_at("zt:anim", 3)} for b in light]
+                                           + [{"shard%d" % i: "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / %d), 2) < 0.5" % 2 ** i} for i in FIVE]},
         "controller.render.zt.magmatizm_corpse": {**plain, "part_visibility": [{"*": True}] + [{b: False} for b in light]},
         "controller.render.zt.magma_shard": {**plain, "part_visibility": [{"*": True}] + [{"kind%d" % k: "q.property('zt:kind') == %d" % k} for k in (0, 1)]},
         "controller.render.zt.magma_light": {**plain, "materials": [{"*": "Material.default"}, {"halo": "Material.halo"}]},

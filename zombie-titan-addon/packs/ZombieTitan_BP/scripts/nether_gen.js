@@ -1,12 +1,14 @@
 // What this pack puts in the Nether: springs and lakes of soul lava, whole seas of it, and the
 // Obsidian Piglin ships on the lava oceans.
 //
-// The world's generator leaves a mark (zt:nether_heart) deep under the floor of the Nether, and how
-// high the mark lies says what it's for: SPRING (every few chunks: a pool, sometimes a lake; or, under
-// an ocean, once in a while a ship), SEA (every chunk of the biome zt:soul_lava_ocean, whose lava is soul
-// lava), SHIP (what /locate structure zt:piglin_ship finds). When someone comes near enough for the
-// chunk to be loaded, the mark is found, and what it stands for is built, a little at a time and well
-// before they get there.
+// The world's generator leaves a mark deep under the floor of the Nether, of a kind that says what's to be
+// there (MARKS): a spring (every few chunks: a pool, sometimes a lake; or, under an ocean, once in a while
+// a ship), a sea (every chunk of the biome zt:soul_lava_ocean, whose lava is soul lava), a ship (what
+// /locate structure zt:piglin_ship finds). When someone comes near enough for the chunk to be loaded, the
+// mark is found, and what it stands for is built, a little at a time and well before they get there.
+//
+// What 1.16.0 got wrong in a world is put right the same way: where a ship should have been and one chunk of
+// soul lava lies instead, the lava comes back and she with it; and pools it hung in mid-air go.
 import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
 import { SHIP, SINK } from "./piglin_ship.js";
 import * as Soul from "./soul_lava.js";
@@ -18,10 +20,14 @@ import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
-export const MARK = "zt:nether_heart";
-export const SPRING_Y = 6;
+export const MARKS = { spring: "zt:nether_heart_spring", sea: "zt:nether_heart_sea", ship: "zt:nether_heart_ship" };
+/** What 1.16.0 left for all of them. */
+export const OLD = "zt:nether_heart";
+const ANY_MARK = [OLD, ...Object.values(MARKS)];
+/** Where they lie, with some room to spare. (The game sets a structure's first piece down a block lower than its file says.) */
+const DEEP = [4, 11];
+/** How high up the generator puts a sea's. */
 export const SEA_Y = 7;
-export const SHIP_Y = 8;
 /** The highest lava of the Nether's oceans. */
 export const TOP = 31;
 const LAVA = ["minecraft:lava", "minecraft:flowing_lava"];
@@ -102,23 +108,47 @@ const RING = (() => {
   return out.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
 })();
 
+/**
+ * What a mark is for. One of the old kind tells it by where it lies: those of springs and seas are in the middle of their chunk, a sea's a block
+ * higher; a ship's is at its corner.
+ * @param {string} type @param {Vector3} l @returns {"spring" | "sea" | "ship"}
+ */
+function meant(type, l) {
+  for (const kind of /** @type {("spring" | "sea" | "ship")[]} */ (["spring", "sea", "ship"])) if (type === MARKS[kind]) return kind;
+  if ((l.x & 15) !== 8 || (l.z & 15) !== 8) return "ship";
+  return l.y === SEA_Y ? "sea" : "spring";
+}
+
 /** Looks through a chunk; false: it can't be looked at yet. @param {Dimension} dim @param {number} cx @param {number} cz */
 function lookIn(dim, cx, cz) {
   const x = cx * 16;
   const z = cz * 16;
+  const key = `${cx},${cz}`;
   try {
-    if (!dim.getBlock({ x: x + 8, y: SPRING_Y, z: z + 8 })) return false;
-    const deep = box({ x, y: SPRING_Y, z }, { x: x + 15, y: SHIP_Y, z: z + 15 });
-    if (!dim.containsBlock(deep, { includeTypes: [MARK] })) return true;
-    for (const at of dim.getBlocks(deep, { includeTypes: [MARK] }).getBlockLocationIterator()) {
-      const l = { x: at.x, y: at.y, z: at.z };
-      const job = { at: l, key: `${cx},${cz}`, tries: 0 };
-      if (l.y === SEA_Y) jobs.unshift({ ...job, make: () => sea(dim, l, cx, cz) });
-      else if (l.y === SHIP_Y) jobs.push({ ...job, make: () => ship(dim, l, true) });
-      else jobs.push({ ...job, make: () => spring(dim, l) });
+    if (!dim.getBlock({ x: x + 8, y: DEEP[0], z: z + 8 })) return false;
+    const deep = box({ x, y: DEEP[0], z }, { x: x + 15, y: DEEP[1], z: z + 15 });
+    if (dim.containsBlock(deep, { includeTypes: ANY_MARK })) {
+      for (const at of dim.getBlocks(deep, { includeTypes: ANY_MARK }).getBlockLocationIterator()) {
+        const l = { x: at.x, y: at.y, z: at.z };
+        const kind = meant(dim.getBlock(l)?.typeId ?? "", l);
+        const job = { at: l, key, tries: 0 };
+        if (kind === "sea") jobs.unshift({ ...job, make: () => sea(dim, l, cx, cz) });
+        else if (kind === "ship") jobs.push({ ...job, make: () => ship(dim, l, true) });
+        else jobs.push({ ...job, make: () => spring(dim, l) });
+      }
+      return true;
+    }
+    const at = { x: x + 8, y: TOP, z: z + 8 };
+    if (dim.containsBlock(box({ x, y: TOP, z }, { x: x + 15, y: TOP, z: z + 15 }), { includeTypes: [Soul.BLOCK] })) {
+      jobs.push({ at, key, tries: 0, make: () => mend(dim, cx, cz) });
+    }
+    for (const y of SEAMS) {
+      if (!dim.containsBlock(box({ x, y, z }, { x: x + 15, y, z: z + 15 }), { includeTypes: [Soul.BLOCK] })) continue;
+      jobs.push({ at: { ...at, y }, key, tries: 0, make: () => unhang(dim, cx, cz, y) });
     }
     return true;
-  } catch {
+  } catch (err) {
+    U.trouble("the Nether's marks", err);
     return false;
   }
 }
@@ -153,7 +183,8 @@ function nextJob() {
   system.runJob((function* () {
     try {
       yield* job.make();
-    } catch {
+    } catch (err) {
+      if (!(err instanceof Error && err.message === "later")) U.trouble("building in the Nether", err);
       // not the moment for it; or everyone went away, and the place with them: then it's looked for again
       if (!there(job.at)) looked.delete(job.key);
       else {
@@ -202,6 +233,122 @@ function* sea(dim, at, cx, cz) {
 }
 
 // =============================================================================
+// what 1.16.0 got wrong
+// =============================================================================
+/**
+ * It took a ship's mark for a sea's, and all that came of it was one chunk of soul lava, flush in an ocean of lava. That gets its lava back,
+ * and the mark it should have had. (A piece of a real sea has more of it in the chunks round it, or a sea's mark that's still to be seen to.)
+ * @param {Dimension} dim @param {number} cx @param {number} cz @returns {Generator<undefined, void>}
+ */
+function* mend(dim, cx, cz) {
+  const [x, z] = [cx * 16, cz * 16];
+  for (let i = -1; i <= 1; i++) {
+    for (let j = -1; j <= 1; j++) {
+      const l = { x: x + i * 16 + 8, y: SEA_Y, z: z + j * 16 + 8 };
+      const b = there(l) ? dim.getBlock(l) : undefined;
+      if (!b) throw LATER();
+      if (ANY_MARK.includes(b.typeId)) return;
+    }
+  }
+  const flat = (/** @type {number} */ ax, /** @type {number} */ az, /** @type {number} */ bx, /** @type {number} */ bz) => box({ x: x + ax, y: TOP, z: z + az }, { x: x + bx, y: TOP, z: z + bz });
+  if (dim.containsBlock(flat(0, 0, 15, 15), { includeTypes: LAVA })) return;
+  if ([flat(-16, -16, 31, -1), flat(-16, 16, 31, 31), flat(-16, 0, -1, 15), flat(16, 0, 31, 15)].some((v) => dim.containsBlock(v, { includeTypes: [Soul.BLOCK] }))) return;
+  const type = (/** @type {number} */ px, /** @type {number} */ pz) => dim.getBlock({ x: px, y: TOP, z: pz })?.typeId ?? "";
+  let met = 0;
+  for (let i = 0; i < 16; i++) {
+    for (const [ax, az, bx, bz] of [[x + i, z, 0, -1], [x + i, z + 15, 0, 1], [x, z + i, -1, 0], [x + 15, z + i, 1, 0]]) {
+      if (type(ax, az) === Soul.BLOCK && LAVA.includes(type(ax + bx, az + bz))) met++;
+    }
+    yield;
+  }
+  if (met < 10) return;
+  const at = { x, y: SEA_Y, z };
+  set(dim, at.x, at.y, at.z, MARKS.ship);
+  const opts = { blockFilter: { includeTypes: [Soul.BLOCK] }, ignoreChunkBoundErrors: true };
+  dim.fillBlocks(box({ x, y: 1, z }, { x: x + 15, y: 16, z: z + 15 }), "minecraft:lava", opts);
+  yield;
+  dim.fillBlocks(box({ x, y: 17, z }, { x: x + 15, y: TOP, z: z + 15 }), "minecraft:lava", opts);
+  jobs.push({ at, key: `${cx},${cz}`, tries: 0, make: () => ship(dim, at, true) });
+}
+
+/**
+ * It also took nothing for ground: the game, asked for the air in a place, leaves out sections (sixteen blocks each way) that are all
+ * air; and a pool was made on top of one of those, which is why such a pool's always at one of these heights.
+ */
+const SEAMS = [63, 79, 95, 111];
+/** What its shore's made of. */
+const RIM = ["minecraft:soul_soil", "minecraft:soul_sand", "minecraft:blackstone", "minecraft:magma", "minecraft:basalt", "minecraft:soul_fire"];
+/** Does away with the pools at one of those heights in a chunk that hang in the air, and their shores. @param {Dimension} dim @param {number} cx @param {number} cz @param {number} y @returns {Generator<undefined, void>} */
+function* unhang(dim, cx, cz, y) {
+  // (as far as the biggest of them can go from the chunk its middle's in, shore and all)
+  const far = 24;
+  const [x0, z0] = [cx * 16 - far, cz * 16 - far];
+  const w = 16 + far * 2;
+  if (![[0, 0], [w - 1, 0], [0, w - 1], [w - 1, w - 1]].every(([dx, dz]) => there({ x: x0 + dx, y, z: z0 + dz }))) throw LATER();
+  const key = (/** @type {number} */ x, /** @type {number} */ z) => (x - x0) * w + (z - z0);
+  /** @param {number} lo @param {number} hi @param {any} filter */
+  const list = function* (lo, hi, filter) {
+    for (const l of dim.getBlocks(box({ x: x0, y: lo, z: z0 }, { x: x0 + w - 1, y: hi, z: z0 + w - 1 }), filter).getBlockLocationIterator()) yield l;
+  };
+  /** @type {Set<number>} */
+  const soul = new Set();
+  for (const l of list(y, y, { includeTypes: [Soul.BLOCK] })) soul.add(key(l.x, l.z));
+  yield;
+  /** The columns that have ground (or lava) not far under it. (Its own bed goes down four blocks at the most.) @type {Set<number>} */
+  const ground = new Set();
+  let ops = 0;
+  for (const l of list(y - 12, y - 5, { excludeTypes: [...LOOSE, Soul.BLOCK] })) {
+    ground.add(key(l.x, l.z));
+    if (++ops % 200 === 0) yield;
+  }
+  const type = (/** @type {number} */ k, /** @type {number} */ h) => dim.getBlock({ x: x0 + Math.floor(k / w), y: h, z: z0 + (k % w) })?.typeId ?? "";
+  const beside = (/** @type {number} */ k) => [k + w, k - w, k + 1, k - 1, k + w + 1, k + w - 1, k - w + 1, k - w - 1]
+    .filter((o) => o >= 0 && o < w * w && Math.abs((o % w) - (k % w)) <= 1);
+  /** @type {Set<number>} */
+  const done = new Set();
+  for (const start of soul) {
+    if (done.has(start)) continue;
+    const pool = [start];
+    done.add(start);
+    for (let i = 0; i < pool.length; i++) {
+      for (const o of beside(pool[i])) {
+        if (!soul.has(o) || done.has(o)) continue;
+        done.add(o);
+        pool.push(o);
+      }
+    }
+    yield;
+    // (one that goes on past what's looked at here is seen to from the chunk in its middle)
+    const inside = (/** @type {number} */ k) => Math.min(Math.floor(k / w), k % w, w - 1 - Math.floor(k / w), w - 1 - (k % w)) >= 7;
+    if (pool.length < 500 && !pool.every(inside)) continue;
+    if (pool.length < 5 || pool.filter((k) => !ground.has(k)).length < pool.length * 0.85) continue;
+    // (nothing holds it: right under its lava there's air, which there never is under one that lies in the ground)
+    let bare = 0;
+    for (const k of pool) {
+      let h = y - 1;
+      while (h > y - 5 && type(k, h) === Soul.BLOCK) h--;
+      if (type(k, h) === "minecraft:air") bare++;
+      if (++ops % 20 === 0) yield;
+    }
+    if (bare < pool.length * 0.5) continue;
+    // the pool, and its shore round about as far as there's nothing under that either
+    const all = new Map(pool.map((k) => [k, 0]));
+    for (const [k, d] of all) {
+      if (d < 7) for (const o of beside(k)) if (!all.has(o) && !ground.has(o)) all.set(o, d + 1);
+    }
+    for (const k of all.keys()) {
+      const ours = (/** @type {number} */ h) => type(k, h) === Soul.BLOCK || RIM.includes(type(k, h));
+      if (!ours(y)) continue;
+      let [lo, hi] = [y, y];
+      while (hi < y + 6 && ours(hi + 1)) hi++;
+      while (lo > y - 5 && ours(lo - 1)) lo--;
+      for (let h = hi; h >= lo; h--) set(dim, x0 + Math.floor(k / w), h, z0 + (k % w), "minecraft:air");
+      if (++ops % 4 === 0) yield;
+    }
+  }
+}
+
+// =============================================================================
 // springs and lakes
 // =============================================================================
 /** What stands about on the Nether's floor that a spring can do away with. */
@@ -223,12 +370,14 @@ function* spring(dim, at) {
   for (let tries = 0; tries < 9; tries++) {
     const x = at.x + Math.floor(rnd() * 25) - 12;
     const z = at.z + Math.floor(rnd() * 25) - 12;
-    const airs = new Set();
-    for (const l of dim.getBlocks(box({ x, y: TOP, z }, { x, y: 112, z }), { includeTypes: LOOSE }, true).getBlockLocationIterator()) airs.add(l.y);
+    if (!there({ x, y: TOP, z })) throw LATER();
+    // (it's asked for whatever isn't air: of air it leaves out most)
+    const full = new Set();
+    for (const l of dim.getBlocks(box({ x, y: TOP, z }, { x, y: 112, z }), { excludeTypes: LOOSE }, true).getBlockLocationIterator()) full.add(l.y);
     yield;
     if (Soul.lavaAt(dim, x, TOP, z)) wet++;
     const floors = [];
-    for (let y = TOP + 3; y < 106; y++) if (airs.has(y) && !airs.has(y - 1) && [1, 2, 3, 4].every((n) => airs.has(y + n))) floors.push(y);
+    for (let y = TOP + 3; y < 106; y++) if (full.has(y - 1) && [0, 1, 2, 3, 4].every((n) => !full.has(y + n))) floors.push(y);
     if (!floors.length) continue;
     const y = floors[Math.floor(rnd() * floors.length)];
     if (yield* dig(dim, { x, y, z }, R, big, rnd)) {
@@ -251,14 +400,19 @@ function* dig(dim, at, R, big, rnd) {
   const up = big ? 5 : 3;
   const n = Math.ceil(R * 1.25) + 2;
   const [lo, hi] = [at.y - up - deep - 2, at.y + up + 1];
+  if (![[n, n], [-n, n], [n, -n], [-n, -n]].every(([dx, dz]) => there({ x: at.x + dx, y: at.y, z: at.z + dz }))) throw LATER();
   const area = box({ x: at.x - n, y: lo, z: at.z - n }, { x: at.x + n, y: hi, z: at.z + n });
   if (dim.containsBlock(area, { includeTypes: BUILT }, true)) return false;
-  /** What's open there. */
-  const open = new Set();
+  // (there has to be ground under its middle, whatever else is said of it)
+  const under = dim.getBlock({ x: at.x, y: at.y - 1, z: at.z });
+  if (!under || under.isAir || under.isLiquid || LOOSE.includes(under.typeId)) return false;
+  /** What's full there; the rest is open. */
+  const full = new Set();
+  const open = { has: (/** @type {number} */ k) => !full.has(k), delete: (/** @type {number} */ k) => full.add(k) };
   let ops = 0;
   const key = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => ((x - at.x + n) * 64 + (z - at.z + n)) * 64 + (y - lo);
-  for (const l of dim.getBlocks(area, { includeTypes: LOOSE }).getBlockLocationIterator()) {
-    open.add(key(l.x, l.y, l.z));
+  for (const l of dim.getBlocks(area, { excludeTypes: LOOSE }).getBlockLocationIterator()) {
+    full.add(key(l.x, l.y, l.z));
     if (++ops % 150 === 0) yield;
   }
   /** The floor of a column, near the middle's (its highest solid block); undefined: a wall, or a drop. @param {number} x @param {number} z */
@@ -433,8 +587,8 @@ function* ship(dim, at, sure) {
     if (!place) throw LATER();
     yield* hollow(dim, place);
   }
-  launch(dim, place);
   set(dim, at.x, at.y, at.z, "minecraft:netherrack");
+  launch(dim, place, at);
 }
 
 /** @param {Dimension} dim @param {{ v: "x" | "z", x: number, z: number }} p */
@@ -479,33 +633,72 @@ function* hollow(dim, p) {
   }
 }
 
-/** Sets a ship down, and fills her chests. @param {Dimension} dim @param {{ v: "x" | "z", x: number, z: number }} p */
-export function launch(dim, p) {
+/** The blocks of her chests, as far as they're there. @param {Dimension} dim @param {Vector3} at @param {number[][]} chests */
+function holds(dim, at, chests) {
+  const out = [];
+  for (const [x, y, z, kind] of chests) {
+    try {
+      const c = dim.getBlock({ x: at.x + x, y: at.y + y, z: at.z + z })?.getComponent("minecraft:inventory")?.container;
+      if (c) out.push({ c, kind });
+    } catch {
+      /* not loaded */
+    }
+  }
+  return out;
+}
+
+/** Puts her blocks there: as scripts do; or, if that's no use, by a command. @param {Dimension} dim @param {string} name @param {Vector3} at @param {boolean} byCommand */
+function setDown(dim, name, at, byCommand) {
+  try {
+    if (byCommand) dim.runCommand(`structure load "${name}" ${at.x} ${at.y} ${at.z}`);
+    else world.structureManager.place(name, dim, at);
+  } catch (err) {
+    U.trouble(byCommand ? "a Piglin ship (by command)" : "a Piglin ship", err);
+  }
+}
+
+/** Those that have only just been set down. @type {Set<number>} */
+const fresh = new Set();
+/** Sets a ship down, and fills her chests. @param {Dimension} dim @param {{ v: "x" | "z", x: number, z: number }} p @param {Vector3} [mark] where her mark was */
+export function launch(dim, p, mark) {
   const plan = SHIP[p.v];
   const at = { x: p.x, y: TOP - SINK, z: p.z };
-  try {
-    world.structureManager.place(plan.name, dim, at);
-  } catch {
-    dim.runCommand(`structure load "${plan.name}" ${at.x} ${at.y} ${at.z}`);
-  }
+  setDown(dim, plan.name, at, false);
   /** @type {Afloat} */
   const s = { ...at, v: p.v, left: U.randInt(CFG.piglins[0], CFG.piglins[1]), brutes: U.randInt(CFG.brutes[0], CFG.brutes[1]), id: system.currentTick };
   while (ships().some((o) => o.id === s.id)) s.id++;
   ships().push(s);
   saveShips();
-  system.runTimeout(() => {
-    for (const [x, y, z, kind] of plan.chests) {
+  fresh.add(s.id);
+  /** Once she's there: @param {number} looks how often it's been looked whether she is */
+  const fit = (looks) => {
+    const found = holds(dim, at, plan.chests);
+    if (!found.length && looks < 6) {
+      // (nothing of her yet: a while longer; then the other way of putting her there)
+      if (looks === 2 && loaded(dim, p)) setDown(dim, plan.name, at, true);
+      system.runTimeout(() => fit(looks + 1), 10);
+      return;
+    }
+    fresh.delete(s.id);
+    if (!found.length) {
+      // she never came: her mark's put back, for another time
+      if (loaded(dim, p)) U.trouble("a Piglin ship", new Error(`${plan.name} isn't there at ${at.x} ${at.y} ${at.z}`));
+      ships().splice(ships().indexOf(s), 1);
+      saveShips();
+      if (mark) set(dim, mark.x, mark.y, mark.z, MARKS.ship);
+      return;
+    }
+    for (const { c, kind } of found) {
       try {
-        const c = dim.getBlock({ x: at.x + x, y: at.y + y, z: at.z + z })?.getComponent("minecraft:inventory")?.container;
-        if (!c) continue;
         const slots = Array.from({ length: c.size }, (_, i) => i);
         for (const it of treasure(kind, /** @type {any} */ ({ loot: LOOT }))) c.setItem(slots.splice(Math.floor(Math.random() * slots.length), 1)[0], it);
-      } catch {
-        /* no chest there */
+      } catch (err) {
+        U.trouble("a Piglin ship's chest", err);
       }
     }
     joinRails(dim, at, plan.rails);
-  }, 2);
+  };
+  system.runTimeout(() => fit(0), 2);
   return s;
 }
 
@@ -573,7 +766,7 @@ function crewTick() {
   for (const s of ships()) {
     const [sx, , sz] = SHIP[s.v].size;
     const d = Math.min(...people.map((p) => Math.hypot(p.location.x - s.x - sx / 2, p.location.z - s.z - sz / 2)));
-    if (d > CFG.crewNear || !(s.left + s.brutes)) continue;
+    if (d > CFG.crewNear || !(s.left + s.brutes) || fresh.has(s.id)) continue;
     try {
       if (world.getDifficulty() === "Peaceful" || !loaded(dim, s)) continue;
       // (the first time, however near they are: she may have been built with them close by)

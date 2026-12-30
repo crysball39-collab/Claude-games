@@ -15,6 +15,7 @@ import * as P from "./bot_path.js";
 import * as Bullets from "./bullets.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
+import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
@@ -24,7 +25,7 @@ export const REACH = 3;
 export const RANGED = new Set(["minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:pillager", "minecraft:blaze",
   "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "minecraft:parched", "minecraft:evocation_illager",
   "zt:skeleton_minion", "zt:shroom_skeleton", "zt:radioactive_skeleton", "zt:armored_skeleton", "zt:dread_skeleton",
-  "zt:necromancer", "zt:necromancer_minion", "zt:lava_serpent"]);
+  "zt:necromancer", "zt:necromancer_minion", "zt:lava_serpent", "zt:soul_lava_serpent"]);
 /** Mobs a sword can't reach: bow work. */
 export const FLYING = new Set(["minecraft:ghast", "minecraft:phantom", "minecraft:ender_dragon", "minecraft:ender_crystal"]);
 const UNDEAD = /zombie|husk|drowned|skeleton|stray|wither|phantom|zoglin|bogged|zombified/;
@@ -39,22 +40,22 @@ const SIZE = {
   "minecraft:phantom": [0.45, 0.5], "minecraft:vex": [0.2, 0.8], "minecraft:guardian": [0.42, 0.85], "minecraft:zoglin": [0.7, 1.4], "minecraft:blaze": [0.25, 1.8],
   "zt:dread_knight": [0.42, 2.5], "zt:necromancer": [0.35, 2.3], "zt:dread_lich": [0.45, 3.2], "zt:crabulon": [4.5, 6], "zt:shroomy_crab": [0.4, 0.55],
   "zt:spider_minion": [0.7, 0.9], "zt:silverfish_minion": [0.3, 0.4], "zt:iron_golem_minion": [0.7, 2.9],
-  "zt:lava_serpent": [2.2, 3.1], "zt:mini_shard": [0.45, 1.5],
+  "zt:lava_serpent": [2.2, 3.1], "zt:soul_lava_serpent": [2.5, 3.5], "zt:mini_shard": [0.45, 1.5],
 };
 /** How high up to aim at it, where that isn't its middle (a Lava Serpent's is under the lava). */
-const MARK = { "zt:lava_serpent": 2.5 };
+const MARK = { "zt:lava_serpent": 2.5, "zt:soul_lava_serpent": 2.8 };
 /** How hard a mob hits (3 if it isn't here). */
 const BLOW = {
   "minecraft:spider": 2, "minecraft:silverfish": 1, "minecraft:enderman": 7, "minecraft:vindicator": 8, "minecraft:piglin_brute": 7, "minecraft:hoglin": 6,
   "minecraft:zoglin": 6, "minecraft:wither_skeleton": 6, "minecraft:iron_golem": 14, "minecraft:phantom": 6, "minecraft:blaze": 5, "minecraft:magma_cube": 4,
   "minecraft:zombie_pigman": 5, "minecraft:zombified_piglin": 5, "minecraft:piglin": 5,
   "zt:dread_knight": 11, "zt:zombie_minion": 5, "zt:dread_zombie": 4, "zt:radiation_zombie": 4, "zt:shroom_zombie": 4, "zt:iron_golem_minion": 12, "zt:necromancer": 6,
-  "zt:lava_serpent": 8, "zt:mini_shard": 4,
+  "zt:lava_serpent": 8, "zt:soul_lava_serpent": 16, "zt:mini_shard": 4,
 };
 /** Experience a player gets for a kill. */
 export function killXp(typeId) {
   if (/ender_dragon/.test(typeId)) return 500;
-  if (typeId === "zt:lava_serpent") return 15;
+  if (Sense.SERPENTS.has(typeId)) return typeId === "zt:lava_serpent" ? 15 : 30;
   if (/blaze|elder_guardian|guardian|evoker/.test(typeId)) return 10;
   if (/cow|pig|sheep|chicken|rabbit|mooshroom|horse|llama|goat|frog|turtle/.test(typeId)) return 1 + Math.floor(Math.random() * 3);
   if (/villager|iron_golem|snow_golem|bat|squid|fish|cod|salmon/.test(typeId)) return 0;
@@ -309,18 +310,19 @@ export function shootersNear(bot, r) {
 export function scorcher(bot) {
   const now = system.currentTick;
   for (const s of bot.seen.values()) {
-    if (s.typeId !== "zt:lava_serpent" || now - s.at > 100 || !alive(s.entity)) continue;
-    if (striking(s.entity) && B.flat(bot.entity.location, s.entity.location) < SCORCH) return s.entity;
+    if (!Sense.SERPENTS.has(s.typeId) || now - s.at > 100 || !alive(s.entity)) continue;
+    if (striking(s.entity) && B.flat(bot.entity.location, s.entity.location) < scorch(s.typeId)) return s.entity;
   }
   return undefined;
 }
 /** Out of a Lava Serpent's reach (or out from under its tail), till it's done. @param {any} bot @param {Entity} t */
 export function* outOfReach(bot, t) {
   const side = Math.random() < 0.5 ? 1 : -1;
+  const far = scorch(t.typeId);
   for (let i = 0; i < 80; i++) {
     const act = alive(t) ? striking(t) : 0;
     const d = act ? B.flat(bot.entity.location, t.location) : 0;
-    if (!act || d >= SCORCH) break;
+    if (!act || d >= far) break;
     if (i % 3 === 0 && !backAway(bot, t.location, leanFrom(act, d, side))) B.stop(bot);
     yield;
   }
@@ -456,8 +458,8 @@ const blowOf = (id) => BLOW[id] ?? 3;
 const wet = (bot, p) => /water/.test(B.idAt(bot.entity.dimension, p));
 /** Or lava (what's in it, or walks on it, there's no going after)? @param {any} bot @param {Vector3} p */
 const hot = (bot, p) => /lava/.test(B.idAt(bot.entity.dimension, p));
-/** How far a Lava Serpent's fire and its tail reach. */
-const SCORCH = 17;
+/** How far a Lava Serpent's fire and its tail reach (a Soul Lava Serpent's bigger). @param {string} type */
+const scorch = (type) => (type === "zt:soul_lava_serpent" ? 19 : 17);
 /**
  * How far to the side of straight away from it to run: its tail comes down in a line, and right
  * before it there's no outrunning its fire, but it doesn't turn that fast.
@@ -466,12 +468,8 @@ const SCORCH = 17;
 const leanFrom = (act, d, side) => (act === 2 ? 0.9 : act === 1 && d < 9 ? 1.1 : 0) * side;
 /** What it's about to do: 1 breathe fire (it has reared up), 2 bring its tail down; or 0. @param {Entity} t */
 function striking(t) {
-  try {
-    const act = t.getProperty("zt:anim");
-    return act === 1 || act === 2 ? act : 0;
-  } catch {
-    return 0;
-  }
+  const act = U.doing(t);
+  return act === 1 || act === 2 ? act : 0;
 }
 /**
  * Away from a spot, at a run, the straightest way there is (or leaning to one side of that, by so
@@ -888,10 +886,11 @@ export function* fight(bot, t, o = {}) {
         bot.ignore.set(t.id, now + 300);
         return "flee";
       }
-      const near = () => striking(t) > 0 && B.flat(bot.entity.location, t.location) < SCORCH;
+      const far = scorch(id);
+      const near = () => striking(t) > 0 && B.flat(bot.entity.location, t.location) < far;
       // (and it doesn't wait for that: back from the edge first, if there's room to, every few seconds)
-      if (molten && fd < SCORCH - 1 && now > st.back + 80) st.back = now + 45;
-      if (molten && (near() || (fd < SCORCH && now < st.back))) {
+      if (molten && fd < far - 1 && now > st.back + 80) st.back = now + 45;
+      if (molten && (near() || (fd < far && now < st.back))) {
         if (bot.use) B.setUse(bot, 0);
         if (now >= st.steer || !bot.move) {
           st.steer = now + 3;
@@ -926,7 +925,7 @@ export function* fight(bot, t, o = {}) {
       if (molten) {
         if (now >= st.steer || !bot.move) {
           st.steer = now + 5;
-          if (fd >= SCORCH || !backAway(bot, t.location)) B.stop(bot);
+          if (fd >= far || !backAway(bot, t.location)) B.stop(bot);
         }
         yield;
         continue;

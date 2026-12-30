@@ -9,8 +9,8 @@
 				"zt:size": {
 					"type": "float",
 					"range": [
-						0,
-						128
+						0.0,
+						128.0
 					],
 					"default": 1.0,
 					"client_sync": true
@@ -18,8 +18,8 @@
 				"zt:age": {
 					"type": "float",
 					"range": [
-						0,
-						1000
+						0.0,
+						1000.0
 					],
 					"default": 0.0,
 					"client_sync": true
@@ -27,8 +27,8 @@
 				"zt:lift": {
 					"type": "float",
 					"range": [
-						0,
-						64
+						0.0,
+						64.0
 					],
 					"default": 0.0,
 					"client_sync": true

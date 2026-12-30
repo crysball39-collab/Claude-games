@@ -73,7 +73,7 @@ export const CFG = {
  *   done: Record<string, number>, ready: Record<string, number>, salvo: Map<string, number>, shards: Shard[], ray: Entity | undefined, aim: Vector3,
  *   spots: Vector3[], from: number, to: number, props: Record<string, any> }} State
  * home: where he came up; act: "", or what he's doing, t ticks in; grudge: who hit him last; vel: how he's drifting; spot: where to; salvo: what the
- * bolts of this burst have done to whom (bullets.js); aim: where his beam's pointing; spots: where his small ones are coming up; from, to: how high he rises; props: his properties, as they were last set
+ * bolts of this burst have done to whom (bullets.js); aim: where his beam's pointing; spots: where his small ones are coming up; from, to: how high he rises; props: what everyone's been told of him, as it was last
  */
 /** @type {Map<string, State>} */
 const live = new Map();
@@ -100,12 +100,28 @@ const by = (s, [a, b]) => a + (b - a) * fury(s);
 
 /** @param {State} s @param {string} id @param {any} v */
 function prop(s, id, v) {
-  if (s.props[id] === v) return;
+  if (s.props[id] === v || !U.isValid(s.e)) return;
+  s.props[id] = v;
   try {
     s.e.setProperty(id, v);
-    s.props[id] = v;
-  } catch {
-    /* gone */
+  } catch (err) {
+    U.trouble(`Magmatizm ${id}`, err);
+  }
+}
+/** Which of his animations he's in; or which of his shards are away (a bit each). @param {State} s @param {"zt:anim" | "zt:shards"} id @param {number} n */
+function show(s, id, n) {
+  if (s.props[id] === n) return;
+  s.props[id] = n;
+  U.signal(s.e, id, id === "zt:anim" ? "zt:act" : "zt:away", n);
+}
+/** Whether nothing hurts him. @param {State} s @param {boolean} on */
+function ward(s, on) {
+  if (s.props.ward === on || !U.isValid(s.e)) return;
+  s.props.ward = on;
+  try {
+    s.e.triggerEvent(on ? "zt:ward" : "zt:unward");
+  } catch (err) {
+    U.trouble("Magmatizm's ward", err);
   }
 }
 /** Takes something that has no weight to a place in a tick, smoothly. @param {Entity} e @param {Vector3} to */
@@ -138,7 +154,10 @@ export function watch(e) {
     salvo: new Map(), shards: [], ray: undefined, aim: l, spots: [], from: l.y, to: l.y, props: {} };
   live.set(e.id, s);
   // (one loaded in the middle of something starts afresh)
-  for (const [id, v] of /** @type {Array<[string, any]>} */ ([["zt:anim", ANIM.NONE], ["zt:shards", 0], ["zt:aim", 0], ["zt:ward", false]])) prop(s, id, v);
+  show(s, "zt:anim", ANIM.NONE);
+  show(s, "zt:shards", 0);
+  prop(s, "zt:aim", 0);
+  ward(s, false);
   return s;
 }
 
@@ -147,7 +166,7 @@ function arrive(s, from, to) {
   s.from = from;
   s.to = to;
   s.home = { x: s.home.x, y: to, z: s.home.z };
-  prop(s, "zt:ward", true);
+  ward(s, true);
   start(s, "rise", ANIM.RISE);
 }
 /** Raises him out of an ocean. @param {Dimension} dim @param {Vector3} at the middle of its surface there */
@@ -173,14 +192,16 @@ export function raise(dim, at) {
 export function onSpawn(e, cause) {
   if (live.has(e.id)) return;
   const s = watch(e);
-  if (cause !== "Loaded") arrive(s, e.location.y - 1.5, e.location.y + 1.2);
+  if (cause === "Loaded") return;
+  arrive(s, e.location.y - 1.5, e.location.y + 1.2);
+  U.spares(e, "Magmatizm", 32);
 }
 
 /** @param {State} s @param {string} act @param {number} anim */
 function start(s, act, anim) {
   s.act = act;
   s.t = 0;
-  prop(s, "zt:anim", anim);
+  show(s, "zt:anim", anim);
 }
 /** Done with whatever it was. @param {State} s @param {number} [rest] ticks till he does something else */
 function finish(s, rest) {
@@ -188,8 +209,8 @@ function finish(s, rest) {
   s.t = 0;
   s.rest = rest ?? Math.round(by(s, [between(CFG.rest[0]), between(CFG.rest[1])]));
   s.moveAt = Math.min(s.moveAt, system.currentTick + 10);
-  prop(s, "zt:anim", ANIM.NONE);
-  prop(s, "zt:ward", false);
+  show(s, "zt:anim", ANIM.NONE);
+  ward(s, false);
 }
 
 // ---------------------------------------------------------------- where he is, and where things are about him
@@ -357,7 +378,7 @@ export function prey(e) {
 // ---------------------------------------------------------------- Shard Impale
 /** @param {State} s */
 function count(s) {
-  prop(s, "zt:shards", s.shards.reduce((n, f) => n | (1 << f.i), 0));
+  show(s, "zt:shards", s.shards.reduce((n, f) => n | (1 << f.i), 0));
 }
 /** One leaves him. @param {State} s @param {number} i */
 function launch(s, i) {
@@ -991,7 +1012,11 @@ export function magmatizmTick(tick) {
       live.delete(id);
       continue;
     }
-    tickOne(s, tick);
+    try {
+      tickOne(s, tick);
+    } catch (err) {
+      if (U.isValid(s.e)) U.trouble("Magmatizm", err);
+    }
   }
   for (const [id, c] of [...corpses]) corpseTick(c, id);
 }

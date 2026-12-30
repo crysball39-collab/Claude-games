@@ -455,6 +455,25 @@ def main():
         for prop in re.findall(r"q(?:uery)?\.property\('([^']+)'\)", text):
             if prop not in bp_props:
                 problem(f"{ident}: uses property {prop} it does not define")
+    # an entity's own properties. (In 1.16.0 the ranges of two mobs' float properties were written in whole numbers, and none of
+    # what those mobs' properties told the client came through in the real game: every number of a float's has to have its point)
+    for ident, d in bp_ids.items():
+        props = d.get("properties", {})
+        if len(props) > 32:
+            problem(f"{ident}: {len(props)} properties (32 at most)")
+        for name, q in props.items():
+            kind, span, start = q.get("type"), q.get("range"), q.get("default")
+            if kind in ("float", "int"):
+                want = float if kind == "float" else int
+                if not (isinstance(span, list) and len(span) == 2 and all(type(v) is want for v in span) and span[0] < span[1]):
+                    problem(f"{ident}: {name} is {kind}, but its range is {span}")
+                elif type(start) is not want or not span[0] <= start <= span[1]:
+                    problem(f"{ident}: {name} is {kind} from {span[0]} to {span[1]}, but starts as {start!r}")
+            elif kind == "bool":
+                if type(start) is not bool:
+                    problem(f"{ident}: {name} is bool, but starts as {start!r}")
+            elif kind != "enum" or start not in q.get("values", []):
+                problem(f"{ident}: {name} is no kind of property, or starts as none of its values")
     # every property referenced by animation controllers / render controllers exists on some entity
     all_props = set()
     for d in bp_ids.values():
@@ -588,6 +607,8 @@ def main():
     events = set()
     for p in glob.glob(os.path.join(BP, "entities", "*.json")):
         events |= set(load(p)["minecraft:entity"].get("events", {}).keys())
+    # (a script tells zt:act_0, zt:act_1... by their first part and a number: util.js: signal)
+    events |= {re.sub(r"_\d+$", "", e) for e in events}
     dynamic = {"zt:run", "zt:keep", "zt:gap", "zt:fake", "zt:doors_mode", "zt:doors_death", "zt:doors_home", "zt:lobbies",
                # the Players: what they are and know, the world they share, their settings, their potions and work
                "zt:bot", "zt:bot_world", "zt:bot_placed", "zt:players", "zt:players_respawn", "zt:ai", "zt:potion", "zt:work",

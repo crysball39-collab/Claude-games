@@ -8,8 +8,7 @@
 			},
 			"textures": {
 				"default": "textures/entity/zt_lava_serpent",
-				"stone": "textures/entity/zt_lava_serpent_stone",
-				"soul": "textures/entity/zt_lava_serpent_soul"
+				"stone": "textures/entity/zt_lava_serpent_stone"
 			},
 			"geometry": {
 				"default": "geometry.zt.lava_serpent"

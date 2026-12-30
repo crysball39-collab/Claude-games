@@ -3,7 +3,7 @@
 	"minecraft:feature_rules": {
 		"description": {
 			"identifier": "zt:nether_soul_sea",
-			"places_feature": "zt:nether_heart_feature"
+			"places_feature": "zt:nether_soul_sea_feature"
 		},
 		"conditions": {
 			"placement_pass": "underground_pass",

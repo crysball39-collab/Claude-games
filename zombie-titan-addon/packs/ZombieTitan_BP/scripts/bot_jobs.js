@@ -2099,7 +2099,7 @@ const LAIRS = { crabulon: "in the shroom fortress, down in the glowshroom cavern
   "dread knight": "in the dread tower, in the snow", necromancer: "top of a dungeon tower. /locate structure zt:dungeon_tower", "ender dragon": "in the end. you need 12 eyes of ender",
   wither: "you make it yourself, soul sand and 3 wither skeleton skulls", warden: "deep dark, way down. don't.", figure: "in the hotel's library, door 50", seek: "in the hotel, he chases you down the halls",
   rush: "in the hotel. closets are your friend", ambush: "in the hotel. closets are your friend", blaze: "nether fortress", "wither skeleton": "nether fortress", ghast: "all over the nether",
-  "shroomy crab": "in the ponds of the glowshroom caverns", "lava serpent": "in the nether's lava oceans",
+  "shroomy crab": "in the ponds of the glowshroom caverns", "lava serpent": "in the nether's lava oceans", "soul lava serpent": "in the nether's soul lava oceans. /locate biome zt:soul_lava_ocean",
   magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
 /** Where someone, something or some place is. @param {any} bot @param {any} p @param {Intent} it */
 function where(bot, p, it) {

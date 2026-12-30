@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GameMode, ItemStack, Player, blockContainer, blockId, blockPerm, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
+import { nbt } from "./nbt.mjs";
 
 const warnings = [];
 console.warn = (...a) => {
@@ -212,7 +213,8 @@ sim.terrain = (dim, x, y, z) => {
 };
 const q = new Player(nether, { x: 0, y: 60, z: 300 });
 nether.entities.push(q);
-const mark = (x, y, z) => setBlock(nether, x, y, z, Gen.MARK);
+/** A mark, as the world's generator leaves it. (A ship's lies at the corner of its chunk, a block lower than the structure's file says: the game does that.) */
+const mark = (x, y, z, kind) => setBlock(nether, x, y, z, kind === "old" ? Gen.OLD : Gen.MARKS[kind]);
 /** Runs until all that's to be built is. */
 function build(max = 4000) {
   let n = 0;
@@ -235,11 +237,11 @@ console.log("springs and lakes");
   const tried = 36;
   const spots = [];
   for (let i = 0; i < tried; i++) spots.push({ x: 120 + (i % 6) * 64 + 8, z: 1000 + Math.floor(i / 6) * 64 + 8 });
-  for (const s of spots) mark(s.x, Gen.SPRING_Y, s.z);
+  for (const s of spots) mark(s.x, 6, s.z, "spring");
   for (const s of spots) {
     q.location = { x: s.x + 40, y: 80, z: s.z + 10 };
     build();
-    if (blockId(nether, s.x, Gen.SPRING_Y, s.z) === Gen.MARK) marks++;
+    if (blockId(nether, s.x, 6, s.z) === Gen.MARKS.spring) marks++;
     const cells = soulIn(nether, { x: s.x - 31, y: 20, z: s.z - 31 }, { x: s.x + 31, y: 100, z: s.z + 31 });
     if (!cells.length) continue;
     const top = Math.max(...cells.map((c) => c.y));
@@ -266,18 +268,109 @@ console.log("springs and lakes");
 {
   // somebody stands right where one is to be
   const s = { x: 520, z: 520 };
-  mark(s.x, Gen.SPRING_Y, s.z);
+  mark(s.x, 6, s.z, "spring");
   q.location = { x: s.x, y: floorAt(s.x, s.z) + 1, z: s.z };
   runTicks(600);
-  check(blockId(nether, s.x, Gen.SPRING_Y, s.z) === Gen.MARK, "none is dug under somebody's feet");
+  check(blockId(nether, s.x, 6, s.z) === Gen.MARKS.spring, "none is dug under somebody's feet");
   q.location = { x: s.x + 45, y: 70, z: s.z };
   build();
-  check(blockId(nether, s.x, Gen.SPRING_Y, s.z) !== Gen.MARK, "it is once they've walked on");
+  check(blockId(nether, s.x, 6, s.z) !== Gen.MARKS.spring, "it is once they've walked on");
+}
+
+console.log("what 1.16.0 left behind");
+{
+  // a mark of the old kind says what it's for by where it lies
+  const [spring, sea, ship] = [{ x: 1032, z: 5000 + 8 - 0 }, { x: -1000 + 8 - 8, z: 5000 }, { x: -1407, z: 5008 }];
+  spring.z = 5000 - (5000 % 16) + 8;
+  sea.x = -1008 + 8;
+  sea.z = spring.z;
+  mark(spring.x - (spring.x % 16) + 8, 6, spring.z, "old");
+  mark(sea.x, 7, sea.z, "old");
+  mark(ship.x, 7, ship.z, "old");
+  q.location = { x: sea.x + 45, y: 60, z: sea.z };
+  build();
+  let soul = 0;
+  let lava = 0;
+  for (let x = -1008; x < -992; x++) for (let z = sea.z - 8; z < sea.z + 8; z++) {
+    if (blockId(nether, x, 31, z) === Soul.BLOCK) soul++;
+    if (blockId(nether, x, 31, z) === "minecraft:lava") lava++;
+  }
+  check(soul > 200 && lava === 0 && blockId(nether, sea.x, 7, sea.z) !== Gen.OLD, "an old mark in the middle of its chunk, at a sea's height, is a piece of a sea");
+  const before = Gen.ships().length;
+  q.location = { x: ship.x + 50, y: 60, z: ship.z };
+  build();
+  check(Gen.ships().length === before + 1 && soulIn(nether, { x: ship.x - 40, y: 31, z: ship.z - 40 }, { x: ship.x + 40, y: 31, z: ship.z + 40 }).length === 0,
+    "one at that height in the corner of its chunk is a ship's, and no soul lava comes of it");
+}
+{
+  // the slab of soul lava that came of a ship's mark
+  const [cx, cz] = [-110, 330];
+  const [x, z] = [cx * 16, cz * 16];
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) for (let y = 5; y <= 31; y++) {
+    if (blockId(nether, x + i, y, z + j) === "minecraft:lava") setBlock(nether, x + i, y, z + j, Soul.BLOCK, { "zt:level": y === 31 ? 1 : 0 });
+  }
+  const before = Gen.ships().length;
+  const n = soulIn(nether, { x, y: 5, z }, { x: x + 15, y: 31, z: z + 15 }).length;
+  q.location = { x: x + 60, y: 60, z: z + 8 };
+  build();
+  const left = soulIn(nether, { x: x - 16, y: 5, z: z - 16 }, { x: x + 31, y: 31, z: z + 31 }).length;
+  const s = Gen.ships().at(-1);
+  check(n > 256 && left === 0, `a slab of soul lava out on an ocean of lava (${n} blocks) is lava again`);
+  check(Gen.ships().length === before + 1 && Math.hypot(s.x + SHIP[s.v].size[0] / 2 - x, s.z + SHIP[s.v].size[2] / 2 - z) < 45, "and has the ship that should have been there");
+}
+{
+  // but not a piece of a real sea: neither one with more of it beside it, nor one whose neighbours are still to be made
+  const flood = (cx, cz) => {
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) if (blockId(nether, cx * 16 + i, 31, cz * 16 + j) === "minecraft:lava") setBlock(nether, cx * 16 + i, 31, cz * 16 + j, Soul.BLOCK, { "zt:level": 1 });
+  };
+  const [a, b, c] = [[-150, 330], [-149, 330], [-150, 345]];
+  for (const [cx, cz] of [a, b, c]) flood(cx, cz);
+  mark((c[0] + 1) * 16 + 8, 7, (c[1] + 1) * 16 + 8, "sea");
+  const before = Gen.ships().length;
+  const count = (cx, cz) => soulIn(nether, { x: cx * 16, y: 31, z: cz * 16 }, { x: cx * 16 + 15, y: 31, z: cz * 16 + 15 }).length;
+  const was = [a, b, c].map((k) => count(...k));
+  for (const k of [a, c]) {
+    q.location = { x: k[0] * 16 + 60, y: 60, z: k[1] * 16 + 8 };
+    build();
+  }
+  check([a, b, c].every((k, i) => count(...k) === was[i] && was[i] > 100) && Gen.ships().length === before, "two chunks of it side by side stay a sea; and so does one beside a chunk whose mark is still there");
+}
+{
+  // pools that hang in the air, on top of sixteen blocks of nothing, as 1.16.0 could make them; and one in the ground at the same height
+  const land = (x0, z0) => {
+    for (let x = x0 - 8; x <= x0 + 8; x++) for (let z = z0 - 8; z <= z0 + 8; z++) for (let y = 70; y <= 79; y++) setBlock(nether, x, y, z, y > 76 && Math.hypot(x - x0, z - z0) > 7 ? "minecraft:air" : "minecraft:soul_soil");
+  };
+  const pool = (x0, y0, z0, r) => {
+    for (let x = x0 - 7; x <= x0 + 7; x++) for (let z = z0 - 7; z <= z0 + 7; z++) {
+      const d = Math.hypot(x - x0, z - z0);
+      if (d <= r) {
+        setBlock(nether, x, y0, z, Soul.BLOCK, { "zt:level": 1 });
+        if (d < r - 1.5) setBlock(nether, x, y0 - 1, z, Soul.BLOCK, { "zt:level": 0 });
+      } else if (d < r + 1.4) setBlock(nether, x, y0, z, ["minecraft:soul_soil", "minecraft:blackstone", "minecraft:magma", "minecraft:soul_sand"][(x + z) & 3]);
+      if (d > r && d < r + 1.4 && ((x * 7 + z) & 7) === 0) setBlock(nether, x, y0 + 1, z, "minecraft:soul_fire");
+    }
+  };
+  const at = { x: 1400, z: 7000 };
+  pool(at.x, 79, at.z, 3);
+  pool(at.x + 40, 63, at.z + 3, 4);
+  land(at.x + 3, at.z + 50);
+  pool(at.x + 3, 79, at.z + 50, 4);
+  const all = (x, y, z) => {
+    let n = 0;
+    for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) for (let k = -5; k <= 5; k++) if (blockId(nether, x + i, y + k, z + j) !== "minecraft:air") n++;
+    return n;
+  };
+  const was = [all(at.x, 79, at.z), all(at.x + 40, 63, at.z + 3), soulIn(nether, { x: at.x - 6, y: 77, z: at.z + 41 }, { x: at.x + 12, y: 79, z: at.z + 59 }).length];
+  q.location = { x: at.x + 20, y: 90, z: at.z - 30 };
+  build();
+  const now = [all(at.x, 79, at.z), all(at.x + 40, 63, at.z + 3), soulIn(nether, { x: at.x - 6, y: 77, z: at.z + 41 }, { x: at.x + 12, y: 79, z: at.z + 59 }).length];
+  check(was[0] > 40 && was[1] > 60 && now[0] === 0 && now[1] === 0, `pools hung in mid-air are gone, with their shores and fires (${was[0]} and ${was[1]} blocks of them, ${now[0] + now[1]} left)`);
+  check(now[2] === was[2] && was[2] > 40, "one at the same height that lies in the ground stays");
 }
 
 console.log("a sea of it");
 {
-  for (let cx = -17; cx < -12; cx++) for (let cz = 0; cz < 4; cz++) if (inSoulBiome(cx * 16 + 8, cz * 16 + 8)) mark(cx * 16 + 8, Gen.SEA_Y, cz * 16 + 8);
+  for (let cx = -17; cx < -12; cx++) for (let cz = 0; cz < 4; cz++) if (inSoulBiome(cx * 16 + 8, cz * 16 + 8)) mark(cx * 16 + 8, 7, cz * 16 + 8, "sea");
   q.location = { x: -230, y: 70, z: 30 };
   build();
   let lava = 0;
@@ -329,12 +422,13 @@ function survey(s) {
 }
 {
   // open ocean: a mark of the kind /locate finds
+  const old = Gen.ships().length;
   const m = { x: -120, z: 408 };
-  mark(m.x, Gen.SHIP_Y, m.z);
+  mark(m.x, 7, m.z, "ship");
   q.location = { x: m.x + 58, y: 60, z: m.z };
   build();
-  const s = Gen.ships()[0];
-  check(Gen.ships().length === 1 && blockId(nether, m.x, Gen.SHIP_Y, m.z) !== Gen.MARK, "a mark out on the ocean becomes a ship");
+  const s = Gen.ships().at(-1);
+  check(Gen.ships().length === old + 1 && blockId(nether, m.x, 7, m.z) !== Gen.MARKS.ship, "a mark out on the ocean becomes a ship");
   const r = survey(s);
   check(r.wet >= 0.95, `she's afloat: ${Math.round(r.wet * 100)}% of her place was lava`);
   check(s.y === 31 - SINK && blockId(nether, s.x + 12, s.y, s.z + Math.floor(plan(s).size[2] / 2)) !== "minecraft:lava", "as deep in it as she was built to lie");
@@ -389,12 +483,13 @@ function survey(s) {
 }
 {
   // where there's no lava at all: she lies in a cavern of her own
+  const old = Gen.ships().length;
   const m = { x: 408, z: 2008 };
-  mark(m.x, Gen.SHIP_Y, m.z);
+  mark(m.x, 7, m.z, "ship");
   q.location = { x: m.x + 58, y: 70, z: m.z };
   build(8000);
-  const s = Gen.ships()[1];
-  check(Gen.ships().length === 2, "a mark under solid ground becomes one too: /locate never leads nowhere");
+  const s = Gen.ships().at(-1);
+  check(Gen.ships().length === old + 1, "a mark under solid ground becomes one too: /locate never leads nowhere");
   if (s) {
     const [sx, sy, sz] = plan(s).size;
     let blocked = 0;
@@ -430,7 +525,7 @@ function survey(s) {
   let n = 0;
   for (let i = 0; i < 60; i++) {
     const m = { x: -400 - (i % 10) * 160 + 8, z: 3000 + Math.floor(i / 10) * 160 + 8 };
-    mark(m.x, Gen.SPRING_Y, m.z);
+    mark(m.x, 6, m.z, "spring");
     q.location = { x: m.x + 45, y: 60, z: m.z };
     build();
     n++;
@@ -441,7 +536,27 @@ function survey(s) {
   const near = all.some((a, i) => all.some((b, j) => j > i && Math.hypot(a.x - b.x, a.z - b.z) < 60));
   check(!near, "none lies on top of another");
 }
-check(JSON.parse(world.getDynamicProperty("zt:ships")).length === Gen.ships().length, "the world remembers them");
+check(JSON.parse(world.getDynamicProperty("zt:ships")).length === Math.min(160, Gen.ships().length), "the world remembers them");
+{
+  // the game doesn't put her there when it's asked to: it's asked another way; and if that's no use either, her mark's there for another time
+  for (const how of ["quietly", "fails"]) {
+    const m = { x: -2400 + 1, z: how === "fails" ? 9600 : 9200 };
+    mark(m.x, 7, m.z, "ship");
+    sim.noPlacing = how;
+    log.commands.length = 0;
+    log.messages.length = 0;
+    const [before, told] = [Gen.ships().length, warnings.length];
+    q.location = { x: m.x + 50, y: 60, z: m.z };
+    build();
+    runTicks(120);
+    check(log.commands.some((c) => /^structure load "zt:piglin_ship_[xz]" -?\d+ \d+ -?\d+$/.test(c)) && Gen.ships().length === before && blockId(nether, m.x, 7, m.z) === Gen.MARKS.ship &&
+      nether.entities.every((e) => !e.valid || !e.hasTag("zt:ship_crew") || Math.hypot(e.location.x - m.x, e.location.z - m.z) > 90),
+      `a ship the game doesn't set down (${how}) is asked for by command, and then kept for another time, without a crew in the lava`);
+    check(warnings.length > told && log.messages.some((t) => /Something went wrong/.test(typeof t === "string" ? t : "")), "and it's said that something went wrong");
+    warnings.length = told;
+  }
+  sim.noPlacing = undefined;
+}
 
 // ---------------------------------------------------------------- the files
 console.log("the files");
@@ -457,13 +572,19 @@ console.log("the files");
   const client = pack("ZombieTitan_RP/biomes/soul_lava_ocean.client_biome.json")["minecraft:client_biome"];
   const rule = pack("ZombieTitan_BP/feature_rules/nether_soul_sea.json")["minecraft:feature_rules"];
   const tag = rule.conditions["minecraft:biome_filter"][0].value;
-  check(biome.description.identifier === client.description.identifier && biome.components["minecraft:tags"].tags.includes(tag) && rule.distribution.y === Gen.SEA_Y,
+  check(biome.description.identifier === client.description.identifier && biome.components["minecraft:tags"].tags.includes(tag) && rule.distribution.y === Gen.SEA_Y && rule.distribution.x === 8 && rule.distribution.z === 8 &&
+    pack("ZombieTitan_BP/features/nether_soul_sea_feature.json")["minecraft:single_block_feature"].places_block === Gen.MARKS.sea,
     "the biome of the soul lava oceans has its look, its tag and its mark");
   const bucket = pack("ZombieTitan_BP/items/soul_lava_bucket.json")["minecraft:item"];
   check(bucket.description.identifier === Soul.BUCKET && bucket.components["minecraft:block_placer"].block === Soul.BLOCK && bucket.components["minecraft:max_stack_size"] === 1 &&
     bucket.components["minecraft:fire_resistant"].value, "its bucket is an item that pours it out, and doesn't burn in it");
   const ship = pack("ZombieTitan_BP/worldgen/structures/piglin_ship.json")["minecraft:jigsaw"];
-  check(ship.description.identifier === "zt:piglin_ship" && ship.start_height.value.absolute === Gen.SHIP_Y, "/locate structure zt:piglin_ship finds a mark of the ships' kind");
+  const left = nbt(readFileSync(join(root, "packs/ZombieTitan_BP/structures/zt/piglin_ship_mark.mcstructure"))).structure.palette.default.block_palette.map((b) => b.name);
+  check(ship.description.identifier === "zt:piglin_ship" && left.includes(Gen.MARKS.ship) && !left.includes(Gen.MARKS.sea) && ship.start_height.value.absolute >= 5 && ship.start_height.value.absolute <= 11,
+    "/locate structure zt:piglin_ship finds a mark of the ships' kind");
+  const spring = pack("ZombieTitan_BP/feature_rules/nether_spring.json")["minecraft:feature_rules"];
+  check(spring.description.places_feature === "zt:nether_spring_feature" && pack("ZombieTitan_BP/features/nether_spring_feature.json")["minecraft:single_block_feature"].places_block === Gen.MARKS.spring &&
+    Object.values(Gen.MARKS).concat(Gen.OLD).every((m) => pack(`ZombieTitan_BP/blocks/${m.slice(3)}.json`)["minecraft:block"].description.identifier === m), "each kind has a mark of its own");
 }
 check(warnings.length === 0, "nothing went wrong in the scripts" + (warnings.length ? ": " + warnings[0] : ""));
 console.log(failures ? `${failures} FAILED` : "all passed");

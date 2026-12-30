@@ -1,0 +1,28 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:nether_heart_spring",
+			"menu_category": {
+				"category": "none"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_nether_heart",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 0.6
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 0.4
+			},
+			"minecraft:map_color": "#702c2c",
+			"minecraft:loot": "loot_tables/blocks/nether_heart.json"
+		}
+	}
+}

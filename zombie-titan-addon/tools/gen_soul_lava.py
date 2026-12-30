@@ -7,7 +7,7 @@ world):
   zt:soul_lava_bucket   a bucket of it
   zt:soul_lava_ocean    a biome that takes the place of a part of the Nether Wastes: where those have
                         their lava ocean, it has soul lava (/locate biome zt:soul_lava_ocean)
-  zt:nether_heart       the mark the world's generator leaves where nether_gen.js is to build something
+  zt:nether_heart_...   the marks the world's generator leaves where nether_gen.js is to build something: one for each kind
 
     python3 tools/gen_soul_lava.py
 """
@@ -157,6 +157,11 @@ def shapes():
         "description": {"identifier": "zt:culling.soul_lava"}, "rules": rules}})
 
 
+# The marks: where a pool's to be, a piece of a sea, a ship. (The first is what 1.16.0 left for all of them. It told them
+# apart by how high they lay; but the game sets a structure down a block lower than it's told to, and a ship's was taken for a sea's.)
+MARKS = ["zt:nether_heart", "zt:nether_heart_spring", "zt:nether_heart_sea", "zt:nether_heart_ship"]
+
+
 def lava_block():
     glow = {"ambient_occlusion": 0, "face_dimming": False}
     tile, flow = "zt_soul_lava", "zt_soul_lava_flow"
@@ -190,13 +195,14 @@ def lava_block():
         "minecraft:loot": loot("soul_lava", []),
         "zt:soul_lava": {},
     }, states={"zt:level": {"values": {"min": 0, "max": 7}}}, permutations=perms, category="none")
-    block("zt:nether_heart", {
-        **full("zt_nether_heart"),
-        "minecraft:destructible_by_mining": {"seconds_to_destroy": 0.6},
-        "minecraft:destructible_by_explosion": {"explosion_resistance": 0.4},
-        "minecraft:map_color": "#702c2c",
-        "minecraft:loot": loot("nether_heart", [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:netherrack", "weight": 1}]}]),
-    }, category="none")
+    for ident in MARKS:
+        block(ident, {
+            **full("zt_nether_heart"),
+            "minecraft:destructible_by_mining": {"seconds_to_destroy": 0.6},
+            "minecraft:destructible_by_explosion": {"explosion_resistance": 0.4},
+            "minecraft:map_color": "#702c2c",
+            "minecraft:loot": loot("nether_heart", [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:netherrack", "weight": 1}]}]),
+        }, category="none")
 
 
 def fireproof(ident, components, stack=64, category="items"):
@@ -224,20 +230,20 @@ def tagged(value):
 
 
 def world():
-    dump(BP, "features/nether_heart_feature.json", {"format_version": "1.13.0", "minecraft:single_block_feature": {
-        "description": {"identifier": "zt:nether_heart_feature"},
-        "places_block": "zt:nether_heart",
-        "enforce_placement_rules": False,
-        "enforce_survivability_rules": False,
-        "may_replace": MAY_REPLACE,
-    }})
-    # (what a mark is for, nether_gen.js reads from how high it lies)
-    for name, where, y, one_in in (("nether_spring", "nether", 6, 5), ("nether_soul_sea", "zt_soul_sea", 7, 1)):
+    for name, where, mark, y, one_in in (("nether_spring", "nether", "zt:nether_heart_spring", 6, 5),
+                                         ("nether_soul_sea", "zt_soul_sea", "zt:nether_heart_sea", 7, 1)):
+        dump(BP, "features/%s_feature.json" % name, {"format_version": "1.13.0", "minecraft:single_block_feature": {
+            "description": {"identifier": "zt:%s_feature" % name},
+            "places_block": mark,
+            "enforce_placement_rules": False,
+            "enforce_survivability_rules": False,
+            "may_replace": MAY_REPLACE,
+        }})
         dist = {"iterations": 1, "x": 8, "y": y, "z": 8}
         if one_in > 1:
             dist["scatter_chance"] = {"numerator": 1, "denominator": one_in}
         dump(BP, "feature_rules/%s.json" % name, {"format_version": "1.13.0", "minecraft:feature_rules": {
-            "description": {"identifier": "zt:" + name, "places_feature": "zt:nether_heart_feature"},
+            "description": {"identifier": "zt:" + name, "places_feature": "zt:%s_feature" % name},
             "conditions": {"placement_pass": "underground_pass", "minecraft:biome_filter": [tagged(where)]},
             "distribution": dist,
         }})
@@ -327,7 +333,7 @@ SOUNDS = {
 }
 NAMES = {
     "tile.zt:soul_lava.name": "Soul Lava",
-    "tile.zt:nether_heart.name": "Heart of the Nether",
+    **{"tile.%s.name" % m: "Heart of the Nether" for m in MARKS},
     "item.zt:soul_lava_bucket.name": "Soul Lava Bucket",
     "biome.zt:soul_lava_ocean.name": "Soul Lava Ocean",
 }
@@ -350,7 +356,7 @@ def main():
     world()
     particles()
     register("soul_lava", ["zt_soul_lava_bucket"], ["zt_soul_lava", "zt_soul_lava_flow", "zt_nether_heart"],
-             {"zt:nether_heart": "netherrack"}, SOUNDS, {}, NAMES)
+             {m: "netherrack" for m in MARKS}, SOUNDS, {}, NAMES)
     flipbooks()
     print("soul lava drawn and written")
 

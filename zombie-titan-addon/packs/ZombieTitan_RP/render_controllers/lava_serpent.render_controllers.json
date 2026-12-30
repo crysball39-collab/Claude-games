@@ -2,15 +2,6 @@
 	"format_version": "1.8.0",
 	"render_controllers": {
 		"controller.render.zt.lava_serpent": {
-			"arrays": {
-				"textures": {
-					"Array.skins": [
-						"Texture.default",
-						"Texture.stone",
-						"Texture.soul"
-					]
-				}
-			},
 			"geometry": "Geometry.default",
 			"materials": [
 				{
@@ -18,7 +9,7 @@
 				}
 			],
 			"textures": [
-				"Array.skins[q.property('zt:look')]"
+				"(q.property('zt:look') == 1 || q.variant == 1) ? Texture.stone : Texture.default"
 			]
 		}
 	}

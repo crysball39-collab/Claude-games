@@ -5,9 +5,10 @@
 //   breathes fire: it rears up, and for two seconds what's before it burns;
 //   whips its tail: it turns its back, and the tail comes up out of the lava and down on them, as
 //   far as fifteen blocks behind it.
-// In soul lava it's blue, and its fire is hotter: Fire Resistance alone won't keep it out.
 // Out of lava it turns to stone: a statue that only a pickaxe can hurt, and that a blow can shove along;
 // till there's lava round it again, when it wakes.
+// The Soul Lava Serpent, which lives in soul lava, does all of that too: it's bigger, has 100 health, hits
+// twice as hard, and Fire Resistance alone won't keep its blue fire out. (Lava of either kind will do for both.)
 import { ItemStack, system, world } from "@minecraft/server";
 import * as Soul from "./soul_lava.js";
 import * as U from "./util.js";
@@ -19,12 +20,14 @@ import * as U from "./util.js";
 
 export const TYPE = "zt:lava_serpent";
 export const CORPSE = "zt:lava_serpent_corpse";
+export const SOUL = "zt:soul_lava_serpent";
+export const SOUL_CORPSE = "zt:soul_lava_serpent_corpse";
 export const PATCH = "zt:blackstone_patch";
 export const GOOP = "zt:magma_goop";
 export const HEAD = "zt:lava_serpent_head";
 /** zt:anim and zt:look, as gen_serpent.py has them. */
 export const ANIM = { NONE: 0, BREATH: 1, WHIP: 2, HISS: 3 };
-export const LOOK = { MAGMA: 0, STONE: 1, SOUL: 2 };
+export const LOOK = { ALIVE: 0, STONE: 1 };
 
 export const CFG = {
   sight: 30, forget: 240, grudge: 400,
@@ -32,15 +35,30 @@ export const CFG = {
   speed: [0.1, 0.27], turn: [2, 4.5],
   // how far under the lava's surface its belly runs: at its ease, after somebody, and diving
   depth: [1.9, 1.25, 4.6],
-  breath: { near: 3.5, reach: 16, ticks: 76, from: 20, to: 62, each: 10, range: 12, damage: 3, soul: 5, burn: 5, rest: [50, 80] },
-  whip: { near: 7.5, reach: 15.8, turnFor: 45, ticks: 42, at: 23, wide: 1.5, damage: 8, rest: [40, 70] },
+  breath: { near: 3.5, reach: 16, ticks: 76, from: 20, to: 62, each: 10, range: 12, rest: [50, 80] },
+  whip: { near: 7.5, reach: 15.8, turnFor: 45, ticks: 42, at: 23, wide: 1.5, rest: [40, 70] },
   hissTicks: 30,
   // out of lava this long it's stone; and back in it this long, it's itself again
   dryAfter: 8, meltAfter: 14,
   // near each player in the Nether, every five seconds, how likely one is to come up; how far off, and how many at once: about them, and further out
   spawn: { chance: 0.12, near: 24, far: 46, most: 2, within: 72, all: 4, out: 160 },
-  loot: { patches: [1, 3], goop: [1, 3], head: 0.1, xp: 15 },
 };
+/**
+ * What sets the two apart. size: how much bigger it is than a Lava Serpent (gen_serpent.py: KINDS); fire: what each half second in
+ * its breath does, how much of that to someone with Fire Resistance, how long it burns on (seconds), and what it's made of; whip: what
+ * its tail does; loot: how many of each, how often a head, and experience
+ * @typedef {{ name: string, corpse: string, size: number, fire: { damage: number, through: number, burn: number, look: string, pitch: number }, whip: number,
+ *   loot: { patches: number[], goop: number[], head: number, xp: number } }} Kind
+ */
+/** @type {Record<string, Kind>} */
+export const KINDS = {
+  [TYPE]: { name: "Lava Serpent", corpse: CORPSE, size: 1, fire: { damage: 3, through: 0, burn: 5, look: "zt:serpent_fire", pitch: 1 }, whip: 8,
+    loot: { patches: [1, 3], goop: [1, 3], head: 0.1, xp: 15 } },
+  [SOUL]: { name: "Soul Lava Serpent", corpse: SOUL_CORPSE, size: 2.5 / 2.2, fire: { damage: 6, through: 3, burn: 10, look: "zt:serpent_soulfire", pitch: 0.8 }, whip: 16,
+    loot: { patches: [2, 5], goop: [2, 5], head: 0.2, xp: 30 } },
+};
+/** Is it one of the two? @param {string} typeId */
+export const isSerpent = (typeId) => typeId === TYPE || typeId === SOUL;
 /** Where its mouth is as it breathes, and where its tail comes down (blocks ahead of it, and up; gen_serpent.py --look prints them). */
 const MOUTH = { ahead: 4.4, up: 5.46, perDegree: 0.037 };
 const TAIL = { base: { ahead: -6.6, up: 1.36 }, tip: { ahead: -15.4, up: 1.49, perDegree: 0.146 } };
@@ -50,10 +68,10 @@ const SEGMENT = 1.24;
 const SEA = 31;
 
 /**
- * @typedef {{ e: Entity, id: string, act: string, t: number, look: number, dry: number, wet: number, yaw: number, way: number | undefined, shut: boolean, speed: number, bend: number,
+ * @typedef {{ e: Entity, id: string, kind: Kind, anim: number, act: string, t: number, look: number, dry: number, wet: number, yaw: number, way: number | undefined, shut: boolean, speed: number, bend: number,
  *   aim: number, top: number, foe: Entity | undefined, sees: boolean, lost: number, met: number, grudge: { e: Entity, until: number } | undefined, plan: string,
  *   planned: number, rest: number, to: Vector3 | undefined, toUntil: number, dive: number, hurts: number[], hit: Set<string> }} State
- * act: "", or what it's doing, t ticks in; look: its skin; dry, wet: ticks out of lava, or back in it; way: where it's heading round what's in its way; shut: whether that's right before it; bend, aim: as it
+ * anim: the animation it was last told; act: "", or what it's doing, t ticks in; look: its skin; dry, wet: ticks out of lava, or back in it; way: where it's heading round what's in its way; shut: whether that's right before it; bend, aim: as it
  * was last told; top: the topmost block of the lava it's in; lost: ticks since it last saw its foe; met: when it last hissed; plan: how it means to go for them;
  * to: where it's idling to; dive: till when it keeps under; hurts: when it was hurt last
  */
@@ -72,19 +90,41 @@ function health(e) {
 }
 /** @param {Entity} e @param {string} id @param {any} v */
 function prop(e, id, v) {
+  if (!U.isValid(e)) return;
   try {
     if (e.getProperty(id) !== v) e.setProperty(id, v);
+  } catch (err) {
+    U.trouble(`${e.typeId} ${id}`, err);
+  }
+}
+/** @param {Entity} e @param {string} id */
+function told(e, id) {
+  try {
+    return Number(e.getProperty(id) ?? 0);
   } catch {
-    /* ignore */
+    return 0;
   }
 }
 /** @param {Entity} e @param {string} ev */
 function trigger(e, ev) {
+  if (!U.isValid(e)) return;
   try {
     e.triggerEvent(ev);
-  } catch {
-    /* ignore */
+  } catch (err) {
+    U.trouble(`${e.typeId} ${ev}`, err);
   }
+}
+/** Which animation it's in. @param {State} s @param {number} n */
+function animate(s, n) {
+  if (s.anim === n) return;
+  s.anim = n;
+  U.signal(s.e, "zt:anim", "zt:act", n);
+}
+/** Its skin: its own, or stone. (Its events zt:petrify and zt:melt give it the variant that says the same.) @param {State} s @param {number} n */
+function skin(s, n) {
+  s.look = n;
+  prop(s.e, "zt:look", n);
+  trigger(s.e, n === LOOK.STONE ? "zt:petrify" : "zt:melt");
 }
 /** @param {number} v @param {number} a @param {number} b */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -93,24 +133,26 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function watch(e) {
   let s = live.get(e.id);
   if (s) return s;
-  let look = 0;
+  let look = LOOK.ALIVE;
   let yaw = 0;
   try {
-    look = Number(e.getProperty("zt:look") ?? 0);
+    if (e.matches({ families: ["stone"] }) || e.getProperty("zt:look") === LOOK.STONE) look = LOOK.STONE;
     yaw = e.getRotation().y;
   } catch {
     /* ignore */
   }
-  s = { e, id: e.id, act: "", t: 0, look, dry: 0, wet: 0, yaw, way: undefined, shut: false, speed: 0, bend: 0, aim: 0, top: 0, foe: undefined, sees: false, lost: 0, met: -9999,
+  s = { e, id: e.id, kind: KINDS[e.typeId] ?? KINDS[TYPE], anim: -1, act: "", t: 0, look, dry: 0, wet: 0, yaw, way: undefined, shut: false, speed: 0, bend: 0, aim: 0, top: 0, foe: undefined, sees: false, lost: 0, met: -9999,
     grudge: undefined, plan: U.chance(0.5) ? "breath" : "whip", planned: system.currentTick, rest: 20, to: undefined, toUntil: 0, dive: 0, hurts: [], hit: new Set() };
   live.set(e.id, s);
-  prop(e, "zt:anim", ANIM.NONE);
+  if (look === LOOK.STONE) s.anim = ANIM.NONE;
+  animate(s, ANIM.NONE);
   if (look !== LOOK.STONE) trigger(e, "zt:sink");
   return s;
 }
-/** @param {Entity} e */
-export function onSpawn(e) {
-  watch(e);
+/** @param {Entity} e @param {string} [cause] */
+export function onSpawn(e, cause) {
+  const s = watch(e);
+  if (cause !== "Loaded") U.spares(e, s.kind.name, 16);
 }
 
 /** Is it in lava, of either kind? @param {Dimension} dim @param {Vector3} l */
@@ -155,15 +197,15 @@ function turn(s, want, most) {
   // (its body follows where its head has been)
   const bend = clamp((by / Math.max(0.14, s.speed)) * SEGMENT, -16, 16);
   s.bend += (bend - s.bend) * 0.12;
-  const told = Math.round(s.bend * 2) / 2;
-  if (Math.abs(told - Number(s.e.getProperty("zt:bend") ?? 0)) >= 1) prop(s.e, "zt:bend", told);
+  const now = Math.round(s.bend * 2) / 2;
+  if (Math.abs(now - told(s.e, "zt:bend")) >= 1) prop(s.e, "zt:bend", now);
 }
 
 /** One tick's way through the lava. @param {State} s @param {Vector3} l @param {number} speed blocks a tick @param {number} depth @param {number} tick */
 function swim(s, l, speed, depth, tick) {
   s.speed += clamp(speed - s.speed, -0.05, 0.02);
   const f = U.forward(s.yaw);
-  const y = s.top + 0.9 - depth;
+  const y = s.top + 0.9 - depth * s.kind.size;
   const vy = clamp((y - l.y) * 0.2, -0.22, 0.22);
   try {
     s.e.clearVelocity();
@@ -237,7 +279,7 @@ function choose(s, l, tick) {
 function start(s, act, anim, up = false) {
   s.act = act;
   s.t = 0;
-  prop(s.e, "zt:anim", anim);
+  animate(s, anim);
   if (up) {
     trigger(s.e, "zt:rear");
     const l = s.e.location;
@@ -254,26 +296,26 @@ function finish(s, rest) {
   s.rest = U.randInt(rest[0], rest[1]);
   s.planned = system.currentTick;
   s.aim = 0;
-  prop(s.e, "zt:anim", ANIM.NONE);
+  animate(s, ANIM.NONE);
   prop(s.e, "zt:aim", 0);
 }
 
 /** Raises or lowers its aim toward an angle. @param {State} s @param {number} want @param {number} most */
 function raise(s, want, most) {
   s.aim += clamp(want - s.aim, -most, most);
-  const told = Math.round(s.aim);
-  if (told !== Number(s.e.getProperty("zt:aim") ?? 0)) prop(s.e, "zt:aim", told);
+  const now = Math.round(s.aim);
+  if (now !== told(s.e, "zt:aim")) prop(s.e, "zt:aim", now);
 }
 
 /** Where its mouth is, as it breathes. @param {State} s @param {Vector3} l */
-const mouth = (s, l) => U.offsetFrom(l, s.yaw, MOUTH.ahead, 0, MOUTH.up + s.aim * MOUTH.perDegree);
+const mouth = (s, l) => U.offsetFrom(l, s.yaw, MOUTH.ahead * s.kind.size, 0, (MOUTH.up + s.aim * MOUTH.perDegree) * s.kind.size);
 
 /** Whoever its breath burns. @param {State} s @param {Vector3} from @param {Vector3} dir */
 function scorch(s, from, dir) {
   const { e } = s;
   const dim = e.dimension;
   const B = CFG.breath;
-  const blue = s.look === LOOK.SOUL;
+  const F = s.kind.fire;
   for (const o of U.livingAround(dim, from, B.range + 2)) {
     if (o.id === e.id || o.matches({ families: ["lava_born"] })) continue;
     const c = U.centerOf(o);
@@ -289,10 +331,10 @@ function scorch(s, from, dir) {
     } catch {
       /* ignore */
     }
-    if (blue && resists) U.hurt(o, B.soul / 2, e, "magic");
-    else U.hurt(o, blue ? B.soul : B.damage, e, "fire");
+    if (!resists) U.hurt(o, F.damage, e, "fire");
+    else if (F.through) U.hurt(o, F.through, e, "magic");
     try {
-      if (!resists) o.setOnFire(B.burn, true);
+      if (!resists) o.setOnFire(F.burn, true);
     } catch {
       /* it doesn't burn */
     }
@@ -304,20 +346,21 @@ function lash(s, l) {
   const { e } = s;
   const dim = e.dimension;
   const W = CFG.whip;
-  const base = U.offsetFrom(l, s.yaw, TAIL.base.ahead, 0, TAIL.base.up);
-  const tip = U.offsetFrom(l, s.yaw, TAIL.tip.ahead, 0, TAIL.tip.up + s.aim * TAIL.tip.perDegree);
+  const k = s.kind.size;
+  const base = U.offsetFrom(l, s.yaw, TAIL.base.ahead * k, 0, TAIL.base.up * k);
+  const tip = U.offsetFrom(l, s.yaw, TAIL.tip.ahead * k, 0, (TAIL.tip.up + s.aim * TAIL.tip.perDegree) * k);
   const mid = U.scale(U.add(base, tip), 0.5);
-  for (const o of U.livingAround(dim, mid, 8.5)) {
+  for (const o of U.livingAround(dim, mid, 8.5 * k)) {
     if (o.id === e.id || o.matches({ families: ["lava_born"] })) continue;
     const size = U.bodySize(o);
     // the nearest part of it to the tail
     const q = o.location;
     const near = [0.2, 0.5, 0.9].map((h) => U.distToSegment({ x: q.x, y: q.y + Math.min(size.h, 6) * h, z: q.z }, base, tip));
-    if (Math.min(...near) > W.wide + size.r) continue;
+    if (Math.min(...near) > W.wide * k + size.r) continue;
     // (a roof takes the blow)
     const c = U.centerOf(o);
     if (!U.clearLine(dim, { x: c.x, y: c.y + 3.2, z: c.z }, c)) continue;
-    U.hurt(o, W.damage, e);
+    U.hurt(o, s.kind.whip, e);
     const out = U.forward(s.yaw + 180);
     const side = Math.sign((q.x - l.x) * out.z - (q.z - l.z) * out.x) || 1;
     U.knock(o, out.x * 0.6 + out.z * side * 0.8, out.z * 0.6 - out.x * side * 0.8, 1.3, 0.55);
@@ -350,15 +393,15 @@ function actTick(s, l, tick) {
     const from = mouth(s, l);
     if (foe) {
       const c = U.centerOf(foe);
-      raise(s, clamp(Math.atan2(c.y - from.y, Math.max(1, U.dist2D(c, l) - MOUTH.ahead)) / U.DEG, -55, 55), burning ? 2.5 : 6);
+      raise(s, clamp(Math.atan2(c.y - from.y, Math.max(1, U.dist2D(c, l) - MOUTH.ahead * s.kind.size)) / U.DEG, -55, 55), burning ? 2.5 : 6);
     }
     if (s.t === 5) U.sound(dim, "zt.serpent.inhale", from, 1.3);
-    if (s.t === B.from) U.sound(dim, "zt.serpent.fire", from, 1.5, s.look === LOOK.SOUL ? 0.8 : 1);
+    if (s.t === B.from) U.sound(dim, "zt.serpent.fire", from, 1.5, s.kind.fire.pitch);
     if (burning) {
       const f = U.forward(s.yaw);
       const flat = Math.cos(s.aim * U.DEG);
       const dir = { x: f.x * flat, y: Math.sin(s.aim * U.DEG), z: f.z * flat };
-      if (s.t % 2 === 0) U.particle(dim, s.look === LOOK.SOUL ? "zt:serpent_soulfire" : "zt:serpent_fire", from, { dir });
+      if (s.t % 2 === 0) U.particle(dim, s.kind.fire.look, from, { dir });
       if (s.t % 9 === 0) U.sound(dim, "zt.serpent.burning", from, 1, U.rand(0.8, 1.1));
       if ((s.t - B.from) % B.each === 4) scorch(s, from, dir);
     }
@@ -380,7 +423,7 @@ function actTick(s, l, tick) {
     const W = CFG.whip;
     if (foe && s.t < W.at - 7) {
       turn(s, U.yawTo(foe.location, l), 4);
-      raise(s, clamp((foe.location.y + 0.8 - l.y - TAIL.tip.up) / TAIL.tip.perDegree, -4, 38), 4);
+      raise(s, clamp(((foe.location.y + 0.8 - l.y) / s.kind.size - TAIL.tip.up) / TAIL.tip.perDegree, -4, 38), 4);
     }
     swim(s, l, 0, CFG.depth[1], tick);
     if (s.t === W.at - 5) U.sound(dim, "zt.serpent.whip", U.offsetFrom(l, s.yaw, -8, 0, 4), 1.4, U.rand(0.9, 1.1));
@@ -394,6 +437,7 @@ const room = (s, l, yaw, ahead, up) => U.clearLine(s.e.dimension, { x: l.x, y: s
 
 /** It's seen somebody, and nothing keeps it: where it goes, and what it does about them. @param {State} s @param {Vector3} l @param {Entity} foe @param {number} tick */
 function hunt(s, l, foe, tick) {
+  const [near, reach] = [CFG.whip.near * s.kind.size, CFG.whip.reach * s.kind.size];
   const at = foe.location;
   const d = U.dist2D(l, at);
   const h = at.y - (s.top + 1);
@@ -409,7 +453,7 @@ function hunt(s, l, foe, tick) {
   }
   const ready = s.rest <= 0 && s.sees && tick >= s.dive;
   if (s.plan === "breath") {
-    if (ready && d > CFG.breath.near && d < CFG.breath.reach - 1 && Math.abs(U.wrapDeg(U.yawTo(l, at) - s.yaw)) < 50 && room(s, l, U.yawTo(l, at), MOUTH.ahead + 0.5, MOUTH.up)) {
+    if (ready && d > CFG.breath.near && d < CFG.breath.reach - 1 && Math.abs(U.wrapDeg(U.yawTo(l, at) - s.yaw)) < 50 && room(s, l, U.yawTo(l, at), MOUTH.ahead * s.kind.size + 0.5, MOUTH.up * s.kind.size)) {
       s.plan = U.chance(0.35) ? "breath" : "whip";
       start(s, "breath", ANIM.BREATH, true);
       return;
@@ -418,13 +462,13 @@ function hunt(s, l, foe, tick) {
     follow(s, l, d < CFG.breath.near + 2 ? U.offsetFrom(l, U.yawTo(at, l), 14) : at, 1, tick);
     return;
   }
-  if (ready && d > CFG.whip.near && d < CFG.whip.reach - 0.8 && h < 4.5 && h > -4 && room(s, l, U.yawTo(l, at), 6, 5)) {
+  if (ready && d > near && d < reach - 0.8 && h < 4.5 && h > -4 && room(s, l, U.yawTo(l, at), 6, 5)) {
     s.plan = U.chance(0.35) ? "whip" : "breath";
     start(s, "turn", ANIM.NONE);
     return;
   }
   // round about them, a tail's length off
-  follow(s, l, d < CFG.whip.near + 1 ? U.offsetFrom(l, U.yawTo(at, l), 14) : d > CFG.whip.reach - 3 ? at : U.offsetFrom(l, U.yawTo(l, at) + 90, 10), 1, tick);
+  follow(s, l, d < near + 1 ? U.offsetFrom(l, U.yawTo(at, l), 14) : d > reach - 3 ? at : U.offsetFrom(l, U.yawTo(l, at) + 90, 10), 1, tick);
 }
 
 // ---------------------------------------------------------------- stone
@@ -432,13 +476,11 @@ function hunt(s, l, foe, tick) {
 function petrify(s, l) {
   const { e } = s;
   if (s.act) finish(s, [20, 20]);
-  s.look = LOOK.STONE;
   s.wet = 0;
   s.foe = undefined;
-  prop(e, "zt:look", LOOK.STONE);
   prop(e, "zt:bend", 0);
   trigger(e, "zt:sink");
-  trigger(e, "zt:petrify");
+  skin(s, LOOK.STONE);
   try {
     e.clearVelocity();
     e.extinguishFire(false);
@@ -452,7 +494,6 @@ function petrify(s, l) {
 /** Lava round it again: it wakes. @param {State} s @param {Vector3} l @param {number} tick */
 function melt(s, l, tick) {
   const { e } = s;
-  s.look = Soul.soulAt(e.dimension, l.x, l.y + 0.3, l.z) ? LOOK.SOUL : LOOK.MAGMA;
   s.dry = 0;
   s.bend = 0;
   s.speed = 0;
@@ -463,8 +504,7 @@ function melt(s, l, tick) {
   } catch {
     /* ignore */
   }
-  prop(e, "zt:look", s.look);
-  trigger(e, "zt:melt");
+  skin(s, LOOK.ALIVE);
   U.sound(e.dimension, "zt.serpent.splash", l, 1.2, 0.9);
   U.sound(e.dimension, "zt.serpent.hiss", l, 1, 1.1);
   U.particle(e.dimension, "zt:lava_surge", { x: l.x, y: l.y + 1.6, z: l.z }, { size: 2 });
@@ -505,7 +545,7 @@ export function onStruck(e, by) {
 export function onHurt(e, by) {
   const s = live.get(e.id) ?? watch(e);
   const now = system.currentTick;
-  if (!by || !U.isValid(by) || by.id === e.id || by.typeId === TYPE) return;
+  if (!by || !U.isValid(by) || by.id === e.id || isSerpent(by.typeId)) return;
   if (by.typeId === "minecraft:player" && !U.isVulnerablePlayer(/** @type {Player} */ (by))) return;
   s.grudge = { e: by, until: now + CFG.grudge };
   // hit again and again from out of its reach, it goes under for a while
@@ -525,17 +565,17 @@ export function onDied(dead, source) {
   let loc;
   let dim;
   let yaw = 0;
-  let look = 0;
+  let look = live.get(dead.id)?.look;
+  const kind = KINDS[dead.typeId] ?? KINDS[TYPE];
+  live.delete(dead.id);
   try {
     loc = { ...dead.location };
     dim = dead.dimension;
     yaw = dead.getRotation().y;
-    look = Number(dead.getProperty("zt:look") ?? 0);
+    look ??= dead.matches({ families: ["stone"] }) ? LOOK.STONE : LOOK.ALIVE;
   } catch {
-    live.delete(dead.id);
     return;
   }
-  live.delete(dead.id);
   try {
     dead.remove();
   } catch {
@@ -548,23 +588,21 @@ export function onDied(dead, source) {
     U.sound(dim, "dig.stone", loc, 1.5, 0.5);
     U.sound(dim, "zt.serpent.slam", loc, 1, 0.8);
   } else {
-    U.sound(dim, "zt.serpent.death", loc, 2);
+    U.sound(dim, "zt.serpent.death", loc, 2, kind.fire.pitch);
     U.particle(dim, "zt:lava_surge", { x: loc.x, y: loc.y + 1.4, z: loc.z }, { size: 2.4 });
     try {
-      const corpse = dim.spawnEntity(CORPSE, loc);
+      const corpse = dim.spawnEntity(kind.corpse, loc);
       corpse.setRotation({ x: 0, y: yaw });
-      prop(corpse, "zt:look", look);
       corpses.set(corpse.id, { e: corpse, t: 0, dim, loc });
     } catch {
       /* ignore */
     }
   }
-  loot(dim, loc, killer);
+  loot(dim, loc, killer, kind.loot);
 }
 
-/** What it leaves: at the side of whoever killed it, for the lava would have it. @param {Dimension} dim @param {Vector3} loc @param {Entity | undefined} killer */
-function loot(dim, loc, killer) {
-  const L = CFG.loot;
+/** What it leaves: at the side of whoever killed it, for the lava would have it. @param {Dimension} dim @param {Vector3} loc @param {Entity | undefined} killer @param {Kind["loot"]} L */
+function loot(dim, loc, killer, L) {
   if (killer?.typeId === "minecraft:player") {
     try {
       /** @type {Player} */ (killer).addExperience(L.xp);
@@ -615,19 +653,19 @@ function deep(dim, x, z) {
   }
 }
 
-/** One comes up out of the deep, some way off from a player. @param {Player} p @returns {Entity | undefined} */
+/** One comes up out of the deep, some way off from a player: of the kind that lives in what's there. @param {Player} p @returns {Entity | undefined} */
 export function emerge(p) {
   const dim = p.dimension;
   const l = p.location;
   const S = CFG.spawn;
-  const others = dim.getEntities({ type: TYPE, location: l, maxDistance: S.out });
+  const others = [TYPE, SOUL].flatMap((type) => dim.getEntities({ type, location: l, maxDistance: S.out }));
   if (others.length >= S.all || others.filter((e) => U.len(U.sub(e.location, l)) < S.within).length >= S.most) return undefined;
   for (let i = 0; i < 6; i++) {
     const at = U.offsetFrom(l, U.rand(-180, 180), U.rand(S.near, S.far));
     if (!deep(dim, at.x, at.z)) continue;
     if (dim.getPlayers({ location: at, maxDistance: S.near - 2 }).length) continue;
     try {
-      const e = dim.spawnEntity(TYPE, { x: at.x, y: SEA - 3.5, z: at.z });
+      const e = dim.spawnEntity(Soul.soulAt(dim, at.x, SEA, at.z) ? SOUL : TYPE, { x: at.x, y: SEA - 3.5, z: at.z });
       e.setRotation({ x: 0, y: U.rand(-180, 180) });
       return e;
     } catch {
@@ -662,7 +700,7 @@ function scan() {
       const dim = p.dimension;
       if (seen.has(dim.id)) continue;
       seen.add(dim.id);
-      for (const e of dim.getEntities({ type: TYPE })) if (health(e) > 0) watch(e);
+      for (const type of [TYPE, SOUL]) for (const e of dim.getEntities({ type })) if (health(e) > 0) watch(e);
     } catch {
       /* ignore */
     }
@@ -697,11 +735,6 @@ function tickOne(s, tick) {
   const turnOf = tick + (Number(s.id.slice(-2)) || 0);
   if (turnOf % 10 === 0) {
     s.top = surface(dim, l);
-    const look = Soul.soulAt(dim, l.x, l.y + 0.3, l.z) ? LOOK.SOUL : LOOK.MAGMA;
-    if (look !== s.look) {
-      s.look = look;
-      prop(e, "zt:look", look);
-    }
     choose(s, l, tick);
   } else if (!s.top) s.top = surface(dim, l);
   if (s.act) {
@@ -732,7 +765,12 @@ export function serpentTick(tick) {
       live.delete(id);
       continue;
     }
-    tickOne(s, tick);
+    // (each by itself: what goes wrong with one doesn't stop the others)
+    try {
+      tickOne(s, tick);
+    } catch (err) {
+      if (U.isValid(s.e)) U.trouble(s.kind.name, err);
+    }
   }
   for (const [id, c] of [...corpses]) {
     c.t++;

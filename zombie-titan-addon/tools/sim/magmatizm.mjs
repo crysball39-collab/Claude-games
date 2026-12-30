@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Difficulty, GameMode, ItemStack, Player, blockId, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
+import { shown } from "./screen.mjs";
 
 const warnings = [];
 console.warn = (...a) => {
@@ -33,6 +34,11 @@ const Serpent = await import("./scripts/lava_serpent.js");
 const U = await import("./scripts/util.js");
 const nether = world.getDimension("nether");
 const over = world.getDimension("overworld");
+const warded = (/** @type {any} */ e) => e.matches({ families: ["warded"] });
+/** What everyone sees him do, by either way it's told. */
+const doing = (/** @type {any} */ e) => shown(e, "magmatizm", (m) => m.act);
+/** Which of his five shards aren't seen about him. */
+const gone = (/** @type {any} */ e) => shown(e, "magmatizm", (m) => m.hidden.filter((q) => /^shard\d$/.test(q)).join(" "));
 const root = process.env.ZT_ROOT ?? "../..";
 const pack = (rel) => JSON.parse(readFileSync(join(root, "packs", rel), "utf8"));
 let failures = 0;
@@ -197,7 +203,7 @@ let e;
   e = all(Magma.TYPE)[0];
   const s = Magma.states().get(e.id);
   runTicks(1);
-  check(e.location.y < 26 && e.getProperty("zt:anim") === Magma.ANIM.RISE && e.getProperty("zt:ward"), "then he's there, deep under the lava");
+  check(e.location.y < 26 && doing(e) === "rise" && warded(e), "then he's there, deep under the lava, and is seen to rise");
   e.applyDamage(50, { cause: "entityAttack", damagingEntity: p });
   check(e.damageTaken === 0, "nothing hurts him yet");
   const hp = e.getComponent("minecraft:health");
@@ -206,14 +212,16 @@ let e;
   let back = 0;
   const n = log.messages.length;
   let up = 0;
+  const looks = [];
   runTicks(300, () => {
+    if (looks.at(-1) !== doing(e)) looks.push(doing(e));
     if (e.location.y < last - 1e-6) back++;
     last = e.location.y;
     if (!up && e.location.y >= 33.5) up = s.t;
     return s.act !== "rise";
   });
   check(back === 0 && e.location.y > 33.4 && e.location.y < 34, `he rises out of it (his point at ${e.location.y.toFixed(2)}, the lava at 32)`);
-  check(said(n, /\[title\].*Magmatizm/) && !e.getProperty("zt:ward") && s.act === "", "roars, says who he is, and it begins");
+  check(said(n, /\[title\].*Magmatizm/) && !warded(e) && s.act === "" && looks.filter((a) => a !== "float").join() === "rise" && doing(e) === "float", `roars, says who he is, and it begins (seen: ${looks.join(", ")})`);
 }
 const s = Magma.states().get(e.id);
 const hpOf = () => e.getComponent("minecraft:health");
@@ -245,8 +253,8 @@ function act(name, move, each) {
   s.act = name;
   s.t = 0;
   s.salvo = new Map();
-  s.props["zt:anim"] = undefined;
-  e.setProperty("zt:anim", anim);
+  s.props["zt:anim"] = anim;
+  U.signal(e, "zt:anim", "zt:act", anim);
   hurts.length = 0;
   const from = NOW();
   const out = { damage: 0, hits: 0, ticks: 0, seen: new Set(), most: 0 };
@@ -319,20 +327,22 @@ console.log("Shard Impale");
   p.location = { ...still };
   at(SHORE - 7, 33.6, 0.5);
   let most = 0;
+  let bare = "";
   let stuck = 0;
   let shook = 0;
   const points = [];
   let r = act("impale", undefined, () => {
     most = Math.max(most, e.getProperty("zt:shards"));
+    if (gone(e).length > bare.length) bare = gone(e);
     stuck = Math.max(stuck, s.shards.filter((f) => f.stage === "stuck").length);
     for (const f of s.shards) if (f.stage === "stuck" && f.e.getProperty("zt:shake")) shook++;
     for (const f of s.shards) if (f.t === 1 && f.stage === "stuck") points.push(U.add(f.pos, U.scale(f.dir, Shape.SHARD_TIP)));
   });
   trace(JSON.stringify(hurts), r.ticks, most, stuck, points.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)}`).join(" "));
-  check(r.count("zt:magma_shard") === 5 && most === 31, "all five of his shards fly at them");
+  check(r.count("zt:magma_shard") === 5 && most === 31 && bare === "shard0 shard1 shard2 shard3 shard4", `all five of his shards fly at them, and aren't about him then (${bare})`);
   check(points.length === 5 && stuck >= 2 && shook > 10 && points.every((q) => blockId(nether, Math.floor(q.x), Math.floor(q.y), Math.floor(q.z)) === "minecraft:netherrack"), "stick in what's behind them, and shake loose");
   check(r.hits >= 2 && r.damage >= 20, `hurting somebody who only stands there (${r.damage})`);
-  check(e.getProperty("zt:shards") === 0 && !all("zt:magma_shard").length && !s.shards.length, `and every one's back in its place after ${(r.ticks / 20).toFixed(1)} seconds`);
+  check(e.getProperty("zt:shards") === 0 && gone(e) === "" && !all("zt:magma_shard").length && !s.shards.length, `and every one's back in its place after ${(r.ticks / 20).toFixed(1)} seconds`);
   let hit = 0;
   for (let k = 0; k < 3; k++) hit += act("impale", run).damage;
   check(hit < 3 * r.damage * 0.75, `running helps (${hit} in three times)`);
@@ -429,7 +439,7 @@ console.log("Summon Minions");
 console.log("a fight");
 /** Lets him do as he likes for so long. */
 function fight(ticks, move) {
-  const out = { acts: {}, rests: [], fastest: 0, turned: 0, low: 99, buried: 0, near: [], damage: 0, blind: 0 };
+  const out = { seen: {}, acts: {}, rests: [], fastest: 0, turned: 0, low: 99, buried: 0, near: [], damage: 0, blind: 0 };
   s.rest = 10;
   s.moveAt = 0;
   let was = s.act;
@@ -445,6 +455,7 @@ function fight(ticks, move) {
     if (s.act !== was) {
       if (s.act) {
         out.acts[s.act] = (out.acts[s.act] ?? 0) + 1;
+        if (!(out.seen[s.act] ??= []).includes(doing(e))) out.seen[s.act].push(doing(e));
         if (ended) out.rests.push(NOW() - ended);
       } else ended = NOW();
       was = s.act;
@@ -472,6 +483,7 @@ trace(JSON.stringify(hale.acts), hale.fastest.toFixed(2), hale.turned.toFixed(1)
 {
   const { acts } = hale;
   check(acts.bullets >= 5 && acts.impale >= 4 && acts.beam >= 3 && acts.summon >= 1, `he does all four of what he does (${Object.entries(acts).map(([k, v]) => `${k} ${v}`).join(", ")}, in four minutes)`);
+  check(Object.keys(acts).every((a) => hale.seen[a].join() === a), `and each time he's seen to, by his property alone and by his variant alone (${JSON.stringify(hale.seen)})`);
   check(!acts.roar, "(hale, he doesn't roar)");
   check(hale.low >= 32.4 && hale.buried === 0, `he floats, over the lava and over the ground (never under ${hale.low.toFixed(1)})`);
   check(hale.fastest <= 0.5 && hale.turned <= Magma.CFG.turn + 0.01, `smoothly (at most ${hale.fastest.toFixed(2)} blocks and ${hale.turned.toFixed(1)} degrees a tick)`);
@@ -483,7 +495,7 @@ for (const o of all(Magma.MINI)) o.remove();
   const n = log.messages.length;
   e.applyDamage(hpOf().currentValue - 370, { cause: "entityAttack", damagingEntity: p });
   const r = fight(1200, run);
-  check(r.acts.roar === 1 && said(n, /cracks burn/), "half his health gone, he roars, once");
+  check(r.acts.roar === 1 && r.seen.roar.join() === "roar" && said(n, /cracks burn/), "half his health gone, he roars, once");
   hpOf().setCurrentValue(60);
   const f = fight(5000, (t) => {
     run(t);
@@ -555,9 +567,9 @@ console.log("his end");
   // a spawn egg, anywhere
   const g = nether.spawnEntity(Magma.TYPE, { x: SHORE + 14, y: 32, z: -30 });
   runTicks(3);
-  check(g.getProperty("zt:anim") === Magma.ANIM.RISE && g.getProperty("zt:ward"), "a spawn egg calls him up wherever it's used");
+  check(doing(g) === "rise" && warded(g), "a spawn egg calls him up wherever it's used");
   runTicks(140);
-  check(g.location.y > 32.5 && g.location.y < 36 && !g.getProperty("zt:ward"), `there he comes up out of the ground (his point at ${g.location.y.toFixed(1)})`);
+  check(g.location.y > 32.5 && g.location.y < 36 && !warded(g), `there he comes up out of the ground (his point at ${g.location.y.toFixed(1)})`);
   g.remove();
   runTicks(2);
   check(!Magma.states().size && !all("zt:magma_shard").length, "taken away, he's forgotten");

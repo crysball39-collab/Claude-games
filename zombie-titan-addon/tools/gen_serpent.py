@@ -1,17 +1,18 @@
-"""Everything the Lava Serpent is made of but its mind (lava_serpent.js): its model, its three skins,
-its animations, its data, and what it drops.
+"""Everything the Lava Serpent and the Soul Lava Serpent are made of but their mind (lava_serpent.js):
+their model, their skins, their animations, their data, and what they drop.
 
   zt:lava_serpent       a snake of the lava oceans, twenty-two blocks from its fangs to the blade of its
-                        tail: magma, plated with patches of blackstone. 50 health. In soul lava what
-                        glows about it is blue; out of lava it's stone (its three skins)
-  zt:lava_serpent_corpse  the same, dying
-  what it leaves        Blackstone Patches, Magma Goop, and once in a while its head
+                        tail: magma, plated with patches of blackstone. 50 health. Out of lava it's stone
+  zt:soul_lava_serpent  the one that lives in soul lava: bigger (twenty-five blocks), of soul soil and
+                        blue fire, its spines and its horns bone. 100 health, and it hits harder
+  zt:lava_serpent_corpse, zt:soul_lava_serpent_corpse  the same, dying
+  what they leave       Blackstone Patches, Magma Goop, and once in a while a head
 
 It's a chain of bones: b1 in the middle, where the entity itself is; the neck and the head before it,
 the body and the tail behind, each hung from the one nearer the middle. Rotation conventions: +X
 lowers the front of a segment (so it lowers the head, and lifts the tail). It's modelled at mob size
-and drawn SCALE times that; the numbers lava_serpent.js needs (where its mouth is as it breathes fire,
-how far its tail reaches) are printed as this runs, from the same poses.
+and drawn SCALE times that (or what KINDS has for it); the numbers lava_serpent.js needs (where its
+mouth is as it breathes fire, how far its tail reaches) are printed with --look, from the same poses.
 
     python3 tools/gen_serpent.py            --look: draws it into $LOOK
 """
@@ -27,7 +28,7 @@ from gen_crab_data import billboard, particle  # noqa: E402
 from gen_dread_art import swirl  # noqa: E402
 from gen_fallout_data import register, several  # noqa: E402
 from gen_glowite_data import fade, shaped, shapeless  # noqa: E402
-from gen_nuke_data import ENTITY_FORMAT, drifting, dump, event, float_prop, int_prop  # noqa: E402
+from gen_nuke_data import ENTITY_FORMAT, acting, drifting, dump, event, float_prop, int_prop, is_at, not_at  # noqa: E402
 from gen_soul_lava import fireproof  # noqa: E402
 from gen_tower_anims import keys  # noqa: E402
 from gen_tower_art import out  # noqa: E402
@@ -40,6 +41,11 @@ RP = os.path.join(ROOT, "packs", "ZombieTitan_RP")
 CLEAR = (0, 0, 0, 0)
 S = 2                                   # texture pixels to a unit
 SCALE = 2.2                             # how much bigger than its model it's drawn
+# the two of them: how much bigger than its model each is drawn (lava_serpent.js: size), its health, and its egg
+KINDS = {
+    "lava_serpent": {"name": "Lava Serpent", "scale": SCALE, "hp": 50, "egg": ("#2b2430", "#ff8a24")},
+    "soul_lava_serpent": {"name": "Soul Lava Serpent", "scale": 2.5, "hp": 100, "egg": ("#4a382d", "#4fe6ee")},
+}
 AX = 7                                  # how high the middle of its body runs over the entity's feet
 
 # from the middle out: (bone, width, height, length)
@@ -241,8 +247,31 @@ def soul(c):
     o.a[glow, :3] = mix[glow]
     crust = ~glow & (o.a[..., 3] > 0) & (o.a[..., 0] > o.a[..., 2] * 1.25)
     r = o.a[crust]
-    o.a[crust, 0], o.a[crust, 1], o.a[crust, 2] = r[:, 0] * 0.42, r[:, 0] * 0.5, r[:, 0] * 0.62
+    o.a[crust, 0], o.a[crust, 1], o.a[crust, 2] = 14 + r[:, 0] * 0.72, 10 + r[:, 0] * 0.55, 10 + r[:, 0] * 0.44
     return o
+
+
+BONE = ((112, 100, 84), (176, 163, 138), (226, 217, 196))
+
+
+def soul_skin(g, plain, seed):
+    """The Soul Lava Serpent's: a crust of soul soil over blue fire, and its spines, its horns and its tail's blade are bone."""
+    c = soul(plain)
+    p = Painter(c, seed)
+    rng = np.random.default_rng(seed)
+    for name in g.parts:
+        if name.split("_")[0] not in ("spine", "horn", "blade"):
+            continue
+        for side, (x, y, w, h) in g.faces(name, S).items():
+            p.material(x, y, w, h, *BONE, contrast=1.35, grain=0.2)
+            # (it's stained where it comes out of the hide, and cracked here and there)
+            if side not in ("top", "bottom"):
+                for i in range(int(w)):
+                    for j in range(max(1, int(h) // 3)):
+                        c.blend_px(int(x) + i, int(y + h) - 1 - j, (70, 52, 42), 0.75 - 0.6 * j / max(1, h // 3))
+            for _ in range(int(w * h) // 40):
+                c.blend_px(int(x) + int(rng.integers(0, w)), int(y) + int(rng.integers(0, h)), (70, 60, 50), 0.6)
+    return c
 
 
 def petrified(c, seed):
@@ -344,18 +373,18 @@ def anims():
                                            "math.sin(q.anim_time * 300 - %d) * %.1f * math.max(0, 1 - q.anim_time / 2.6)" % (i * 40, 6 + i), 0]
     A[pre + "death"] = {"animation_length": 3.0, "loop": "hold_on_last_frame", "bones": d}
     dump(RP, "animations/lava_serpent.animation.json", {"format_version": "1.10.0", "animations": A})
-    states = {"swim": {"animations": ["swim"], "transitions": [{"stone": "q.property('zt:look') == 1"}, *({n: "q.property('zt:anim') == %d" % (k + 1)}
-                                                                                                         for k, n in enumerate(ACTS))], "blend_transition": 0.2}}
+    states = {"swim": {"animations": ["swim"], "transitions": [{"stone": STONY}, *({n: is_at("zt:anim", k + 1)} for k, n in enumerate(ACTS))], "blend_transition": 0.2}}
     for k, n in enumerate(ACTS):
-        states[n] = {"animations": ["swim", n], "transitions": [{"stone": "q.property('zt:look') == 1"}, {"swim": "q.property('zt:anim') != %d" % (k + 1)}], "blend_transition": 0.15}
-    states["stone"] = {"animations": ["stone"], "transitions": [{"swim": "q.property('zt:look') != 1"}], "blend_transition": 0.25}
+        states[n] = {"animations": ["swim", n], "transitions": [{"stone": STONY}, {"swim": not_at("zt:anim", k + 1)}], "blend_transition": 0.15}
+    states["stone"] = {"animations": ["stone"], "transitions": [{"swim": not_at("zt:look", 1, "q.variant")}], "blend_transition": 0.25}
     dump(RP, "animation_controllers/lava_serpent.animation_controllers.json", {"format_version": "1.10.0", "animation_controllers": {
         "controller.animation.zt.lava_serpent": {"initial_state": "swim", "states": states}}})
     return A
 
 
-# zt:anim: 0, or one of these and one
+# zt:anim: 0, or one of these and one. Its mark variant says the same; and zt:look (0: alive, 1: stone) is its variant too
 ACTS = ("breath", "whip", "hiss")
+STONY = is_at("zt:look", 1, "q.variant")
 
 
 # =============================================================================
@@ -368,7 +397,18 @@ FAMILIES = ["lava_serpent", "lava_born", "wither", "monster", "mob"]
 
 
 def entities():
-    stony = {"test": "int_property", "domain": "zt:look", "value": 1}
+    for ident, kind in KINDS.items():
+        serpent(ident, kind)
+    dump(RP, "render_controllers/lava_serpent.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {
+        "controller.render.zt.lava_serpent": {
+            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["(%s) ? Texture.stone : Texture.default" % STONY]},
+    }})
+
+
+def serpent(ident, kind):
+    k = kind["scale"] / SCALE
+    box = lambda w, h, y: {"width": round(w * k, 2), "height": round(h * k, 2), "pivot": [0, round(y * k, 2), 0]}  # noqa: E731
+    stony = {"test": "is_family", "subject": "self", "value": "stone"}
     triggers = [
         # (turned to stone, only a pickaxe does anything to it)
         {"on_damage": {"filters": {"all_of": [stony, {"any_of": [
@@ -378,30 +418,32 @@ def entities():
     ]
     triggers += [{"cause": c, "deals_damage": "no"} for c in ("fire", "fire_tick", "lava", "magma", "campfire", "soul_campfire", "suffocation", "drowning",
                                                              "fall", "fly_into_wall", "contact")]
-    dump(BP, "entities/lava_serpent.json", {"format_version": ENTITY_FORMAT, "minecraft:entity": {
-        "description": {"identifier": "zt:lava_serpent", "is_spawnable": True, "is_summonable": True, "spawn_category": "monster", "properties": {
+    groups, events = acting(len(ACTS) + 1)
+    dump(BP, "entities/%s.json" % ident, {"format_version": ENTITY_FORMAT, "minecraft:entity": {
+        "description": {"identifier": "zt:" + ident, "is_spawnable": True, "is_summonable": True, "spawn_category": "monster", "properties": {
             "zt:anim": int_prop(0, len(ACTS)),
-            # its skin: magma, stone, or magma in soul lava
-            "zt:look": int_prop(0, 2),
+            # its skin: its own, or stone
+            "zt:look": int_prop(0, 1),
             # how far it bends at each joint as it turns, and how far up or down it's aiming (degrees)
-            "zt:bend": float_prop(-20, 20, 0.0),
-            "zt:aim": float_prop(-60, 60, 0.0),
+            "zt:bend": float_prop(-20, 20),
+            "zt:aim": float_prop(-60, 60),
         }},
         "component_groups": {
             "zt:molten": {"minecraft:physics": {"has_gravity": False, "has_collision": True}, "minecraft:despawn": {"despawn_from_distance": {}},
-                          "minecraft:type_family": {"family": FAMILIES}},
+                          "minecraft:type_family": {"family": FAMILIES}, "minecraft:variant": {"value": 0}},
             # (a statue: nothing's enemy, and it stays where it's left)
             "zt:petrified": {"minecraft:physics": {"has_gravity": True, "has_collision": True}, "minecraft:persistent": {},
-                             "minecraft:type_family": {"family": ["lava_serpent", "lava_born", "stone", "inanimate"]}},
+                             "minecraft:type_family": {"family": ["lava_serpent", "lava_born", "stone", "inanimate"]}, "minecraft:variant": {"value": 1}},
             # where a blow or an arrow finds it: along its back, or up its neck and head as well
-            "zt:low": {"minecraft:custom_hit_test": {"hitboxes": [{"width": 4.4, "height": 3.2, "pivot": [0, 1.5, 0]}]}},
-            "zt:reared": {"minecraft:custom_hit_test": {"hitboxes": [{"width": 5.2, "height": 6.4, "pivot": [0, 3.1, 0]}]}},
+            "zt:low": {"minecraft:custom_hit_test": {"hitboxes": [box(4.4, 3.2, 1.5)]}},
+            "zt:reared": {"minecraft:custom_hit_test": {"hitboxes": [box(5.2, 6.4, 3.1)]}},
+            **groups,
         },
         "components": {
             # (family wither: what piglins and piglin brutes go for of their own accord)
             "minecraft:type_family": {"family": FAMILIES},
-            "minecraft:health": {"value": 50, "max": 50},
-            "minecraft:collision_box": {"width": 2.6, "height": 2.4},
+            "minecraft:health": {"value": kind["hp"], "max": kind["hp"]},
+            "minecraft:collision_box": {"width": round(2.6 * k, 2), "height": round(2.4 * k, 2)},
             "minecraft:physics": {"has_gravity": False, "has_collision": True},
             "minecraft:movement": {"value": 0.0},
             "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": True},
@@ -419,31 +461,27 @@ def entities():
             "zt:sink": {"remove": {"component_groups": ["zt:reared"]}, "add": {"component_groups": ["zt:low"]}},
             "zt:petrify": {"remove": {"component_groups": ["zt:molten"]}, "add": {"component_groups": ["zt:petrified"]}},
             "zt:melt": {"remove": {"component_groups": ["zt:petrified"]}, "add": {"component_groups": ["zt:molten"]}},
+            **events,
         },
     }})
-    dump(BP, "entities/lava_serpent_corpse.json", {"format_version": ENTITY_FORMAT, "minecraft:entity": {
-        "description": {"identifier": "zt:lava_serpent_corpse", "is_spawnable": False, "is_summonable": True, "properties": {"zt:look": int_prop(0, 2)}},
+    dump(BP, "entities/%s_corpse.json" % ident, {"format_version": ENTITY_FORMAT, "minecraft:entity": {
+        "description": {"identifier": "zt:%s_corpse" % ident, "is_spawnable": False, "is_summonable": True, "properties": {"zt:look": int_prop(0, 1)}},
         **drifting(["inanimate"], 6, (0.5, 0.5))}})
-    skins = {"default": "textures/entity/zt_lava_serpent", "stone": "textures/entity/zt_lava_serpent_stone", "soul": "textures/entity/zt_lava_serpent_soul"}
-    looks = {"materials": {"default": "entity_emissive_alpha"}, "textures": skins, "geometry": {"default": "geometry.zt.lava_serpent"}}
+    looks = {"materials": {"default": "entity_emissive_alpha"}, "textures": {"default": "textures/entity/zt_" + ident, "stone": "textures/entity/zt_%s_stone" % ident},
+             "geometry": {"default": "geometry.zt.lava_serpent"}}
     p = "animation.zt.lava_serpent."
-    dump(RP, "entity/lava_serpent.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "zt:lava_serpent", **looks,
-        "spawn_egg": {"base_color": "#2b2430", "overlay_color": "#ff8a24"},
-        "scripts": {"scale": str(SCALE), "animate": ["main"]},
+    dump(RP, "entity/%s.entity.json" % ident, {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": "zt:" + ident, **looks,
+        "spawn_egg": {"base_color": kind["egg"][0], "overlay_color": kind["egg"][1]},
+        "scripts": {"scale": str(kind["scale"]), "animate": ["main"]},
         "animations": {**{n: p + n for n in ("swim", *ACTS, "stone")}, "main": "controller.animation.zt.lava_serpent"},
         "render_controllers": ["controller.render.zt.lava_serpent"],
     }}})
-    dump(RP, "entity/lava_serpent_corpse.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "zt:lava_serpent_corpse", **looks,
-        "scripts": {"scale": str(SCALE), "animate": ["death"]}, "animations": {"death": p + "death"},
+    dump(RP, "entity/%s_corpse.entity.json" % ident, {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": "zt:%s_corpse" % ident, **looks,
+        "scripts": {"scale": str(kind["scale"]), "animate": ["death"]}, "animations": {"death": p + "death"},
         "render_controllers": ["controller.render.zt.lava_serpent"],
     }}})
-    dump(RP, "render_controllers/lava_serpent.render_controllers.json", {"format_version": "1.8.0", "render_controllers": {
-        "controller.render.zt.lava_serpent": {
-            "arrays": {"textures": {"Array.skins": ["Texture.default", "Texture.stone", "Texture.soul"]}},
-            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Array.skins[q.property('zt:look')]"]},
-    }})
 
 
 # =============================================================================
@@ -607,12 +645,12 @@ SOUNDS = {
     "zt.serpent.slam": event([{"name": "sounds/item/mace/smash_ground_heavy", "volume": 1.0, "pitch": 1.0}], "hostile", 12.0, 48.0),
     "zt.serpent.stone": event([{"name": "sounds/random/fizz", "volume": 0.9, "pitch": 0.6}], "hostile", 8.0, 36.0),
 }
-ENTITY_SOUNDS = {"zt:lava_serpent": {"volume": 1.0, "pitch": [0.9, 1.1], "events": {
-    "ambient": "zt.serpent.ambient", "hurt": "zt.serpent.hurt", "death": {"sound": "", "volume": 0.0}}}}
+ENTITY_SOUNDS = {"zt:" + ident: {"volume": 1.0, "pitch": pitch, "events": {
+    "ambient": "zt.serpent.ambient", "hurt": "zt.serpent.hurt", "death": {"sound": "", "volume": 0.0}}}
+    for ident, pitch in (("lava_serpent", [0.9, 1.1]), ("soul_lava_serpent", [0.72, 0.88]))}
 NAMES = {
-    "entity.zt:lava_serpent.name": "Lava Serpent",
-    "entity.zt:lava_serpent_corpse.name": "Lava Serpent",
-    "item.spawn_egg.entity.zt:lava_serpent.name": "Spawn Lava Serpent",
+    **{key % ident: said % k["name"] for ident, k in KINDS.items() for key, said in (
+        ("entity.zt:%s.name", "%s"), ("entity.zt:%s_corpse.name", "%s"), ("item.spawn_egg.entity.zt:%s.name", "Spawn %s"))},
     "item.zt:blackstone_patch.name": "Blackstone Patch",
     "item.zt:magma_goop.name": "Magma Goop",
     "item.zt:lava_serpent_head.name": "Lava Serpent Head",
@@ -661,8 +699,10 @@ def places(A):
 
 
 LOOKS = (("swim", "", [("swim", 0.7)], -40, 28), ("breath", "", [("swim", 1.5), ("breath", 1.5)], -50, 8), ("whip_up", "", [("swim", 0.9), ("whip", 0.95)], -78, 8),
-         ("whip_down", "_soul", [("swim", 1.1), ("whip", 1.15)], -60, 14), ("turn", "", [("swim", 0.4)], -20, 60), ("stone", "_stone", [("stone", 0)], -46, 18),
-         ("face", "", [("breath", 1.5)], -22, 2), ("death", "", [("death", 1.6)], -60, 10))
+         ("whip_down", "", [("swim", 1.1), ("whip", 1.15)], -60, 14), ("turn", "", [("swim", 0.4)], -20, 60), ("stone", "_stone", [("stone", 0)], -46, 18),
+         ("face", "", [("breath", 1.5)], -22, 2), ("death", "", [("death", 1.6)], -60, 10),
+         ("soul_swim", "", [("swim", 0.7)], -40, 28), ("soul_breath", "", [("swim", 1.5), ("breath", 1.5)], -50, 8), ("soul_face", "", [("breath", 1.5)], -22, 2),
+         ("soul_stone", "_stone", [("stone", 0)], -46, 18))
 
 
 def draw(job):
@@ -671,7 +711,7 @@ def draw(job):
     A = json.load(open(os.path.join(RP, "animations/lava_serpent.animation.json")))["animations"]
     ctx = {"zt:aim": 0, "zt:bend": 11 if name == "turn" else 0, "life_time": frames[0][1], "anim_time": frames[-1][1]}
     pose = pose_from_anims([(A["animation.zt.lava_serpent." + a], t) for a, t in frames], ctx)
-    render(os.path.join(RP, "models/entity/lava_serpent.geo.json"), os.path.join(RP, "textures/entity/zt_lava_serpent%s.png" % skin),
+    render(os.path.join(RP, "models/entity/lava_serpent.geo.json"), os.path.join(RP, "textures/entity/zt_%slava_serpent%s.png" % ("soul_" if "soul" in name else "", skin)),
            os.path.join(os.environ.get("LOOK", "/tmp"), "serpent_%s.png" % name), pose, yaw=yaw, pitch=pitch, size=620)
 
 
@@ -685,8 +725,10 @@ def main():
     g = serpent_geo()
     skin = Skin(g, 16201).paint()
     skin.save(out("textures", "entity", "zt_lava_serpent.png"))
-    soul(skin).save(out("textures", "entity", "zt_lava_serpent_soul.png"))
     petrified(skin, 16211).save(out("textures", "entity", "zt_lava_serpent_stone.png"))
+    blue = soul_skin(g, Skin(g, 17201).paint(), 17203)
+    blue.save(out("textures", "entity", "zt_soul_lava_serpent.png"))
+    petrified(blue, 17211).save(out("textures", "entity", "zt_soul_lava_serpent_stone.png"))
     with open(out("models", "entity", "lava_serpent.geo.json"), "w") as f:
         json.dump(geometry_file(g), f, indent="\t")
         f.write("\n")
@@ -699,7 +741,7 @@ def main():
     items()
     particles()
     register("serpent", ["zt_blackstone_patch", "zt_magma_goop", "zt_lava_serpent_head"], [], {}, SOUNDS, ENTITY_SOUNDS, NAMES)
-    print("lava serpent drawn and written (%d x %d)" % (g.tw * S, g.th * S))
+    print("lava serpents drawn and written (%d x %d)" % (g.tw * S, g.th * S))
     if "--look" in sys.argv:
         for k, v in places(A).items():
             print("  %-10s %s" % (k, v))

@@ -224,27 +224,6 @@ item.zt:everest.name=Everest
 entity.zt:everest_portal.name=Everest Portal
 entity.zt:supernova.name=Supernova
 ## everest end
-## nukes begin
-item.zt:little_boy.name=Little Boy
-item.zt:fat_man.name=Fat Man
-item.zt:doomsday_missile.name=Doomsday Missile
-item.zt:nuke_silo.name=Nuke Silo
-item.zt:missile_silo.name=Missile Silo
-entity.zt:nuke_silo.name=Nuke Silo
-entity.zt:missile_silo.name=Missile Silo
-action.interact.zt_silo=Controls
-entity.zt:nuke_rocket.name=Nuke
-entity.zt:mushroom_cloud.name=Mushroom Cloud
-tile.zt:ash.name=Ash
-item.zt:radiation_detector.name=Radiation Detector
-item.zt:hazmat_helmet.name=Hazmat Helmet
-item.zt:hazmat_chestplate.name=Hazmat Chestplate
-item.zt:hazmat_leggings.name=Hazmat Leggings
-item.zt:hazmat_boots.name=Hazmat Boots
-entity.zt:radiation_zombie.name=Radiation Zombie
-item.spawn_egg.entity.zt:radiation_zombie.name=Spawn Radiation Zombie
-entity.zt:radiation_spit.name=Radiation Spit
-## nukes end
 ## fallout begin
 entity.zt:radioactive_skeleton.name=Radioactive Skeleton
 entity.zt:radioactive_creeper.name=Radioactive Creeper
@@ -327,20 +306,38 @@ entity.zt:soul_obelisk.name=Soul Obelisk
 item.spawn_egg.entity.zt:necromancer_titan.name=Spawn Necromancer Titan
 item.spawn_egg.entity.zt:necromancer_minion.name=Spawn Necromancer Minion
 ## necrotitan end
-## soul_lava begin
-tile.zt:soul_lava.name=Soul Lava
-tile.zt:nether_heart.name=Heart of the Nether
-item.zt:soul_lava_bucket.name=Soul Lava Bucket
-biome.zt:soul_lava_ocean.name=Soul Lava Ocean
-## soul_lava end
 ## serpent begin
 entity.zt:lava_serpent.name=Lava Serpent
 entity.zt:lava_serpent_corpse.name=Lava Serpent
 item.spawn_egg.entity.zt:lava_serpent.name=Spawn Lava Serpent
+entity.zt:soul_lava_serpent.name=Soul Lava Serpent
+entity.zt:soul_lava_serpent_corpse.name=Soul Lava Serpent
+item.spawn_egg.entity.zt:soul_lava_serpent.name=Spawn Soul Lava Serpent
 item.zt:blackstone_patch.name=Blackstone Patch
 item.zt:magma_goop.name=Magma Goop
 item.zt:lava_serpent_head.name=Lava Serpent Head
 ## serpent end
+## nukes begin
+item.zt:little_boy.name=Little Boy
+item.zt:fat_man.name=Fat Man
+item.zt:doomsday_missile.name=Doomsday Missile
+item.zt:nuke_silo.name=Nuke Silo
+item.zt:missile_silo.name=Missile Silo
+entity.zt:nuke_silo.name=Nuke Silo
+entity.zt:missile_silo.name=Missile Silo
+action.interact.zt_silo=Controls
+entity.zt:nuke_rocket.name=Nuke
+entity.zt:mushroom_cloud.name=Mushroom Cloud
+tile.zt:ash.name=Ash
+item.zt:radiation_detector.name=Radiation Detector
+item.zt:hazmat_helmet.name=Hazmat Helmet
+item.zt:hazmat_chestplate.name=Hazmat Chestplate
+item.zt:hazmat_leggings.name=Hazmat Leggings
+item.zt:hazmat_boots.name=Hazmat Boots
+entity.zt:radiation_zombie.name=Radiation Zombie
+item.spawn_egg.entity.zt:radiation_zombie.name=Spawn Radiation Zombie
+entity.zt:radiation_spit.name=Radiation Spit
+## nukes end
 ## magmatizm begin
 entity.zt:magmatizm.name=Magmatizm
 entity.zt:magmatizm_corpse.name=Magmatizm
@@ -353,3 +350,12 @@ item.spawn_egg.entity.zt:mini_shard.name=Spawn Mini Shard
 item.zt:lava_totem.name=Lava Totem
 item.zt:soul_of_fire.name=Soul of Fire
 ## magmatizm end
+## soul_lava begin
+tile.zt:soul_lava.name=Soul Lava
+tile.zt:nether_heart.name=Heart of the Nether
+tile.zt:nether_heart_spring.name=Heart of the Nether
+tile.zt:nether_heart_sea.name=Heart of the Nether
+tile.zt:nether_heart_ship.name=Heart of the Nether
+item.zt:soul_lava_bucket.name=Soul Lava Bucket
+biome.zt:soul_lava_ocean.name=Soul Lava Ocean
+## soul_lava end

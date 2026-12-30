@@ -2,9 +2,9 @@
 	"format_version": "1.13.0",
 	"minecraft:single_block_feature": {
 		"description": {
-			"identifier": "zt:nether_heart_feature"
+			"identifier": "zt:nether_soul_sea_feature"
 		},
-		"places_block": "zt:nether_heart",
+		"places_block": "zt:nether_heart_sea",
 		"enforce_placement_rules": false,
 		"enforce_survivability_rules": false,
 		"may_replace": [

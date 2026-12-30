@@ -474,6 +474,23 @@ export function blockPerm(x, y, z, dim) {
 export function blockId(dim, x, y, z) {
   return blockAt(dim, x, y, z);
 }
+/** Sections (sixteen blocks each way) that are known to be all air, or not to be. */
+const airy = new Map();
+/**
+ * Is a block in a section that's nothing but air? Such a one the game never looks into, so that asking for blocks in it finds none, not
+ * even the air (which is how 1.16.0 came to hang pools of soul lava in the air).
+ */
+function inEmptySection(dim, x, y, z) {
+  const [sx, sy, sz] = [x >> 4, y >> 4, z >> 4];
+  const key = `${dimIdOf(dim)} ${sx},${sy},${sz}`;
+  let empty = airy.get(key);
+  if (empty === undefined) {
+    empty = true;
+    for (let i = 0; i < 4096 && empty; i++) empty = blockAt(dim, sx * 16 + (i & 15), sy * 16 + ((i >> 4) & 15), sz * 16 + (i >> 8)) === "minecraft:air";
+    airy.set(key, empty);
+  }
+  return empty;
+}
 /** Put a block, for tests (no checks). */
 export function setBlock(dim, x, y, z, id, states) {
   placeBlock(dim, { x, y, z }, new BlockPermutation(id.includes(":") ? id : "minecraft:" + id, states));
@@ -509,6 +526,7 @@ function placeBlock(dim, loc, perm) {
   waterlogged.delete(key);
   const before = placed.get(key)?.type.id;
   placed.set(key, perm);
+  if (airy.size) airy.delete(`${dimIdOf(dim)} ${Math.floor(loc.x) >> 4},${Math.floor(loc.y) >> 4},${Math.floor(loc.z) >> 4}`);
   everPlaced.add(perm.type.id);
   // a block entity goes with its block (a lit furnace keeps its contents)
   if (blockContainers.has(key) && before !== perm.type.id) {
@@ -827,6 +845,32 @@ for (const [id, def] of Object.entries(ENTITIES)) {
     return [k, typeof p.default === typeof fallback ? p.default : fallback];
   }));
 }
+/** What a component of one of the pack's own entities is now: the last of its groups to have it wins, and then the entity itself. */
+export function componentNow(e, id) {
+  const def = ENTITIES[e.typeId];
+  if (!def) return undefined;
+  for (const g of [...(e.groups ?? [])].reverse()) if (def.groups?.[g]?.[id]) return def.groups[g][id];
+  return def.base?.[id];
+}
+/** An entity's families, as they are now. */
+const familiesOf = (e) => componentNow(e, "minecraft:type_family")?.family ?? FAMILIES[e.typeId] ?? [];
+/** Which groups an event gives an entity, and which it takes. */
+function doEvent(e, d, other) {
+  if (!d || (d.filters && !sensorFilter(d.filters, e, other))) return;
+  const known = ENTITIES[e.typeId].groups ?? {};
+  for (const g of [...(d.add?.component_groups ?? []), ...(d.remove?.component_groups ?? [])]) if (!known[g]) throw new Error(`${e.typeId} has no component group ${g}`);
+  for (const g of d.remove?.component_groups ?? []) e.groups.delete(g);
+  for (const g of d.add?.component_groups ?? []) {
+    e.groups.delete(g);
+    e.groups.add(g);
+  }
+  for (const s of d.sequence ?? []) doEvent(e, s, other);
+  if (d.randomize?.length) {
+    let at = Math.random() * d.randomize.reduce((n, r) => n + (r.weight ?? 1), 0);
+    doEvent(e, d.randomize.find((r) => (at -= r.weight ?? 1) < 0) ?? d.randomize[0], other);
+  }
+}
+
 /** Does a damage sensor filter pass? (the tests this pack uses; anything else is a mock gap) */
 function sensorFilter(f, self, other) {
   if (!f) return true;
@@ -835,7 +879,7 @@ function sensorFilter(f, self, other) {
   if (f.any_of) return f.any_of.some((g) => sensorFilter(g, self, other));
   const subj = (f.subject ?? "self") === "other" ? other : self;
   let result;
-  if (f.test === "is_family") result = !!subj && (FAMILIES[subj.typeId] ?? []).includes(f.value);
+  if (f.test === "is_family") result = !!subj && familiesOf(subj).includes(f.value);
   else if (f.test === "bool_property") result = !!subj && subj.props?.[f.domain] === (f.value ?? true);
   else if (f.test === "int_property") result = !!subj && subj.props?.[f.domain] === f.value;
   else if (f.test === "has_equipment") result = !!subj && f.domain === "hand" && subj.held?.typeId === f.value;
@@ -936,6 +980,7 @@ export class Entity {
     this.nameTag = "";
     this.props = { ...(PROPS[typeId] ?? {}) };
     this.dyn = {};
+    this.groups = new Set();
     this.effects = [];
     this.damageTaken = 0;
     this.events = [];
@@ -1033,6 +1078,7 @@ export class Entity {
     const def = ENTITIES[this.typeId];
     if (def && !def.events.includes(id)) throw new Error(`${this.typeId} has no event ${id}`);
     this.events.push(id);
+    if (def) doEvent(this, def.does?.[id]);
     if (def?.adds?.[id]?.includes("minecraft:is_tamed")) this.components["minecraft:is_tamed"] = {};
     world.afterEvents.dataDrivenEntityTrigger.fire({ entity: this, eventId: id, getModifiers: () => [] });
   }
@@ -1040,9 +1086,10 @@ export class Entity {
     // the game gives a burning entity an onfire component
     if (id === "minecraft:onfire") return (this.onFire ?? 0) > 0 ? { onFireTicksRemaining: this.onFire * 20 } : undefined;
     if (id === "minecraft:type_family") {
-      const fams = FAMILIES[this.typeId] ?? [];
+      const fams = familiesOf(this);
       return { getTypeFamilies: () => [...fams], hasTypeFamily: (f) => fams.includes(f) };
     }
+    if (id === "minecraft:variant" || id === "minecraft:mark_variant") return this.components[id] ?? componentNow(this, id);
     return this.components[id];
   }
   applyDamage(amount, opts) {
@@ -1054,7 +1101,7 @@ export class Entity {
       amount = sensed(this, amount, opts);
       if (amount <= 0) return false;
     }
-    if (FAMILIES[this.typeId]?.includes("zt_ally") && opts?.damagingEntity && FAMILIES[opts.damagingEntity.typeId]?.includes("zt_ally")) return false;
+    if (familiesOf(this).includes("zt_ally") && opts?.damagingEntity && familiesOf(opts.damagingEntity).includes("zt_ally")) return false;
     if (this.effectInfo?.fire_resistance && /fire|lava/.test(String(opts?.cause))) return false;
     // worn armour takes the edge off blows, arrows and blasts, as in the game
     if (/entityAttack|projectile|Explosion/.test(String(opts?.cause))) {
@@ -1195,7 +1242,7 @@ export class Entity {
     this.valid = false;
   }
   matches(opts) {
-    if (opts.families) return opts.families.every((f) => FAMILIES[this.typeId]?.includes(f));
+    if (opts.families) return opts.families.every((f) => familiesOf(this).includes(f));
     return true;
   }
   getHeadLocation() {
@@ -1617,7 +1664,7 @@ function playerTargets(dim, e, range) {
   let best;
   let bestD = range;
   for (const t of dim.entities) {
-    if (!t.valid || t === e || !(FAMILIES[t.typeId] ?? []).includes("player")) continue;
+    if (!t.valid || t === e || !familiesOf(t).includes("player")) continue;
     if (t.typeId === "minecraft:player" && (t.gameMode === "Creative" || t.gameMode === "Spectator" || t.dead)) continue;
     const d = Math.hypot(t.location.x - e.location.x, t.location.y - e.location.y, t.location.z - e.location.z);
     if (d < bestD) {
@@ -1892,7 +1939,7 @@ function dragonTick(dim, e) {
     e.velocity = { x: (want.x - e.location.x) * 0.1, y: (want.y - e.location.y) * 0.1, z: (want.z - e.location.z) * 0.1 };
     if (e.phaseT % 40 === 20) {
       for (const t of dim.entities) {
-        if (!t.valid || !(FAMILIES[t.typeId] ?? []).includes("player")) continue;
+        if (!t.valid || !familiesOf(t).includes("player")) continue;
         if (Math.hypot(t.location.x, t.location.z) < 7 && Math.abs(t.location.y - 64) < 6) t.applyDamage(6, { cause: "entityAttack", damagingEntity: e });
       }
     }
@@ -2091,8 +2138,8 @@ class Dimension {
   _query(opts = {}) {
     let list = this.entities.filter((e) => e.valid);
     if (opts.type) list = list.filter((e) => e.typeId === opts.type);
-    if (opts.excludeFamilies) list = list.filter((e) => !opts.excludeFamilies.some((f) => FAMILIES[e.typeId]?.includes(f)));
-    if (opts.families) list = list.filter((e) => opts.families.every((f) => FAMILIES[e.typeId]?.includes(f)));
+    if (opts.excludeFamilies) list = list.filter((e) => !opts.excludeFamilies.some((f) => familiesOf(e).includes(f)));
+    if (opts.families) list = list.filter((e) => opts.families.every((f) => familiesOf(e).includes(f)));
     if (opts.excludeTypes) list = list.filter((e) => !opts.excludeTypes.includes(e.typeId));
     if (opts.tags) list = list.filter((e) => opts.tags.every((t) => e.tags.has(t)));
     if (opts.excludeTags) list = list.filter((e) => !opts.excludeTags.some((t) => e.tags.has(t)));
@@ -2211,7 +2258,7 @@ class Dimension {
         for (let z = Math.min(a.z, b.z); z <= Math.max(a.z, b.z); z++) {
           if (chunkUnloaded(x, z)) continue;
           const id = blockAt(this, x, y, z);
-          if ((!inc || inc.has(id)) && !exc?.has(id)) return true;
+          if ((!inc || inc.has(id)) && !exc?.has(id) && !(id === "minecraft:air" && inEmptySection(this, x, y, z))) return true;
         }
       }
     }
@@ -2234,6 +2281,7 @@ class Dimension {
           const id = blockAt(this, x, y, z);
           if (inc && !inc.has(id)) continue;
           if (exc && exc.has(id)) continue;
+          if (id === "minecraft:air" && inEmptySection(this, x, y, z)) continue;
           found.push({ x, y, z });
         }
       }
@@ -2349,8 +2397,10 @@ function template(name) {
 const worldDyn = {};
 export const world = {
   structureManager: {
-    /** Sets one down with its lowest corner at a place (turned or mirrored: not here). */
+    /** Sets one down with its lowest corner at a place (turned or mirrored: not here). sim.noPlacing: it does nothing, or fails. */
     place(name, dim, at, opts) {
+      if (sim.noPlacing === "fails") throw new Error("Structure not found");
+      if (sim.noPlacing) return;
       if (opts && Object.keys(opts).length) throw new Error("structureManager.place: no options here");
       if (![at.x, at.y, at.z].every(Number.isInteger)) throw new Error("bad structure location");
       const t = template(name);

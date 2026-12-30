@@ -20,7 +20,7 @@
 					"type": "int",
 					"range": [
 						0,
-						2
+						1
 					],
 					"default": 0,
 					"client_sync": true
@@ -28,8 +28,8 @@
 				"zt:bend": {
 					"type": "float",
 					"range": [
-						-20,
-						20
+						-20.0,
+						20.0
 					],
 					"default": 0.0,
 					"client_sync": true
@@ -37,8 +37,8 @@
 				"zt:aim": {
 					"type": "float",
 					"range": [
-						-60,
-						60
+						-60.0,
+						60.0
 					],
 					"default": 0.0,
 					"client_sync": true
@@ -62,6 +62,9 @@
 						"monster",
 						"mob"
 					]
+				},
+				"minecraft:variant": {
+					"value": 0
 				}
 			},
 			"zt:petrified": {
@@ -77,6 +80,9 @@
 						"stone",
 						"inanimate"
 					]
+				},
+				"minecraft:variant": {
+					"value": 1
 				}
 			},
 			"zt:low": {
@@ -107,6 +113,26 @@
 							]
 						}
 					]
+				}
+			},
+			"zt:act_0": {
+				"minecraft:mark_variant": {
+					"value": 0
+				}
+			},
+			"zt:act_1": {
+				"minecraft:mark_variant": {
+					"value": 1
+				}
+			},
+			"zt:act_2": {
+				"minecraft:mark_variant": {
+					"value": 2
+				}
+			},
+			"zt:act_3": {
+				"minecraft:mark_variant": {
+					"value": 3
 				}
 			}
 		},
@@ -166,9 +192,9 @@
 							"filters": {
 								"all_of": [
 									{
-										"test": "int_property",
-										"domain": "zt:look",
-										"value": 1
+										"test": "is_family",
+										"subject": "self",
+										"value": "stone"
 									},
 									{
 										"any_of": [
@@ -224,9 +250,9 @@
 					{
 						"on_damage": {
 							"filters": {
-								"test": "int_property",
-								"domain": "zt:look",
-								"value": 1
+								"test": "is_family",
+								"subject": "self",
+								"value": "stone"
 							}
 						},
 						"deals_damage": "no"
@@ -342,6 +368,62 @@
 				"add": {
 					"component_groups": [
 						"zt:molten"
+					]
+				}
+			},
+			"zt:act_0": {
+				"remove": {
+					"component_groups": [
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_0"
+					]
+				}
+			},
+			"zt:act_1": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_2",
+						"zt:act_3"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_1"
+					]
+				}
+			},
+			"zt:act_2": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_3"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_2"
+					]
+				}
+			},
+			"zt:act_3": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_3"
 					]
 				}
 			}

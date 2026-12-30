@@ -100,6 +100,81 @@ export function isValid(e) {
   }
 }
 
+/** What's gone wrong, each thing once. @type {Set<string>} */
+const troubles = new Set();
+/** (for the tests) */
+export const troubled = () => troubles;
+/** Nothing to tell anyone of: whatever it was about had gone, or its place wasn't loaded. */
+const PASSING = /InvalidEntity|InvalidActor|Unloaded|unloaded|OutOfWorld|outside of the world|is invalid|not valid|not loaded/;
+/**
+ * Something went wrong that shouldn't have. It goes into the content log; and, the first few times, into the chat, so that
+ * whoever's playing can say what it was.
+ * @param {string} where @param {unknown} err
+ */
+export function trouble(where, err) {
+  const what = `${where}: ${err instanceof Error ? err.message || err.name : err}`;
+  if (troubles.has(what) || troubles.size > 80) return;
+  troubles.add(what);
+  const stack = err instanceof Error ? err.stack ?? "" : "";
+  console.warn(`[Titans] ${what} ${stack}`);
+  if (PASSING.test(`${/** @type {any} */ (err)?.constructor?.name} ${err}`) || troubles.size > 4) return;
+  const at = /([a-z_0-9]+\.js:\d+)/.exec(stack)?.[1];
+  try {
+    world.sendMessage(`§8[Titans] §7Something went wrong in §f${what.slice(0, 160)}${at ? ` §8(${at})` : ""}§7. A screenshot of this helps to fix it`);
+  } catch {
+    /* nobody's there */
+  }
+}
+
+/**
+ * Tells everyone's screen what a mob's doing, or how it looks: by a property of its own, and by its event of that number,
+ * which gives it a variant (tools/gen_nuke_data.py: acting). Its animations and its skin go by whichever comes through.
+ * @param {Entity} e @param {string} prop @param {string} event @param {number} n
+ */
+export function signal(e, prop, event, n) {
+  if (!isValid(e)) return;
+  try {
+    e.setProperty(prop, n);
+  } catch (err) {
+    trouble(`${e.typeId} ${prop}`, err);
+  }
+  try {
+    e.triggerEvent(`${event}_${n}`);
+  } catch (err) {
+    trouble(`${e.typeId} ${event}_${n}`, err);
+  }
+}
+
+/** What a mob's doing (its zt:anim), whichever way that comes through. @param {Entity} e @returns {number} */
+export function doing(e) {
+  let n = 0;
+  try {
+    n = Number(e.getProperty("zt:anim") ?? 0);
+  } catch {
+    /* gone, or it has no such thing */
+  }
+  try {
+    return n || (e.getComponent("minecraft:mark_variant")?.value ?? 0);
+  } catch {
+    return n;
+  }
+}
+
+/** Whom it's been told to. @type {Set<string>} */
+const reminded = new Set();
+/** Something that would attack has come up beside somebody in Creative, whom nothing attacks: they're told so, once for each kind. @param {Entity} e @param {string} name @param {number} [r] */
+export function spares(e, name, r = 24) {
+  try {
+    for (const p of e.dimension.getPlayers({ location: e.location, maxDistance: r, gameMode: GameMode.Creative })) {
+      if (reminded.has(p.id + e.typeId)) continue;
+      reminded.add(p.id + e.typeId);
+      p.sendMessage(`§6${name} §8» §7Like every mob, it leaves you alone while you're in Creative. In Survival it attacks`);
+    }
+  } catch {
+    /* gone already */
+  }
+}
+
 /** Horizontal radius and height used for hit tests (titans are huge). */
 /** @param {Entity} e */
 export function bodySize(e) {
@@ -135,6 +210,8 @@ export function bodySize(e) {
       return { r: 0.6, h: 3.5 };
     case "zt:lava_serpent":
       return { r: 1.3, h: 2.6 };
+    case "zt:soul_lava_serpent":
+      return { r: 1.5, h: 2.9 };
     case "zt:magmatizm":
       return { r: 2.3, h: 6.2 };
     case "zt:mini_shard":

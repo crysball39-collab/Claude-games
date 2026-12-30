@@ -215,5 +215,14 @@
 	},
 	"zt:nether_heart": {
 		"sound": "netherrack"
+	},
+	"zt:nether_heart_spring": {
+		"sound": "netherrack"
+	},
+	"zt:nether_heart_sea": {
+		"sound": "netherrack"
+	},
+	"zt:nether_heart_ship": {
+		"sound": "netherrack"
 	}
 }

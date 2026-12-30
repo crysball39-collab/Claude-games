@@ -1,0 +1,30 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_lava_serpent_corpse",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_lava_serpent",
+				"stone": "textures/entity/zt_soul_lava_serpent_stone"
+			},
+			"geometry": {
+				"default": "geometry.zt.lava_serpent"
+			},
+			"scripts": {
+				"scale": "2.5",
+				"animate": [
+					"death"
+				]
+			},
+			"animations": {
+				"death": "animation.zt.lava_serpent.death"
+			},
+			"render_controllers": [
+				"controller.render.zt.lava_serpent"
+			]
+		}
+	}
+}

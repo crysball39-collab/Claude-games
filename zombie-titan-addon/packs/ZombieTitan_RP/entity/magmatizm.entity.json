@@ -22,11 +22,13 @@
 				"initialize": [
 					"v.ring = 0.0;",
 					"v.calm = 1.0;",
-					"v.aim = 0.0;"
+					"v.aim = 0.0;",
+					"v.act = 0.0;"
 				],
 				"pre_animation": [
-					"v.calm = math.lerp(v.calm, (q.property('zt:anim') == 2 || q.property('zt:anim') == 3) ? 0.0 : 1.0, math.min(1.0, q.delta_time * 7.0));",
-					"v.ring = (q.property('zt:anim') == 2 || q.property('zt:anim') == 3) ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (q.property('zt:anim') == 6 ? 260.0 : 30.0));",
+					"v.act = math.max(q.property('zt:anim'), q.mark_variant);",
+					"v.calm = math.lerp(v.calm, (v.act == 2 || v.act == 3) ? 0.0 : 1.0, math.min(1.0, q.delta_time * 7.0));",
+					"v.ring = (v.act == 2 || v.act == 3) ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (v.act == 6 ? 260.0 : 30.0));",
 					"v.aim = math.lerp(v.aim, q.property('zt:aim'), math.min(1.0, q.delta_time * 9.0));"
 				],
 				"animate": [

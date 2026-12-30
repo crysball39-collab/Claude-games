@@ -183,15 +183,21 @@ scene("a Lava Serpent, by itself with no bow", () => {
   check(all.filter((r) => r.far > 16).length >= 3, `and stays out of its reach (${all.map((r) => r.far.toFixed(0)).join(", ")} blocks off)`);
 });
 
-scene("soul lava", () => {
-  const z = 340.5;
-  const bot = player({ x: shore(z) + 5.5, y: 32, z }, [...IRON, ...BOW], true);
-  const e = nether.spawnEntity(Serpent.TYPE, { x: shore(z) - 13, y: 30, z: z + 6 });
-  world.afterEvents.entitySpawn.fire({ entity: e, cause: "Spawned" });
-  const r = watch(bot, e, 3600, () => !e.valid);
-  console.log(`    (${r.dead ? "it DIED" : !e.valid ? "killed it" : "gave up"} after ${(r.took / 20).toFixed(0)} seconds: ${hurt.toFixed(0)} damage ${JSON.stringify(by)}, ${r.lava} ticks in it)`);
-  check(r.lava === 0, "it keeps out of it, as it does out of lava");
-  gone();
+scene("a Soul Lava Serpent in soul lava, and a bow", () => {
+  /** @type {any[]} */
+  const all = [];
+  for (let k = 0; k < 4; k++) {
+    const z = 340.5 + 15 * k;
+    const bot = player({ x: shore(z) + 5.5, y: 32, z }, [...IRON, ...BOW], true);
+    const e = nether.spawnEntity(Serpent.SOUL, { x: shore(z) - 13, y: 30, z: z + 6 });
+    world.afterEvents.entitySpawn.fire({ entity: e, cause: "Spawned" });
+    const r = watch(bot, e, 4800, () => !e.valid);
+    all.push({ ...r, killed: !e.valid && !r.dead, hurt });
+    console.log(`    (${r.dead ? "it DIED" : !e.valid ? "killed it" : "gave up"} after ${(r.took / 20).toFixed(0)} seconds: ${hurt.toFixed(0)} damage ${JSON.stringify(by)}, ${r.lava} ticks in it, never nearer than ${r.near.toFixed(1)}, ${JSON.stringify(r.tasks)})`);
+    gone();
+  }
+  check(all.every((r) => r.lava === 0), "it keeps out of it, as it does out of lava");
+  check(all.filter((r) => !r.dead).length >= 3, `and mostly lives (${all.filter((r) => !r.dead).length} of 4 times), though that one's bigger and hits twice as hard`);
 });
 
 scene("a statue", () => {
@@ -200,6 +206,7 @@ scene("a statue", () => {
   const e = nether.spawnEntity(Serpent.TYPE, { x: shore(z) + 20.5, y: 32, z });
   world.afterEvents.entitySpawn.fire({ entity: e, cause: "Spawned" });
   e.setProperty("zt:look", Serpent.LOOK.STONE);
+  e.triggerEvent("zt:petrify");
   Serpent.states().get(e.id).look = Serpent.LOOK.STONE;
   const before = Inv.count(bot, "minecraft:arrow");
   const r = watch(bot, e, 400);

@@ -9,6 +9,7 @@
 // moment ago is still on its mind, and it keeps an eye on it.
 import { BlockVolume, system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
+import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 
@@ -19,7 +20,7 @@ export const HOSTILE = new Set(mc("zombie husk drowned skeleton stray bogged spi
   "zombie_villager zombie_villager_v2 breeze creaking parched ender_dragon zt:zombie_minion zt:skeleton_minion zt:creeper_minion " +
   "zt:spider_minion zt:silverfish_minion zt:necromancer_minion zt:shroom_zombie zt:shroom_skeleton zt:radiation_zombie zt:radioactive_skeleton " +
   "zt:radioactive_creeper zt:armored_zombie zt:armored_skeleton zt:dread_zombie zt:dread_skeleton zt:dread_knight zt:necromancer " +
-  "zt:lava_serpent zt:mini_shard"));
+  "zt:lava_serpent zt:soul_lava_serpent zt:mini_shard"));
 /** What blows up when it's close. */
 export const CREEPERS = new Set(mc("creeper zt:radioactive_creeper zt:creeper_minion"));
 /** Neutral until provoked (an enderman you look at, a piglin when you wear no gold, a golem). */
@@ -43,30 +44,25 @@ const THINGS = mc("item xp_orb arrow snowball egg ender_pearl thrown_trident fir
 const NOBODY = new Set([...THINGS, ...mc("zt:soul_obelisk zt:titan_orb zt:iron_fist zt:iron_lump zt:grave_hand zt:soul_beam")]);
 /** typeId -> what it is to a Player: "thing", "hostile", "dread", "neutral", "person" or "other" */
 const KINDS = new Map();
-const SERPENT = "zt:lava_serpent";
+/** The Lava Serpent, and its like in soul lava. */
+export const SERPENTS = new Set(["zt:lava_serpent", "zt:soul_lava_serpent"]);
 /** Is this a Lava Serpent that's out of the lava: a statue? @param {Entity} e */
 function statue(e) {
   try {
-    return e.getProperty("zt:look") === 1;
+    return e.matches({ families: ["stone"] });
   } catch {
     return false;
   }
 }
 /** Or one that's rearing up out of the lava, hissing or breathing fire? @param {Entity} e */
-function rearing(e) {
-  try {
-    return Number(e.getProperty("zt:anim")) > 0;
-  } catch {
-    return false;
-  }
-}
+const rearing = (e) => U.doing(e) > 0;
 /**
  * What a mob is to a Player. Mobs it has no name for (another pack's, a newer version's) go by
  * their family: a monster is hostile; props and shots are things.
  * @param {Entity} e @param {string} [id]
  */
 export function kindOf(e, id = e.typeId) {
-  if (id === SERPENT && statue(e)) return "other";
+  if (SERPENTS.has(id) && statue(e)) return "other";
   let k = KINDS.get(id);
   if (k) return k;
   const has = (family) => {
@@ -198,7 +194,7 @@ export function senseTick(bot, now) {
       // close enough to light its fuse: it hears the hiss, wherever it's looking
       seen = true;
       hear(bot, t.location, "hiss", t, now);
-    } else if (id === SERPENT && far <= 32 && kind === "hostile" && rearing(t)) {
+    } else if (SERPENTS.has(id) && far <= 32 && kind === "hostile" && rearing(t)) {
       // (nor is there any missing one of those)
       seen = (checked++, clearSight(dim, eyeP, { ...head, y: head.y + 2 }));
       if (seen) hear(bot, head, "hiss", t, now);

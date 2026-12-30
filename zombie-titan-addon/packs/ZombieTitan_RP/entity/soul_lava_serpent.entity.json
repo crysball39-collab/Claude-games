@@ -1,0 +1,39 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_lava_serpent",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_lava_serpent",
+				"stone": "textures/entity/zt_soul_lava_serpent_stone"
+			},
+			"geometry": {
+				"default": "geometry.zt.lava_serpent"
+			},
+			"spawn_egg": {
+				"base_color": "#4a382d",
+				"overlay_color": "#4fe6ee"
+			},
+			"scripts": {
+				"scale": "2.5",
+				"animate": [
+					"main"
+				]
+			},
+			"animations": {
+				"swim": "animation.zt.lava_serpent.swim",
+				"breath": "animation.zt.lava_serpent.breath",
+				"whip": "animation.zt.lava_serpent.whip",
+				"hiss": "animation.zt.lava_serpent.hiss",
+				"stone": "animation.zt.lava_serpent.stone",
+				"main": "controller.animation.zt.lava_serpent"
+			},
+			"render_controllers": [
+				"controller.render.zt.lava_serpent"
+			]
+		}
+	}
+}

@@ -10,16 +10,16 @@
 					],
 					"transitions": [
 						{
-							"stone": "q.property('zt:look') == 1"
+							"stone": "q.property('zt:look') == 1 || q.variant == 1"
 						},
 						{
-							"breath": "q.property('zt:anim') == 1"
+							"breath": "q.property('zt:anim') == 1 || q.mark_variant == 1"
 						},
 						{
-							"whip": "q.property('zt:anim') == 2"
+							"whip": "q.property('zt:anim') == 2 || q.mark_variant == 2"
 						},
 						{
-							"hiss": "q.property('zt:anim') == 3"
+							"hiss": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 						}
 					],
 					"blend_transition": 0.2
@@ -31,10 +31,10 @@
 					],
 					"transitions": [
 						{
-							"stone": "q.property('zt:look') == 1"
+							"stone": "q.property('zt:look') == 1 || q.variant == 1"
 						},
 						{
-							"swim": "q.property('zt:anim') != 1"
+							"swim": "q.property('zt:anim') != 1 && q.mark_variant != 1"
 						}
 					],
 					"blend_transition": 0.15
@@ -46,10 +46,10 @@
 					],
 					"transitions": [
 						{
-							"stone": "q.property('zt:look') == 1"
+							"stone": "q.property('zt:look') == 1 || q.variant == 1"
 						},
 						{
-							"swim": "q.property('zt:anim') != 2"
+							"swim": "q.property('zt:anim') != 2 && q.mark_variant != 2"
 						}
 					],
 					"blend_transition": 0.15
@@ -61,10 +61,10 @@
 					],
 					"transitions": [
 						{
-							"stone": "q.property('zt:look') == 1"
+							"stone": "q.property('zt:look') == 1 || q.variant == 1"
 						},
 						{
-							"swim": "q.property('zt:anim') != 3"
+							"swim": "q.property('zt:anim') != 3 && q.mark_variant != 3"
 						}
 					],
 					"blend_transition": 0.15
@@ -75,7 +75,7 @@
 					],
 					"transitions": [
 						{
-							"swim": "q.property('zt:look') != 1"
+							"swim": "q.property('zt:look') != 1 && q.variant != 1"
 						}
 					],
 					"blend_transition": 0.25

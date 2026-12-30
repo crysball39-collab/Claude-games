@@ -189,11 +189,31 @@ def int_prop(lo, hi, default=0):
 
 
 def float_prop(lo, hi, default=0.0):
-    return {"type": "float", "range": [lo, hi], "default": default, "client_sync": True}
+    # (every number of it with a decimal point: a range in whole numbers may cost a mob all of its properties)
+    return {"type": "float", "range": [float(lo), float(hi)], "default": float(default), "client_sync": True}
 
 
 def bool_prop(default=False):
     return {"type": "bool", "default": default, "client_sync": True}
+
+
+def acting(many, event="zt:act", component="minecraft:mark_variant"):
+    """What a mob's doing, or how it looks, said the game's own old way, next to an int property that says the
+    same: a component group for each number, that gives it a variant (0 to many - 1), and an event for each
+    (event_0, event_1...), which its script triggers (util.js: signal). Its animations and its skin go
+    by either of the two, so that they still play should one not come through. -> (groups, events)"""
+    groups = {"%s_%d" % (event, n): {component: {"value": n}} for n in range(many)}
+    events = {g: {"remove": {"component_groups": [o for o in groups if o != g]}, "add": {"component_groups": [g]}} for g in groups}
+    return groups, events
+
+
+def is_at(prop, n, query="q.mark_variant"):
+    """In Molang: is that number told, whichever way? (acting)"""
+    return "q.property('%s') == %d || %s == %d" % (prop, n, query, n)
+
+
+def not_at(prop, n, query="q.mark_variant"):
+    return "q.property('%s') != %d && %s != %d" % (prop, n, query, n)
 
 
 UNHURT = {"triggers": [{"cause": "all", "deals_damage": "no"}]}

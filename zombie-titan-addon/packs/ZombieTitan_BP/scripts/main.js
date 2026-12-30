@@ -48,6 +48,7 @@ import * as Titan from "./titan.js";
 import * as Tower from "./tower.js";
 import * as Golem from "./ultima_golem.js";
 import * as Necrotitan from "./necromancer_titan.js";
+import { trouble } from "./util.js";
 
 /**
  * @template T
@@ -59,7 +60,7 @@ function safe(fn) {
     try {
       fn(ev);
     } catch (err) {
-      console.warn("[Titans] " + err);
+      trouble("an event", err);
     }
   };
 }
@@ -74,7 +75,7 @@ world.afterEvents.entitySpawn.subscribe(
     else if (type === Allies.SHOT) Allies.onShot(entity);
     else if (type === Necro.TYPE) Necro.onSpawn(entity, cause);
     else if (type === Lich.TYPE) Lich.onSpawn(entity, cause);
-    else if (type === Serpent.TYPE) Serpent.onSpawn(entity);
+    else if (Serpent.isSerpent(type)) Serpent.onSpawn(entity, cause);
     else if (type === Magma.TYPE) Magma.onSpawn(entity, cause);
     else if (type === "minecraft:item") Totem.onItem(entity);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
@@ -117,14 +118,14 @@ world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity }) => Nether.onCrewDied(deadEntity)),
   { entityTypes: ["minecraft:piglin", "minecraft:piglin_brute"] },
 );
-// the Lava Serpent
+// the Lava Serpent, and the Soul Lava Serpent
 world.afterEvents.entityHurt.subscribe(
   safe(({ hurtEntity, damageSource }) => Serpent.onHurt(hurtEntity, damageSource.damagingEntity)),
-  { entityTypes: [Serpent.TYPE] },
+  { entityTypes: [Serpent.TYPE, Serpent.SOUL] },
 );
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => Serpent.onDied(deadEntity, damageSource)),
-  { entityTypes: [Serpent.TYPE] },
+  { entityTypes: [Serpent.TYPE, Serpent.SOUL] },
 );
 // Magmatizm
 world.afterEvents.entityHurt.subscribe(
@@ -234,7 +235,7 @@ world.afterEvents.entityHitEntity.subscribe(
       Titan.onPlayerHitTitan(/** @type {import("@minecraft/server").Player} */ (damagingEntity), hitEntity);
     } else if (hitEntity.typeId === Golem.FIST) Golem.onFistStruck(hitEntity, damagingEntity);
     else if (hitEntity.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hitEntity, damagingEntity);
-    else if (hitEntity.typeId === Serpent.TYPE) Serpent.onStruck(hitEntity, damagingEntity);
+    else if (Serpent.isSerpent(hitEntity.typeId)) Serpent.onStruck(hitEntity, damagingEntity);
     else if (hitEntity.typeId === Magma.SHARD) Magma.onShardStruck(hitEntity, damagingEntity);
     else if (damagingEntity.typeId === Golem.MINION) Golem.onMinionHit(hitEntity);
   }),
@@ -423,6 +424,22 @@ system.afterEvents.scriptEventReceive.subscribe(
 );
 
 let playersReady = false;
+/** @param {number} tick */
+function titans(tick) {
+  if (tick % 20 === 0) Titan.scanForTitans();
+  Titan.titanTick(tick);
+  if (tick % 600 === 300) Titan.naturalSpawnTick();
+}
+/** Whatever has something to do every tick, in the order it's done. @type {Array<[string, (tick: number) => void]>} */
+const EACH_TICK = [
+  ["Players", Bot.playersTick], ["titans", titans], ["minions", minionTick], ["Dark Fists", DF.darkFistsTick], ["Obsidian", Obsidian.obsidianTick],
+  ["Gum-Gum", Gum.gumTick], ["Doors", Doors.doorsTick], ["Lobby", Lobby.lobbyTick], ["Figure", Fig.figureTick], ["Seek", Seek.seekFreeTick],
+  ["Glowite", Glowite.furnaceTick], ["Glowshroom", Glow.glowshroomTick], ["Shroom Fortress", Fortress.fortressTick], ["Crabulon", Crabulon.crabulonTick],
+  ["Everest", Everest.everestTick], ["Shroom", Shroom.shroomTick], ["nukes", Nukes.nukesTick], ["radiation", Radiation.radiationTick],
+  ["towers", Tower.towerTick], ["Necromancer", Necro.necromancerTick], ["Dread Lich", Lich.lichTick], ["Necromancer's Staff", Staff.staffTick],
+  ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["soul lava", Soul.soulTick], ["Nether", Nether.netherTick],
+  ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
+];
 system.runInterval(() => {
   const tick = system.currentTick;
   if (!playersReady) {
@@ -431,63 +448,15 @@ system.runInterval(() => {
       Bot.loadRespawns();
       BotWorld.loadPlaced(BotSkills.playerPlaced);
     } catch (err) {
-      console.warn("[Titans] Players: " + err);
+      trouble("Players", err);
     }
   }
-  try {
-    Bot.playersTick(tick);
-  } catch (err) {
-    console.warn("[Titans] Players: " + err);
-  }
-  try {
-    if (tick % 20 === 0) Titan.scanForTitans();
-    Titan.titanTick(tick);
-    minionTick(tick);
-    DF.darkFistsTick(tick);
-    Obsidian.obsidianTick(tick);
-    Gum.gumTick(tick);
-    Doors.doorsTick(tick);
-    Lobby.lobbyTick(tick);
-    Fig.figureTick(tick);
-    Seek.seekFreeTick(tick);
-    if (tick % 600 === 300) Titan.naturalSpawnTick();
-  } catch (err) {
-    console.warn("[Titans] tick: " + err);
-  }
-  try {
-    Glowite.furnaceTick(tick);
-    Glow.glowshroomTick(tick);
-    Fortress.fortressTick(tick);
-    Crabulon.crabulonTick(tick);
-    Everest.everestTick(tick);
-    Shroom.shroomTick(tick);
-  } catch (err) {
-    console.warn("[Titans] Glowite: " + err);
-  }
-  try {
-    Nukes.nukesTick(tick);
-    Radiation.radiationTick(tick);
-  } catch (err) {
-    console.warn("[Titans] nukes: " + err);
-  }
-  try {
-    Tower.towerTick(tick);
-    Necro.necromancerTick(tick);
-    Lich.lichTick(tick);
-    Staff.staffTick(tick);
-    Dreaded.dreadedTick(tick);
-    Dread.dreadTick(tick);
-  } catch (err) {
-    console.warn("[Titans] tower: " + err);
-  }
-  try {
-    Soul.soulTick(tick);
-    Nether.netherTick(tick);
-    Serpent.serpentTick(tick);
-    Totem.totemTick(tick);
-    Magma.magmatizmTick(tick);
-    SoulOfFire.soulOfFireTick(tick);
-  } catch (err) {
-    console.warn("[Titans] Nether: " + err);
+  // (each by itself: what goes wrong in one doesn't keep the others from their turn)
+  for (const [name, run] of EACH_TICK) {
+    try {
+      run(tick);
+    } catch (err) {
+      trouble(name, err);
+    }
   }
 }, 1);

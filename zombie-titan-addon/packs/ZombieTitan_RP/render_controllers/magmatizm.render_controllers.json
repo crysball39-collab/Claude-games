@@ -52,91 +52,91 @@
 					"*": true
 				},
 				{
-					"spark": "q.property('zt:anim') == 3"
+					"spark": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"dot": "q.property('zt:anim') == 3"
+					"dot": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line0": "q.property('zt:anim') == 3"
+					"line0": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line1": "q.property('zt:anim') == 3"
+					"line1": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line2": "q.property('zt:anim') == 3"
+					"line2": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line3": "q.property('zt:anim') == 3"
+					"line3": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line4": "q.property('zt:anim') == 3"
+					"line4": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke0": "q.property('zt:anim') == 3"
+					"spoke0": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke1": "q.property('zt:anim') == 3"
+					"spoke1": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke2": "q.property('zt:anim') == 3"
+					"spoke2": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke3": "q.property('zt:anim') == 3"
+					"spoke3": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke4": "q.property('zt:anim') == 3"
+					"spoke4": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spark_halo": "q.property('zt:anim') == 3"
+					"spark_halo": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"dot_halo": "q.property('zt:anim') == 3"
+					"dot_halo": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line_halo0": "q.property('zt:anim') == 3"
+					"line_halo0": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line_halo1": "q.property('zt:anim') == 3"
+					"line_halo1": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line_halo2": "q.property('zt:anim') == 3"
+					"line_halo2": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line_halo3": "q.property('zt:anim') == 3"
+					"line_halo3": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"line_halo4": "q.property('zt:anim') == 3"
+					"line_halo4": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke_halo0": "q.property('zt:anim') == 3"
+					"spoke_halo0": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke_halo1": "q.property('zt:anim') == 3"
+					"spoke_halo1": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke_halo2": "q.property('zt:anim') == 3"
+					"spoke_halo2": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke_halo3": "q.property('zt:anim') == 3"
+					"spoke_halo3": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"spoke_halo4": "q.property('zt:anim') == 3"
+					"spoke_halo4": "q.property('zt:anim') == 3 || q.mark_variant == 3"
 				},
 				{
-					"shard0": "math.mod(math.floor(q.property('zt:shards') / 1), 2) < 0.5"
+					"shard0": "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / 1), 2) < 0.5"
 				},
 				{
-					"shard1": "math.mod(math.floor(q.property('zt:shards') / 2), 2) < 0.5"
+					"shard1": "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / 2), 2) < 0.5"
 				},
 				{
-					"shard2": "math.mod(math.floor(q.property('zt:shards') / 4), 2) < 0.5"
+					"shard2": "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / 4), 2) < 0.5"
 				},
 				{
-					"shard3": "math.mod(math.floor(q.property('zt:shards') / 8), 2) < 0.5"
+					"shard3": "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / 8), 2) < 0.5"
 				},
 				{
-					"shard4": "math.mod(math.floor(q.property('zt:shards') / 16), 2) < 0.5"
+					"shard4": "math.mod(math.floor(math.max(q.property('zt:shards'), q.variant) / 16), 2) < 0.5"
 				}
 			]
 		},

@@ -406,7 +406,7 @@ for (const id of ("husk drowned stray bogged witch slime enderman blaze ghast wi
   "warden wither ender_dragon hoglin zoglin piglin shulker magma_cube breeze creaking cow pig sheep chicken rabbit wolf horse cat fox bee iron_golem snow_golem bat squid goat " +
   "zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan zt:ultima_iron_golem zt:crabulon zt:shroomy_crab zt:dread_lich zt:dread_knight " +
   "zt:necromancer zt:figure zt:seek zt:rush zt:ambush zt:shroom_zombie zt:shroom_skeleton zt:radiation_zombie zt:radioactive_skeleton zt:radioactive_creeper " +
-  "zt:lava_serpent zt:magmatizm zt:mini_shard piglin_brute").split(" ")) {
+  "zt:lava_serpent zt:soul_lava_serpent zt:magmatizm zt:mini_shard piglin_brute").split(" ")) {
   mob(id, id.replace(/^zt:/, "").replace(/_/g, " "));
 }
 mob("villager_v2 villager wandering_trader", "villager,trader,wandering trader");
@@ -417,7 +417,8 @@ mob("zt:shroomy_crab", "crab,shroomy crab");
 mob("zt:dread_lich", "lich,dread lich");
 mob("zt:dread_knight", "knight,dread knight");
 mob("zt:ultima_iron_golem", "ultima iron golem,iron golem titan,golem titan,iron titan,ultima golem,ultima");
-mob("zt:lava_serpent", "lava serpent,serpent,lava snake,lava worm");
+mob("zt:lava_serpent zt:soul_lava_serpent", "lava serpent,serpent,lava snake,lava worm");
+mob("zt:soul_lava_serpent", "soul lava serpent,soul serpent,blue serpent,blue lava serpent,soul lava snake,soul snake");
 mob("zt:magmatizm", "magmatizm,magma boss,shard boss,lava boss");
 mob("zt:mini_shard", "mini shard,shard minion,mini shard minion");
 mob("piglin_brute", "piglin brute,brute");

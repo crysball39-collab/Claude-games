@@ -351,7 +351,7 @@ def main():
     write(q, os.path.join(BP, "structures/zt/piglin_ship_z.mcstructure"), None)
     # nothing but the mark, for the world's generator to leave about the Nether
     m = Plan(1, (2, 1, 1), 0)
-    m.put(1, 0, 0, ("zt:nether_heart", ()))
+    m.put(1, 0, 0, ("zt:nether_heart_ship", ()))
     write(m, os.path.join(BP, "structures/zt/piglin_ship_mark.mcstructure"), (0, 0, 0), "minecraft:netherrack")
     fmt = "1.21.20"
     dump("worldgen/structures/piglin_ship.json", {"format_version": fmt, "minecraft:jigsaw": {
@@ -362,7 +362,7 @@ def main():
         "start_pool": "zt:piglin_ship",
         "max_depth": 1,
         "max_distance_from_center": 16,
-        # (under the lava oceans; nether_gen.js reads what the mark is for from how high it lies)
+        # (under the lava oceans. The game sets its first piece down a block lower than this)
         "start_height": {"type": "constant", "value": {"absolute": 8}},
         "liquid_settings": "ignore_waterlogging",
     }})

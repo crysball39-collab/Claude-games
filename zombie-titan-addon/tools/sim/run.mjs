@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 // staff: his staff in a player's hands, the undead it raises, and every archer's aim; dread: the
 // Dread Tower and the Dread Lich; dreaded: the staff he leaves; golem and necrotitan: the Ultima
 // Iron Golem and the Necromancer Titan, with their minions; nether: soul lava, where it lies, and
-// the Obsidian Piglin ships; serpent: the Lava Serpent; magmatizm: the Lava Totem, Magmatizm and the
+// the Obsidian Piglin ships; serpent: the Lava Serpent and the Soul Lava Serpent; magmatizm: the Lava Totem, Magmatizm and the
 // Soul of Fire he leaves)
 // (the Players: bot is its senses, chat and menus; botwords what it makes of ~480 things people
 // say; botpeople following, guarding, helping and fetching for a person who walks about;
@@ -53,6 +53,8 @@ cpSync(join(here, "phrases.txt"), join(work, "phrases.txt"));
 // the towers' templates, set down as the world generator does
 cpSync(join(here, "structure.mjs"), join(work, "structure.mjs"));
 for (const to of [work, pkg]) cpSync(join(here, "nbt.mjs"), join(to, "nbt.mjs"));
+// what a player's screen makes of a mob
+cpSync(join(here, "screen.mjs"), join(work, "screen.mjs"));
 // the Player AI Bridge pack's script
 cpSync(join(here, "..", "..", "packs", "PlayerAI_Bridge_BP", "scripts"), join(work, "bridge"), { recursive: true });
 // the blocks the game knows: vanilla ones (per version) and the pack's own, with their states
@@ -100,6 +102,10 @@ for (const f of readdirSync(entitiesDir).filter((n) => n.endsWith(".json"))) {
     tameable: comps["minecraft:tameable"],
     adds: Object.fromEntries(Object.entries(ent.events ?? {}).map(([k, v]) =>
       [k, (v.add?.component_groups ?? []).flatMap((g) => Object.keys(ent.component_groups?.[g] ?? {}))])),
+    // (its component groups and what its events do with them: its family, its variants and its size go by those)
+    groups: ent.component_groups ?? {},
+    does: ent.events ?? {},
+    base: Object.fromEntries(["minecraft:type_family", "minecraft:variant", "minecraft:mark_variant", "minecraft:collision_box"].filter((c) => comps[c]).map((c) => [c, comps[c]])),
   };
 }
 writeFileSync(join(work, "entities.json"), JSON.stringify(entities));
