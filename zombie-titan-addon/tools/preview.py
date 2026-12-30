@@ -294,7 +294,7 @@ def render(geo_path, tex_path, out_path, pose=None, yaw=-35, pitch=18, size=900,
 
     faces.sort(key=lambda f: f[0][:, 2].mean())   # far (low z) first; camera looks toward -z
     zbuf = np.full((size, size), -np.inf)
-    ys, xs = np.mgrid[0:size, 0:size]
+    cv = np.array(canvas)
     for pts, (u, v, w, h), n, mirror in faces:
         if n[2] <= 0:      # facing away (camera at +z)
             continue
@@ -316,9 +316,15 @@ def render(geo_path, tex_path, out_path, pose=None, yaw=-35, pitch=18, size=900,
         D = inv[1, 0] * (v1 - v0)
         E = inv[1, 1] * (v1 - v0)
         Fc = v0 - (D * ax + E * ay)
-        warped = tex.transform((size, size), Image.AFFINE, (A, B, Cc, D, E, Fc), resample=Image.NEAREST)
-        mask = Image.new("L", (size, size), 0)
-        ImageDraw.Draw(mask).polygon(q, fill=255)
+        # (only the part of the picture the face can be in)
+        bx0, by0 = max(0, int(min(p[0] for p in q)) - 1), max(0, int(min(p[1] for p in q)) - 1)
+        bx1, by1 = min(size, int(max(p[0] for p in q)) + 3), min(size, int(max(p[1] for p in q)) + 3)
+        if bx1 <= bx0 or by1 <= by0:
+            continue
+        box = (by1 - by0, bx1 - bx0)
+        warped = tex.transform((box[1], box[0]), Image.AFFINE, (A, B, Cc + A * bx0 + B * by0, D, E, Fc + D * bx0 + E * by0), resample=Image.NEAREST)
+        mask = Image.new("L", (box[1], box[0]), 0)
+        ImageDraw.Draw(mask).polygon([(p[0] - bx0, p[1] - by0) for p in q], fill=255)
         wa = np.array(warped)
         shade = 0.55 + 0.45 * max(0.0, float(n[2])) + 0.12 * float(n[1])
         wa[..., :3] = np.clip(wa[..., :3].astype(float) * shade, 0, 255).astype(np.uint8)
@@ -329,14 +335,14 @@ def render(geo_path, tex_path, out_path, pose=None, yaw=-35, pitch=18, size=900,
         if abs(np.linalg.det(A3)) < 1e-9:
             continue
         a, b, c = np.linalg.solve(A3, np.array([pts[0][2], pts[1][2], pts[3][2]]))
+        ys, xs = np.mgrid[by0:by1, bx0:bx1]
         depth = a * (xs + 0.5) + b * (ys + 0.5) + c
-        draw = (alpha > 0) & (depth >= zbuf - 1e-6)
-        zbuf[draw] = depth[draw]
-        cv = np.array(canvas)
-        cv[draw] = wa[draw]
-        cv[draw, 3] = 255
-        canvas = Image.fromarray(cv)
-    canvas.save(out_path)
+        zb, here = zbuf[by0:by1, bx0:bx1], cv[by0:by1, bx0:bx1]
+        draw = (alpha > 0) & (depth >= zb - 1e-6)
+        zb[draw] = depth[draw]
+        wa[..., 3] = 255
+        here[draw] = wa[draw]
+    Image.fromarray(cv).save(out_path)
 
 
 if __name__ == "__main__":

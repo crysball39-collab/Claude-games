@@ -11,7 +11,7 @@ import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
-import { ENCHANT_FACTS, FACTS, TIPS, aThing, called, line, listed, pick, say, some } from "./bot_lines.js";
+import { FACTS, OWN_FACTS, TIPS, aThing, called, line, listed, pick, say, some } from "./bot_lines.js";
 import * as N from "./bot_nether.js";
 import * as People from "./bot_people.js";
 import * as Sense from "./bot_senses.js";
@@ -1348,10 +1348,10 @@ export function asking(bot, name) {
 
 const ASKS = new Set(["how", "where", "chat", "goals", "what", "why", "have"]);
 const FETCHES = new Set(["get", "give", "chest", "build", "place", "offer"]);
-/** What it says to what's about the pack's own enchants, their table and their books, if that's what it is. @param {Intent} it */
-function aboutEnchants(it) {
+/** What it says to what's about something that's only in this pack, if that's what it is. @param {Intent} it */
+function aboutOurs(it) {
   const raw = it.raw ?? "";
-  const [, says, ours] = ENCHANT_FACTS.find(([re]) => re.test(raw)) ?? [];
+  const [, says, ours] = OWN_FACTS.find(([re]) => re.test(raw)) ?? [];
   if (!says || (it.act === "have" && !ours)) return "";
   if (ASKS.has(it.act)) return pick(says);
   return ours && FETCHES.has(it.act) ? "can't get you that one. " + pick(says) : "";
@@ -1372,8 +1372,8 @@ function answer(bot, p, it) {
     bot.why = "because you hit me";
     return line(bot, "cross", { n });
   }
-  const enchant = aboutEnchants(it);
-  if (enchant) return enchant;
+  const own = aboutOurs(it);
+  if (own) return own;
   switch (it.act) {
     // ---- with someone
     case "follow": {
@@ -1716,7 +1716,7 @@ function answer(bot, p, it) {
   }
 }
 /** "a creeper titan", "an omegafish" @param {string} w */
-const a = (w) => (/^(?:the |that|this|monsters)/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
+const a = (w) => (/^(?:the |that|this|monsters|(?:crabulon|magmatizm|osmatron|seek|rush|ambush)$)/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
 
 /** The mob someone's looking at. @param {any} p @returns {Entity | undefined} */
 function lookedAt(p) {
@@ -2113,7 +2113,7 @@ const LAIRS = { crabulon: "in the shroom fortress, down in the glowshroom cavern
   wither: "you make it yourself, soul sand and 3 wither skeleton skulls", warden: "deep dark, way down. don't.", figure: "in the hotel's library, door 50", seek: "in the hotel, he chases you down the halls",
   rush: "in the hotel. closets are your friend", ambush: "in the hotel. closets are your friend", blaze: "nether fortress", "wither skeleton": "nether fortress", ghast: "all over the nether",
   "shroomy crab": "in the ponds of the glowshroom caverns", "lava serpent": "in the nether's lava oceans", "soul lava serpent": "in the nether's soul lava oceans. /locate biome zt:soul_lava_ocean",
-  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
+  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", osmatron: "you call him yourself, with a pillar and a key. ask me how to start the osmatron trials", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
 /** Where someone, something or some place is. @param {any} bot @param {any} p @param {Intent} it */
 function where(bot, p, it) {
   const tellAt = (q, dim) => `${at3(q)} in the ${WORLDS[dim] ?? "?"}`;
@@ -2253,7 +2253,11 @@ export function respond(bot, p, intents) {
     const done = go.length > 1 ? `${go[0]}, then ${go.slice(1).join(", then ")}` : go[0];
     text = `${Math.random() < 0.75 ? ok + ", " : ""}${done}${text ? ". " + text : ""}`;
   }
-  if (text.length > 190) text = text.slice(0, 187) + "...";
+  if (text.length > 190) {
+    // (as many whole sentences as there's room for)
+    const end = text.lastIndexOf(". ", 189);
+    text = end > 100 ? text.slice(0, end) : text.slice(0, 187) + "...";
+  }
   // (a question of its own: its menu shows it, with a yes and a no)
   if (bot.asked?.at === system.currentTick) bot.asked.text = text;
   return text;

@@ -227,5 +227,17 @@
 	},
 	"zt:nether_enchanting_table": {
 		"sound": "netherite"
+	},
+	"zt:osmatronated_block_base": {
+		"sound": "netherite"
+	},
+	"zt:osmate_brick": {
+		"sound": "nether_brick"
+	},
+	"zt:osmatron_trials_keyhole": {
+		"sound": "heavy_core"
+	},
+	"zt:obsidian_brick": {
+		"sound": "deepslate_bricks"
 	}
 }

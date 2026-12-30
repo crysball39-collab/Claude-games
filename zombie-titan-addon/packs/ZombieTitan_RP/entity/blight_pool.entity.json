@@ -1,0 +1,39 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:blight_pool",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/osmatron/blight_pool"
+			},
+			"geometry": {
+				"default": "geometry.zt.blight_pool"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"lie"
+				],
+				"initialize": [
+					"v.left = 1.0;",
+					"v.told = 0.0;"
+				],
+				"pre_animation": [
+					"v.told = q.property('zt:left');",
+					"v.left = v.told > 0.01 ? v.told : v.left;"
+				]
+			},
+			"animations": {
+				"lie": "animation.zt.blight_pool.lie"
+			},
+			"render_controllers": [
+				"controller.render.zt.osma_plain"
+			]
+		}
+	}
+}

@@ -34,6 +34,8 @@ export const RAY = "zt:light_beam";
 export const MINI = "zt:mini_shard";
 /** What he leaves behind (soul_of_fire.js). */
 export const PRIZE = "zt:soul_of_fire";
+/** And what opens the Osmatron Trials (osmatron_trials.js). */
+const KEY = "zt:osmatron_trial_key";
 export const HP = 750;
 /** zt:anim, as his animation controller knows it (gen_magmatizm_anims.py: ACTS). */
 export const ANIM = { NONE: 0, BULLETS: 1, IMPALE: 2, BEAM: 3, SUMMON: 4, RISE: 5, ROAR: 6 };
@@ -915,7 +917,7 @@ function crumble(e) {
 }
 
 /**
- * What he leaves: the Soul of Fire, some netherite, what he was made of, and an enchanted book, brought to whoever felled him
+ * What he leaves: the Soul of Fire, an Osmatron Trial Key, some netherite, what he was made of, and an enchanted book, brought to whoever felled him
  * (or whoever's nearest), since he falls over lava; and experience.
  * @param {Dimension} dim @param {Vector3} at @param {Entity | undefined} killer
  */
@@ -935,7 +937,7 @@ function loot(dim, at, killer) {
   const to = who ? who.getHeadLocation() : at;
   // (a trail of embers, from him to them)
   for (let k = 0; k <= 14; k++) U.particle(dim, "zt:embers", U.add(at, U.scale(U.sub(to, at), k / 14)));
-  for (const item of [new ItemStack(PRIZE, 1), new ItemStack("minecraft:netherite_ingot", U.randInt(1, 2)), new ItemStack("zt:magma_goop", U.randInt(4, 8)),
+  for (const item of [new ItemStack(PRIZE, 1), new ItemStack(KEY, 1), new ItemStack("minecraft:netherite_ingot", U.randInt(1, 2)), new ItemStack("zt:magma_goop", U.randInt(4, 8)),
     new ItemStack("zt:blackstone_patch", U.randInt(2, 5)), found(4)]) {
     try {
       dim.spawnItem(item, to);

@@ -1,0 +1,75 @@
+{
+	"format_version": "1.10.0",
+	"particle_effect": {
+		"description": {
+			"identifier": "zt:osma_tracer",
+			"basic_render_parameters": {
+				"material": "particles_add",
+				"texture": "textures/particle/zt_glow"
+			}
+		},
+		"components": {
+			"minecraft:emitter_lifetime_once": {
+				"active_time": 0.15
+			},
+			"minecraft:emitter_shape_point": {
+				"direction": [
+					"v.dir.x",
+					"v.dir.y",
+					"v.dir.z"
+				]
+			},
+			"minecraft:particle_lifetime_expression": {
+				"max_lifetime": "math.max(0.05, v.len / 140.0)"
+			},
+			"minecraft:particle_initial_speed": 140.0,
+			"minecraft:particle_motion_dynamic": {},
+			"minecraft:particle_appearance_billboard": {
+				"size": [
+					"1.5 * v.size",
+					"0.11 * v.size"
+				],
+				"facing_camera_mode": "lookat_direction",
+				"direction": {
+					"mode": "derive_from_velocity",
+					"min_speed_threshold": 0.01
+				},
+				"uv": {
+					"texture_width": 32,
+					"texture_height": 32,
+					"uv": [
+						0,
+						0
+					],
+					"uv_size": [
+						32,
+						32
+					]
+				}
+			},
+			"minecraft:particle_appearance_tinting": {
+				"color": {
+					"gradient": {
+						"0.00": [
+							1.0,
+							0.95,
+							0.7,
+							1.0
+						],
+						"1.00": [
+							1.0,
+							0.6,
+							0.25,
+							1.0
+						]
+					},
+					"interpolant": "v.particle_age / v.particle_lifetime"
+				}
+			},
+			"minecraft:emitter_rate_steady": {
+				"spawn_rate": 20,
+				"max_particles": 3
+			}
+		}
+	}
+}

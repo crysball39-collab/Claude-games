@@ -641,6 +641,21 @@
 						"volume": 0.4
 					}
 				}
+			},
+			"zt:osmatron": {
+				"volume": 1.0,
+				"pitch": [
+					0.94,
+					1.06
+				],
+				"events": {
+					"ambient": "zt.osmatron.ambient",
+					"hurt": "zt.osmatron.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
 			}
 		}
 	}

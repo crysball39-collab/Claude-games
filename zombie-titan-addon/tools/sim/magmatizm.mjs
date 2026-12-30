@@ -558,6 +558,7 @@ console.log("his end");
   trace(JSON.stringify(d), "after", soon, "minis", minis);
   check(minis > 0 && !all(Magma.MINI).length && !all(Magma.CORPSE).length, "he goes to pieces, and his small ones with him");
   check(d[Magma.PRIZE] === 1 && soon >= Shape.DEATH.burst - 2 && soon < Shape.DEATH.gone, `and bursts, leaving the Soul of Fire (${(soon / 20).toFixed(1)} seconds after)`);
+  check(d["zt:osmatron_trial_key"] === 1, "and an Osmatron Trial Key");
   check(d["minecraft:netherite_ingot"] >= 1 && d["zt:magma_goop"] >= 4 && d["zt:blackstone_patch"] >= 2, "with netherite, Magma Goop and Blackstone Patches");
   check(all("minecraft:item").every((o) => U.dist2D(o.location, p.location) < 3), "beside whoever felled him, not in the lava");
   check(p.xp - xp >= 700 && said(n, /goes to pieces.*Steve/), "with much experience, and everybody's told");

@@ -1,5 +1,5 @@
 // Shared helpers: vector math, effects, damage, ground finding.
-import { BlockTypes, GameMode, MolangVariableMap, world } from "@minecraft/server";
+import { BlockTypes, EquipmentSlot, GameMode, MolangVariableMap, world } from "@minecraft/server";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -192,6 +192,8 @@ export function bodySize(e) {
       return { r: 7, h: 43 };
     case "zt:necromancer_titan":
       return { r: 8, h: 49 };
+    case "zt:osmatron":
+      return { r: 12, h: 34 };
     case "zt:titan_orb":
       return { r: 2.5, h: 5 };
     case "zt:soul_obelisk":
@@ -568,6 +570,18 @@ export function clearLine(dim, a, b) {
   } catch {
     return false;
   }
+}
+
+/** Has a player got something on them: on their hotbar, or in their other hand? @param {Player} p @param {string} item */
+export function carries(p, item) {
+  try {
+    if (p.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Offhand)?.typeId === item) return true;
+    const bag = p.getComponent("minecraft:inventory")?.container;
+    for (let i = 0; i < 9; i++) if (bag?.getItem(i)?.typeId === item) return true;
+  } catch {
+    /* not there */
+  }
+  return false;
 }
 
 /** A place before a player's eyes: so far ahead, to their right, and up, as they see it. @param {Player} p @param {number} ahead @param {number} right @param {number} up */

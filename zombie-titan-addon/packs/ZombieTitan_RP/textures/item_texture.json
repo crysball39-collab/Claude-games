@@ -337,6 +337,15 @@
 		},
 		"zt_book_agile": {
 			"textures": "textures/items/zt_book_agile"
+		},
+		"zt_osmatron_trial_key": {
+			"textures": "textures/items/zt_osmatron_trial_key"
+		},
+		"zt_osmatron_egg": {
+			"textures": "textures/items/zt_osmatron_egg"
+		},
+		"zt_soul_of_blight": {
+			"textures": "textures/items/zt_soul_of_blight"
 		}
 	}
 }

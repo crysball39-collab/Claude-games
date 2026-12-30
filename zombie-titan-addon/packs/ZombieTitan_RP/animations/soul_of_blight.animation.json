@@ -1,0 +1,377 @@
+{
+	"format_version": "1.10.0",
+	"animations": {
+		"animation.zt.soul_of_blight.guns": {
+			"animation_length": 2.7,
+			"bones": {
+				"rightArm": {
+					"rotation": {
+						"0.0": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						],
+						"0.1": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"2.5": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"2.7": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						]
+					},
+					"position": [
+						"math.sin(q.anim_time * 5400) * 0.22",
+						"math.cos(q.anim_time * 4700) * 0.2",
+						"math.abs(math.sin(q.anim_time * 3600)) * 0.7"
+					]
+				},
+				"leftArm": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"0.1": [
+							"v.is_first_person ? 0 : (-80 + q.target_x_rotation)",
+							"v.is_first_person ? 0 : 24",
+							0
+						],
+						"2.5": [
+							"v.is_first_person ? 0 : (-80 + q.target_x_rotation)",
+							"v.is_first_person ? 0 : 24",
+							0
+						],
+						"2.7": [
+							0,
+							0,
+							0
+						]
+					}
+				}
+			}
+		},
+		"animation.zt.soul_of_blight.rockets": {
+			"animation_length": 1.9,
+			"bones": {
+				"rightArm": {
+					"rotation": {
+						"0.0": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						],
+						"0.1": [
+							"v.is_first_person ? 0 : (-122 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"1.7": [
+							"v.is_first_person ? 0 : (-122 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"1.9": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						]
+					},
+					"position": {
+						"0.00": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.12": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.16": {
+							"post": [
+								0,
+								0.4,
+								1.8
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.32": {
+							"post": [
+								0,
+								0,
+								0.2
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.42": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.46": {
+							"post": [
+								0,
+								0.4,
+								1.8
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.62": {
+							"post": [
+								0,
+								0,
+								0.2
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.72": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.76": {
+							"post": [
+								0,
+								0.4,
+								1.8
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.92": {
+							"post": [
+								0,
+								0,
+								0.2
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.02": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.06": {
+							"post": [
+								0,
+								0.4,
+								1.8
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.22": {
+							"post": [
+								0,
+								0,
+								0.2
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.32": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.36": {
+							"post": [
+								0,
+								0.4,
+								1.8
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.52": {
+							"post": [
+								0,
+								0,
+								0.2
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.90": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				}
+			}
+		},
+		"animation.zt.soul_of_blight.ray": {
+			"animation_length": 3.6,
+			"bones": {
+				"rightArm": {
+					"rotation": {
+						"0.0": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						],
+						"0.15": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"3.4": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"3.6": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						]
+					},
+					"position": [
+						"math.sin(q.anim_time * 2900) * 0.12",
+						"math.sin(q.anim_time * 2300) * 0.12",
+						0.5
+					]
+				},
+				"leftArm": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"0.15": [
+							"v.is_first_person ? 0 : (-80 + q.target_x_rotation)",
+							"v.is_first_person ? 0 : 24",
+							0
+						],
+						"3.4": [
+							"v.is_first_person ? 0 : (-80 + q.target_x_rotation)",
+							"v.is_first_person ? 0 : 24",
+							0
+						],
+						"3.6": [
+							0,
+							0,
+							0
+						]
+					}
+				}
+			}
+		},
+		"animation.zt.soul_of_blight.crush": {
+			"animation_length": 1.7,
+			"bones": {
+				"rightArm": {
+					"rotation": {
+						"0.0": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						],
+						"0.25": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"1.0": [
+							"v.is_first_person ? 0 : (-150 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"1.15": [
+							"v.is_first_person ? 0 : (-54 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"1.45": [
+							"v.is_first_person ? 0 : (-54 + q.target_x_rotation) * 1.00",
+							"v.is_first_person ? 0 : -6.0",
+							0
+						],
+						"1.7": [
+							"v.is_first_person ? 0 : (-88 + q.target_x_rotation) * 0.00",
+							"v.is_first_person ? 0 : 0.0",
+							0
+						]
+					},
+					"position": {
+						"0.00": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"0.25": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.00": {
+							"post": [
+								0,
+								1.2,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.15": {
+							"post": [
+								0,
+								-1.4,
+								0.6
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.45": {
+							"post": [
+								0,
+								-1.4,
+								0.4
+							],
+							"lerp_mode": "catmullrom"
+						},
+						"1.70": {
+							"post": [
+								0,
+								0,
+								0
+							],
+							"lerp_mode": "catmullrom"
+						}
+					}
+				}
+			}
+		}
+	}
+}

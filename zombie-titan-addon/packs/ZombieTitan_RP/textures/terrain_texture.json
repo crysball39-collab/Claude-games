@@ -414,6 +414,33 @@
 		},
 		"zt_nether_table_bottom": {
 			"textures": "textures/blocks/zt_nether_table_bottom"
+		},
+		"zt_osmatronated_block_base_side": {
+			"textures": "textures/blocks/zt_osmatronated_block_base_side"
+		},
+		"zt_osmatronated_block_base_top": {
+			"textures": "textures/blocks/zt_osmatronated_block_base_top"
+		},
+		"zt_osmatronated_block_base_bottom": {
+			"textures": "textures/blocks/zt_osmatronated_block_base_bottom"
+		},
+		"zt_osmate_brick": {
+			"textures": "textures/blocks/zt_osmate_brick"
+		},
+		"zt_obsidian_brick": {
+			"textures": "textures/blocks/zt_obsidian_brick"
+		},
+		"zt_osmatron_trials_keyhole_side": {
+			"textures": "textures/blocks/zt_osmatron_trials_keyhole_side"
+		},
+		"zt_osmatron_trials_keyhole_side_on": {
+			"textures": "textures/blocks/zt_osmatron_trials_keyhole_side_on"
+		},
+		"zt_osmatron_trials_keyhole_top": {
+			"textures": "textures/blocks/zt_osmatron_trials_keyhole_top"
+		},
+		"zt_osmatron_trials_keyhole_top_on": {
+			"textures": "textures/blocks/zt_osmatron_trials_keyhole_top_on"
 		}
 	}
 }

@@ -1150,7 +1150,7 @@ export function lookOut(bot, now) {
     // something nobody should be near
     const dread = Sense.seenWhere(bot, (s) => Sense.fearOf(bot, s) > 0 && B.dist(s.entity.location, at) < Sense.fearOf(bot, s), 40)[0];
     if (dread && once("dread|" + p.name + "|" + dread.entity.id, now, 2400)) {
-      say(bot, line(bot, "run_from", { n: p.name, x: "a " + D.mobName(dread.typeId) }).replace(/\b[Aa] (?=The |Seek|Rush|Ambush)/, "").replace(/\ba (?=[AEIOU])/, "an "), { reply: true, delay: 6 });
+      say(bot, line(bot, "run_from", { n: p.name, x: "a " + D.mobName(dread.typeId) }).replace(/\b[Aa] (?=The |Seek|Rush|Ambush|Crabulon|Magmatizm|Osmatron)/, "").replace(/\ba (?=[AEIOU])/, "an "), { reply: true, delay: 6 });
     }
     // a creeper they can't see
     const creeper = Sense.seenWhere(bot, (s) => Sense.CREEPERS.has(s.typeId) && B.dist(s.entity.location, at) < 7, 20)[0];

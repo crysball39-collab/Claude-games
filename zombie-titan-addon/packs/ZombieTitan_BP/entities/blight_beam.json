@@ -1,0 +1,92 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:blight_beam",
+			"is_spawnable": false,
+			"is_summonable": true,
+			"properties": {
+				"zt:pitch": {
+					"type": "float",
+					"range": [
+						-90.0,
+						90.0
+					],
+					"default": 0.0,
+					"client_sync": true
+				},
+				"zt:thick": {
+					"type": "int",
+					"range": [
+						0,
+						40
+					],
+					"default": 0,
+					"client_sync": true
+				},
+				"zt:reach": {
+					"type": "float",
+					"range": [
+						0.0,
+						160.0
+					],
+					"default": 16.0,
+					"client_sync": true
+				}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"blight_beam",
+					"inanimate"
+				]
+			},
+			"minecraft:collision_box": {
+				"width": 0.5,
+				"height": 0.5
+			},
+			"minecraft:physics": {
+				"has_gravity": false,
+				"has_collision": false
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": false
+			},
+			"minecraft:knockback_resistance": {
+				"value": 1.0
+			},
+			"minecraft:fire_immune": {},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"cause": "all",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:timer": {
+				"looping": false,
+				"time": 20,
+				"time_down_event": {
+					"event": "zt:fade"
+				}
+			}
+		},
+		"events": {
+			"zt:fade": {
+				"add": {
+					"component_groups": [
+						"zt:fade"
+					]
+				}
+			}
+		},
+		"component_groups": {
+			"zt:fade": {
+				"minecraft:instant_despawn": {}
+			}
+		}
+	}
+}

@@ -1,0 +1,90 @@
+{
+	"format_version": "1.10.0",
+	"particle_effect": {
+		"description": {
+			"identifier": "zt:blight_splash",
+			"basic_render_parameters": {
+				"material": "particles_alpha",
+				"texture": "textures/particle/zt_clay_chip"
+			}
+		},
+		"components": {
+			"minecraft:emitter_rate_instant": {
+				"num_particles": "math.clamp(v.radius * 9, 12, 60)"
+			},
+			"minecraft:emitter_lifetime_once": {
+				"active_time": 0.05
+			},
+			"minecraft:emitter_shape_disc": {
+				"radius": "v.radius * 0.4",
+				"plane_normal": "y",
+				"surface_only": false,
+				"direction": [
+					"(v.particle_random_1 - 0.5) * 1.8",
+					"0.7 + v.particle_random_2 * 0.8",
+					"(v.particle_random_4 - 0.5) * 1.8"
+				]
+			},
+			"minecraft:particle_lifetime_expression": {
+				"max_lifetime": "0.5 + v.particle_random_1 * 0.6"
+			},
+			"minecraft:particle_initial_speed": "v.radius * (1.2 + v.particle_random_2 * 1.6)",
+			"minecraft:particle_motion_dynamic": {
+				"linear_acceleration": [
+					0,
+					-13.0,
+					0
+				],
+				"linear_drag_coefficient": 0.6
+			},
+			"minecraft:particle_appearance_billboard": {
+				"size": [
+					"(0.16 + v.particle_random_3 * 0.3) * (0.6 + v.radius * 0.15)",
+					"(0.16 + v.particle_random_3 * 0.3) * (0.6 + v.radius * 0.15)"
+				],
+				"facing_camera_mode": "lookat_xyz",
+				"uv": {
+					"texture_width": 16,
+					"texture_height": 16,
+					"uv": [
+						0,
+						0
+					],
+					"uv_size": [
+						16,
+						16
+					]
+				}
+			},
+			"minecraft:particle_appearance_tinting": {
+				"color": {
+					"gradient": {
+						"0.00": [
+							0.86,
+							1.0,
+							0.42,
+							1.0
+						],
+						"0.50": [
+							0.5,
+							0.78,
+							0.1,
+							1.0
+						],
+						"1.00": [
+							0.24,
+							0.4,
+							0.04,
+							0.0
+						]
+					},
+					"interpolant": "v.particle_age / v.particle_lifetime"
+				}
+			},
+			"minecraft:particle_initial_spin": {
+				"rotation": "v.particle_random_4 * 360",
+				"rotation_rate": "(v.particle_random_1 - 0.5) * 600"
+			}
+		}
+	}
+}

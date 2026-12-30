@@ -1,0 +1,32 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:osmate_brick",
+			"menu_category": {
+				"category": "construction"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_osmate_brick",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 25
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 3600
+			},
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible",
+				"minecraft:diamond_tier_destructible"
+			],
+			"minecraft:map_color": "#42191f",
+			"minecraft:loot": "loot_tables/blocks/osmate_brick.json"
+		}
+	}
+}

@@ -1,0 +1,106 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:osmatron",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/osmatron/osmatron_0",
+				"fire": "textures/entity/osmatron/osmatron_1",
+				"blight": "textures/entity/osmatron/osmatron_2"
+			},
+			"geometry": {
+				"default": "geometry.zt.osmatron"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"alive",
+					"aim",
+					"main"
+				],
+				"initialize": [
+					"v.turn = 0.0;",
+					"v.aim = 0.0;",
+					"v.toe = 0.0;",
+					"v.beam = 0.0;",
+					"v.far_r = 24.0;",
+					"v.swing_r = 0.0;",
+					"v.far_l = 24.0;",
+					"v.swing_l = 0.0;",
+					"v.act = 0.0;",
+					"v.phase = 0.0;",
+					"v.go = 0.0;",
+					"v.pace = 1.0;",
+					"v.beat = 200.0;",
+					"v.pulse = 0.0;",
+					"v.blink = 0.0;",
+					"v.u_r = 0.0;",
+					"v.u_l = 0.0;"
+				],
+				"pre_animation": [
+					"v.act = q.mark_variant;",
+					"v.act = v.act > 0 ? v.act : q.property('zt:anim');",
+					"v.phase = q.variant;",
+					"v.phase = v.phase > 0 ? v.phase : q.property('zt:phase');",
+					"v.go = q.skin_id;",
+					"v.go = v.go > 0 ? v.go : q.property('zt:go');",
+					"v.pace = v.phase == 2 ? 1.35 : v.phase == 1 ? 1.15 : 1.0;",
+					"v.beat = v.phase == 2 ? 460.0 : v.phase == 1 ? 310.0 : 200.0;",
+					"v.pulse = math.pow(math.max(0.0, math.sin(q.life_time * v.beat)), 6) + 0.55 * math.pow(math.max(0.0, math.sin(q.life_time * v.beat - 70.0)), 6);",
+					"v.blink = math.min(1.0, math.max(0.0, 1.0 - math.abs(math.mod(q.life_time, 6.3) - 2.2) * 9.0) + math.max(0.0, 1.0 - math.abs(math.mod(q.life_time, 6.3) - 5.1) * 9.0));",
+					"v.turn = math.lerp(v.turn, q.property('zt:turn'), math.min(1.0, q.delta_time * 10.0));",
+					"v.aim = math.lerp(v.aim, q.property('zt:aim'), math.min(1.0, q.delta_time * 9.0));",
+					"v.toe = math.lerp(v.toe, q.property('zt:toe'), math.min(1.0, q.delta_time * 9.0));",
+					"v.beam = math.lerp(v.beam, q.property('zt:beam'), math.min(1.0, q.delta_time * 10.0));",
+					"v.far_r = math.lerp(v.far_r, q.property('zt:far_r'), math.min(1.0, q.delta_time * 14.0));",
+					"v.swing_r = math.lerp(v.swing_r, q.property('zt:swing_r'), math.min(1.0, q.delta_time * 14.0));",
+					"v.far_l = math.lerp(v.far_l, q.property('zt:far_l'), math.min(1.0, q.delta_time * 14.0));",
+					"v.swing_l = math.lerp(v.swing_l, q.property('zt:swing_l'), math.min(1.0, q.delta_time * 14.0));",
+					"v.u_r = (v.far_r - 24.0) / 12.0;",
+					"v.u_l = (v.far_l - 24.0) / 12.0;"
+				]
+			},
+			"animations": {
+				"alive": "animation.zt.osmatron.alive",
+				"aim": "animation.zt.osmatron.aim",
+				"idle": "animation.zt.osmatron.idle",
+				"walk": "animation.zt.osmatron.walk",
+				"turn_right": "animation.zt.osmatron.turn_right",
+				"turn_left": "animation.zt.osmatron.turn_left",
+				"guns": "animation.zt.osmatron.guns",
+				"rockets": "animation.zt.osmatron.rockets",
+				"laser": "animation.zt.osmatron.laser",
+				"ram": "animation.zt.osmatron.ram",
+				"stun": "animation.zt.osmatron.stun",
+				"rain": "animation.zt.osmatron.rain",
+				"crush": "animation.zt.osmatron.crush",
+				"roar": "animation.zt.osmatron.roar",
+				"storm": "animation.zt.osmatron.storm",
+				"arrive": "animation.zt.osmatron.arrive",
+				"shift": "animation.zt.osmatron.shift",
+				"impale1": "animation.zt.osmatron.impale1",
+				"impale2": "animation.zt.osmatron.impale2",
+				"impale3": "animation.zt.osmatron.impale3",
+				"sweep1": "animation.zt.osmatron.sweep1",
+				"sweep2": "animation.zt.osmatron.sweep2",
+				"sweep3": "animation.zt.osmatron.sweep3",
+				"quake1": "animation.zt.osmatron.quake1",
+				"quake2": "animation.zt.osmatron.quake2",
+				"quake3": "animation.zt.osmatron.quake3",
+				"main": "controller.animation.zt.osmatron"
+			},
+			"render_controllers": [
+				"controller.render.zt.osmatron"
+			],
+			"spawn_egg": {
+				"texture": "zt_osmatron_egg"
+			}
+		}
+	}
+}

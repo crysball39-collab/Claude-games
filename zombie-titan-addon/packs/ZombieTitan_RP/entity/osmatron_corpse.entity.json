@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:osmatron_corpse",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/osmatron/osmatron_2",
+				"burnt": "textures/entity/osmatron/osmatron_3"
+			},
+			"geometry": {
+				"default": "geometry.zt.osmatron"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"death"
+				]
+			},
+			"animations": {
+				"death": "animation.zt.osmatron.death"
+			},
+			"render_controllers": [
+				"controller.render.zt.osmatron_corpse"
+			]
+		}
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:blight_glob",
+			"materials": {
+				"default": "entity_emissive_alpha"
+			},
+			"textures": {
+				"default": "textures/entity/osmatron/blight_glob"
+			},
+			"geometry": {
+				"default": "geometry.zt.blight_glob"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"tumble"
+				]
+			},
+			"animations": {
+				"tumble": "animation.zt.blight_glob.tumble"
+			},
+			"render_controllers": [
+				"controller.render.zt.osma_plain"
+			]
+		}
+	}
+}

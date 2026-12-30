@@ -31,7 +31,7 @@ export const FEAR = new Map(/** @type {Array<[string, number]>} */ ([
   ...mc("warden wither ravager elder_guardian zt:figure zt:seek zt:rush zt:ambush").map((id) => [id, 24]),
   ...mc("zt:crabulon zt:dread_lich").map((id) => [id, 30]),
   ...mc("zt:magmatizm").map((id) => [id, 36]),
-  ...mc("zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan").map((id) => [id, 56]),
+  ...mc("zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan zt:osmatron").map((id) => [id, 56]),
 ]));
 export const DREAD = new Set(FEAR.keys());
 export const FOOD_ANIMALS = new Set(mc("cow pig sheep chicken mooshroom rabbit"));

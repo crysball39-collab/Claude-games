@@ -1,0 +1,36 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:osmate_brick"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"NRN",
+			"RIR",
+			"NRN"
+		],
+		"key": {
+			"N": {
+				"item": "minecraft:nether_brick"
+			},
+			"R": {
+				"item": "minecraft:redstone"
+			},
+			"I": {
+				"item": "minecraft:iron_ingot"
+			}
+		},
+		"unlock": [
+			{
+				"item": "minecraft:nether_brick"
+			}
+		],
+		"result": {
+			"item": "zt:osmate_brick",
+			"count": 4
+		}
+	}
+}

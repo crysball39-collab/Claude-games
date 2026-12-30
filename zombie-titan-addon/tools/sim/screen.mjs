@@ -1,10 +1,10 @@
 // What a player's screen makes of one of the pack's mobs, going by the pack's own files: the state its animation
 // controller comes to, its texture, and which of its parts are drawn. What a mob's doing reaches the screen by two ways
-// (a property of its own; and its variant and mark variant, which its events set), and either can be cut off here. The
+// (a property of its own; and its variant, mark variant and skin id, which its events set), and either can be cut off here. The
 // screen's variables (v.act...) are worked out before anything else, and stay from one look to the next, as in the game.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { componentNow } from "@minecraft/server";
+import { componentNow, system } from "@minecraft/server";
 
 const root = process.env.ZT_ROOT ?? "../..";
 const files = new Map();
@@ -14,6 +14,7 @@ const file = (rel) => {
 };
 const math = {
   floor: Math.floor, max: Math.max, min: Math.min, mod: (a, b) => a % b, abs: Math.abs, lerp: (a, b, k) => a + (b - a) * k,
+  pow: Math.pow, sin: (a) => Math.sin((a * Math.PI) / 180), cos: (a) => Math.cos((a * Math.PI) / 180),
   min_angle: (a) => ((((a + 180) % 360) + 360) % 360) - 180,
 };
 /** How long a screen takes from one frame to the next (seconds). */
@@ -29,7 +30,7 @@ class Spoiled extends Error {}
 /** Works out a line of Molang about a mob. @param {any} line @param {any} e @param {Ways} ways @param {Record<string, any>} v its variables */
 function molang(line, e, ways, v) {
   if (typeof line === "boolean" || typeof line === "number") return line;
-  const js = line.replace(/\bq(?:uery)?\.property\('([^']+)'\)/g, "P('$1')").replace(/\bq(?:uery)?\.mark_variant\b/g, "M()").replace(/\bq(?:uery)?\.variant\b/g, "V()")
+  const js = line.replace(/\bq(?:uery)?\.property\('([^']+)'\)/g, "P('$1')").replace(/\bq(?:uery)?\.mark_variant\b/g, "M()").replace(/\bq(?:uery)?\.variant\b/g, "V()").replace(/\bq(?:uery)?\.skin_id\b/g, "K()").replace(/\bq(?:uery)?\.life_time\b/g, "L()")
     .replace(/\bq(?:uery)?\.delta_time\b/g, String(FRAME)).replace(/\bv(?:ariable)?\.(\w+)/g, "S('$1')").replace(/\bTexture\.(\w+)/g, "'$1'");
   if (/\b[qv]\w*\./.test(js)) throw new Error("not known here: " + line);
   const P = (id) => {
@@ -43,7 +44,9 @@ function molang(line, e, ways, v) {
     return v[name];
   };
   const variant = (id) => () => (ways.variants === "none" ? 0 : componentNow(e, id)?.value ?? 0);
-  return new Function("P", "V", "M", "S", "math", `return (${js});`)(P, variant("minecraft:variant"), variant("minecraft:mark_variant"), S, math);
+  const life = () => (system.currentTick - (e.spawnTick ?? 0)) / 20;
+  return new Function("P", "V", "M", "K", "L", "S", "math", `return (${js});`)(
+    P, variant("minecraft:variant"), variant("minecraft:mark_variant"), variant("minecraft:skin_id"), life, S, math);
 }
 /** The same, for what's asked and not set: nothing, if the line's spoiled. */
 function asked(line, e, ways, v) {
@@ -92,7 +95,9 @@ export function screen(e, name, ways = {}) {
     act = Object.keys(next)[0];
   }
   const r = file(`render_controllers/${name}.render_controllers.json`).render_controllers[`controller.render.zt.${name}`];
-  const texture = r.textures[0].includes("?") ? asked(r.textures[0], e, ways, v) : r.textures[0].replace("Texture.", "");
+  const one = /^(Array\.\w+)\[(.+)\]$/.exec(r.textures[0]);
+  const texture = one ? r.arrays.textures[one[1]][Math.floor(Number(asked(one[2], e, ways, v)))].replace("Texture.", "")
+    : r.textures[0].includes("?") ? asked(r.textures[0], e, ways, v) : r.textures[0].replace("Texture.", "");
   const drawn = {};
   for (const p of r.part_visibility ?? []) for (const [part, line] of Object.entries(p)) drawn[part] = !!asked(line, e, ways, v);
   return { act, texture, hidden: Object.keys(drawn).filter((p) => !drawn[p]) };

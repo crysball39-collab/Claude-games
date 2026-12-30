@@ -19,7 +19,8 @@ import { fileURLToPath } from "node:url";
 // Iron Golem and the Necromancer Titan, with their minions; nether: soul lava, where it lies, and
 // the Obsidian Piglin ships; serpent: the Lava Serpent and the Soul Lava Serpent; magmatizm: the
 // Lava Totem, Magmatizm and the Soul of Fire he leaves; enchants: the Nether Reinforced
-// Enchantment Table, its books, the anvil and all that the enchants do)
+// Enchantment Table, its books, the anvil and all that the enchants do; osmatron: the pillar, the
+// arena of the Osmatron Trials, and Osmatron; blight: the Soul of Blight he leaves)
 // (the Players: bot is its senses, chat and menus; botwords what it makes of ~480 things people
 // say; botpeople following, guarding, helping and fetching for a person who walks about;
 // botsurvive rivers, mines, nights and furnaces when things go wrong; botpath
@@ -27,7 +28,7 @@ import { fileURLToPath } from "node:url";
 // the dragon; botfight and botblaze its fights, botnether those by the Nether's lava; botreal a life in
 // a world like the game's; botai the AI bridge)
 const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "golem", "necrotitan", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
-  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm", "enchants"];
+  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm", "enchants", "osmatron", "blight"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "zt-sim-"));

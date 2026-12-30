@@ -4,7 +4,7 @@
 //   Laser Bullets    three bursts of three purple bolts, right where the player looks
 //   Beam of Light    a beam that goes with the player's eyes for four seconds, and sets on fire what it touches
 // Neither harms players, pets, villagers or golems, nor what a staff has raised.
-import { EquipmentSlot, world } from "@minecraft/server";
+import { world } from "@minecraft/server";
 import { foe } from "./allies.js";
 import * as Bullets from "./bullets.js";
 import * as Magma from "./magmatizm.js";
@@ -106,19 +106,8 @@ function stop(id) {
 const carriers = new Set();
 setAtHome((p) => carriers.has(p.id));
 /** @param {Player} p */
-function carries(p) {
-  try {
-    if (p.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Offhand)?.typeId === ITEM) return true;
-    const bag = p.getComponent("minecraft:inventory")?.container;
-    for (let i = 0; i < 9; i++) if (bag?.getItem(i)?.typeId === ITEM) return true;
-  } catch {
-    /* not there */
-  }
-  return false;
-}
-/** @param {Player} p */
 function warm(p) {
-  if (!carries(p)) {
+  if (!U.carries(p, ITEM)) {
     carriers.delete(p.id);
     return;
   }

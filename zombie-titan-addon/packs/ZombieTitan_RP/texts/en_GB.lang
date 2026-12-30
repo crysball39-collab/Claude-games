@@ -388,3 +388,22 @@ item.zt:enchanted_book_agile_1.name=Enchanted Book (Agile I)
 item.zt:enchanted_book_agile_2.name=Enchanted Book (Agile II)
 item.zt:enchanted_book_agile_3.name=Enchanted Book (Agile III)
 ## enchants end
+## osmatron_blocks begin
+tile.zt:osmatronated_block_base.name=Osmatronated Block Base
+tile.zt:osmate_brick.name=Osmate Brick
+tile.zt:osmatron_trials_keyhole.name=Osmatron Trials Keyhole
+tile.zt:obsidian_brick.name=Obsidian Brick
+item.zt:osmatron_trial_key.name=Osmatron Trial Key
+## osmatron_blocks end
+## osmatron begin
+entity.zt:osmatron.name=Osmatron
+entity.zt:osmatron_corpse.name=Fallen Osmatron
+entity.zt:osma_rocket.name=Osmatron's Rocket
+entity.zt:osma_laser.name=Death Laser
+entity.zt:blight_glob.name=Blight
+entity.zt:blight_pool.name=Pool of Blight
+entity.zt:blight_rocket.name=Blight Rocket
+entity.zt:blight_beam.name=Blight Ray
+item.spawn_egg.entity.zt:osmatron.name=Spawn Osmatron
+item.zt:soul_of_blight.name=Soul of Blight
+## osmatron end

@@ -2,14 +2,17 @@
 // heals, picks a target, walks toward it and starts or plays an attack; the
 // attacks themselves come from its type (zombie_titan.js, skeleton_titan.js,
 // creeper_titan.js, spider_titan.js, omegafish.js, ultima_golem.js,
-// necromancer_titan.js). Titans have sides: the Ultima Iron Golem is on nobody's but
+// necromancer_titan.js, osmatron.js). Titans have sides: the Ultima Iron Golem is on nobody's but
 // its golems', and fights the rest. The Necromancer Titan can call a dead one back.
+// Osmatron, the boss of the Osmatron Trials, is run here as well, though he isn't born and
+// walks and hurries in his own way (arrive, walk, pace, lasts, rests, prefers).
 // Also here: the rise-from-the-ground birth, death -> corpse, loot, natural
 // night spawns and the Growth Serum turning mobs into titans.
 import { Difficulty, system, world } from "@minecraft/server";
 import { CREEPER_TITAN } from "./creeper_titan.js";
 import { NECROMANCER_TITAN } from "./necromancer_titan.js";
 import { OMEGAFISH } from "./omegafish.js";
+import { OSMATRON } from "./osmatron.js";
 import { SKELETON_TITAN } from "./skeleton_titan.js";
 import { SPIDER_TITAN } from "./spider_titan.js";
 import * as C from "./titan_common.js";
@@ -30,10 +33,11 @@ export const TYPES = {
   [OMEGAFISH.id]: OMEGAFISH,
   [ULTIMA_GOLEM.id]: ULTIMA_GOLEM,
   [NECROMANCER_TITAN.id]: NECROMANCER_TITAN,
+  [OSMATRON.id]: OSMATRON,
 };
 export const TITAN_IDS = Object.keys(TYPES);
 export const CORPSE_IDS = TITAN_IDS.map((id) => TYPES[id].corpse);
-export const MINION_IDS = TITAN_IDS.map((id) => TYPES[id].minion);
+export const MINION_IDS = TITAN_IDS.map((id) => TYPES[id].minion).filter((id) => id !== undefined);
 
 /** @param {string} typeId */
 export function isTitan(typeId) {
@@ -44,7 +48,7 @@ export function isTitan(typeId) {
 export function sideOf(typeId) {
   const side = Object.values(TYPES).find((T) => T.minion === typeId || T.id === typeId)?.side;
   const same = Object.values(TYPES).filter((T) => T.side === side);
-  return { titans: same.map((T) => T.id), minions: same.map((T) => T.minion) };
+  return { titans: same.map((T) => T.id), minions: same.map((T) => T.minion).filter((id) => id !== undefined) };
 }
 
 /**
@@ -186,6 +190,8 @@ function clearOldNameTag(e) {
   }
 }
 
+/** "the Zombie Titan"; but "Osmatron" @param {any} T @param {string} [the] */
+const theName = (T, the = "the") => (T.proper ? T.name : `${the} ${T.name}`);
 /** "a Zombie Titan" @param {any} T */
 function aName(T) {
   return (/^[AEIOU]/.test(T.name) ? "an " : "a ") + T.name;
@@ -206,7 +212,8 @@ export function onTitanSpawned(e, cause) {
   if (cause === "Loaded") return;
   const T = s.T;
   const from = pendingSerum.get(e.id);
-  if (s.raised) beginBirth(e, s, RAISED.birthTicks, `§b§lThe dead do as he tells them... §r§a${aName(T)} rises from its grave!`);
+  if (T.arrive) T.arrive(e, s);
+  else if (s.raised) beginBirth(e, s, RAISED.birthTicks, `§b§lThe dead do as he tells them... §r§a${aName(T)} rises from its grave!`);
   else if (pendingNatural.delete(e.id)) beginBirth(e, s, T.cfg.naturalBirthTicks);
   else if (pendingSerum.delete(e.id)) {
     beginBirth(e, s, T.cfg.serumBirthTicks, `§5§lThe Growth Serum takes hold... §r§dthe ${from} is growing into ${aName(T)}!`);
@@ -337,9 +344,9 @@ function tickTitan(e, s) {
   const enraged = hp <= wholeOf(s) * cfg.enragedAt;
   if (enraged !== !!s.props["zt:enraged"]) {
     if (enraged || hp > wholeOf(s) * (cfg.enragedAt + 0.02)) C.prop(e, s, "zt:enraged", enraged);
-    if (enraged && !s.enragedAnnounced) {
+    if (enraged && T.enragedText && !s.enragedAnnounced) {
       s.enragedAnnounced = true;
-      U.tell(dim, loc, 128, `§4§lThe ${T.name} is ENRAGED! §r§c${T.enragedText}`);
+      U.tell(dim, loc, 128, `§4§l${theName(T, "The")} is ENRAGED! §r§c${T.enragedText}`);
       U.sound(dim, T.snd.roar, loc, 3, 0.8);
     }
   }
@@ -369,18 +376,24 @@ function tickTitan(e, s) {
   // ----- running an attack
   if (s.anim !== C.NONE) {
     s.prevT = s.t;
-    s.t += s.anim === C.LEAP || T.steady?.has(s.anim) ? 1 : fury;
+    s.t += s.anim === C.LEAP || T.steady?.has(s.anim) ? 1 : (T.pace?.(s) ?? fury);
     if (target && s.t <= (T.trackUntil[s.anim] ?? 0)) C.turnToward(e, s, U.yawTo(loc, target.location), 6);
     if (s.anim === C.LEAP) C.leapTick(e, s);
-    else C.followGround(e, s, 0, 0, false);
+    else if (!T.aloft?.(s)) C.followGround(e, s, 0, 0, false);
     C.prop(e, s, "zt:moving", false);
     T.runAttack(e, s, target);
-    if (s.t >= (T.duration[s.anim] ?? 60)) {
+    // (it may have gone on to something else by itself: out of a run into a wall)
+    if (s.t >= (T.lasts?.(s) ?? T.duration[s.anim] ?? 60)) {
       const ended = s.anim;
       C.startAnim(e, s, C.NONE);
       T.onAttackEnd?.(e, s, ended);
-      s.cooldown = ended === C.STUN ? 10 : U.randInt(8, 20);
+      s.cooldown = T.rests?.(s, ended) ?? (ended === C.STUN ? 10 : U.randInt(8, 20));
     }
+    C.applyRotation(e, s);
+    return;
+  }
+  if (T.walk) {
+    T.walk(e, s, target);
     C.applyRotation(e, s);
     return;
   }
@@ -457,6 +470,8 @@ function walkEffects(e, s, fury) {
 /** @param {Entity} e @param {any} s @returns {Entity | undefined} */
 function pickTarget(e, s) {
   if (s.T.pickTarget) return s.T.pickTarget(e, s);
+  const first = s.T.prefers?.(e, s);
+  if (first) return first;
   const range = s.T.cfg.targetRange;
   if (U.isValid(s.revenge)) {
     const r = s.revenge;
@@ -586,7 +601,7 @@ export function onTitanDied(dead, damageSource) {
   if (!U.isValid(killer) || killer.typeId !== "minecraft:player") killer = undefined;
   C.corpses.set(corpse.id, { T, entity: corpse, t: 0, killer, armed: !!s.armed, yaw, loc: { x: loc.x, y: loc.y, z: loc.z }, ...extra });
   const who = killer ? " by §f" + /** @type {Player} */ (killer).name + "§a" : "";
-  U.tell(dim, loc, 200, `§a§lThe ${T.name} has been slain${who}!`);
+  U.tell(dim, loc, 200, `§a§l${theName(T, "The")} has been slain${who}!`);
 }
 
 /** @param {any} c */
@@ -615,7 +630,7 @@ function tickCorpse(c) {
     if (rewarded) {
       try {
         rewarded.addExperience(T.cfg.xpReward);
-        rewarded.sendMessage(`§a+${fmt(T.cfg.xpReward)} XP for slaying the ${T.name}!`);
+        rewarded.sendMessage(`§a+${fmt(T.cfg.xpReward)} XP for slaying ${theName(T)}!`);
       } catch {
         /* ignore */
       }

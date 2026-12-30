@@ -26,7 +26,7 @@ export const HARD_BLOCKS = new Set([
   "minecraft:damaged_anvil", "minecraft:enchanting_table", "minecraft:reinforced_deepslate",
   "minecraft:end_portal_frame", "minecraft:ender_chest", "minecraft:barrier", "zt:compact_obsidian",
   "zt:bunker_metal", "zt:bunker_tiling", "zt:blast_door", "zt:reinforced_bunker_metal", "zt:reinforced_bunker_tiling",
-  "zt:reinforced_blast_door",
+  "zt:reinforced_blast_door", "zt:obsidian_brick", "zt:osmate_brick", "zt:osmatronated_block_base", "zt:osmatron_trials_keyhole",
 ]);
 
 /** Mobs titans hunt when no player is around. */
@@ -59,6 +59,12 @@ export function warn(msg) {
 export function prop(e, s, id, value) {
   if (s.props[id] === value) return;
   s.props[id] = value;
+  // (some of it is told the screens in two ways)
+  const event = s.T?.told?.[id];
+  if (event) {
+    U.signal(e, id, event, Number(value));
+    return;
+  }
   try {
     e.setProperty(id, value);
   } catch (err) {

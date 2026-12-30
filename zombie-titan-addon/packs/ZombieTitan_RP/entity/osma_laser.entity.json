@@ -1,0 +1,31 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:osma_laser",
+			"materials": {
+				"default": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/osmatron/osma_laser"
+			},
+			"geometry": {
+				"default": "geometry.zt.osma_laser"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"shine"
+				]
+			},
+			"animations": {
+				"shine": "animation.zt.osma_laser.shine"
+			},
+			"render_controllers": [
+				"controller.render.zt.osma_plain"
+			]
+		}
+	}
+}

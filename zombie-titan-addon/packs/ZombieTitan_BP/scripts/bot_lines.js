@@ -168,6 +168,8 @@ export const TIPS = {
     "get it out of the lava and it's just a statue. a pickaxe breaks those"],
   magmatizm: ["run sideways when he points his shards at you. they get stuck in the ground after, and hitting one hurts him",
     "when light starts bouncing between his shards get behind a wall, there's a big beam coming. a bow helps, he floats around over the lava"],
+  osmatron: ["get behind a giant pillar when he shoots, jump his claw and the rings, and leave red circles",
+    "when he charges, have a pillar behind you. he runs into it and everything does 4x. dark fists 5x"],
   "mini shard": ["two or three hits and it's gone. just don't let all of them get around you"],
   "piglin brute": ["it doesn't care about gold and it hits really hard. shield up, or shoot it from far away"],
   "dread knight": ["he hits hard and swings wide. use a shield, step back when he swings, then hit"],
@@ -188,10 +190,19 @@ export const TIPS = {
   ambush: ["get in a closet when the lights flicker, and stay ready: it comes back a few times"],
 };
 /**
- * About the enchants of the Nether Reinforced Enchantment Table, whatever else is named with them ("a soul aspect book" is no
- * book). True: nothing else goes by that name, so there's no fetching it either. @type {Array<[RegExp, string[], boolean?]>}
+ * About what's only in this pack, whatever else is named with it ("obsidian bricks" are no obsidian, "a soul aspect book" is no
+ * book): the Osmatron Trials, and the enchants of the Nether Reinforced Enchantment Table. True: nothing else goes by that name,
+ * so there's no fetching it either. @type {Array<[RegExp, string[], boolean?]>}
  */
-export const ENCHANT_FACTS = [
+export const OWN_FACTS = [
+  [/\bkey ?holes?\b/, ["osmate bricks in the corners, gold ingots between them, and a tripwire hook in the middle"], true],
+  [/\bosmatron(?:'?s)? (?:trials? )?keys?\b/, ["magmatizm drops it, down in the nether. use it on the keyhole of the pillar and osmatron comes. bring good gear"], true],
+  [/\bosmatronated\b|\b(?:block|osmatron|pillar) base\b/, ["osmate brick, redstone block, osmate brick on top. redstone block, magma goop, redstone block in the middle. 3 obsidian bricks at the bottom"], true],
+  [/\bosmate\b/, ["nether bricks in the corners, redstone between them, an iron ingot in the middle. that makes 4 osmate bricks"], true],
+  [/\bobsidian bricks?\b/, ["4 obsidian in a square. that makes 4 obsidian bricks"], true],
+  [/\bosmatron(?:'?s)? (?:trials?|pillar|arena)\b|\b(?:summon|spawn|call|wake|start|get to|find) (?:up )?(?:the )?(?:osmatron|brain boss)\b/,
+    ["bottom to top: osmatronated block base, osmate brick, keyhole, obsidian brick. then use an osmatron trial key on the keyhole. not near your house, the arena's huge and flattens everything"], true],
+  [/\bsoul of (?:the )?blight\b/, ["osmatron drops it. minigun, homing rockets, a green beam and a mind crush, crouch to switch. and poison and wither can't get you while it's on your hotbar"], true],
   [/^(?:so )?(?:what|whats|what's)\b.*\b(?:nether(?:ite)?|reinforced) (?:reinforced )?(?:enchant\w*|table)/, ["it's an enchanting table for soul aspect, electrical, the elite protections, lava walker and agile. takes levels and lapis. ask me how to make one"], true],
   [/\b(?:nether(?:ite)?|reinforced) (?:reinforced )?(?:enchant\w*|table)/, ["netherite ingot, blaze rod, netherite ingot on top. crying obsidian, enchanting table, crying obsidian in the middle. 3 crying obsidian at the bottom"], true],
   [/soul aspect/, ["like fire aspect but with soul fire, burns twice as hard. for swords, axes, maces, tridents and spears. from a nether reinforced enchantment table, or a book"], true],

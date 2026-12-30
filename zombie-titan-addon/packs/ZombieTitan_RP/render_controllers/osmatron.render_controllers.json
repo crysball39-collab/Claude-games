@@ -1,0 +1,106 @@
+{
+	"format_version": "1.8.0",
+	"render_controllers": {
+		"controller.render.zt.osmatron": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"flashL": "Material.halo"
+				},
+				{
+					"flashR": "Material.halo"
+				},
+				{
+					"glare": "Material.halo"
+				}
+			],
+			"textures": [
+				"Array.skins[v.phase]"
+			],
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.default",
+						"Texture.fire",
+						"Texture.blight"
+					]
+				}
+			},
+			"part_visibility": [
+				{
+					"*": "v.act != 13 || q.life_time > 0.25"
+				},
+				{
+					"flashR": "v.act == 4 || v.act == 12"
+				},
+				{
+					"flashL": "v.act == 4 || v.act == 12"
+				},
+				{
+					"glare": "v.act == 6 || v.act == 12"
+				}
+			]
+		},
+		"controller.render.zt.osmatron_corpse": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.skins[q.life_time > 10.0]"
+			],
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.default",
+						"Texture.burnt"
+					]
+				}
+			},
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"flashL": false
+				},
+				{
+					"flashR": false
+				},
+				{
+					"glare": false
+				}
+			]
+		},
+		"controller.render.zt.osma_rocket": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"flame": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		},
+		"controller.render.zt.osma_plain": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		}
+	}
+}

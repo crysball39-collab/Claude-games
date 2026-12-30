@@ -1,0 +1,29 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.osmatron": {
+			"initial_state": "begin",
+			"states": {
+				"begin": {"transitions":[{"arrive":"v.act == 13"},{"stand":"1.0"}]},
+				"stand": {"animations":["idle"],"transitions":[{"impale":"v.act == 1"},{"sweep":"v.act == 2"},{"quake":"v.act == 3"},{"guns":"v.act == 4"},{"rockets":"v.act == 5"},{"laser":"v.act == 6"},{"ram":"v.act == 7"},{"stun":"v.act == 8"},{"rain":"v.act == 9"},{"crush":"v.act == 10"},{"roar":"v.act == 11"},{"storm":"v.act == 12"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"walk":"v.act == 0 && v.go == 1"},{"right":"v.act == 0 && v.go == 2"},{"left":"v.act == 0 && v.go == 3"}],"blend_transition":0.3},
+				"walk": {"animations":["walk"],"transitions":[{"impale":"v.act == 1"},{"sweep":"v.act == 2"},{"quake":"v.act == 3"},{"guns":"v.act == 4"},{"rockets":"v.act == 5"},{"laser":"v.act == 6"},{"ram":"v.act == 7"},{"stun":"v.act == 8"},{"rain":"v.act == 9"},{"crush":"v.act == 10"},{"roar":"v.act == 11"},{"storm":"v.act == 12"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"stand":"v.act == 0 && v.go == 0"},{"right":"v.act == 0 && v.go == 2"},{"left":"v.act == 0 && v.go == 3"}],"blend_transition":0.3},
+				"right": {"animations":["turn_right"],"transitions":[{"impale":"v.act == 1"},{"sweep":"v.act == 2"},{"quake":"v.act == 3"},{"guns":"v.act == 4"},{"rockets":"v.act == 5"},{"laser":"v.act == 6"},{"ram":"v.act == 7"},{"stun":"v.act == 8"},{"rain":"v.act == 9"},{"crush":"v.act == 10"},{"roar":"v.act == 11"},{"storm":"v.act == 12"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"stand":"v.act == 0 && v.go == 0"},{"walk":"v.act == 0 && v.go == 1"},{"left":"v.act == 0 && v.go == 3"}],"blend_transition":0.3},
+				"left": {"animations":["turn_left"],"transitions":[{"impale":"v.act == 1"},{"sweep":"v.act == 2"},{"quake":"v.act == 3"},{"guns":"v.act == 4"},{"rockets":"v.act == 5"},{"laser":"v.act == 6"},{"ram":"v.act == 7"},{"stun":"v.act == 8"},{"rain":"v.act == 9"},{"crush":"v.act == 10"},{"roar":"v.act == 11"},{"storm":"v.act == 12"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"stand":"v.act == 0 && v.go == 0"},{"walk":"v.act == 0 && v.go == 1"},{"right":"v.act == 0 && v.go == 2"}],"blend_transition":0.3},
+				"impale": {"animations":[{"impale1":"v.phase == 0"},{"impale2":"v.phase == 1"},{"impale3":"v.phase == 2"}],"transitions":[{"stand":"v.act != 1"}],"blend_transition":0.25},
+				"sweep": {"animations":[{"sweep1":"v.phase == 0"},{"sweep2":"v.phase == 1"},{"sweep3":"v.phase == 2"}],"transitions":[{"stand":"v.act != 2"}],"blend_transition":0.25},
+				"quake": {"animations":[{"quake1":"v.phase == 0"},{"quake2":"v.phase == 1"},{"quake3":"v.phase == 2"}],"transitions":[{"stand":"v.act != 3"}],"blend_transition":0.25},
+				"guns": {"animations":["guns"],"transitions":[{"stand":"v.act != 4"}],"blend_transition":0.0},
+				"rockets": {"animations":["rockets"],"transitions":[{"stand":"v.act != 5"}],"blend_transition":0.25},
+				"laser": {"animations":["laser"],"transitions":[{"stand":"v.act != 6"}],"blend_transition":0.25},
+				"ram": {"animations":["ram"],"transitions":[{"stand":"v.act != 7"}],"blend_transition":0.3},
+				"stun": {"animations":["stun"],"transitions":[{"stand":"v.act != 8"}],"blend_transition":0.15},
+				"rain": {"animations":["rain"],"transitions":[{"stand":"v.act != 9"}],"blend_transition":0.25},
+				"crush": {"animations":["crush"],"transitions":[{"stand":"v.act != 10"}],"blend_transition":0.25},
+				"roar": {"animations":["roar"],"transitions":[{"stand":"v.act != 11"}],"blend_transition":0.25},
+				"storm": {"animations":["storm"],"transitions":[{"stand":"v.act != 12"}],"blend_transition":0.0},
+				"arrive": {"animations":["arrive"],"transitions":[{"stand":"v.act != 13"}],"blend_transition":0.0},
+				"shift": {"animations":["shift"],"transitions":[{"stand":"v.act != 15"}],"blend_transition":0.25}
+			}
+		}
+	}
+}

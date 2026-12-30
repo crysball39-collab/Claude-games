@@ -7914,6 +7914,1180 @@
 					"pitch": 1.8
 				}
 			]
+		},
+		"zt.osmatron.hum": {
+			"category": "hostile",
+			"min_distance": 12.0,
+			"max_distance": 64.0,
+			"sounds": [
+				{
+					"name": "sounds/block/beacon/ambient",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.locked": {
+			"category": "block",
+			"min_distance": 6.0,
+			"max_distance": 24.0,
+			"sounds": [
+				{
+					"name": "sounds/block/vault/insert_fail",
+					"volume": 0.9,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.osmatron.key": {
+			"category": "block",
+			"min_distance": 16.0,
+			"max_distance": 64.0,
+			"sounds": [
+				{
+					"name": "sounds/block/vault/insert",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/block/vault/activate",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.osmatron.open": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/block/vault/open_shutter",
+					"volume": 1.0,
+					"pitch": 0.4
+				}
+			]
+		},
+		"zt.osmatron.spread": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/tile/piston/out",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/tile/piston/in",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/block/grindstone/grindstone1",
+					"volume": 0.8,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/block/grindstone/grindstone2",
+					"volume": 0.8,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/block/grindstone/grindstone3",
+					"volume": 0.8,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.rise": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/block/trial_spawner/close_shutter",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/random/smithing_table1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/random/smithing_table2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/random/smithing_table3",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.crumble": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/block/heavy_core/break1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/block/heavy_core/break2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/block/heavy_core/break3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/block/heavy_core/break4",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/random/explode1",
+					"volume": 0.7,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/random/explode2",
+					"volume": 0.7,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.osmatron.far": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/enderdragon/growl1",
+					"volume": 1.0,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/enderdragon/growl3",
+					"volume": 1.0,
+					"pitch": 0.4
+				}
+			]
+		},
+		"zt.osmatron.ambient": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/elder_idle1",
+					"volume": 0.9,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/guardian/elder_idle2",
+					"volume": 0.9,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/guardian/elder_idle3",
+					"volume": 0.9,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/guardian/elder_idle4",
+					"volume": 0.9,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_1",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_2",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_3",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_4",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.osmatron.hurt": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 96.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/elder_hit1",
+					"volume": 0.9,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/guardian/elder_hit2",
+					"volume": 0.9,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/guardian/elder_hit3",
+					"volume": 0.9,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/guardian/elder_hit4",
+					"volume": 0.9,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/warden/hurt_1",
+					"volume": 0.9,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/warden/hurt_2",
+					"volume": 0.9,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/warden/hurt_3",
+					"volume": 0.9,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/warden/hurt_4",
+					"volume": 0.9,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.osmatron.death": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/elder_death",
+					"volume": 1.0,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/wither/death",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.osmatron.roar": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/roar_1",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/warden/roar_2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/warden/roar_3",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/enderdragon/growl2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/enderdragon/growl4",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.osmatron.step": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/creaking/step1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/step2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/step3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/step4",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/step5",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/warden/step_1",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/warden/step_2",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/warden/step_3",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/mob/warden/step_4",
+					"volume": 1.0,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.osmatron.fall": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/ghast/fireball4",
+					"volume": 1.0,
+					"pitch": 0.4
+				}
+			]
+		},
+		"zt.osmatron.land": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_ground_heavy",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/random/explode3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/random/explode4",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.shift": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/sonic_charge1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/warden/sonic_charge2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/warden/sonic_charge3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/warden/sonic_charge4",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.burst": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/sonic_boom1",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom3",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom4",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.osmatron.claw": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/item/trident/ground_impact1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/trident/ground_impact2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/trident/ground_impact3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/trident/ground_impact4",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/attack1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/attack2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/attack3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/creaking/attack4",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.sweep": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_air1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/mace/smash_air2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/mace/smash_air3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/breeze/whirl1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/breeze/whirl2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/breeze/whirl3",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.slam": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_ground1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/mace/smash_ground2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/mace/smash_ground3",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/item/mace/smash_ground4",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.crash": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/random/anvil_land",
+					"volume": 0.9,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/irongolem/crack1",
+					"volume": 1.0,
+					"pitch": 0.4
+				},
+				{
+					"name": "sounds/mob/irongolem/crack2",
+					"volume": 1.0,
+					"pitch": 0.4
+				}
+			]
+		},
+		"zt.osmatron.stun": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/ravager/stun1",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/ravager/stun2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/ravager/stun3",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.osmatron.spin": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/minecart/base",
+					"volume": 0.9,
+					"pitch": 1.7
+				}
+			]
+		},
+		"zt.osmatron.gun": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/fireworks/blast1",
+					"volume": 0.9,
+					"pitch": 1.35
+				},
+				{
+					"name": "sounds/fireworks/blast1",
+					"volume": 0.9,
+					"pitch": 1.5
+				},
+				{
+					"name": "sounds/fireworks/largeBlast1",
+					"volume": 0.8,
+					"pitch": 1.5
+				}
+			]
+		},
+		"zt.osmatron.impact": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/dig/stone1",
+					"volume": 0.9,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/dig/stone2",
+					"volume": 0.9,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/dig/stone3",
+					"volume": 0.9,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/dig/stone4",
+					"volume": 0.9,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/mob/breeze/deflect1",
+					"volume": 0.6,
+					"pitch": 1.6
+				},
+				{
+					"name": "sounds/mob/breeze/deflect2",
+					"volume": 0.6,
+					"pitch": 1.6
+				},
+				{
+					"name": "sounds/mob/breeze/deflect3",
+					"volume": 0.6,
+					"pitch": 1.6
+				}
+			]
+		},
+		"zt.osmatron.rocket": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/fireworks/launch1",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/ghast/fireball4",
+					"volume": 0.7,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.osmatron.blast": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/random/explode1",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/random/explode2",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/random/explode3",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/random/explode4",
+					"volume": 1.0,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.osmatron.charge": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/sonic_charge1",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/sonic_charge2",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/sonic_charge3",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/sonic_charge4",
+					"volume": 1.0,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.osmatron.laser": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/sonic_boom1",
+					"volume": 1.0,
+					"pitch": 0.85
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom2",
+					"volume": 1.0,
+					"pitch": 0.85
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom3",
+					"volume": 1.0,
+					"pitch": 0.85
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom4",
+					"volume": 1.0,
+					"pitch": 0.85
+				}
+			]
+		},
+		"zt.osmatron.beaming": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/attack_loop",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.osmatron.sizzle": {
+			"category": "hostile",
+			"min_distance": 6.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/random/fizz",
+					"volume": 0.7,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.osmatron.spit": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/slime/attack1",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/slime/attack2",
+					"volume": 1.0,
+					"pitch": 0.45
+				},
+				{
+					"name": "sounds/mob/slime/big1",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/slime/big2",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/slime/big3",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/mob/slime/big4",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.osmatron.splash": {
+			"category": "hostile",
+			"min_distance": 10.0,
+			"max_distance": 56.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/slime/big1",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/slime/big2",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/slime/big3",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/slime/big4",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk/charge1",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk/charge2",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk/charge3",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk/charge4",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk/charge5",
+					"volume": 0.9,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.osmatron.mind": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/curse",
+					"volume": 0.9,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.osmatron.lift": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/block/conduit/attack1",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/block/conduit/attack2",
+					"volume": 1.0,
+					"pitch": 0.55
+				},
+				{
+					"name": "sounds/block/conduit/attack3",
+					"volume": 1.0,
+					"pitch": 0.55
+				}
+			]
+		},
+		"zt.osmatron.crush": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_ground1",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/item/mace/smash_ground2",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/item/mace/smash_ground3",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/item/mace/smash_ground4",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/mob/warden/attack_impact_1",
+					"volume": 1.0,
+					"pitch": 0.6
+				},
+				{
+					"name": "sounds/mob/warden/attack_impact_2",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.osmatron.alarm": {
+			"category": "hostile",
+			"min_distance": 40.0,
+			"max_distance": 240.0,
+			"sounds": [
+				{
+					"name": "sounds/block/bell/bell_use01",
+					"volume": 1.0,
+					"pitch": 0.5
+				}
+			]
+		},
+		"zt.osmatron.steam": {
+			"category": "hostile",
+			"min_distance": 24.0,
+			"max_distance": 144.0,
+			"sounds": [
+				{
+					"name": "sounds/random/fizz",
+					"volume": 1.0,
+					"pitch": 0.45
+				}
+			]
+		},
+		"zt.soul_of_blight.switch": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/slime/small1",
+					"volume": 0.5,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/slime/small2",
+					"volume": 0.5,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/slime/small3",
+					"volume": 0.5,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/slime/small4",
+					"volume": 0.5,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/slime/small5",
+					"volume": 0.5,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.soul_of_blight.ready": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/block/respawn_anchor/set_spawn1",
+					"volume": 0.4,
+					"pitch": 1.1
+				}
+			]
+		},
+		"zt.soul_of_blight.gun": {
+			"category": "player",
+			"min_distance": 6.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/fireworks/blast1",
+					"volume": 0.45,
+					"pitch": 1.8
+				},
+				{
+					"name": "sounds/fireworks/blast1",
+					"volume": 0.45,
+					"pitch": 2.0
+				}
+			]
+		},
+		"zt.soul_of_blight.rocket": {
+			"category": "player",
+			"min_distance": 6.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/fireworks/launch1",
+					"volume": 0.8,
+					"pitch": 1.1
+				}
+			]
+		},
+		"zt.soul_of_blight.blast": {
+			"category": "player",
+			"min_distance": 8.0,
+			"max_distance": 56.0,
+			"sounds": [
+				{
+					"name": "sounds/random/explode1",
+					"volume": 0.7,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/random/explode2",
+					"volume": 0.7,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/random/explode3",
+					"volume": 0.7,
+					"pitch": 1.3
+				},
+				{
+					"name": "sounds/random/explode4",
+					"volume": 0.7,
+					"pitch": 1.3
+				}
+			]
+		},
+		"zt.soul_of_blight.ray": {
+			"category": "player",
+			"min_distance": 8.0,
+			"max_distance": 48.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/sonic_boom1",
+					"volume": 0.7,
+					"pitch": 1.4
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom2",
+					"volume": 0.7,
+					"pitch": 1.4
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom3",
+					"volume": 0.7,
+					"pitch": 1.4
+				},
+				{
+					"name": "sounds/mob/warden/sonic_boom4",
+					"volume": 0.7,
+					"pitch": 1.4
+				}
+			]
+		},
+		"zt.soul_of_blight.beaming": {
+			"category": "player",
+			"min_distance": 6.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/attack_loop",
+					"volume": 0.7,
+					"pitch": 0.85
+				}
+			]
+		},
+		"zt.soul_of_blight.lift": {
+			"category": "player",
+			"min_distance": 8.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/block/conduit/attack1",
+					"volume": 0.8,
+					"pitch": 0.9
+				},
+				{
+					"name": "sounds/block/conduit/attack2",
+					"volume": 0.8,
+					"pitch": 0.9
+				},
+				{
+					"name": "sounds/block/conduit/attack3",
+					"volume": 0.8,
+					"pitch": 0.9
+				}
+			]
+		},
+		"zt.soul_of_blight.crush": {
+			"category": "player",
+			"min_distance": 8.0,
+			"max_distance": 48.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_ground1",
+					"volume": 0.9,
+					"pitch": 1.0
+				},
+				{
+					"name": "sounds/item/mace/smash_ground2",
+					"volume": 0.9,
+					"pitch": 1.0
+				},
+				{
+					"name": "sounds/item/mace/smash_ground3",
+					"volume": 0.9,
+					"pitch": 1.0
+				},
+				{
+					"name": "sounds/item/mace/smash_ground4",
+					"volume": 0.9,
+					"pitch": 1.0
+				}
+			]
 		}
 	}
 }

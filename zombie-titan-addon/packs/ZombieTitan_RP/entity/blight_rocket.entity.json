@@ -1,0 +1,32 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:blight_rocket",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/osmatron/osma_rocket"
+			},
+			"geometry": {
+				"default": "geometry.zt.osma_rocket"
+			},
+			"scripts": {
+				"scale": "2.6",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"fly"
+				]
+			},
+			"animations": {
+				"fly": "animation.zt.osma_rocket.fly"
+			},
+			"render_controllers": [
+				"controller.render.zt.osma_rocket"
+			]
+		}
+	}
+}

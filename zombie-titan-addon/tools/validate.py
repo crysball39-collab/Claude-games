@@ -619,8 +619,10 @@ def main():
                "zt:crab_cutscene",
                # where the nukes went off and the ones on their way; a silo's target; the nukes' command
                "zt:nuke_sites", "zt:nuke_flights", "zt:target", "zt:nuke",
-               # which of its abilities a player's Necromancer's Staff is on, their Dreaded Staff, and their Soul of Fire
-               "zt:staff_mode", "zt:dreaded_mode", "zt:soul_of_fire_mode",
+               # which of its abilities a player's Necromancer's Staff is on, their Dreaded Staff, their Soul of Fire, and of Blight
+               "zt:staff_mode", "zt:dreaded_mode", "zt:soul_of_fire_mode", "zt:soul_of_blight_mode",
+               # the arenas of the Osmatron Trials
+               "zt:osmatron_arenas",
                # how often the Necromancer Titan has raised his obelisks, whether he has called a titan back, and whose an obelisk is
                "zt:wards", "zt:called", "zt:of",
                # the Obsidian Piglin ships, which one a piglin's aboard, and the tag on their crews

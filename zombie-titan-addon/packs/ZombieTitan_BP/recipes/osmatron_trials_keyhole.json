@@ -1,0 +1,36 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:osmatron_trials_keyhole"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"BGB",
+			"GHG",
+			"BGB"
+		],
+		"key": {
+			"B": {
+				"item": "zt:osmate_brick"
+			},
+			"G": {
+				"item": "minecraft:gold_ingot"
+			},
+			"H": {
+				"item": "minecraft:tripwire_hook"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:osmate_brick"
+			}
+		],
+		"result": {
+			"item": "zt:osmatron_trials_keyhole",
+			"count": 1
+		}
+	}
+}

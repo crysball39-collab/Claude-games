@@ -1,0 +1,41 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:osmatronated_block_base",
+			"menu_category": {
+				"category": "construction"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_osmatronated_block_base_side",
+					"render_method": "opaque"
+				},
+				"up": {
+					"texture": "zt_osmatronated_block_base_top",
+					"render_method": "opaque"
+				},
+				"down": {
+					"texture": "zt_osmatronated_block_base_bottom",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 25
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 3600
+			},
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible",
+				"minecraft:diamond_tier_destructible"
+			],
+			"minecraft:light_emission": 11,
+			"minecraft:map_color": "#5a1418",
+			"minecraft:loot": "loot_tables/blocks/osmatronated_block_base.json"
+		}
+	}
+}

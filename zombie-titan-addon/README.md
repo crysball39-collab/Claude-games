@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants, Osmatron
 
-**Version 1.17.0**
+**Version 1.18.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -51,12 +51,17 @@ bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron gole
   **Electrical**, four **Elite Protections**, **Lava Walker** and **Agile**. Each comes as an
   **enchanted book** too, to be found in towers, ships and fortresses and merged with your gear
   at an anvil
+- The **Osmatron Trials**: four new blocks that make a pillar, and a key that Magmatizm drops. Turn
+  it, and a giant arena spreads out from the pillar, with titan-sized walls and giant pillars. In it
+  comes down **Osmatron**: 100,000 health, three phases and ten attacks. He leaves the **Soul of
+  Blight**
 
 Made for the current Minecraft Bedrock (**26.71**) on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
-Glowshroom blocks, the Shroom Fortress's blocks, the bunker blocks, soul lava and the Nether
-Reinforced Enchantment Table need 1.26.20 or newer, what Lava Serpents and Magmatizm drop 1.26.30 or newer, and the Glowshroom
-Door and the blast doors 1.26.40 or newer. The two towers and the Piglin ships appear in the
+Glowshroom blocks, the Shroom Fortress's blocks, the bunker blocks, soul lava, the Nether
+Reinforced Enchantment Table and the blocks of the Osmatron Trials need 1.26.20 or newer, what Lava
+Serpents, Magmatizm and Osmatron drop 1.26.30 or newer, and the Glowshroom Door and the blast doors
+1.26.40 or newer. The two towers and the Piglin ships appear in the
 world on 1.21.120 or newer.
 
 ## Installing on Android
@@ -64,7 +69,7 @@ world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.17.0*).
+   start with the version number (*Version 1.18.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -105,6 +110,9 @@ world on 1.21.120 or newer.
      and the **Lava Totem**: in the Items tab. The **Soul of Fire**: in the Equipment tab.
    - The **Nether Reinforced Enchantment Table** and the 25 **enchanted books**: in the Items tab,
      the books with the game's own enchanted books.
+   - The **Osmatronated Block Base**, the **Osmate Brick**, the **Osmatron Trials Keyhole** and the
+     **Obsidian Brick**: in the Construction tab. The **Osmatron Trial Key**: in the Items tab.
+     **Osmatron**: with the other spawn eggs. The **Soul of Blight**: in the Equipment tab.
    - The **Dungeon Tower** and the **Dread Tower** aren't items: find them with `/locate
      structure zt:dungeon_tower` and `/locate structure zt:dread_tower` (see
      [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)). Nor are
@@ -119,7 +127,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.17.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.18.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -2018,8 +2026,8 @@ half his time over solid ground, low enough for a sword.
 
 **When he dies** his shards fall, he cracks and bursts, and his Mini Shards go with him. He leaves,
 at your feet and not in the lava, the **Soul of Fire**, 1 or 2 **Netherite Ingots**, 4 to 8 Magma
-Goop, 2 to 5 Blackstone Patches, a **book** with one of the new enchants, and a great deal of
-experience.
+Goop, 2 to 5 Blackstone Patches, a **book** with one of the new enchants, an **Osmatron Trial Key**
+(see [The Osmatron Trials](#the-osmatron-trials)) and a great deal of experience.
 
 His spawn egg calls him up anywhere, without the totem.
 
@@ -2106,6 +2114,141 @@ the menu) and tap the anvil again.
   with Agile boots **Speed**. That's how they work, not a mistake.
 - A **grindstone** takes them off along with the game's own.
 
+## The Osmatron Trials
+
+Build a pillar, turn a key in it, and the ground gives way to an arena. Into the middle of it comes
+down **Osmatron**: six black claws, a black hull, and on that a giant red brain with a face, two
+miniguns, two pods of rockets and a laser cannon.
+
+### The four blocks (crafting table)
+
+**Obsidian Brick** (makes 4):
+
+| | |
+|---|---|
+| Obsidian | Obsidian |
+| Obsidian | Obsidian |
+
+**Osmate Brick** (makes 4):
+
+| | | |
+|---|---|---|
+| Nether Brick | Redstone Dust | Nether Brick |
+| Redstone Dust | Iron Ingot | Redstone Dust |
+| Nether Brick | Redstone Dust | Nether Brick |
+
+(The single Nether Brick, smelted from netherrack.)
+
+**Osmatronated Block Base:**
+
+| | | |
+|---|---|---|
+| Osmate Brick | Block of Redstone | Osmate Brick |
+| Block of Redstone | Magma Goop | Block of Redstone |
+| Obsidian Brick | Obsidian Brick | Obsidian Brick |
+
+**Osmatron Trials Keyhole:**
+
+| | | |
+|---|---|---|
+| Osmate Brick | Gold Ingot | Osmate Brick |
+| Gold Ingot | Tripwire Hook | Gold Ingot |
+| Osmate Brick | Gold Ingot | Osmate Brick |
+
+They're as hard to mine as obsidian (bring a diamond pickaxe), and no explosion breaks them. The
+Block Base glows.
+
+### Calling him
+
+1. Get an **Osmatron Trial Key**: every **[Magmatizm](#magmatizm)** drops one.
+2. In the **Overworld**, under the open sky, stack the four blocks. **From the ground up:
+   Osmatronated Block Base, Osmate Brick, Osmatron Trials Keyhole, Obsidian Brick.** The pillar hums
+   when it's right.
+3. Tap the keyhole with the key in your hand. **It asks once whether you're sure**: tap again.
+
+**Don't do it near anything you want to keep.** The arena is **125 blocks wide**, and everything
+that stood there is gone: houses, chests, trees and hills. There's no undoing it, and the key is
+used up.
+
+A floor of dark red brick and obsidian runs out from the pillar over water, holes and all. Walls
+**48 blocks high** rise round it, with four gates in them and claws along the top, and **eight giant
+pillars, 45 blocks tall,** come up about the middle. It takes about 20 seconds. Whoever's inside is
+carried up with the floor and isn't walled in. Then he comes down.
+
+The arena stays for good. After his death the small pillar stands in the middle of it again, and
+another key calls another Osmatron.
+
+### Osmatron
+
+| | |
+|---|---|
+| Size | 44 blocks tall, 56 from claw to claw |
+| Health | 100,000 HP |
+| Damage | 100 is what his attacks are reckoned from. 15% more in his second phase, 35% more in his third |
+| XP | 60,000 to the player who kills him |
+| Boss bar | Red, held by six black claws, with his brain in the middle |
+
+He has **three phases**, each with a third of his health. In each he's faster, hits harder and rests
+less: his veins burn **orange** in the second, and **green** with the blight in the third.
+**In the first he has five attacks, in the second eight, and in the third all ten.**
+
+| Attack | From | What he does | What to do |
+|---|---|---|---|
+| **Claw Impale** | the start | A red ring shuts on you and a claw comes down in it: 55 damage. Twice in a row in his second phase, three times in his third | Leave the ring |
+| **Claw Sweep** | the start | A claw mows over the ground beside him and in front of him: 45. Then the other one, in his later phases | **Jump** as it comes by, or be right under him |
+| **Quake Stomp** | the start | He rears up and stamps: 50 near him, and a ring runs out over the ground: 36. Up to three of them | **Jump** the rings |
+| **Minigun Barrage** | the start | What he shoots begins short of you and comes after you over the ground: 14 a hit, twice a second | Run: it's a little slower than you |
+| **Rocket Salvo** | the start | 6 rockets (9, then 12), each into its own red ring: 36 | Keep moving, and look where the next ring is |
+| **Death Laser** | phase 2 | As his guns, but it does 35 a hit, and the ground burns where it's been | Run, and don't go back over it |
+| **Ram Charge** | phase 2 | He paws the ground, puts his head down and charges: 69 | **Have a giant pillar right behind you and step aside.** He runs into it |
+| **Blight Rain** | phase 2 | Green globs: 23 each, and what they leave on the ground poisons you | Stay off the green |
+| **Mind Crush** | phase 3 | Whoever's in the circle is lifted up and thrown down: 68 | Leave the circle |
+| **Annihilation** | phase 3 | Everything he has, all the way round him, for 5 seconds: about 100 a hit. Every 45 seconds or so | **Get behind a giant pillar** when the alarm sounds, and stay behind it |
+
+### How to beat him
+
+1. **Use the giant pillars.** Nothing he shoots goes through one. He breaks those he runs into, but
+   they rise again as each phase begins, and before Annihilation if fewer than four are left.
+2. **Get him to charge into one.** He's **stunned**, and for 9 seconds everything does **4 times**
+   the damage.
+3. **Hit him after Annihilation.** He's **overheated** for 4 and a half seconds: **2 and a half
+   times** the damage.
+4. **Bring Dark Fists.** They do **5 times** the damage any time, and **20 times** while he's stunned.
+
+Fire, lava, magic, withering, explosions and falls do nothing to him. As one phase ends and the next
+begins, nothing does for a moment. He doesn't heal while anybody fights him.
+
+His **spawn egg** calls him up anywhere, without an arena (and without its pillars to hide behind).
+He charges into hills there, and is stunned by them just the same.
+
+### Death and loot
+
+His legs give way one after another, his brain swells until it bursts, and in front of what's left
+of him lies:
+
+- the **Soul of Blight**
+- 4–8 netherite ingots and 24–48 diamonds
+- 24–48 blocks of iron and 24–48 blocks of redstone
+- 2–4 enchanted golden apples
+- 32–64 Osmate Bricks
+- 60,000 XP for the player who killed him
+
+### The Soul of Blight
+
+- **Carry it** on your hotbar or in your other hand, and **poison and wither can't get you**.
+- **Hold it** and it does four of the things he did. **Crouch** to switch (the screen shows which one
+  you're on), and **use** it (tap and hold, or right click) to cast:
+
+| Ability | What it does | Rest |
+|---|---|---|
+| **Minigun** | two and a half seconds of fire where you look, up to 56 blocks: **60 damage** twice a second | 4 seconds |
+| **Rocket Salvo** | six rockets that find their own way to what's near where you look: **60 damage** each, and to all within 4 blocks | 10 seconds |
+| **Blight Ray** | a green beam for 3 seconds that goes **through** everything in its way, up to 48 blocks: **50 damage** twice a second, and they wither | 14 seconds |
+| **Mind Crush** | everything within 8 blocks of where you look is lifted up and thrown down: **120 damage** | 16 seconds |
+
+- It never wears out, and nothing burns it.
+- None of it harms players, villagers, golems, pets or allies, or breaks a block.
+
 ## Building from source
 
 The models, textures, animations, particles, sound definitions and the obsidian
@@ -2130,7 +2273,9 @@ share. The Ultima Iron Golem comes from `tools/gen_golem_*.py`, and the Necroman
 `tools/gen_necrotitan_*.py`. In the Nether, `tools/gen_piglin_ship.py` builds the ships,
 `tools/gen_soul_lava.py` soul lava and its ocean, `tools/gen_serpent.py` the two serpents and
 `tools/gen_magmatizm_*.py` Magmatizm and what belongs to him. `tools/gen_enchants.py` makes the
-Nether Reinforced Enchantment Table and the enchanted books.
+Nether Reinforced Enchantment Table and the enchanted books, and `tools/gen_osmatron_*.py` the
+blocks and the key of the Osmatron Trials, Osmatron and the Soul of Blight. (The arena itself is
+drawn by `scripts/osmatron_trials.js`.)
 
 Development checks:
 
@@ -2171,8 +2316,10 @@ Development checks:
   bucket), its pools, lakes and ocean, and the Piglin ships with their crews and chests;
   `serpent` the two serpents, in lava, in soul lava and turned to stone; `magmatizm` the Lava
   Totem, the shaking, all he does and the Soul of Fire; `botnether` what a Player makes of
-  them all; and `enchants` the Nether Reinforced Enchantment Table, its books, the anvil, and
-  what every enchant does to whom.
+  them all; `enchants` the Nether Reinforced Enchantment Table, its books, the anvil, and
+  what every enchant does to whom; `osmatron` the pillar, the key, the arena block by block, his
+  three phases, and each of his ten attacks: whether it hits who stands still and misses who does
+  what this page says; and `blight` the Soul of Blight.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -2183,6 +2330,19 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.18.0** (the Osmatron Trials)
+  - New: four blocks, the **Osmatronated Block Base**, the **Osmate Brick**, the **Osmatron Trials
+    Keyhole** and the **Obsidian Brick**. Stacked in that order in the Overworld they make a pillar.
+  - New: the **Osmatron Trial Key**, which Magmatizm drops. Put it in the keyhole and a giant arena
+    spreads out from the pillar: walls 48 blocks high, and eight giant pillars. It flattens
+    everything within 62 blocks, so it asks first.
+  - New: **Osmatron**, a boss the size of a titan: six black claws, a black hull, and a giant red
+    brain with miniguns, rockets and a laser. 100,000 health, three phases and ten attacks.
+  - New: the **Soul of Blight**, which he drops: a minigun, homing rockets, a beam and a mind crush,
+    and no poison or wither for whoever carries it.
+  - Changed: Players know all of these: how to call him, how to beat him and how the blocks are
+    made. They run from him.
 
 - **1.17.0** (Nether enchants, and repairs)
   - Fixed: where **Piglin ships** should have been there were only square slabs of soul lava. The

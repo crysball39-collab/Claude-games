@@ -950,6 +950,7 @@ function doEvent(e, d, other) {
     e.groups.delete(g);
     e.groups.add(g);
   }
+  for (const [id, v] of Object.entries(d.set_property ?? {})) e.setProperty(id, v);
   for (const s of d.sequence ?? []) doEvent(e, s, other);
   if (d.randomize?.length) {
     let at = Math.random() * d.randomize.reduce((n, r) => n + (r.weight ?? 1), 0);
@@ -2280,6 +2281,8 @@ class Dimension {
       e.components["minecraft:variant"].value = { "zt:as_loyalist": 0, "zt:as_priest": 1, "zt:as_zealot": 2, "zt:as_templar": 3 }[opts.spawnEvent];
     }
     this.entities.push(e);
+    // (what one of the pack's own does as it's made: another event can be asked for instead)
+    doEvent(e, ENTITIES[id]?.does?.[opts?.spawnEvent ?? "minecraft:entity_spawned"]);
     timeouts.push({ fn: () => world.afterEvents.entitySpawn.fire({ entity: e, cause: "Spawned" }), at: tickCounter });
     return e;
   }

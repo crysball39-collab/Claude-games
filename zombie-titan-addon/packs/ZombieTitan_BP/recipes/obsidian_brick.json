@@ -1,0 +1,29 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:obsidian_brick"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"OO",
+			"OO"
+		],
+		"key": {
+			"O": {
+				"item": "minecraft:obsidian"
+			}
+		},
+		"unlock": [
+			{
+				"item": "minecraft:obsidian"
+			}
+		],
+		"result": {
+			"item": "zt:obsidian_brick",
+			"count": 4
+		}
+	}
+}

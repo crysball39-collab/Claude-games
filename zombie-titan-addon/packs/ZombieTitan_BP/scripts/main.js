@@ -1,7 +1,8 @@
 // Titans add-on: wires game events to the titan, minion and item logic, the Players, Glowite
 // and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
-// fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave; and
-// what's new in the Nether: soul lava, the Obsidian Piglin ships, the Lava Serpent and Magmatizm.
+// fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave;
+// what's new in the Nether: soul lava, the Obsidian Piglin ships, the Lava Serpent and Magmatizm;
+// and the Osmatron Trials, Osmatron, and the soul he leaves.
 import { system, world } from "@minecraft/server";
 import * as Allies from "./allies.js";
 import * as Bot from "./bot.js";
@@ -41,11 +42,14 @@ import * as Necro from "./necromancer.js";
 import * as Nether from "./nether_gen.js";
 import * as Nukes from "./nukes.js";
 import * as Obsidian from "./obsidian.js";
+import { onKilled as osmatronKilled } from "./osmatron.js";
+import * as Trials from "./osmatron_trials.js";
 import * as Radiation from "./radiation.js";
 import * as Serum from "./serum.js";
 import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
 import * as Soul from "./soul_lava.js";
+import * as SoulOfBlight from "./soul_of_blight.js";
 import * as SoulOfFire from "./soul_of_fire.js";
 import * as Staff from "./staff.js";
 import * as Stun from "./stun.js";
@@ -102,6 +106,7 @@ world.afterEvents.entityDie.subscribe(
     // (what radiation killed may rise again)
     Radiation.onDeath(deadEntity, damageSource);
     Table.onKilled(deadEntity, damageSource);
+    osmatronKilled(deadEntity, damageSource.damagingEntity);
   }),
 );
 world.afterEvents.entityHurt.subscribe(
@@ -164,6 +169,7 @@ world.afterEvents.playerPlaceBlock.subscribe(
     Sense.soundAt(Bot.live(), dimension, block.location, "place");
     if (block.typeId === Soul.BLOCK) Soul.placed(player, block);
     else Soul.disturbed(dimension, block.location);
+    Trials.onPlaced(block, player);
     People.sawWork(player, block.typeId, block.location, "place");
   }),
 );
@@ -234,6 +240,7 @@ world.afterEvents.entityDie.subscribe(
     Staff.onPlayerDeath(p.id);
     Dreaded.onPlayerDeath(p.id);
     SoulOfFire.onPlayerDeath(p.id);
+    SoulOfBlight.onPlayerDeath(p.id);
     Fires.putOut(p.id);
     Powers.forget(p.id);
   }),
@@ -308,6 +315,7 @@ function itemUsed({ source, itemStack }) {
   else if (id === Staff.ITEM) Staff.onUse(source);
   else if (id === Dreaded.ITEM) Dreaded.onUse(source);
   else if (id === SoulOfFire.ITEM) SoulOfFire.onUse(source);
+  else if (id === SoulOfBlight.ITEM) SoulOfBlight.onUse(source);
   else if (id === Totem.TOTEM) Totem.onUse(source);
   else if (id === "minecraft:bucket") Soul.bucketUsed(source);
   else if (bookOf(id)) Table.onBookUsed(source, /** @type {string} */ (id));
@@ -409,6 +417,8 @@ world.afterEvents.playerLeave.subscribe(
     Table.forget(playerId);
     Soul.forgetPlayer(playerId);
     SoulOfFire.forgetPlayer(playerId);
+    SoulOfBlight.forgetPlayer(playerId);
+    Trials.forget(playerId);
     Totem.forgetPlayer(playerId);
     doorsUsedAt.delete(playerId);
   }),
@@ -457,6 +467,7 @@ const EACH_TICK = [
   ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["fires", Fires.firesTick], ["enchants", Powers.powersTick], ["enchanting table", Table.tableTick],
   ["soul lava", Soul.soulTick], ["Nether", Nether.netherTick],
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
+  ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],
 ];
 system.runInterval(() => {
   const tick = system.currentTick;
