@@ -11,7 +11,9 @@ const m = D.mc;
  * @typedef {{item?: string, kind?: string, mat?: string, n?: number, one?: boolean, all?: boolean, half?: boolean, lots?: boolean, name: string}} Thing
  *   item: an id or a group ("log", "food"); kind: gear with no material said ("sword", "armor")
  * @typedef {{act: string, things?: Thing[], unknown?: string, mobs?: string[], mob?: string, who?: string, place?: string,
- *   pos?: {x: number, y?: number, z: number}, what?: string, mine?: boolean, self?: boolean, all?: boolean, ask?: boolean, raw?: string}} Intent
+ *   pos?: {x: number, y?: number, z: number}, what?: string, mine?: boolean, self?: boolean, all?: boolean, ask?: boolean, raw?: string,
+ *   n?: number, last?: boolean, hungry?: boolean, instead?: boolean}} Intent
+ *   (n: "10 more"; last: of what it was asked for before; instead: in place of what it's on)
  */
 
 // ---------------------------------------------------------------- how people type
@@ -95,6 +97,8 @@ says("stone", "ston stones");
 says("furnace", "furnance furnes furnice");
 says("half", "haf hlf");
 says("stop", "stp stahp stopp stahhp");
+says("nevermind", "nvm nvmd nvmind nevermid nevermined");
+says("actually", "actualy acctually actully acually");
 says("attack", "atack attak atk attac");
 says("build", "bild biuld buld bulid");
 says("find", "fnd");
@@ -306,7 +310,7 @@ function near(a, b) {
 const COMMON = new Set(("break breaks steve plant place think there where which light night right fight world other after first great still stand under about again going later " +
   "party peace quiet ready start today tower trust watch white whole wrong clean clear close happy large learn level quick round scary silly skill sleep small smart smile space speed " +
   "story super taste teach throw tired touch trade twice video visit waste weird worry worth house horse alone around another being could would should every found might never " +
-  "people person really friend please monster mobs cheat board beach bored brave stick").split(" "));
+  "people person really friend please monster mobs cheat board beach bored brave stick stuck stock stack sticky").split(" "));
 /** @param {string} w */
 function spelled(w) {
   if (w.length < 5 || VOCAB.includes(w) || COMMON.has(w)) return w;
@@ -467,6 +471,13 @@ function read(s, o) {
   const is = (re) => re.test(t);
   /** @returns {Intent} */
   const done = (act, more = {}) => ({ act, ask, ...more });
+  // the same again, or more of it
+  if (/^no more\b/.test(bare)) return done("stop");
+  const again = (bare + " ").replace(START, "").trim();
+  if (/^(?:(?:do|try) (?:it|that|this) (?:again|once more)|again|once more|(?:the )?same again|(?:i (?:need|want) |get me |give me )?another(?: one)?|(?:get me |give me )?one more(?: time)?)$/.test(again) ||
+      /^(?:(?:i|we) (?:still )?(?:need|want) |(?:get|give|bring|make|craft|find|fetch) (?:me |us )?)?(?:(?:a )?(?!no\b|any\b)\S+ )?more(?: of (?:that|those|them|it|these))?(?: please)?$/.test(again)) {
+    return done("again", { n: amount(again.replace(/\b(?:one more|another)(?: one| time)?\b/, "")).n });
+  }
   if (/^(?:ok |alright )?you (?:can|may) (?:go|leave)\b/.test(bare)) return done("free");
   // "let's ...": the two of them together
   const us = /^let us (.*)$/.exec(t)?.[1];
@@ -512,9 +523,16 @@ function read(s, o) {
     if (!mo && !who && is(/\bmy\b/)) return done("respect");
     return done("peace", { mobs: mo?.ids, mob: mo?.name, who });
   }
-  if (is(/^do not (?:break|take|steal|destroy|grief|go in|open)\b/)) return done("respect");
+  if (is(/^do not (?:break|take|steal|destroy|grief|go in|open)\b/) || is(/^stay (?:out|off|away)(?: of| from)? my\b/)) return done("respect");
   if (is(/^do not (?:move|go|leave)\b/)) return done("stay");
   if (is(/^do not\b/)) return done("stop");
+
+  // ---- how it's getting on
+  if (is(/^(?:are you|you are|you) stuck\b/) || is(/^(?:did you|you) get stuck\b/)) return done("stuck");
+  if (is(/\b(?:taking|take|takes) (?:so|too|that|this|you so|you too|you that|you this) long\b/) || is(/^how (?:much )?longer?\b/) || is(/^(?:almost|nearly) (?:done|there|finished|ready)\b/) ||
+      is(/^are you (?:almost|nearly) (?:done|there|finished|ready|back)\b/)) return done("doing");
+  if (is(/\b(?:did|have) you (?:just |ever )?(?:die|died|dead)\b/) || is(/^how (?:many times|often) (?:did|have) you (?:die|died)\b/)) return done("deaths");
+  if (is(/^how (?:many|much)(?: of (?:them|it|those|that))? (?:do|did|have) you (?:have|got|get|gotten|made|make|found|find)?(?: (?:so far|now|left|got))?$/)) return done("have", { last: true });
 
   // ---- questions about it and the world
   if (is(/\bwhat (?:are|were) you (?:doing|up to|working on|making|building|getting)\b/) || is(/^(?:are you busy|what is the plan|what is your plan|how is it going with|status|what now|what next)\b/) || is(/^are you (?:done|finished|ready)\b/) ||
@@ -568,7 +586,7 @@ function read(s, o) {
   if (mood || is(/\b(?:how are you|are you ok|you ok|you alright|how do you feel|how is it going|how you doing|are you (?:hurt|hungry|alright|sad|happy|mad|tired|good|fine|alive|bored)|how much (?:health|hp|hunger)|what level are you|your (?:health|hp|level|hearts?))\b/)) return done("status");
   if (is(/^it is (?:almost |nearly |getting |so |too |already )*(?:night|day|dark|late|morning)(?: time)?$/) && !is(/\b(?:too|so) dark/)) return done("time");
   if (is(/\b(?:what time|is it (?:day|night|morning|dark|late)|when (?:is|will) .*(?:day|night|morning|dark)|time is it|what day)\b/)) return done("time");
-  if (is(/\b(?:who are you|what is your name|your name|who is this)\b/)) return done("name");
+  if (is(/\b(?:who are you|what is your name|your name|who is this)\b/) || is(/^(?:tell me|talk) about (?:you|yourself)\b/)) return done("name");
   if (is(/\b(?:are you (?:a |an )?(?:bot|real|human|npc|ai|robot|person|computer|fake|mob|player)|you a bot|is this a bot|you are (?:a |an )?(?:bot|ai|npc|robot|fake))\b/)) return done("real");
   if (is(/\b(?:are we|are you my|be my|be|want to be|become|we are|you are my|can we be) (?:a |best |my )?(?:friends?|bestie|besties|team|teammates?|bff|partners?|allies|ally)\b/) || is(/^(?:friends|team up|team|let us team|teammates|truce|peace)$/)) return done("friend");
   if (is(/\bdo you (?:like|love|hate|trust|miss) (?:me|us)\b/)) return done("like");
@@ -583,7 +601,8 @@ function read(s, o) {
   }
   if (is(/^(?:come|get|run|go) (?:here|over here|over|back here|back to me|to me|closer)\b/) || is(/^(?:come|come here|over here|return|come back|here|teleport to me|tp to me|tp me|tp|meet me|come to (?:me|my .*))$/)) return done("come");
   if (is(/^(?:stay|wait|hold on|hold up|stand still|freeze|sit|stand here|stand there|remain|chill here|wait up|hang on)\b/) && !is(/\bwith\b/)) return done("stay");
-  if (is(/^(?:you can go|you can leave|you are free|go on|carry on|keep going|continue|resume|as you were|dismissed|go do|do your|do whatever|go play|go have fun|go explore|explore|go adventure|you are dismissed|free)\b/)) return done("free");
+  if (is(/^(?:go on|carry on|keep (?:going|at it|doing (?:that|it|what .*))|continue|resume|as you were|(?:go )?back to (?:it|work|what .*))\b/)) return done("goOn");
+  if (is(/^(?:you can go|you can leave|you are free|dismissed|go do|do your|do whatever|go play|go have fun|go explore|explore|go adventure|you are dismissed|free)\b/)) return done("free");
   if (is(/^(?:take|lead|guide|show|bring|walk|escort) (?:me|us)\b/) || is(/^(?:lead the way|show the way|you lead|let us go to|can we go to|go with me to)\b/)) {
     const place = placeIn(t.replace(/^(?:take|bring|show|lead) (?:me|us) home/, "$& my home"));
     const pos = coordsIn(t);
@@ -631,10 +650,12 @@ function read(s, o) {
     is(/^i (?:want|need|am trying|am going|have|would like) to (?:build|mine|dig|chop|farm|fight|explore|gather|clear)\b/) ||
     is(/^(?:i need (?:your )?help|work with me|mine with me|dig with me|chop with me|do what i do|copy me|build with me|farm with me|gather with me|let us (?:mine|work|dig|chop|farm)|mine together|i need a hand|a little help)\b/)) return done("help");
   if (is(/\bi am (?:lost|stuck)\b/)) return done("lost");
-  if (is(/\bi (?:am|have) (?:so |very |really )?(?:hungry|starving|no food)\b/) || is(/\bi need (?:to eat|food)\b/) || is(/^feed me\b/)) return done("get", { things: [{ item: "food", name: "food" }] });
+  if (is(/\bi (?:am|have) (?:so |very |really |still |getting |kinda |pretty |a bit |a little |also )*(?:hungry|starving|no food)\b/) || is(/\bi need (?:to eat|food)\b/) || is(/^feed me\b/)) return done("get", { things: [{ item: "food", name: "food" }], hungry: true });
   if (is(/\bi am (?:almost dead|dying|hurt|low|about to die|on low health|half a heart|nearly dead)\b/) || is(/^(?:heal me|low health|i need (?:health|healing))\b/)) return done("heal");
 
   // ---- things to do
+  if (is(/^(?:help (?:me|us) )?(?:smelt|cook|bake|burn) (?:this|that|it|these|those|them)\b/)) return done("offer", { what: "cook" });
+  if (is(/^(?:put|place|store|stash|dump|leave|deposit|drop off|drop|move) .*\b(?:in|into|inside)(?: the| my| your| our| a| that| this)* (?:chests?|barrels?|storage)\b/) || is(/^(?:store|stash|deposit|drop off) (?:your|the|all|every|everything)\b/)) return done("store");
   if (is(/\b(?:light (?:up|this|the|it|here|my|our)|(?:place|put|set)(?: down| up)?(?: some| more| a few| the| your)* ?torch(?:es)?|torch (?:this|the|up)|more light|it is (?:too |so |really )?dark|brighten)\b/)) return done("light");
   if (is(new RegExp(`^(?:help me |help us )?(?:build|make|construct|create|design)(?: me| us| yourself| you)?(?: a| an| the| my| our| your| another| one)*(?: \\w+)? ${HOUSE}\\b`))) return done("build", { what: "house", mine: is(/\b(?:me|us|my|our)\b/), self: is(/\byour(?:self)?\b/) });
   if (is(/^(?:help me |help us )?(?:build|make|construct|open|light|create)\b.*\bportal\b/)) return done("build", { what: "portal" });
@@ -652,6 +673,7 @@ function read(s, o) {
   if (is(/\benchant\b/) && !is(/table/)) return done("enchant");
   if (is(/^(?:repair|fix|mend)\b/)) return done("repair");
   if (is(/^(?:eat|go eat|have some food|eat something)\b/)) return done("eat");
+  if (is(/^(?:equip|wear|put on|use|hold|try) (?:this|that|it|these|those)\b/) || is(/^put (?:this|that|it|these|those) on\b/)) return done("offer");
   if (is(/^(?:equip|wear|put on|use)\b.*\b(?:armor|gear|helmet|chestplate|leggings|boots|shield)\b/)) return done("wear");
   if (is(/^(?:harvest|farm|replant|pick|water)\b.*\b(?:crops?|farm|fields?|plants?)\b/) || is(/^(?:go )?(?:farm|harvest)$/)) return done("harvest");
 
@@ -695,7 +717,7 @@ function read(s, o) {
   }
 
   // ---- little things
-  if (is(/^(?:jump|hop|bounce)\b/)) return done("emote", { what: "jump" });
+  if (is(/^(?:jump|hop|bounce|flip|(?:do )?(?:a )?(?:back ?|front ?)?flips?)\b/)) return done("emote", { what: "jump" });
   if (is(/^(?:dance|party|twerk|do a dance|bust a move)\b/)) return done("emote", { what: "dance" });
   if (is(/^(?:wave|say hi|say hello)\b/)) return done("emote", { what: "wave" });
   if (is(/^(?:sneak|crouch|shift|duck|get down)\b/)) return done("emote", { what: "sneak" });
@@ -719,17 +741,37 @@ function read(s, o) {
 }
 
 /** Acts that make it do something (the rest it just answers). */
-export const DOES = new Set(["unfollow", "unguard", "unhelp", "stop", "away", "aside", "follow", "come", "stay", "free", "lead", "goto", "sleep", "home", "guard", "attack", "help",
+export const DOES = new Set(["unfollow", "unguard", "unhelp", "stop", "goOn", "again", "stuck", "store", "away", "aside", "follow", "come", "stay", "free", "lead", "goto", "sleep", "home", "guard", "attack", "help",
   "recover", "heal", "alert", "mineThat", "place", "offer", "light", "build", "drop", "trade", "enchant", "repair", "eat", "wear", "harvest", "give", "get", "emote", "duel", "peace"]);
 
+/** How someone who's changed their mind begins ("actually, ", "nvm, ", "forget the wood, "), and how they end. */
+const CHANGED = /^(?:(?:nevermind (?:that|it|the \w+)|nevermind|forget (?:about )?(?:it|that|the \w+)|(?:i )?changed my mind|scratch that|on second thought|not that(?: one)?|actually|instead|no(?! (?:more|one|way|need|problem|thanks|idea|clue|u)\b)|wait|hmm+|oh|ok|well|so|,)(?: |$))+/;
+const INSTEAD = / (?:instead(?: of .*)?|rather)$/;
 /**
  * What someone said, as one or more things asked ("get some wood then make me a sword").
  * @param {string} text @param {{names?: string[], people?: string[]}} [o] names: what the Player is called; people: who else there is
  * @returns {Intent[]}
  */
 export function understand(text, o = {}) {
-  const t = unnamed(plain(text), o.names ?? []).replace(/\bgo and (?=get|find|fetch|bring|mine|chop|kill|build|make|look|grab|collect)/g, "");
+  let t = unnamed(plain(text), o.names ?? []).replace(/\bgo and (?=get|find|fetch|bring|mine|chop|kill|build|make|look|grab|collect)/g, "");
   if (!t || t === "?") return [{ act: t ? "chat" : "greet", what: t }];
+  // "actually, get me stone instead": in place of what it's on
+  let instead = false;
+  const turn = CHANGED.exec(t)?.[0] ?? "";
+  if (/actually|nevermind|forget|changed|scratch|second|not that|instead|\bno\b/.test(turn)) {
+    const left = t.slice(turn.length).trim();
+    if (!left || left === "?") {
+      if (/changed|second|not that/.test(turn)) return [{ act: "stop", what: "changed" }];
+      if (/nevermind|forget|scratch/.test(turn)) return [{ act: "stop" }];
+    } else if (DOES.has(read(left.replace(INSTEAD, ""), o).act)) {
+      t = left;
+      instead = true;
+    }
+  }
+  if (INSTEAD.test(t)) {
+    t = t.replace(INSTEAD, "");
+    instead = true;
+  }
   /** @type {Intent[]} */
   const out = [];
   const parts = t.split(/ (?:, )?(?:and then|then|after that|and after that) /);
@@ -748,6 +790,7 @@ export function understand(text, o = {}) {
     out.push(read(cur, o));
   }
   // (a "hi" before a request is just manners)
+  if (instead && out.length) out[0].instead = true;
   const real = out.filter((x) => !["greet", "chat", "yes", "thanks"].includes(x.act));
   return (real.length ? real : out.slice(0, 1)).slice(0, 4);
 }

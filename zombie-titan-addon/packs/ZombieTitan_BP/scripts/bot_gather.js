@@ -10,6 +10,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
+import { some } from "./bot_lines.js";
 import * as Inv from "./bot_inv.js";
 import * as S from "./bot_skills.js";
 import * as Sense from "./bot_senses.js";
@@ -111,19 +112,21 @@ export const nice = (id) => D.bare(String(id)).replace(/_/g, " ");
 /**
  * Get to having n of something (an item id or a group: "planks", "log", "food", "coal", "wool",
  * "stone_tool"), doing whatever it takes. True when it has them. exact: that very thing, not a
- * better tool of the kind (for someone who asked for it).
- * @param {any} bot @param {string} want @param {number} [n] @param {{depth?: number, deadline?: number, exact?: boolean}} [o]
+ * better tool of the kind (for someone who asked for it). just: that many and no more (someone's
+ * waiting for it).
+ * @param {any} bot @param {string} want @param {number} [n] @param {{depth?: number, deadline?: number, exact?: boolean, just?: boolean}} [o]
  * @returns {Generator<undefined, boolean>}
  */
 export function* obtain(bot, want, n = 1, o = {}) {
   const depth = o.depth ?? 0;
   const id = D.GROUPS[want] || want === "food" ? want : m(want);
-  if (Inv.count(bot, id) >= n) return true;
+  // ("food" is food that's ready to eat)
+  if (Inv.count(bot, id === "food" ? "meal" : id) >= n) return true;
   // a better one of the same tool will do
   if (n === 1 && !o.exact && hasAsGood(bot, id)) return true;
   if (depth > 9 || timeUp(o)) return false;
-  const sub = { depth: depth + 1, deadline: o.deadline ?? system.currentTick + 36000 };
-  if (depth === 0) doing(bot, "getting " + nice(id));
+  const sub = { depth: depth + 1, deadline: o.deadline ?? system.currentTick + 36000, just: o.just };
+  if (depth === 0) doing(bot, "getting " + some(n, id));
   if (yield* fromStash(bot, id, n)) return true;
   if (id === "planks") return yield* makePlanks(bot, n, sub);
   if (id === "food") return yield* getFood(bot, n, sub);
@@ -450,8 +453,8 @@ function digsLeft(bot) {
   return n;
 }
 /**
- * Before it goes deep: a pickaxe that'll last (or a spare one), and some wood to make another, a
- * table and torches down there.
+ * Before it goes deep: a pickaxe that'll last (or a spare one), some wood to make another, a
+ * table and torches down there, and something to eat, if there's an animal about.
  * @param {any} bot @param {any} o
  */
 function* provision(bot, o) {
@@ -461,7 +464,39 @@ function* provision(bot, o) {
   if (digsLeft(bot) < 140 && Inv.count(bot, "stone_tool") >= 3 && wood() >= 1 + (nearStation(bot, "minecraft:crafting_table") || Inv.has(bot, m("crafting_table")) ? 0 : 4)) {
     yield* craftUp(bot, /** @type {any} */ (D.recipeFor(PICKS[2])), Inv.count(bot, PICKS[2]) + 1, sub);
   }
+  if (Inv.count(bot, "food") < 3 && !underground(bot) && !isNight() && findPrey(bot, [...Sense.FOOD_ANIMALS], 24)) {
+    yield* getFood(bot, 4, { ...sub, deadline: system.currentTick + 1500 });
+  }
 }
+/** Has it a weapon worth the name (a stone sword, or better)? @param {any} bot */
+export function armed(bot) {
+  const w = Inv.bestWeapon(bot);
+  return !!w && D.toolInfo(w).damage >= 5;
+}
+/** Has it no weapon, and all it takes for a stone sword on it? @param {any} bot */
+export function canArm(bot) {
+  if (armed(bot) || system.currentTick - (bot.swordTriedAt ?? -1e9) < 600 || Inv.count(bot, "stone_tool") < 2) return false;
+  const planks = Inv.count(bot, "planks") + Inv.count(bot, "log") * 4;
+  const stick = Inv.has(bot, m("stick"));
+  const table = nearStation(bot, "minecraft:crafting_table") || Inv.has(bot, m("crafting_table"));
+  return planks >= (stick ? 0 : 2) + (table ? 0 : 4);
+}
+/** A stone sword, made on the spot from what it has on it. @param {any} bot */
+export function* armItself(bot) {
+  if (!canArm(bot)) return false;
+  bot.swordTriedAt = system.currentTick;
+  return yield* craftUp(bot, /** @type {any} */ (D.recipeFor(m("stone_sword"))), 1, { depth: 5, deadline: system.currentTick + 600 });
+}
+/** Down a mine with no pickaxe left: another one, made on the spot from what it has on it. @param {any} bot */
+S.hooks.pickaxe = function* (bot) {
+  const now = system.currentTick;
+  if (pickTier(bot) > 0 || now - (bot.pickTriedAt ?? -1e9) < 600 || Inv.count(bot, "stone_tool") < 3) return false;
+  const planks = Inv.count(bot, "planks") + Inv.count(bot, "log") * 4;
+  const table = nearStation(bot, "minecraft:crafting_table") || Inv.has(bot, m("crafting_table"));
+  if (planks + Inv.count(bot, m("stick")) / 2 < 1 + (table ? 0 : 4)) return false;
+  bot.pickTriedAt = now;
+  return yield* craftUp(bot, /** @type {any} */ (D.recipeFor(PICKS[2])), 1, { depth: 5, deadline: now + 600 });
+};
 /** Iron it still needs for the gear it's after, past what it has: one trip down does for several things. @param {any} bot */
 export function ironWanted(bot) {
   let n = 0;
@@ -495,7 +530,7 @@ export function* gatherBlocks(bot, item, n, spec, o) {
   // stones come slowly: just enough for its first tools)
   const had = Inv.count(bot, item);
   const first = pickTier(bot) <= 1;
-  const goal = item === m("raw_iron") ? had + Math.max(n - had, Math.min(16, ironWanted(bot)))
+  const goal = o.just ? n : item === m("raw_iron") ? had + Math.max(n - had, Math.min(16, ironWanted(bot)))
     : BULK.has(item) ? Math.max(n, had + (item === "log" ? (first && !had ? 0 : 6) : first ? 8 : 16)) : n;
   while (Inv.count(bot, item) < goal) {
     if (timeUp(o) || bot.abort) return Inv.count(bot, item) >= n;
@@ -792,9 +827,12 @@ export function* stripMine(bot, spec, item, n, o) {
   const y = Math.max(range.min + 6, Math.min(range.max - 8, spec.y));
   // something to dig with (a broken pickaxe gets replaced on the spot)
   const tools = function* () {
+    // (and something to fight with: what lives down there won't wait for it)
+    if (canArm(bot)) yield* armItself(bot);
     if (G_TIER(bot) >= Math.max(1, tierFor(spec.blocks))) return true;
     return yield* toolFor(bot, [...spec.blocks, m("stone")], o);
   };
+  const blunt = () => G_TIER(bot) < Math.max(1, tierFor(spec.blocks));
   if (!(yield* tools())) return false;
   if (!spec.depth && B.feet(bot).y - y > 15) yield* provision(bot, o);
   // the mine it dug before, if that's nearer to where it wants to be than here
@@ -844,7 +882,8 @@ export function* stripMine(bot, spec, item, n, o) {
     f = B.feet(bot);
     const dir = CARD[bot.mineDir];
     const goal = { x: f.x + dir.x * (Math.abs(dy) + 1), y: f.y + dy, z: f.z + dir.z * (Math.abs(dy) + 1), r: Math.abs(dy) <= 2 ? 0.5 : 1 };
-    const ok = yield* S.goTo(bot, goal, { tries: 2, weight: 5, maxNodes: 2500 });
+    const ok = yield* S.goTo(bot, goal, { tries: 2, weight: 5, maxNodes: 2500, interrupt: blunt });
+    if (blunt()) continue;
     note();
     if (!shut && ok) {
       shut = true;
@@ -865,7 +904,8 @@ export function* stripMine(bot, spec, item, n, o) {
     const f = B.feet(bot);
     const dir = CARD[bot.mineDir];
     const wet = wetAhead(bot, f, dir, 6);
-    const ok = !wet && (yield* S.goTo(bot, { x: f.x + dir.x * 6, y: f.y, z: f.z + dir.z * 6, r: 0.5 }, { tries: 2, maxNodes: 900 }));
+    const ok = !wet && (yield* S.goTo(bot, { x: f.x + dir.x * 6, y: f.y, z: f.z + dir.z * 6, r: 0.5 }, { tries: 2, maxNodes: 900, interrupt: blunt }));
+    if (blunt()) continue;
     note();
     if (yield* mineSeen(bot, spec, item, n)) return true;
     if (yield* caves()) return true;
@@ -944,7 +984,8 @@ export function underground(bot) {
 export function* toSurface(bot) {
   if (bot.entity.dimension.id !== "minecraft:overworld" || !underground(bot)) return true;
   doing(bot, "heading up to the surface");
-  // back out the way it came in, if that isn't far
+  // back out the way it came in, if it knows it and that isn't far
+  if ((yield* S.backOut(bot)) && !underground(bot)) return true;
   const door = bot.lastOpen;
   if (door?.dim === bot.entity.dimension.id && B.dist(door.pos, bot.entity.location) < 90) {
     if ((yield* S.goTo(bot, { ...door.pos, r: 2 }, { tries: 2 })) && !underground(bot)) return true;
@@ -975,29 +1016,64 @@ function wetAt(bot, x, z) {
     return false;
   }
 }
+/** How far it takes in the land around it as it goes: the squares (16 by 16) it's seen are no news. */
+const SIGHT = 26;
+/** @param {any} bot @param {number} x @param {number} z @param {number} [r] */
+function markSeen(bot, x, z, r = SIGHT) {
+  const dim = bot.entity.dimension.id;
+  if (bot.ground?.dim !== dim) bot.ground = { dim, seen: new Set() };
+  const seen = bot.ground.seen;
+  for (let cx = Math.floor((x - r) / 16); cx <= Math.floor((x + r) / 16); cx++) {
+    for (let cz = Math.floor((z - r) / 16); cz <= Math.floor((z + r) / 16); cz++) {
+      if (Math.hypot(cx * 16 + 8 - x, cz * 16 + 8 - z) <= r) seen.add(cx * 65536 + cz);
+    }
+  }
+  // (the oldest go first: animals wander, trees grow back)
+  if (seen.size > 700) for (const k of seen) {
+    seen.delete(k);
+    if (seen.size <= 600) break;
+  }
+}
+/** The land it's walking past goes down as seen. @param {any} bot */
+export function lookAbout(bot) {
+  if (!underground(bot)) markSeen(bot, bot.entity.location.x, bot.entity.location.z);
+}
+/** How much of the land on a walk that way it hasn't seen. @param {any} bot @param {Vector3} l @param {{x: number, z: number}} f @param {number} far */
+function news(bot, l, f, far) {
+  const seen = bot.ground?.dim === bot.entity.dimension.id ? bot.ground.seen : undefined;
+  const fresh = new Set();
+  for (let d = 16; d <= far + 16; d += 16) {
+    for (const side of [-16, 0, 16]) {
+      const k = Math.floor((l.x + f.x * d - f.z * side) / 16) * 65536 + Math.floor((l.z + f.z * d + f.x * side) / 16);
+      if (!seen?.has(k)) fresh.add(k);
+    }
+  }
+  return fresh.size;
+}
 /**
- * Go and look somewhere new: a walk of `far` blocks in a direction it hasn't been, onto
- * whatever height the land is.
+ * Go and look somewhere new: a walk of `far` blocks the way there's the most land it hasn't seen
+ * (rather on than back, rather near home than far from it, rather dry), onto whatever height it is.
  * @param {any} bot @param {{far?: number, from?: Vector3, maxNodes?: number, until?: () => any}} [o] until: it has found what it was looking for
  */
 export function* explore(bot, o = {}) {
   const far = o.far ?? 40;
   const l = bot.entity.location;
-  bot.visited ??= [];
-  const seenNear = (x, z) => bot.visited.filter((v) => Math.hypot(v.x - x, v.z - z) < far * 0.7).length;
+  lookAbout(bot);
+  // (near home, or where it started, if there's a choice)
+  const anchor = bot.home && bot.home.dim === bot.entity.dimension.id ? bot.home.pos
+    : bot.known.start && bot.known.start.dim === bot.entity.dimension.id ? bot.known.start.pos : undefined;
   let best;
-  let bestScore = Infinity;
-  for (let k = 0; k < 8; k++) {
-    const yaw = (bot.exploreYaw ?? Math.random() * 360) + k * 45 + (Math.random() - 0.5) * 30;
+  let bestScore = -Infinity;
+  const from = bot.exploreYaw ?? Math.random() * 360;
+  for (let k = 0; k < 12; k++) {
+    const yaw = from + k * 30 + (Math.random() - 0.5) * 16;
     const f = B.forward(yaw);
     const x = l.x + f.x * far;
     const z = l.z + f.z * far;
-    // keep near home (or where it started), a bit
-    const anchor = bot.home && bot.home.dim === bot.entity.dimension.id ? bot.home.pos
-      : bot.known.start && bot.known.start.dim === bot.entity.dimension.id ? bot.known.start.pos : undefined;
-    const fromHome = anchor ? Math.hypot(x - anchor.x, z - anchor.z) / 80 : 0;
-    const score = seenNear(x, z) + k * 0.15 + fromHome + (wetAt(bot, x, z) ? 1.5 : 0);
-    if (score < bestScore) {
+    const turn = Math.min(k, 12 - k) * 30;
+    const score = news(bot, l, f, far) - turn / 60 - (anchor ? Math.hypot(x - anchor.x, z - anchor.z) / 24 : 0) -
+      (wetAt(bot, x, z) ? 4 : 0) - (wetAt(bot, l.x + f.x * far * 0.5, l.z + f.z * far * 0.5) ? 2 : 0);
+    if (score > bestScore) {
       bestScore = score;
       best = { yaw, x, z };
     }
@@ -1008,11 +1084,13 @@ export function* explore(bot, o = {}) {
   // (ore on a cliff, a dropped thing: it stops for what it sees on its way)
   let t = 0;
   let found;
+  let saw = false;
   for (let stops = 0; stops < 4; stops++) {
     found = undefined;
     yield* S.goTo(bot, { x: Math.floor(best.x), z: Math.floor(best.z), r: 4 }, { tries: 2, maxNodes: o.maxNodes ?? 2500,
       interrupt: () => {
-        if (o.until?.()) return true;
+        if (o.until?.()) return (saw = true);
+        if (t % 16 === 8) lookAbout(bot);
         if (++t % 16 === 0 && pickTier(bot) >= 1) found = nextBlock(bot, GOOD_ORES, 9, 5, 12);
         return !!found;
       } });
@@ -1020,9 +1098,11 @@ export function* explore(bot, o = {}) {
     yield* mineCluster(bot, found, GOOD_ORES, 16);
   }
   const moved = B.flat(bot.entity.location, l);
-  bot.visited.push({ x: Math.floor(l.x), z: Math.floor(l.z) });
-  if (bot.visited.length > 60) bot.visited.shift();
-  if (moved < far * 0.4) bot.exploreYaw = best.yaw + 90 + Math.random() * 180;
+  // no way through there: that's that as well
+  if (moved < far * 0.4 && !saw) {
+    markSeen(bot, best.x, best.z);
+    markSeen(bot, (l.x + best.x) / 2, (l.z + best.z) / 2, 14);
+  }
   return moved > far * 0.4;
 }
 
@@ -1150,12 +1230,11 @@ function* getWool(bot, n, o) {
  */
 export function* getFood(bot, n, o) {
   o = { ...o, deadline: o?.deadline ?? system.currentTick + 9600 };
-  const good = (id) => !!D.FOOD[D.bare(id)] && !D.BAD_FOOD.has(D.bare(id)) && !/^minecraft:(beef|porkchop|mutton|chicken|rabbit|cod|salmon|potato)$/.test(id);
-  const count = () => Inv.count(bot, good);
+  const count = () => Inv.count(bot, "meal");
   const isRaw = (id) => /^minecraft:(beef|porkchop|mutton|chicken|rabbit|cod|salmon|potato)$/.test(id);
   const MEAT = { "minecraft:cow": m("beef"), "minecraft:mooshroom": m("beef"), "minecraft:pig": m("porkchop"), "minecraft:sheep": m("mutton"),
     "minecraft:chicken": m("chicken"), "minecraft:rabbit": m("rabbit") };
-  for (let round = 0; round < 10 && count() < n; round++) {
+  for (let round = 0; round < 12 + n && count() < n; round++) {
     if (timeUp(o)) break;
     const raw = Inv.count(bot, isRaw);
     if (Inv.count(bot, m("wheat")) >= 3) {
@@ -1180,7 +1259,7 @@ export function* getFood(bot, n, o) {
     if (underground(bot)) yield* toSurface(bot);
     yield* explore(bot, { far: 48, until: () => (system.currentTick + bot.phase) % 20 === 0 && !!findPrey(bot, [...Sense.FOOD_ANIMALS]) });
   }
-  return count() >= n || Inv.count(bot, "food") >= n;
+  return count() >= n;
 }
 
 /**

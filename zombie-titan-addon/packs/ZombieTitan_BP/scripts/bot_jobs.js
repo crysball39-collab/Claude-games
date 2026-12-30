@@ -11,7 +11,7 @@ import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
-import { FACTS, TIPS, called, line, listed, pick, say, some } from "./bot_lines.js";
+import { FACTS, TIPS, aThing, called, line, listed, pick, say, some } from "./bot_lines.js";
 import * as N from "./bot_nether.js";
 import * as People from "./bot_people.js";
 import * as Sense from "./bot_senses.js";
@@ -116,7 +116,10 @@ export function* runJob(bot) {
       // a long one: how it's going, now and then
       if (job.ticks % 3600 === 2400 && kind.so) {
         const how = kind.so(bot, job);
-        if (how) say(bot, line(bot, "so_far", { x: how, n: job.who }), { reply: true });
+        if (/^I've/.test(how)) say(bot, how, { reply: true });
+        else if (/^getting /.test(how)) say(bot, "still " + how, { reply: true });
+        else if (how) say(bot, line(bot, "so_far", { x: how, n: job.who }), { reply: true });
+        else if (job.kind === "get" && bot.doing && !/^bringing/.test(bot.doing)) say(bot, line(bot, "nothing_yet", { x: bot.doing, n: job.who }), { reply: true });
       }
       yield;
     }
@@ -157,9 +160,11 @@ export function diedAtIt(bot) {
 /** Things it doesn't hand to just anyone. */
 const PRECIOUS = /diamond|netherite|emerald|ender_|blaze_rod|elytra|totem|golden_apple|enchanted|nether_star/;
 
+/** "food" someone asks for is food that's ready to eat: no rotten flesh, nothing raw. @param {string} id */
+const kindOf = (id) => (id === "food" ? "meal" : id);
 /** How many of a thing it keeps for itself (its own pickaxe, a few torches, something to eat). @param {any} bot @param {string} id */
 export function keeps(bot, id) {
-  const have = Inv.count(bot, id);
+  const have = Inv.count(bot, kindOf(id));
   if (!have) return 0;
   if (id === "food") return Math.min(have, 3);
   if (id === "coal" || id === m("coal")) return Math.min(have, 2);
@@ -183,15 +188,26 @@ export function keeps(bot, id) {
   return 0;
 }
 /** What it can spare. @param {any} bot @param {string} id */
-const spare = (bot, id) => Math.max(0, Inv.count(bot, id) - keeps(bot, id));
+const spare = (bot, id) => Math.max(0, Inv.count(bot, kindOf(id)) - keeps(bot, id));
+/** "4 cooked mutton and a bread": what a part of a job comes to, as it has it. @param {any} bot @param {Part} t @param {number} n */
+function inWords(bot, t, n) {
+  if (t.item !== "food") return some(n, t.item);
+  const out = [];
+  for (const id of Inv.idsOf(bot, "meal")) {
+    const k = Math.min(n, Inv.count(bot, id));
+    if (k > 0 && out.length < 3) out.push(some(k, id));
+    n -= k;
+  }
+  return out.length ? listed(out) : "some food";
+}
 
 /** How many someone means when they don't say. @param {string} id */
 function usual(id) {
   const b = D.bare(id);
   if (/^(cobblestone|cobbled_deepslate|stone|netherrack)$/.test(b)) return 32;
   if (/^(log|planks|dirt|sand|gravel|torch|arrow|redstone|glass|rail|glass_pane|stone_bricks)$|_planks$|_log$|_slab$|_stairs$/.test(b)) return 16;
-  if (/^(coal|iron_ingot|raw_iron|copper_ingot|raw_copper|food|stick|lapis_lazuli|ladder|wheat_seeds|wheat|quartz|glowstone_dust|bone|gunpowder)$/.test(b)) return 8;
-  if (/^(gold_ingot|raw_gold|leather|string|feather|flint|bread|beef|porkchop|mutton|chicken|potato|carrot)$|^cooked_|^baked_|_fence$/.test(b)) return 5;
+  if (/^(coal|iron_ingot|raw_iron|copper_ingot|raw_copper|stick|lapis_lazuli|ladder|wheat_seeds|wheat|quartz|glowstone_dust|bone|gunpowder)$/.test(b)) return 8;
+  if (/^(food|gold_ingot|raw_gold|leather|string|feather|flint|bread|beef|porkchop|mutton|chicken|potato|carrot)$|^cooked_|^baked_|_fence$/.test(b)) return 5;
   if (/^(diamond|emerald|wool|paper|book|sugar_cane|clay_ball|slime_ball)$|_wool$/.test(b)) return 3;
   if (/^(ender_pearl|ender_eye|blaze_rod|apple)$/.test(b)) return 2;
   if (b === "obsidian") return 10;
@@ -278,11 +294,11 @@ function first(bot, id) {
 
 /**
  * Get to having n of a thing: from around here, from the Nether, or from a villager.
- * @param {any} bot @param {string} id @param {number} n @param {number} ticks
+ * @param {any} bot @param {string} id @param {number} n @param {number} ticks @param {boolean} [just] someone's waiting: that many, and no extra for itself
  */
-function* fetch(bot, id, n, ticks) {
+function* fetch(bot, id, n, ticks, just) {
   const dim = bot.entity.dimension.id;
-  const o = { deadline: system.currentTick + ticks, exact: true };
+  const o = { deadline: system.currentTick + ticks, exact: true, just };
   const part = netherPart(bot, id);
   if (part && Inv.count(bot, part === id ? id : part) < (part === id ? n : 1)) {
     const k = part === id ? n : Math.max(1, D.recipeFor(id)?.needs[part] ?? 1);
@@ -295,7 +311,7 @@ function* fetch(bot, id, n, ticks) {
     if (part === id) return Inv.count(bot, id) >= n;
   } else if (!part && dim === NETHER && Inv.count(bot, id) < n && !(yield* N.goOut(bot))) return false;
   if (gettable(bot, id) && (yield* G.obtain(bot, id, n, o))) return true;
-  if (Inv.count(bot, id) >= n || !sold(id)) return Inv.count(bot, id) >= n;
+  if (Inv.count(bot, kindOf(id)) >= n || !sold(id)) return Inv.count(bot, kindOf(id)) >= n;
   // a villager has it
   const v = St.villagersNear(bot, 40).length ? undefined : W.recall("village", bot.entity.dimension.id, bot.entity.location)[0];
   if (v) {
@@ -410,7 +426,16 @@ function farFrom(bot, name) {
 }
 
 /** What it has of what a job is for, less its own. @param {any} bot @param {Part} t */
-const gotOf = (bot, t) => Math.max(0, Math.min(t.n, Inv.count(bot, t.item) - (t.keep ?? 0)));
+const gotOf = (bot, t) => Math.max(0, Math.min(t.n, Inv.count(bot, kindOf(t.item)) - (t.keep ?? 0)));
+/** What it has that only wants smelting to be what they asked for: raw iron, sand for glass. @param {any} bot @param {Part} t @returns {[string, number] | undefined} */
+function rawOf(bot, t) {
+  let best;
+  for (const id of G.SMELT_FROM[t.item] ?? []) {
+    const n = Math.min(t.n - gotOf(bot, t), Inv.count(bot, id));
+    if (n > 0 && n > (best?.[1] ?? 0) && !/_ore$|_log$/.test(id)) best = /** @type {[string, number]} */ ([id, n]);
+  }
+  return best;
+}
 
 /** To whoever asked, with what it got for them. @param {any} bot @param {any} job */
 function* deliver(bot, job) {
@@ -424,10 +449,10 @@ function* deliver(bot, job) {
     return lots.length ? true : "over";
   }
   if (!lots.length) {
-    if (!job.gave) say(bot, line(bot, "cant_get", { n: job.who, x: listed(lack.map((t) => called(t.item))) }), { reply: true });
+    if (!job.gave) say(bot, line(bot, "cant_get", { n: job.who, x: listed(lack.map((t) => (t.item === "food" ? "food" : some(t.n, t.item)))) }), { reply: true });
     return "over";
   }
-  const what = listed(lots.map((t) => some(gotOf(bot, t), t.item)));
+  const what = listed(lots.map((t) => inWords(bot, t, gotOf(bot, t))));
   if (!job.told && job.kind === "get" && farFrom(bot, job.who) > 14) say(bot, line(bot, "got_it", { x: what, n: job.who }), { reply: true });
   job.told = true;
   G.doing(bot, `bringing ${job.who} ${what}`);
@@ -441,7 +466,7 @@ function* deliver(bot, job) {
   }
   const p = People.personNamed(job.who);
   for (const t of lots) {
-    const k = yield* People.handOver(bot, p, t.item, gotOf(bot, t));
+    const k = yield* People.handOver(bot, p, kindOf(t.item), gotOf(bot, t));
     t.n -= k;
     if (k) job.gave = true;
   }
@@ -466,6 +491,8 @@ function* reach(bot, to, o = {}) {
 /** Lights a mob keeps away from. */
 const LIGHTS = ["torch", "lantern", "glowstone", "sea_lantern", "lit_pumpkin", "campfire", "soul_torch", "soul_lantern", "lit_redstone_lamp", "end_rod", "shroomlight"].map(m);
 
+/** Is this one of what a person wants dead? @param {any} job @param {Entity} e @param {string} type */
+export const isQuarry = (job, e, type) => (job.eid ? job.eid === e.id : job.ids ? job.ids.includes(type) : Sense.hostile(e));
 /** The nearest thing a person wants dead. @param {any} bot @param {any} job @returns {Entity | undefined} */
 function quarry(bot, job) {
   const p = People.personNamed(job.who);
@@ -534,20 +561,27 @@ export const JOBS = {
 
   get: {
     most: 60000, tries: 6,
-    what: (bot, job) => `getting ${listed(job.list.map((t) => some(t.n, t.item)))}${job.self ? "" : " for " + job.who}`,
+    what: (bot, job) => `getting ${listed(job.list.filter((t) => t.n > 0).map((t) => some(t.n, t.item))) || "that"}${job.self ? "" : " for " + job.who}`,
     so: (bot, job) => {
       const t = job.list.find((x) => gotOf(bot, x) < x.n);
-      return t && t.n > 1 ? `${gotOf(bot, t)} of ${some(t.n, t.item)}` : "";
+      if (!t || t.n <= 1) return "";
+      const raw = rawOf(bot, t);
+      const n = gotOf(bot, t);
+      if (raw && raw[1] + n >= t.n) return `I've got the ${called(raw[0])}, just smelting it`;
+      const all = t.item === "food" ? t.n + " food" : some(t.n, t.item);
+      if (raw) return `${n ? n + " and " : ""}${some(raw[1], raw[0])} of ${all}`;
+      return n ? `${n} of ${all}` : "";
     },
-    sorry: (bot, job) => line(bot, "cant_get", { n: job.who, x: listed(job.list.map((t) => called(t.item))) }),
+    sorry: (bot, job) => line(bot, "cant_get", { n: job.who, x: listed(job.list.filter((t) => t.n > 0).map((t) => (t.item === "food" ? "food" : some(t.n, t.item)))) }),
     run: function* (bot, job) {
-      for (const t of /** @type {Part[]} */ (job.list)) {
-        if (t.short) continue;
-        t.keep ??= keeps(bot, t.item);
-        if (gotOf(bot, t) >= t.n) continue;
+      const list = /** @type {Part[]} */ (job.list);
+      for (const t of list) t.keep ??= keeps(bot, t.item);
+      // (twice over: what one of them was made from may have been meant for them too)
+      for (const t of [...list, ...list]) {
+        if (t.short || gotOf(bot, t) >= t.n) continue;
         G.doing(bot, "getting " + some(t.n, t.item) + (job.self ? "" : " for " + job.who));
         const had = gotOf(bot, t);
-        yield* fetch(bot, t.item, t.keep + t.n, 24000);
+        yield* fetch(bot, t.item, t.keep + t.n, 24000, !job.self);
         if (gotOf(bot, t) >= t.n) continue;
         // getting somewhere: on with it; getting nowhere: once more, and then it does without
         t.tries = gotOf(bot, t) > had ? 0 : (t.tries ?? 0) + 1;
@@ -563,7 +597,7 @@ export const JOBS = {
 
   give: {
     soon: true, most: 12000,
-    what: (bot, job) => `bringing ${job.who} ${listed(job.list.map((t) => some(t.n, t.item)))}`,
+    what: (bot, job) => `bringing ${job.who} ${listed(job.list.filter((t) => t.n > 0).map((t) => some(t.n, t.item))) || "that"}`,
     run: function* (bot, job) {
       return yield* deliver(bot, job);
     },
@@ -604,6 +638,7 @@ export const JOBS = {
         if (bot.entity.dimension.id !== job.dim || B.dist(bot.entity.location, job.pos) > 5) if (!(yield* reach(bot, place))) return false;
         const before = People.tally(bot);
         yield* S.collect(bot, job.pos, 8, 300);
+        yield* S.wait(12);
         const got = [...People.tally(bot)].map(([id, n]) => ({ item: id, n: n - (before.get(id) ?? 0) })).filter((t) => t.n > 0);
         // they got there first
         if (!got.length) {
@@ -725,7 +760,7 @@ export const JOBS = {
       while (quiet < 40) {
         const foe = quarry(bot, job);
         if (!foe) {
-          if (!job.killed && !quiet && !job.looked) {
+          if (!job.killed && !job.cleared && !quiet && !job.looked) {
             // none about that it can see: a look round first
             job.looked = true;
             yield* S.think(bot, 30);
@@ -739,7 +774,7 @@ export const JOBS = {
         G.doing(bot, "fighting " + (job.mob ?? called(foe.typeId)));
         const r = yield* C.fight(bot, foe, { giveUp: 40, ticks: 900 });
         if (r === "killed" || r === "gone") {
-          job.killed = (job.killed ?? 0) + 1;
+          job.cleared = true;
           if (bot.lastTargetPos) yield* S.collect(bot, bot.lastTargetPos, 6, 40);
           if (!job.all) break;
         } else if (r === "flee") {
@@ -750,9 +785,10 @@ export const JOBS = {
           if (!job.all && ++quiet > 0) break;
         }
       }
-      if (job.killed) say(bot, job.all ? pick(["all clear", "that's all of them", "clear!"]) : pick(["got it", "dead", "done. easy"]), { reply: true });
+      const done = job.killed || job.cleared;
+      if (done) say(bot, job.all ? pick(["all clear", "that's all of them", "clear!"]) : pick(["got it", "dead", "done. easy"]), { reply: true });
       else say(bot, pick([`I don't see any ${job.mob === "monsters" ? "monsters" : job.mob ?? "mobs"} here`, "where? I don't see any", "nothing here"]), { reply: true });
-      return job.killed ? true : "over";
+      return done ? true : "over";
     },
   },
 
@@ -793,7 +829,7 @@ export const JOBS = {
     so: (bot, job) => {
       const site = job.site ?? bot.known.site;
       const k = site ? Build.standing(bot, site) : 0;
-      return k > 0 && k < 1 ? `the house is ${Math.round(k * 100)}% up` : "getting stuff for the house";
+      return k >= 0.9 ? "I've nearly finished the house" : k > 0 ? `the house is ${Math.round(k * 100)}% up` : "getting stuff for the house";
     },
     sorry: () => pick(["I can't find a good spot for a house here", "the house isn't working out, sorry"]),
     run: function* (bot, job) {
@@ -906,6 +942,16 @@ export const JOBS = {
         const got = [...People.tally(bot)].filter(([id, n]) => n > (before.get(id) ?? 0));
         if (got.length) {
           People.like(bot, job.who, got.some(([id]) => PRECIOUS.test(id)) ? 1.5 : 0.7);
+          // ("cook this": it goes and does that, and brings it back)
+          const list = job.cook ? got.flatMap(([id, n]) => {
+            const out = D.SMELT[D.bare(id)];
+            return out ? [{ item: m(out), n: n - (before.get(id) ?? 0), keep: Inv.count(bot, m(out)) }] : [];
+          }) : [];
+          if (list.length) {
+            say(bot, pick(["ok, I'll cook that", "on it, one moment", "got it, I'll bring it when it's done"]), { reply: true });
+            add(bot, { kind: "get", who: job.who, list });
+            return true;
+          }
           say(bot, { cheerful: "thank you!! :D", chill: "thanks", grumpy: "oh. thanks", nerdy: "thank you, that's useful", competitive: "nice, thanks" }[bot.style] ?? "thanks!", { reply: true });
           Inv.equipArmor(bot);
           return true;
@@ -943,6 +989,36 @@ export const JOBS = {
         yield* S.mineBlock(bot, bed);
         bot.spawn = null;
       }
+      return true;
+    },
+  },
+
+  // what it doesn't need on it, into a chest that's about
+  store: {
+    soon: true, most: 1600, tries: 2,
+    what: () => "putting things in a chest",
+    sorry: () => "I can't get to the chest",
+    run: function* (bot, job) {
+      const dim = bot.entity.dimension;
+      const p = People.personNamed(job.who);
+      const near = p && p.dimension.id === dim.id ? p.location : bot.entity.location;
+      const box = S.findBlocks(dim, near, [m("chest"), m("barrel"), m("trapped_chest")], 12, 6)[0];
+      if (!box) {
+        say(bot, "I don't see a chest around", { reply: true });
+        return "over";
+      }
+      G.doing(bot, "putting things in a chest");
+      if (!(yield* S.goTo(bot, { ...box, r: 2.5 }, { tries: 3 }))) return false;
+      /** (what it's kept of each thing so far) @type {Map<string, number>} */
+      const kept = new Map();
+      const n = yield* S.deposit(bot, box, (id, k) => {
+        const most = Math.max(keeps(bot, id), D.toolInfo(id).type !== "hand" || D.armorInfo(id) || D.FOOD[D.bare(id)] || /torch|crafting_table|bed$|bucket/.test(id) ? k : 0);
+        const had = kept.get(id) ?? 0;
+        if (had >= most) return false;
+        kept.set(id, had + k);
+        return true;
+      });
+      say(bot, n ? pick(["done, it's in the chest", "all in there", "ok, put it in the chest"]) : pick(["I only have what I need on me", "nothing to put in there"]), { reply: true });
       return true;
     },
   },
@@ -1119,7 +1195,7 @@ function floorNear(dim, p) {
 
 // ---------------------------------------------------------------- answering
 /** What someone may ask of it even when it's cross with them. */
-const ALWAYS = new Set(["stop", "unfollow", "unguard", "unhelp", "aside", "away", "peace", "free", "careful", "emote"]);
+const ALWAYS = new Set(["stop", "stuck", "unfollow", "unguard", "unhelp", "aside", "away", "peace", "free", "careful", "emote"]);
 /** @param {any} bot @param {Intent} it what it asks someone (their "yes" means this) @param {any} p */
 function wonder(bot, p, it) {
   bot.asked = { who: p.name, at: system.currentTick, intent: it };
@@ -1135,7 +1211,7 @@ export function busyWith(bot, p) {
   if (p) what = what.replace(new RegExp(`\\b${p.name.replace(/[^\w ]/g, ".")}\\b(?:'s)?`, "g"), (x) => (/'s$/.test(x) ? "your" : "you"));
   what = what.replace(/\bits (?=house|gear|own|junk|chest|things)/g, "my ");
   const so = kind?.so?.(bot, job);
-  return what + (so && !(/^getting /.test(so)) ? `, ${so}${job.kind === "get" ? " so far" : ""}` : "");
+  return what + (so && !(/^getting /.test(so)) ? `, ${so}${job.kind === "get" && !/^I've/.test(so) ? " so far" : ""}` : "");
 }
 
 /** What it'll do after that, for its menu. @param {any} bot @param {any} p */
@@ -1196,13 +1272,46 @@ function answer(bot, p, it) {
       return it.what ? { go: "going " + it.what } : line(bot, "back_to_it");
     case "stop": {
       const was = bot.job || bot.follow || bot.stay || bot.guard || bot.helping;
+      // ("keep going" takes it up again)
+      if (was) bot.dropped = { at: now, job: bot.job, requests: bot.requests, follow: bot.follow, guard: bot.guard, helping: bot.helping };
       dropAll(bot);
       bot.follow = null;
       bot.stay = null;
       bot.guard = null;
       bot.helping = null;
+      if (it.what === "changed") return pick(["ok. what do you want then?", "ok, so what do you need?"]);
       return was ? pick(["ok, stopping", "alright, forget it then", "ok"]) : pick(["ok", "wasn't doing anything for you anyway :P", "stop what?"]);
     }
+    case "goOn": {
+      const d = bot.dropped;
+      bot.dropped = null;
+      if (d && now - d.at < 6000 && now >= d.at && !bot.job) {
+        Object.assign(bot, { follow: d.follow, guard: d.guard, helping: d.helping, stay: null, job: d.job, requests: d.requests ?? [] });
+        if (d.job) d.job.wait = 0;
+        return { go: d.job ? pick(["back to it then", "I'm back on it"]) : pick(["going on then", "ok, still with you"]) };
+      }
+      if (bot.stay) {
+        bot.stay = null;
+        return line(bot, "back_to_it");
+      }
+      return "yep, still " + busyWith(bot, p);
+    }
+    case "again": {
+      const last = bot.lastAsk;
+      if (!last || (it.n && !last.things?.length)) return pick(["again what?", "more of what?", "what do you mean?"]);
+      const things = last.things?.map((/** @type {Thing} */ t) => ({ ...t, n: it.n ?? t.n, all: undefined, half: undefined, lots: undefined }));
+      return answer(bot, p, { ...last, act: last.act === "give" ? "get" : last.act, things, hungry: undefined, instead: undefined });
+    }
+    case "stuck": {
+      // (it may well be, and not know it: whatever it was trying, it starts afresh)
+      const still = now - (bot.movedAt ?? now) > 120 && !bot.stay;
+      if (!it.ask || still) bot.restart = true;
+      if (it.ask) return still ? pick(["a bit, one sec", "kinda. trying another way"]) : `no, I'm ${busyWith(bot, p)}`;
+      return pick(["am I? one sec", "let me try another way", "ok, trying something else"]);
+    }
+    case "store":
+      add(bot, { kind: "store", who: n });
+      return { go: pick(["I'll put it in the chest", "putting my stuff in the chest"]) };
     case "away":
       bot.follow = null;
       bot.stay = null;
@@ -1316,7 +1425,7 @@ function answer(bot, p, it) {
         return line(bot, "too_strong", { x: a(mob ?? "that") }) + (tip ? ". " + tip : "");
       }
       if (foe && (foe.typeId === "minecraft:player" || foe.typeId === "zt:player")) return "I'm not fighting people for you";
-      if ((it.mobs ?? [foe?.typeId]).some((id) => /villager|iron_golem|wandering_trader/.test(id ?? ""))) return by({ cheerful: "no!! they're nice" }, pick(["no, leave them alone", "nah, they didn't do anything"]));
+      if ((it.mobs ?? [foe?.typeId]).some((id) => /^minecraft:(villager|villager_v2|iron_golem|snow_golem|wandering_trader)$/.test(id ?? ""))) return by({ cheerful: "no!! they're nice" }, pick(["no, leave them alone", "nah, they didn't do anything"]));
       if (foe && pet(foe)) return "that's somebody's pet!";
       add(bot, { kind: "attack", who: n, ids: foe ? undefined : it.mobs, eid: foe?.id, mob: mob ?? "monsters", all: it.all });
       if (bot.peace) bot.peace = bot.peace.filter((id) => !(it.mobs ?? []).includes(id));
@@ -1398,8 +1507,8 @@ function answer(bot, p, it) {
     case "build":
       return build(bot, p, it);
     case "offer":
-      add(bot, { kind: "offer", who: n });
-      return pick(["for me?", "ooh what is it", "throw it here"]);
+      add(bot, { kind: "offer", who: n, cook: it.what === "cook" });
+      return it.what === "cook" ? pick(["sure, throw it here", "ok, drop it here and I'll cook it"]) : pick(["for me?", "ooh what is it", "throw it here"]);
     case "trade": {
       const near = St.villagersNear(bot, 40).length;
       if (!near && !W.recall("village", bot.entity.dimension.id).length) {
@@ -1494,7 +1603,7 @@ function things(bot, p, it) {
     }
     const fact = FACTS.find(([re]) => re.test(it.raw ?? it.unknown ?? ""));
     if (fact) return "I can't get that one for you. " + pick(fact[1]);
-    return it.unknown ? pick([`what's ${it.unknown}?`, `I don't know what ${it.unknown} is`, `${it.unknown}? never heard of it`]) : it.act === "give" ? "give you what?" : "get what?";
+    return it.unknown ? pick([`what's ${aThing(it.unknown)}?`, `I don't know what ${aThing(it.unknown)} is`, `${it.unknown}? never heard of it`]) : it.act === "give" ? "give you what?" : "get what?";
   }
   /** @type {Part[]} */
   const now = [];
@@ -1511,8 +1620,14 @@ function things(bot, p, it) {
       if (extra) ids = [extra];
     }
     for (const id of ids) {
-      const have = spare(bot, id);
+      // (someone who's hungry can have all but its last bite)
+      const have = it.hungry ? Math.max(0, Inv.count(bot, "meal") - (bot.hunger > 12 ? 1 : 2)) : spare(bot, id);
       const more = howMany(t, id);
+      if (id === "food" && !t.n && !it.self && have >= (it.hungry ? 1 : 2)) {
+        now.push({ item: id, n: Math.min(have, more), keep: Inv.count(bot, "meal") - have });
+        if (it.hungry && have < 3) later.push({ item: id, n: more - have });
+        continue;
+      }
       if (it.act === "give" && have > 0) {
         if (PRECIOUS.test(id) && !friend) {
           bot.why = "we're not friends yet";
@@ -1522,7 +1637,7 @@ function things(bot, p, it) {
         // (some of what it has; all of it if they say so)
         const k = t.all ? have : t.half ? Math.ceil(have / 2) : t.n ? t.n : t.lots ? have : Math.min(more, Math.max(1, Math.ceil(have / 2)));
         if (k <= have) {
-          now.push({ item: id, n: k, keep: Inv.count(bot, id) - have });
+          now.push({ item: id, n: k, keep: Inv.count(bot, kindOf(id)) - have });
           continue;
         }
         lead = `I've got ${have}, I'll get the rest`;
@@ -1530,7 +1645,7 @@ function things(bot, p, it) {
         continue;
       }
       if (it.act === "get" && have >= more && !it.self) {
-        now.push({ item: id, n: more, keep: Inv.count(bot, id) - have });
+        now.push({ item: id, n: more, keep: Inv.count(bot, kindOf(id)) - have });
         continue;
       }
       const why = whyNot(bot, id);
@@ -1553,16 +1668,14 @@ function things(bot, p, it) {
     if (!add(bot, { kind: "get", who: to, list: later, self: it.self })) {
       if (!now.length) return bot.requests.length >= MOST ? "one thing at a time! I've got a list already" : "already on it";
     }
-    bot.lastGot = { act: "get", things: it.things };
     const tool = later.map((t) => first(bot, t.item)).find(Boolean);
     const what = listed(later.map((t) => some(t.n, t.item)));
     const tail = tool ? `. need ${some(1, tool)} first though` : "";
     if (lead) return { go: lead + tail };
-    if (now.length) return { go: `here's ${listed(now.map((t) => some(t.n, t.item)))}, and I'll get you ${what}` };
+    if (now.length) return { go: `here's ${listed(now.map((t) => inWords(bot, t, t.n)))}, and I'll get you ${/^some food/.test(what) ? "some more" : what}` };
     const after = busy ? ` after this` : "";
     return { go: it.self ? `getting ${what}${after}` : pick([`${what} coming up${after}`, `I'll get you ${what}${after}`]) + tail };
   }
-  bot.lastGot = { act: it.act, things: it.things };
   return { go: pick([`here's ${listed(now.map((t) => some(t.n, t.item)))}`, `I've got ${listed(now.map((t) => some(t.n, t.item)))} for you`]) + (no.length ? ". " + no[0] : "") };
 }
 
@@ -1714,6 +1827,12 @@ function talk(bot, p, it) {
     case "goals":
       if (bot.progress.dragon) return pick(["already beat the dragon :)", "been there, done that"]);
       return "the ender dragon, one day. right now I'm " + busyWith(bot, p);
+    case "deaths": {
+      const k = bot.stats.deaths;
+      if (!k) return pick(["nope, still alive", "not once"]);
+      const how = bot.deathSpot ? talk(bot, p, { act: "news" }) : "";
+      return `${k === 1 ? "yeah, once" : `yeah, ${k} times`}${/ at -?\d/.test(String(how)) ? ". " + how : ""}`;
+    }
     case "news": {
       const d = bot.deathSpot;
       const ago = d ? Math.round((world.getAbsoluteTime() - d.at) / 1200) : 0;
@@ -1742,7 +1861,8 @@ function talk(bot, p, it) {
 
     // ---- what it knows
     case "have": {
-      const t = it.things?.[0];
+      // ("how many do you have": of what they asked for)
+      const t = it.things?.[0] ?? (it.last ? bot.lastAsk?.things?.[0] : undefined);
       if (!t) return it.unknown ? `no ${it.unknown}` : "I've got " + Inv.summary(bot, 6);
       const ids = t.kind === "armor" ? (id) => !!D.armorInfo(id) : t.kind === "tools" ? (id) => D.toolInfo(id).type !== "hand" : t.item ?? ((id) => D.bare(id).endsWith("_" + t.kind) && (!t.mat || D.bare(id).startsWith(t.mat)));
       const have = Inv.count(bot, ids);
@@ -1847,7 +1967,14 @@ function where(bot, p, it) {
 function chat(bot, p, it) {
   const t = it.what ?? it.raw ?? "";
   const raw = it.raw ?? t;
-  if (/^(?:some )?more\b|^again\b|^another(?: one)?\b|^one more\b/.test(t) && bot.lastGot) return answer(bot, p, bot.lastGot);
+  const sum = /(-?\d+(?:\.\d+)?)\s*(\+|plus|-|minus|x|\*|×|times|multiplied by|\/|÷|divided by)\s*(-?\d+(?:\.\d+)?)/.exec(raw);
+  if (sum) {
+    const [a1, b1] = [Number(sum[1]), Number(sum[3])];
+    const v = /\+|plus/.test(sum[2]) ? a1 + b1 : /-|minus/.test(sum[2]) ? a1 - b1 : /\/|÷|div/.test(sum[2]) ? a1 / b1 : a1 * b1;
+    if (!Number.isFinite(v)) return pick(["you can't divide by zero", "infinity? idk"]);
+    const text = String(Number.isInteger(v) ? v : Math.round(v * 100) / 100);
+    return pick([text, text + ", easy", text + " :)"]);
+  }
   const fact = FACTS.find(([re]) => re.test(raw));
   if (fact) return pick(fact[1]);
   /** @type {Array<[RegExp, string[]]>} */
@@ -1879,8 +2006,15 @@ function chat(bot, p, it) {
     bot.hinted = system.currentTick;
     return pick(["not sure what you mean. try \"get me 10 iron\", \"follow me\" or \"help me\"", "I didn't get that. you can ask me to follow you, get stuff, build, fight..."]);
   }
-  return pick(["lol", "ok", "true", "haha", "yeah", "hm"]);
+  if (/^(?:same|true|fr|facts|real|really|idk|hmm+|hm|oh|i see|makes sense|bruh|omg|whatever|fair|right|yikes|oof|rip|f|exactly|indeed)\b/.test(t)) return pick(["yeah", "haha", "true", ":)"]);
+  // (something they're telling it, or something it can't make head or tail of)
+  if (/^(?:i|we|my|our|he|she|they|there|the|you|people|someone|everyone|today|yesterday|tomorrow)\b/.test(t)) return pick(["lol", "hm", "oh", "haha", "huh, ok"]);
+  return pick(["?", "huh?", "what do you mean?", "hm? say that again"]);
 }
+/** What "do it again" and "10 more" go by. */
+const REPEATS = new Set(["get", "give", "build", "attack", "duel", "emote", "light", "place", "goto", "lead", "come", "help", "follow", "guard", "harvest", "trade", "sleep", "heal", "recover", "store"]);
+/** What takes the place of what it was on, when someone's changed their mind. */
+const REPLACES = new Set(["get", "give", "build", "follow", "goto", "lead", "attack", "duel", "help", "light", "place", "harvest", "trade", "search", "home", "guard"]);
 
 /** It does what someone meant: what it has to say to it, and what it's off to do. @param {any} bot @param {any} p @param {Intent[]} intents */
 function carryOut(bot, p, intents) {
@@ -1889,10 +2023,14 @@ function carryOut(bot, p, intents) {
   /** @type {string[]} */
   const go = [];
   for (const it of intents) {
+    // "actually, get me stone instead"
+    const other = it.instead && REPLACES.has(it.act) && !!bot.job;
+    if (other) dropAll(bot);
     const r = answer(bot, p, it);
+    if (REPEATS.has(it.act) && !it.unknown) bot.lastAsk = it;
     if (!r) continue;
     if (typeof r === "string") said.push(r);
-    else go.push(r.go);
+    else go.push(r.go + (other && !/[.?]/.test(r.go) ? " instead" : ""));
   }
   return { said, go };
 }

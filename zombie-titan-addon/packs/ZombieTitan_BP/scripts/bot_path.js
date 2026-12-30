@@ -134,11 +134,12 @@ const DIAG_B = [2, 3, 2, 3];
  *   reach within r of (x, y, z); leave out y for "any height"; or a test (with x, z and r saying
  *   roughly where the places that pass it are, if they're far)
  * @param {{mine?: (id: string) => number, blocks?: number, maxNodes?: number, protect?: (x: number, y: number, z: number, id: string) => boolean,
- *   maxDrop?: number, digDown?: boolean, avoidWater?: boolean, weight?: number, portal?: boolean, blocked?: Set<string>, noLeap?: boolean}} o
+ *   maxDrop?: number, digDown?: boolean, avoidWater?: boolean, weight?: number, portal?: boolean, blocked?: Set<string>, noLeap?: boolean,
+ *   shun?: {x: number, y: number, z: number, r: number}[]}} o
  *   mine: ticks to break a block with its tools (Infinity: it can't); blocks: blocks it can place;
  *   weight: how much to trust the straight-line distance (above 1 is faster, a little less direct);
  *   portal: it may step into a portal (it means to go through); blocked: "x,y,z" of blocks it found it
- *   couldn't walk through though it took them for open
+ *   couldn't walk through though it took them for open; shun: what it goes well round if it can
  * @returns {Generator<undefined, Route>}
  */
 export function* search(dim, start, goal, o = {}) {
@@ -318,8 +319,17 @@ function* run(me, dim, start, goal, o) {
   let count = 0;
   let cur = -1;
   let curCost = 0;
+  /** what it keeps away from (a creeper behind the wall it put up): each step near one costs as much as a long way round */
+  const shun = o.shun?.length ? o.shun.map((q) => [Math.floor(q.x) - ox, Math.floor(q.y) - oy, Math.floor(q.z) - oz, q.r * q.r]) : undefined;
+  const dread = (i) => {
+    const y = Math.floor(i / DY);
+    const z = Math.floor((i - y * DY) / DZ);
+    const x = i - y * DY - z * DZ;
+    for (const q of /** @type {number[][]} */ (shun)) if ((x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2 < q[3]) return 480;
+    return 0;
+  };
   const consider = (i, cost, how) => {
-    const g = curCost + cost;
+    const g = curCost + cost + (shun === undefined ? 0 : dread(i));
     const old = G[i];
     if (old !== 0 && old <= g) return;
     if (g > 65000 || count >= MAX_NODES) return;
@@ -436,7 +446,7 @@ function* run(me, dim, start, goal, o) {
               break;
             }
           }
-          if (land && (k <= maxDrop || deepWater)) consider(m, 16 + 8 * k, DOWN);
+          if (land && (k <= maxDrop || deepWater)) consider(m, 20 + 8 * k, DOWN);
           // or over the gap: a jump (off ground that's there already, not off its own bridge)
           if (!inWater && (under & FLOOR) !== 0 && (over & OPEN) !== 0 && (a0 & OPEN) !== 0 && (a1 & OPEN) !== 0 && !lava && !o.noLeap) {
             const t2 = t + d;
@@ -491,7 +501,7 @@ function* run(me, dim, start, goal, o) {
       if ((a0 & FLOOR) !== 0) {
         const e1 = a1;
         const e2 = f(t + DY + DY);
-        if ((e1 & ROOM) !== 0 && (e2 & ROOM) !== 0 && (over & ROOM) !== 0) consider(t + DY, inWater ? 40 : 30, UP);
+        if ((e1 & ROOM) !== 0 && (e2 & ROOM) !== 0 && (over & ROOM) !== 0) consider(t + DY, inWater ? 40 : 34, UP);
         else if (inWater) {
           if ((e1 & ROOM) !== 0 && (over & ROOM) !== 0 && (e2 & (ROOM | DOOR)) !== 0) consider(t + DY, 44, UP);
         } else if (mineTicks) {

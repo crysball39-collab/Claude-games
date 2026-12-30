@@ -126,6 +126,7 @@ export function sightRange(bot, now) {
     const covered = B.roofed(dim, eyeP);
     // (the last place it stood in the open: its way out of a mine or a cave)
     if (!covered && bot.onGround) bot.lastOpen = { dim: dim.id, pos: B.feet(bot) };
+    bot.covered = covered;
     const time = world.getTimeOfDay();
     const night = time > 13000 && time < 23000;
     if (covered) range = lit || heldLight ? 24 : 10;

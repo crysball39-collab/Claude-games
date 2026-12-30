@@ -138,7 +138,11 @@ export function* buildHome(bot, opt = {}) {
     // a bed if it can get one soon (no sheep about: the house first, the bed when it finds some)
     const bed = id === m("bed");
     if (inside.has(D.bare(id)) || (bed && Inv.has(bot, (x) => /bed$/.test(x)))) continue;
-    if (Inv.count(bot, id) < n && !(yield* G.obtain(bot, id, n, bed || id === m("torch") ? { deadline: system.currentTick + 2400 } : undefined))) {
+    // (someone's waiting for theirs: a bed only if there are sheep right here, a furnace if it has the stone)
+    if (opt.who && bed && Inv.count(bot, m("white_wool")) < 3 && !G.findPrey(bot, [m("sheep")], 20)) continue;
+    if (opt.who && id === m("furnace") && !Inv.has(bot, id) && Inv.count(bot, "stone_tool") < 8 + (mat === m("cobblestone") ? HUT_BLOCKS : 0)) continue;
+    const soon = bed || id === m("torch") ? { deadline: system.currentTick + (opt.who ? 1200 : 2400) } : undefined;
+    if (Inv.count(bot, id) < n && !(yield* G.obtain(bot, id, n, soon))) {
       if (id === m("torch") || bed) continue;
       return false;
     }

@@ -24,12 +24,15 @@ export function* travel(bot, to, o = {}) {
   const r = o.r ?? 3;
   let best = Infinity;
   let stuck = 0;
+  // down a mine, and it's going somewhere up there: out the way it came in, first
+  const at = bot.entity.location;
+  if (bot.covered && bot.crumbs?.open && (to.y === undefined ? B.flat(at, to) > 30 : to.y - at.y > 10)) yield* S.backOut(bot, { to, interrupt: o.interrupt });
   for (let leg = 0; leg < (o.legs ?? 80); leg++) {
     if (bot.abort || o.interrupt?.()) return false;
     const l = bot.entity.location;
     const d = B.flat(l, to);
     // there (within r, as the way-finding counts it: a tower's top within reach counts)
-    if (d <= r && (to.y === undefined || Math.abs(l.y - to.y) < Math.max(3, r))) return true;
+    if (d <= r + 0.7 && (to.y === undefined || Math.abs(l.y - to.y) < Math.max(3, r))) return true;
     const k = Math.min(1, 44 / Math.max(d, 1));
     /** @type {any} */
     let goal;
@@ -41,8 +44,9 @@ export function* travel(bot, to, o = {}) {
       goal = { x: Math.floor(l.x + (to.x - l.x) * k), z: Math.floor(l.z + (to.z - l.z) * k), r: k < 1 ? 6 : r };
       if (k >= 1 && to.y !== undefined) goal.y = Math.floor(to.y);
     }
-    yield* S.goTo(bot, goal, { tries: 1, maxNodes: o.maxNodes ?? 2500, digAny: o.digAny, speed: o.speed, interrupt: o.interrupt });
+    const there = yield* S.goTo(bot, goal, { tries: 1, maxNodes: o.maxNodes ?? 2500, digAny: o.digAny, speed: o.speed, interrupt: o.interrupt });
     if (o.onLeg && (yield* o.onLeg())) return true;
+    if (there && k >= 1 && stuck < 3 && !o.interrupt?.()) return true;
     const nd = B.flat(bot.entity.location, to);
     if (nd < best - 3) {
       best = nd;

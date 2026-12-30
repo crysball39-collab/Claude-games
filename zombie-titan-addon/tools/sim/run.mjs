@@ -39,6 +39,8 @@ writeFileSync(join(work, "package.json"), JSON.stringify({ type: "module" }));
 cpSync(join(here, "..", "..", "packs", "ZombieTitan_BP", "scripts"), join(work, "scripts"), { recursive: true });
 // the world like the game's, for the Players' tests
 cpSync(join(here, "realworld.mjs"), join(work, "realworld.mjs"));
+// a person who walks about in it, for the Players to follow and work for
+cpSync(join(here, "person.mjs"), join(work, "person.mjs"));
 // the towers' templates, set down as the world generator does
 cpSync(join(here, "structure.mjs"), join(work, "structure.mjs"));
 // the Player AI Bridge pack's script

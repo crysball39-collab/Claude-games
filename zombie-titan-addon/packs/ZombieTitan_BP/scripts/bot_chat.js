@@ -42,6 +42,9 @@ function onEvent(bot, ev, now) {
       }
       break;
     case "greet":
+      // (they're talking already)
+      if (bot.lastSpoke?.name === ev.name && system.currentTick - bot.lastSpoke.at < 1200) break;
+      if (bot.hitsFrom?.[ev.name] && system.currentTick - bot.hitsFrom[ev.name].at < 600) break;
       if (ev.player || Math.random() < 0.4) maybe(bot, "greet", { n: ev.name }, 0.9);
       break;
     case "tool_broke":
@@ -71,21 +74,29 @@ export function onDied(bot, cause, by) {
   if (by && world.getAllPlayers().some((p) => p.name === by)) maybe(bot, "killed_by_player", { n: by }, 0.9);
   else maybe(bot, "died", {}, 0.8);
 }
-/** A real player hit it. @param {any} bot @param {Player} p */
+/**
+ * A real player hit it: a knock or two it takes (a friend's, one more). Then it hits back, if it's
+ * the kind to, until they've had enough (bot_brain.js), or keeps out of their way.
+ * @param {any} bot @param {Player} p
+ */
 export function onHurtBy(bot, p) {
   const now = system.currentTick;
   bot.hitsFrom ??= {};
   bot.why = undefined;
-  const h = (bot.hitsFrom[p.name] = { n: (bot.hitsFrom[p.name]?.at ?? 0) > now - 600 ? (bot.hitsFrom[p.name].n + 1) : 1, at: now });
-  // a friend's knock is forgiven, once or twice
+  const was = bot.hitsFrom[p.name];
+  /** @type {{n: number, at: number, id: string, said?: number}} */
+  const h = (bot.hitsFrom[p.name] = { n: was && now - was.at < 600 && now >= was.at ? was.n + 1 : 1, at: now, id: p.id });
+  const most = People.liking(bot, p.name) >= 2 ? 4 : 3;
   bot.friends[p.name] = (bot.friends[p.name] ?? 0) - 0.5;
   if (h.n === 1) say(bot, line(bot, "hurt_by_player", { n: p.name }), { reply: true, delay: 10 });
-  if (h.n >= 3 && !bot.angry.has(p.id)) {
-    if (bot.persona.brave > 0.45) {
-      bot.angry.add(p.id);
+  if (h.n < most || bot.angry.has(p.id)) return;
+  if (bot.persona.brave > 0.45 && B.health(bot) > 8 && B.health({ entity: p }) > 5) {
+    bot.angry.add(p.id);
+    if (now - (h.said ?? was?.said ?? -1e9) > 400) {
+      h.said = now;
       say(bot, line(bot, "angry", { n: p.name }), { reply: true });
-    }
-  }
+    } else h.said = was?.said;
+  } else if (h.n % 5 === most) say(bot, line(bot, "leave_me", { n: p.name }), { reply: true });
 }
 
 // ---------------------------------------------------------------- talking to it
@@ -103,6 +114,7 @@ export function hear(bot, p, text) {
   remember(bot, p.name, text);
   if (!People.cross(bot, p)) People.like(bot, p.name, 0.2);
   bot.lastSpoke = { name: p.name, at: system.currentTick };
+  bot.greeted[p.name] = system.currentTick;
   B.lookAtEntity(bot, p, 60, 2);
   const ai = aiConfig();
   if (ai && ai.on && ai.key) askAi(bot, p, text, ai);
@@ -115,6 +127,8 @@ export function hear(bot, p, text) {
  */
 export function command(bot, p, text, intents) {
   remember(bot, p.name, text);
+  bot.greeted[p.name] = system.currentTick;
+  bot.lastSpoke = { name: p.name, at: system.currentTick };
   B.lookAtEntity(bot, p, 60, 2);
   if (!intents) {
     answer(bot, p, text);

@@ -1735,9 +1735,10 @@ function mobTick(dim, e) {
     else if (tickCounter - e.knockedAt > 30) e.knockedAt = undefined;
   }
   const flying = e.knockedAt !== undefined;
-  // an archer comes within range and in sight of what it's after, and gives ground when it's close
+  // an archer comes within range and in sight of what it's after, and stands there to shoot (on
+  // Bedrock it makes no attempt to get out of the way; `sim.shyArchers`: it gives ground like Java's)
   const sees = ai.kind === "ranged" && lineOfSight(dim, { x: e.location.x, y: e.location.y + 1.5, z: e.location.z }, { x: target.location.x, y: target.location.y + 1.4, z: target.location.z });
-  const sp = ai.kind === "ranged" ? (!sees || d > ai.range - 3 ? ai.speed : d < 7 ? -ai.speed : 0)
+  const sp = ai.kind === "ranged" ? (!sees || d > ai.range - 3 ? ai.speed : sim.shyArchers && d < 4 ? -ai.speed / 2 : 0)
     : ai.kind === "creeper" && e.fuse > 0 ? 0 : d > (ai.reach ?? 1.2) * 0.8 ? ai.speed : 0;
   if (!flying) {
     let hx = dx / flat;

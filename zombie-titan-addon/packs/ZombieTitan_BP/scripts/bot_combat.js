@@ -136,6 +136,12 @@ export function hit(bot, t, now) {
   if (crit) dmg *= 1.5;
   dmg = Math.max(0.5, dmg);
   if (sparring(bot, t.id)) dmg = Math.min(dmg, 4);
+  // (it never kills a person)
+  if (t.typeId === "minecraft:player") {
+    const left = hpOf(t) - 1;
+    if (left < 1) return false;
+    dmg = Math.min(dmg, left);
+  }
   let ok = false;
   try {
     ok = t.applyDamage(dmg, { cause: /** @type {any} */ ("entityAttack"), damagingEntity: bot.entity });
@@ -593,6 +599,22 @@ function footwork(bot, t, foes, st, now) {
     if (Math.abs(turn) >= 1) st.turnAt = Math.min(st.turnAt, now + 4);
     return;
   }
+  // no room to either side (a tunnel): straight at it, or straight back
+  const back = d < want - 0.2 || (st.lit.has(t.id) && d < 7);
+  if (d > want || back) {
+    const k = back ? -1 : 1;
+    for (const far of [1.6, 0.6]) {
+      const w = P.wayAhead(dim, l, ux * k, uz * k, far, { drop: 2, wet: bot.inWater });
+      if (w.d < far - 0.01) continue;
+      B.moveTo(bot, { x: l.x + ux * k * far, y: w.y, z: l.z + uz * k * far }, { speed: sprint || back ? "sprint" : "walk", tol: 0.1, go: true });
+      return;
+    }
+    // (a step up, right in front of it)
+    if (!back && bot.onGround && d > want) {
+      B.moveTo(bot, { x: l.x + ux, y: l.y, z: l.z + uz }, { speed: "walk", tol: 0.1, go: true });
+      return;
+    }
+  }
   // cornered
   st.side = -st.side;
   B.stop(bot);
@@ -602,8 +624,9 @@ function footwork(bot, t, foes, st, now) {
  * Fight: this mob, and whatever else is after it, until there's none left, they get away, or it
  * goes badly.
  * Returns "killed", "gone", "lost" (out of reach), "flee" (it should run) or "timeout".
- * until: a match that's over when this says so (it doesn't run from that).
- * @param {any} bot @param {Entity} t @param {{ticks?: number, fleeHp?: number, giveUp?: number, bow?: boolean, until?: () => any}} [o]
+ * until: a match that's over when this says so (it doesn't run from that); leave: it breaks off
+ * when this says so ("lost").
+ * @param {any} bot @param {Entity} t @param {{ticks?: number, fleeHp?: number, giveUp?: number, bow?: boolean, until?: () => any, leave?: (t: Entity) => any}} [o]
  */
 export function* fight(bot, t, o = {}) {
   const limit = o.ticks ?? 900;
@@ -655,10 +678,11 @@ export function* fight(bot, t, o = {}) {
       bot.lastTargetPos = { ...t.location };
       if (reach > (o.giveUp ?? 24) || t.dimension.id !== bot.entity.dimension.id) return "lost";
       if (o.until?.()) return "timeout";
+      if (o.leave && i % 5 === 0 && o.leave(t)) return "lost";
       // going badly: away
       if (o.until) {
         /* (it sees that one through) */
-      } else if (battle ? i % 4 === 0 && losing(bot, foes, o.fleeHp) : B.health(bot) <= (o.fleeHp ?? 6)) return "flee";
+      } else if (battle ? i % 4 === 0 && now >= (bot.cornered ?? -1) && losing(bot, foes, o.fleeHp) : B.health(bot) <= (o.fleeHp ?? 6)) return "flee";
       // getting nowhere: it lets this one be
       const tHp = hpOf(t);
       if (tHp < st.hpThen) {
@@ -671,6 +695,12 @@ export function* fight(bot, t, o = {}) {
         st.gain = now;
       }
       const underFire = now - Math.max(bot.shotAt ?? -1e9, bot.blockedAt ?? -1e9) < 100;
+      // shot at by something it can't catch (across water) and can't shoot back at: out of there
+      if (battle && how === "shoot" && underFire && reach > REACH + 0.5 && now - st.gain > (bot.inWater ? 60 : 110) && !canShoot(bot)) {
+        bot.cautious = true;
+        bot.ignore.set(t.id, now + 300);
+        return "flee";
+      }
       if (now - st.gain > (underFire ? 500 : 240) || st.shots >= (underFire ? 40 : 16)) {
         bot.ignore.set(t.id, now + 400);
         const next = battle ? pickFoe(bot, undefined, foes) : undefined;
@@ -698,7 +728,7 @@ export function* fight(bot, t, o = {}) {
         drawSword(bot);
         if (shut) {
           for (const f2 of foes) bot.ignore.set(f2.e.id, now + 300);
-          bot.shutIn = now;
+          walled(bot, foes.map((f2) => f2.e.location));
           return "gone";
         }
       }
@@ -797,7 +827,7 @@ export function* fight(bot, t, o = {}) {
             if ((q + bot.phase) % 4) return false;
             foes = battle ? foesNear(bot) : [];
             const m = bot.entity.location;
-            if ((battle && losing(bot, foes, o.fleeHp)) || foes.some((f) => f.e.id !== t.id && B.dist(f.e.location, m) < (f.how === "boom" ? 5 : 3.5))) return true;
+            if ((battle && q >= (bot.cornered ?? -1) && losing(bot, foes, o.fleeHp)) || foes.some((f) => f.e.id !== t.id && B.dist(f.e.location, m) < (f.how === "boom" ? 5 : 3.5))) return true;
             // near enough to go at it by itself
             return alive(t) && B.flat(m, t.location) < (how === "shoot" ? 12 : 6) && P.clearWay(bot.entity.dimension, m, t.location, { drop: 3 });
           },
@@ -888,6 +918,121 @@ export function* fromTower(bot) {
   }
 }
 
+const SIX = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
+const NONE = new Set();
+/** @param {number} x @param {number} y @param {number} z */
+const cellKey = (x, y, z) => `${x},${y},${z}`;
+/**
+ * The space round a spot that something could walk (or climb, or drop) through to it: the cells of
+ * it, or undefined once there are more than `most` (it's in the open, as far as that goes).
+ * @param {any} dim @param {Vector3} f @param {Set<string>} but cells that count as shut @param {number} most
+ */
+function room(dim, f, but, most) {
+  const seen = new Set();
+  const todo = [f];
+  while (todo.length) {
+    const p = /** @type {Vector3} */ (todo.pop());
+    const k = cellKey(p.x, p.y, p.z);
+    if (seen.has(k) || but.has(k) || !D.isPassable(B.idAt(dim, p))) continue;
+    seen.add(k);
+    if (seen.size > most) return undefined;
+    for (const [x, y, z] of SIX) todo.push({ x: p.x + x, y: p.y + y, z: p.z + z });
+  }
+  return seen;
+}
+/**
+ * Is it shut in: walled off in a mine, or in a house with its door shut? The cells it's shut in
+ * with, or undefined if things can get at it. Looked at twice a second.
+ * @param {any} bot @returns {Set<string> | undefined}
+ */
+export function shutIn(bot) {
+  const now = system.currentTick;
+  const s = bot.shut;
+  if (s && now - s.at < 10 && now >= s.at) return s.in;
+  const dim = bot.entity.dimension;
+  const l = bot.entity.location;
+  const cells = B.roofed(dim, l) ? room(dim, S.footing(bot), NONE, 110) : undefined;
+  bot.shut = { at: now, in: cells };
+  return cells;
+}
+/** Can this get at it (it isn't shut out by walls)? @param {any} bot @param {Entity} e */
+export function getsAt(bot, e) {
+  const cells = shutIn(bot);
+  if (!cells) return true;
+  const p = e.location;
+  const x = Math.floor(p.x);
+  const y = Math.floor(p.y + 0.3);
+  const z = Math.floor(p.z);
+  return cells.has(cellKey(x, y, z)) || cells.has(cellKey(x, y + 1, z));
+}
+/** It has shut something out. @param {any} bot @param {Vector3[]} from where that was */
+function walled(bot, from) {
+  const now = system.currentTick;
+  bot.shut = undefined;
+  bot.walled = { at: now, until: now + 1200, from: from.map((p) => ({ ...p })) };
+}
+/** Fit to go back out to what it shut out: well enough, with something to fight it with. @param {any} bot */
+export function fitToFight(bot) {
+  const w = Inv.bestWeapon(bot);
+  return B.health(bot) >= 14 && !!w && D.toolInfo(w).damage >= 4;
+}
+/**
+ * What it shut out is still out there: it goes on some other way, well round it (it digs), till
+ * it's fit to fight; a creeper it always leaves alone.
+ * @param {any} bot
+ */
+S.hooks.shun = (bot) => {
+  const w = bot.walled;
+  if (!w) return undefined;
+  const now = system.currentTick;
+  if (now > w.until || now < w.at) {
+    bot.walled = undefined;
+    return undefined;
+  }
+  const fit = fitToFight(bot);
+  /** @type {{x: number, y: number, z: number, r: number}[]} */
+  const list = [];
+  for (const f of foesNear(bot, 16)) if (f.how === "boom" || !fit) list.push({ ...f.e.location, r: f.how === "boom" ? 5 : 3.6 });
+  if (!list.length && !fit && now - w.at < 400) for (const p of w.from) list.push({ ...p, r: 3.6 });
+  return list.length ? list : undefined;
+};
+/**
+ * A wall between it and what's after it: blocks in the few gaps they could come through, the one
+ * nearest them first, as players do down a mine. False if there are too many gaps (it's in the
+ * open), something's already in one of them, or it hasn't the blocks.
+ * @param {any} bot @param {Vector3[]} from where they are
+ */
+export function* wallOff(bot, from) {
+  if (!bot.world.build || bot.inWater || !bot.onGround) return false;
+  const dim = bot.entity.dimension;
+  const f = S.footing(bot);
+  const near = (p) => Math.min(...from.map((q) => B.dist(q, { x: p.x + 0.5, y: p.y, z: p.z + 0.5 })));
+  const head = { ...f, y: f.y + 1 };
+  const own = new Set([cellKey(f.x, f.y, f.z), cellKey(head.x, head.y, head.z)]);
+  /** @type {Vector3[]} */
+  const gaps = [];
+  const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => [{ x: f.x + x, y: f.y, z: f.z + z }, { x: f.x + x, y: f.y + 1, z: f.z + z }]);
+  ways.push([{ ...f, y: f.y + 2 }]);
+  for (const cells of ways) {
+    const open = cells.filter((c) => D.isPassable(B.idAt(dim, c)));
+    // (a dead end with nothing in it can stay as it is)
+    const back = open.length ? room(dim, open[0], own, 24) : NONE;
+    if (back && !from.some((q) => back.has(cellKey(Math.floor(q.x), Math.floor(q.y + 0.3), Math.floor(q.z))))) continue;
+    gaps.push(...open);
+  }
+  if (!gaps.length) return true;
+  if (gaps.length > 5 || S.scaffoldCount(bot) < gaps.length || gaps.some((g) => near(g) < 1)) return false;
+  gaps.sort((a, b) => near(a) - near(b) || a.y - b.y);
+  B.moveTo(bot, { x: f.x + 0.5, y: f.y, z: f.z + 0.5 }, { speed: "walk", tol: 0.15 });
+  for (const g of gaps) {
+    // (against something: the block under it, one beside it)
+    if (!(yield* S.placeBlock(bot, g, S.SCAFFOLD))) return false;
+  }
+  B.stop(bot);
+  walled(bot, from);
+  return true;
+}
+
 /**
  * Run from danger: sprint the way that takes it furthest from what's after it, over open ground,
  * looking again as they come after it; round whatever is in the way if it's boxed in.
@@ -938,11 +1083,17 @@ export function* flee(bot, from, far = 20) {
         if (w.d >= 10 && Math.abs(turn) < 1 && !archers.length && !bot.inWater) break;
       }
       if (!best) {
-        // boxed in: the long way round
+        // boxed in: a wall between it and them, if there's room and time for one
         head = undefined;
+        if (yield* wallOff(bot, bad)) return true;
+        // or the long way round (nothing to dig through: they'd be on it before it was out)
         const d = Math.hypot(ax, az) || 1;
         const goal = { x: Math.floor(l.x + (ax / d) * far), z: Math.floor(l.z + (az / d) * far), r: 5 };
-        if (!(yield* S.goTo(bot, goal, { tries: 1, maxNodes: 900, speed: "sprint", noBuild: !bot.world.build }))) return false;
+        if (!(yield* S.goTo(bot, goal, { tries: 1, maxNodes: 900, speed: "sprint", noBuild: true }))) {
+          // or there's nothing for it but to turn on them
+          bot.cornered = system.currentTick + 200;
+          return false;
+        }
         continue;
       }
       head = best.a;

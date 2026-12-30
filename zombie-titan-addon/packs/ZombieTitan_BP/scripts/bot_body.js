@@ -362,6 +362,19 @@ export function bodyTick(bot, now) {
       }
       break;
     }
+    // held up with nothing straight ahead of it: one shoulder's against a step
+    bot.held = Math.hypot(loc.x - (bot.lastLoc?.x ?? 0), loc.z - (bot.lastLoc?.z ?? 0)) < f * 0.35 ? (bot.held ?? 0) + 1 : 0;
+    if (bot.held > 2 && bot.jumpReq !== now) {
+      for (const w of [0.32, -0.32]) {
+        const by = { x: loc.x + (want.x / f) * 0.4 - (want.z / f) * w, y: loc.y + 0.5, z: loc.z + (want.z / f) * 0.4 + (want.x / f) * w };
+        if (!D.isFloor(idAt(dim, by)) || ![1.5, 2.5].every((k) => D.isPassable(idAt(dim, { ...by, y: loc.y + k })))) continue;
+        if (!D.isPassable(idAt(dim, { x: loc.x, y: loc.y + 2.2, z: loc.z }))) break;
+        jump(bot);
+        bot.stepJump = true;
+        bot.held = 0;
+        break;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- moved how far (footsteps, hunger, stuck)

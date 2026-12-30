@@ -67,8 +67,12 @@ function once(what, now, every) {
   return true;
 }
 
-/** The ground someone's on, or over (in the middle of a jump, or flying). @param {any} p @returns {Vector3} */
-export function ground(p) {
+/**
+ * The ground someone's on, or over (in the middle of a jump, or flying). With `most`: undefined
+ * when it's further down than that.
+ * @param {any} p @param {number} [most] @returns {any}
+ */
+export function ground(p, most) {
   const l = p.location;
   try {
     if (p.isOnGround || p.isInWater || p.isClimbing) return { ...l };
@@ -77,11 +81,11 @@ export function ground(p) {
   }
   const dim = p.dimension;
   const y0 = Math.floor(l.y + 0.05);
-  for (let k = 0; k <= 48; k++) {
+  for (let k = 0; k <= (most ?? 48); k++) {
     const id = B.idAt(dim, { x: l.x, y: y0 - k - 1, z: l.z });
     if (D.isFloor(id) || /water|lava/.test(id)) return { x: l.x, y: y0 - k, z: l.z };
   }
-  return { ...l };
+  return most === undefined ? { ...l } : undefined;
 }
 /** Where someone is from moment to moment, for something that goes to them (where they were last, once they're gone). @param {any} p @returns {Vector3} */
 export function whereabouts(p) {
@@ -119,31 +123,42 @@ function footsteps(bot, p, now) {
     if (t && t.name === p.name) bot.lastTrail = t;
     t = bot.trail = { name: p.name, dim, pts: [] };
   }
-  let firm = false;
-  try {
-    firm = p.isOnGround || p.isInWater || p.isClimbing;
-  } catch {
-    firm = false;
-  }
-  if (!firm) return;
-  const l = p.location;
   const last = t.pts[t.pts.length - 1];
-  if (last && B.dist(last, l) < 1) return;
+  if (last && B.dist(last, p.location) < 1) return;
+  // (jumping along, it's the ground they're over that counts; flying, nothing does)
+  const l = ground(p, 3);
+  if (!l || (last && B.dist(last, l) < 1)) return;
   t.pts.push({ x: l.x, y: l.y, z: l.z, at: now });
-  if (t.pts.length > 80) t.pts.shift();
+  if (t.pts.length > 100) t.pts.shift();
 }
 /**
- * Where to go next to get to them: to them, when they're near; else to where they were, some way
- * along from where it is (short ways to find, that someone has walked).
+ * Where to go next to get to them: straight to them, when they're near and nothing's in between;
+ * else along the way they went, as far on as it can run straight to (it's a way that someone has
+ * walked, and there's next to nothing to work out).
  * @param {any} bot @param {any} p @param {any} st
  */
 function nextStep(bot, p, st) {
+  const now = system.currentTick;
   const l = bot.entity.location;
   const to = ground(p);
-  if (B.dist(l, to) < 14) return to;
+  footsteps(bot, p, now);
+  // (what it settled on holds for a moment, or till it's nearly there)
+  if (st.step && now - st.stepAt < 8 && (st.step === "them" || B.flat(l, st.step) > 3.5)) return st.step === "them" ? to : st.step;
+  const q = onTheirWay(bot, l, to, st);
+  st.step = q ?? "them";
+  st.stepAt = now;
+  return q ?? to;
+}
+/** @param {any} bot @param {Vector3} l where it is @param {Vector3} to where they are @param {any} st @returns {Vector3 | undefined} a place on the way they went (undefined: straight to them) */
+function onTheirWay(bot, l, to, st) {
+  const dim = bot.entity.dimension;
+  const p = { name: bot.trail?.name };
+  const d = B.dist(l, to);
+  const run = (q) => P.clearWay(dim, S.footing(bot), q, { drop: 2 });
+  if (d < 5 || (d < 14 && run(to))) return undefined;
   const t = bot.trail;
-  const pts = t?.name === p.name && t.dim === bot.entity.dimension.id ? t.pts : [];
-  if (pts.length < 8 || pts[0].at > (st.lostAt ?? Infinity)) return to;
+  const pts = t?.name === p.name && t.dim === dim.id ? t.pts : [];
+  if (pts.length < 4) return undefined;
   // how far along their way it is: the latest place of theirs near it
   let i = -1;
   for (let k = pts.length - 1; k >= 0; k--) {
@@ -161,9 +176,22 @@ function nextStep(bot, p, st) {
         i = k;
       }
     }
-    return i < 0 ? to : pts[i];
+    if (i < 0) return undefined;
   }
-  return pts[Math.min(pts.length - 1, i + 10)];
+  // a dozen blocks on from there; or as far as it can run to
+  let far = 0;
+  let k = i;
+  const at = [];
+  for (; k < pts.length - 1 && far < 12; k++) {
+    far += B.dist(pts[k], pts[k + 1]);
+    at.push([k + 1, far]);
+  }
+  if (!at.length) return undefined;
+  for (const reach of [12, 8, 5.5, 4]) {
+    const c = at.filter(([, f]) => f <= reach + 1).pop();
+    if (c && B.flat(pts[c[0]], l) >= 3.5 && run(pts[c[0]])) return pts[c[0]];
+  }
+  return B.flat(pts[k], l) < 3.5 ? undefined : pts[k];
 }
 
 // ---------------------------------------------------------------- keeping up
@@ -204,11 +232,6 @@ function pace(bot, p, st) {
   }
   bot.sneak = sneaks && d < 7;
   bot.hopping = d > 7 && v > 0.2 && bot.hunger > 6;
-  if (bot.hopping && bot.onGround && !bot.jumpRec) {
-    const l = bot.entity.location;
-    const f = B.forward(bot.yaw);
-    if ([0, 1.2, 2.4].every((k) => D.isPassable(B.idAt(bot.entity.dimension, { x: l.x + f.x * k, y: l.y + 2.3, z: l.z + f.z * k })))) B.jump(bot);
-  }
   if (bot.hunger <= 6) return "walk";
   if (d > 7) return "sprint";
   return Math.max(0.1, Math.min(B.SPEED.sprint, v + (d - NEAR - 0.6) * 0.06));
@@ -224,6 +247,9 @@ function pace(bot, p, st) {
 export function* goToPerson(bot, name, o = {}) {
   const near = o.near ?? NEAR;
   let fails = 0;
+  // (down a mine, with them up there: out the way it came in)
+  const them = personNamed(name);
+  if (bot.covered && them && here(them, bot) && ground(them).y - bot.entity.location.y > 8) yield* S.backOut(bot, { to: ground(them), interrupt: o.interrupt });
   for (let k = 0; k < 40; k++) {
     if (o.interrupt?.()) return false;
     const p = personNamed(name);
@@ -376,6 +402,7 @@ function* keepWith(bot, p, st, on) {
   } else st.farAt = undefined;
   const v = theirPace(p, st, now);
   if (d > OFF || Math.abs(to.y - l.y) > 3 || (d > NEAR + 0.5 && v > 0.04)) {
+    st.step = undefined;
     const where = () => (here(p, bot) ? nextStep(bot, p, st) : undefined);
     const ok = yield* S.chase(bot, where, { near: NEAR, high: 2.5, ticks: 200, maxNodes: 1500, speed: () => pace(bot, p, st),
       interrupt: () => !on() || (st.farAt === undefined ? B.dist(bot.entity.location, p.location) > 48 : system.currentTick - st.farAt > 100) });
@@ -537,6 +564,44 @@ export function* stayTask(bot) {
 // ---------------------------------------------------------------- fighting beside someone
 /** Something it won't take on by itself, whoever it's after. @param {Entity} e */
 export const tooStrong = (e) => Sense.DREAD.has(e.typeId) || e.typeId === "zt:ultima_iron_golem" || e.typeId === "minecraft:ender_dragon";
+
+/** Has someone it's hitting back had enough: they've left off, or they're all but dead? @param {any} bot @param {any} p */
+export function enough(bot, p) {
+  const h = bot.hitsFrom?.[p.name];
+  const now = system.currentTick;
+  return !h || !p.isValid || now - h.at > 120 || B.health({ entity: p }) <= (liking(bot, p.name) >= 1 ? 8 : 6);
+}
+/** Over and done with, as far as it's concerned. @param {any} bot @param {any} p */
+export function makePeace(bot, p) {
+  if (!bot.angry.delete(p.id)) return;
+  if (bot.lastAttacker?.id === p.id) bot.lastAttacker = undefined;
+  try {
+    if (!p.isValid || B.health({ entity: p }) <= 0) return;
+    const h = bot.hitsFrom?.[p.name];
+    if (h && system.currentTick - (h.ended ?? -1e9) < 400) return;
+    if (h) h.ended = system.currentTick;
+    say(bot, line(bot, B.health({ entity: p }) <= 8 ? "had_enough" : "calm_again", { n: p.name }), { reply: true });
+  } catch {
+    /* ignore */
+  }
+}
+/**
+ * Has a fight led it too far from whoever it's with (or the place it guards)? It lets that one go.
+ * @param {any} bot @param {Entity} t @param {number} [slack] how much sooner than that
+ */
+export function tooFarOff(bot, t, slack = 0) {
+  const g = bot.guard;
+  let at;
+  if (g && !g.who) at = g.dim === bot.entity.dimension.id ? g.pos : undefined;
+  else {
+    const p = personNamed(g?.who ?? bot.helping?.who ?? bot.follow ?? "");
+    if (p && here(p, bot)) at = p.location;
+  }
+  if (!at) return false;
+  // (what shoots does it from fifteen blocks: it has to be got at out there)
+  const most = (g ? 15 : 22) + (C.RANGED.has(t.typeId) ? 6 : 0) - slack;
+  return B.dist(bot.entity.location, at) > most && B.dist(t.location, at) > most - 2;
+}
 
 /**
  * A foe that isn't after it: what goes for a friend (or a friend goes for), and what comes near
@@ -813,7 +878,7 @@ export function lookOut(bot, now) {
     }
     // badly hurt
     const hp = B.health({ entity: p });
-    if (hp > 0 && hp <= 7 && liking(bot, p.name) >= 0 && B.dist(at, bot.entity.location) < 20 && once("hurt|" + p.name, now, 1600)) {
+    if (hp > 0 && hp <= 7 && liking(bot, p.name) >= 0 && !(now - (bot.hitsFrom?.[p.name]?.at ?? -1e9) < 1200) && B.dist(at, bot.entity.location) < 20 && once("hurt|" + p.name, now, 1600)) {
       const food = Inv.bestFood(bot, 8) ?? (Inv.has(bot, m("golden_apple")) ? m("golden_apple") : undefined);
       if (food && (withThem(bot, p.name) || Inv.count(bot, "food") > 6)) jobs.add(bot, { kind: "feed", who: p.name });
       else say(bot, line(bot, "you_hurt", { n: p.name }), { reply: true });

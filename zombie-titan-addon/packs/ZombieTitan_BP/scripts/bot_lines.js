@@ -35,7 +35,7 @@ function many(w) {
 /** "10 iron", "a diamond sword", "3 torches", "iron boots", "some wood" (no number: 0). @param {number} n @param {string} id */
 export function some(n, id) {
   const w = called(id);
-  if (n < 1) return "some " + (MASS.has(w) ? w : many(w));
+  if (n < 1 || w === "food") return "some " + (MASS.has(w) ? w : many(w));
   if (MASS.has(w)) return n + " " + w;
   if (n > 1) return n + " " + (/(boots|leggings|shears)$/.test(w) ? "pairs of " + w : many(w));
   if (/(boots|leggings|shears|planks)$/.test(w)) return w === "planks" ? "1 plank" : w;
@@ -63,6 +63,9 @@ export const LINES = {
   killed_by_player: { "*": ["{n} why", "{n} that wasn't nice", "really {n}?"], grumpy: ["{n} you'll pay for that"], competitive: ["gg {n}. rematch"] },
   hurt_by_player: { "*": ["hey!", "ow", "{n} stop", "why did you hit me?", "{n}??"], grumpy: ["watch it {n}", "do that again and see"], cheerful: ["ouch! {n}!"] },
   angry: { "*": ["ok that's it {n}", "you asked for it", "fine, let's fight"] },
+  leave_me: { "*": ["stop it {n}!!", "{n} leave me alone", "why are you doing this", "I'm out of here"], grumpy: ["{n} I'm warning you", "get lost {n}"], cheerful: ["{n} please stop :("] },
+  had_enough: { "*": ["had enough?", "ok, enough. are we good?", "don't do that again"], grumpy: ["told you so", "next time I won't stop"], cheerful: ["ok let's stop, are we friends again?"], competitive: ["ez. don't start what you can't finish"] },
+  calm_again: { "*": ["ok, let's just stop", "fine. truce", "are we good now?"], grumpy: ["hmph"], cheerful: ["ok, truce :)"] },
   respawned: { "*": ["back", "ok I'm back", "respawned"], grumpy: ["back. annoyed but back"] },
   tool_broke: { "*": ["my {x} broke", "rip my {x}", "aw, my {x} broke"], nerdy: ["{x} durability depleted"] },
   diamonds: { "*": ["DIAMONDS!", "diamonds!!", "found diamonds :D"], chill: ["oh nice, diamonds"], competitive: ["DIAMONDS. told you"] },
@@ -101,6 +104,7 @@ export const LINES = {
   here_you_go: { "*": ["here you go", "here, {x}", "catch", "{x} for you"], cheerful: ["here you go :D", "{x} for you!!"], grumpy: ["here. {x}. happy?"], competitive: ["{x}. told you I'd be quick"] },
   got_it: { "*": ["got your {x}, coming to you", "{x} done, omw to you", "ok I've got the {x}, coming"], nerdy: ["{x} acquired, returning"], competitive: ["got the {x}. easy. coming"] },
   so_far: { "*": ["still on it: {x}", "{x} so far", "got {x}, still going"] },
+  nothing_yet: { "*": ["nothing yet, still {x}", "still {x}", "no luck so far, still {x}"] },
   cant_get: { "*": ["sorry {n}, couldn't get {x}", "no luck with {x}, sorry", "I couldn't find any {x} :("], grumpy: ["there's no {x} anywhere. I looked"], nerdy: ["search for {x} unsuccessful"] },
   cant_reach: { "*": ["I can't get to you {n}", "how do I get to you? I'm stuck", "can't find a way to you {n}"] },
   waiting: { "*": ["waiting for you {n}", "come on {n}, this way", "you coming {n}?"] },
@@ -128,8 +132,12 @@ export function line(bot, key, vars = {}) {
   // (its own way of putting it more often than what anyone would say)
   const own = set[bot.style] ?? [];
   const list = [...own, ...own, ...(set["*"] ?? (own.length ? [] : Object.values(set)[0]))];
-  return pick(list).replace(/\{(\w)\}/g, (_, k) => vars[k] ?? "");
+  return tidy(pick(list).replace(/\{(\w)\}/g, (_, k) => vars[k] ?? ""));
 }
+/** "your a bed" -> "your bed", "made a iron pickaxe" -> "made an iron pickaxe", "a iron boots" -> "iron boots". @param {string} s */
+const tidy = (s) => s.replace(/\b(the|your|my|any|new) (?:an?|some) (?=\w)/g, "$1 ").replace(/\ban? (?=(?:\w+ )?(?:boots|leggings|shears|planks)\b)/g, "").replace(/\ba (?=[aeio])(?!one\b)/g, "an ");
+/** "a rocket ship", "some coins". @param {string} w */
+export const aThing = (w) => (/^(?:an?|the|some|my|your|this|that) /.test(w) ? w : /s$/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
 
 // ---------------------------------------------------------------- what they know
 /** How to beat the big ones (mob name -> what to say, a line at a time). */
@@ -207,16 +215,18 @@ export function talky(bot) {
   return bot.world?.chat ?? 1;
 }
 /**
- * Say something (after the time it takes to type it). reply: an answer (said even when quiet).
+ * Say something (after the time it takes to type it). reply: an answer (said even when quiet, and
+ * quickly: small talk it was about to make can wait for another time).
  * @param {any} bot @param {string} text @param {{reply?: boolean, delay?: number}} [o]
  */
 export function say(bot, text, o = {}) {
   if (!text) return;
   if (!o.reply && talky(bot) === 0) return;
   const now = system.currentTick;
+  if (o.reply) bot.chatQueue = bot.chatQueue.filter((x) => !x.small);
   const last = bot.chatQueue.length ? bot.chatQueue[bot.chatQueue.length - 1].at : now;
-  const typing = o.delay ?? Math.min(100, 12 + text.length * 2);
-  bot.chatQueue.push({ text: text.slice(0, 200), at: Math.max(now, last) + typing });
+  const typing = o.delay ?? (o.reply ? Math.min(60, 10 + text.length) : Math.min(100, 12 + text.length * 2));
+  bot.chatQueue.push({ text: text.slice(0, 200), at: Math.max(now, last) + typing, small: !o.reply });
   if (bot.chatQueue.length > 6) bot.chatQueue.shift();
 }
 /** Maybe say a line about something (less often for quieter Players). @param {any} bot @param {string} key @param {any} [vars] @param {number} [chance] */

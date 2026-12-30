@@ -53,12 +53,13 @@ export function setEquip(bot, slot, item) {
 
 /**
  * Does an item id match what's wanted: an id, a group (D.GROUPS: "planks", "log", "wool"...),
- * "food", or a test.
+ * "food", "meal" (food that's ready to eat, and good for you), or a test.
  * @param {string} id @param {string | ((id: string) => boolean)} want
  */
 export function matches(id, want) {
   if (typeof want === "function") return want(id);
   if (want === "food") return !!D.FOOD[D.bare(id)];
+  if (want === "meal") return !!D.FOOD[D.bare(id)] && !D.BAD_FOOD.has(D.bare(id)) && !/^minecraft:(beef|porkchop|mutton|chicken|rabbit|cod|salmon|potato)$/.test(id);
   if (D.GROUPS[want]) return D.GROUPS[want].includes(id);
   return id === D.mc(want);
 }

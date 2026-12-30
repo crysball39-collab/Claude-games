@@ -647,7 +647,8 @@ export function onHurt(hurt, source, damage) {
   if (by && by.id !== hurt.id && !C.sparring(bot, by.id)) {
     bot.lastAttacker = by;
     bot.lastAttackerAt = now;
-    if (!Sense.hostile(by)) bot.angry.add(by.id);
+    // (a person it takes a knock or two from: onHurtBy)
+    if (!Sense.hostile(by) && by.typeId !== "minecraft:player") bot.angry.add(by.id);
     Sense.feel(bot, by, now);
     if (by.typeId === "minecraft:player") Chat.onHurtBy(bot, /** @type {Player} */ (by));
   }
@@ -673,6 +674,8 @@ export function onKill(killer, dead) {
     return;
   }
   bot.lastKill = dead.id;
+  // (what someone asked it to kill, whichever way it came to it)
+  if (bot.job?.kind === "attack" && Jobs.isQuarry(bot.job, dead, type)) bot.job.killed = (bot.job.killed ?? 0) + 1;
   bot.stats.kills++;
   B.addXp(bot, C.killXp(type));
   if (type === "minecraft:blaze") {

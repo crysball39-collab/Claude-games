@@ -328,7 +328,8 @@ runTicks(150);
 check(said(me, n0).some((m) => m.includes("I'm")), `asked what it's doing: "${said(me, n0).find((m) => m.includes("I'm")) ?? said(me, n0)[0] ?? ""}"`);
 n0 = log.messages.length;
 Chat.hear(me, steve, "give me some diamonds");
-runTicks(200);
+// (it may have wandered off a good way by now)
+runTicks(900, () => Inv.count(me, "minecraft:diamond") < 2);
 check(Inv.count(me, "minecraft:diamond") === 1, "a friend asks for diamonds: it gives one of its two");
 n0 = log.messages.length;
 Chat.hear(me, steve, "where are you");

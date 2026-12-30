@@ -168,6 +168,14 @@ export function footing(bot) {
   const l = bot.entity.location;
   const f = B.blockPos(l);
   if (l.y - f.y > 0.05 && D.isFloor(idAt(bot, f))) f.y++;
+  // (in the middle of a jump: where it comes down)
+  if (!bot.onGround && !bot.inWater) {
+    for (let k = 0; k < 3; k++) {
+      const under = D.blockInfo(idAt(bot, { ...f, y: f.y - 1 })).kind;
+      if (under !== "air" && under !== "pass") break;
+      f.y--;
+    }
+  }
   return f;
 }
 
@@ -197,12 +205,78 @@ export function* plan(bot, goal, o = {}) {
       avoidWater: o.avoidWater,
       portal: o.portal,
       blocked: blockedNow(bot),
+      shun: o.noShun ? undefined : hooks.shun?.(bot),
       // on its way down it may dig straight down (onto a floor it can see), where a staircase won't do
       digDown: build && goal.y !== undefined && goal.y < from.y - 1,
     });
     if (!r.lost) return r;
     yield;
   }
+}
+
+// ---------------------------------------------------------------- the way back out
+/**
+ * What other parts of its mind do for it as it gets about: a new pickaxe, down a mine
+ * (bot_gather.js); what to keep well away from (bot_combat.js).
+ */
+export const hooks = {
+  pickaxe: /** @type {undefined | ((bot: any) => Generator<undefined, boolean>)} */ (undefined),
+  shun: /** @type {undefined | ((bot: any) => {x: number, y: number, z: number, r: number}[] | undefined)} */ (undefined),
+};
+/** @param {any} bot */
+const pickaxes = (bot) => Inv.stacks(bot).filter(({ item }) => D.toolInfo(item.typeId).type === "pickaxe").length;
+
+/**
+ * Under ground it remembers the way it came, from where it came in, so it can walk back out
+ * instead of digging a new way (called a couple of times a second).
+ * @param {any} bot
+ */
+export function crumb(bot) {
+  const dim = bot.entity.dimension.id;
+  const l = bot.entity.location;
+  if (dim !== "minecraft:overworld" || bot.covered === undefined) return;
+  if (!bot.onGround && !bot.inWater) return;
+  const here = { x: l.x, y: l.y, z: l.z };
+  const c = bot.crumbs;
+  const last = c?.pts[c.pts.length - 1];
+  if (!bot.covered) {
+    bot.crumbs = { dim, open: true, pts: [here] };
+    return;
+  }
+  // (put down somewhere else: it doesn't know the way out from there)
+  if (!c || c.dim !== dim || !last || B.dist(last, l) > 14) {
+    bot.crumbs = { dim, open: false, pts: [here] };
+    return;
+  }
+  // back where it has been: what came after that was only a way round
+  for (let i = 0; i < c.pts.length - 1; i++) {
+    if (Math.abs(c.pts[i].y - l.y) < 1.2 && B.flat(c.pts[i], l) < 2) {
+      c.pts.length = i + 1;
+      return;
+    }
+  }
+  if (B.dist(last, l) >= 3 && c.pts.length < 240) c.pts.push(here);
+}
+/**
+ * Back out of a mine or a cave the way it came in. False if it doesn't know the way, or digging
+ * would be a good deal shorter (to: where it's going, if it isn't just out).
+ * @param {any} bot @param {{to?: {x: number, y?: number, z: number}, interrupt?: () => any}} [o]
+ */
+export function* backOut(bot, o = {}) {
+  const c = bot.crumbs;
+  if (!c?.open || c.dim !== bot.entity.dimension.id || c.pts.length < 4) return false;
+  const pts = c.pts.slice();
+  const l = bot.entity.location;
+  let far = B.dist(l, pts[pts.length - 1]);
+  for (let i = 1; i < pts.length; i++) far += B.dist(pts[i], pts[i - 1]);
+  const straight = o.to ? Math.hypot(o.to.x - l.x, (o.to.y ?? pts[0].y) - l.y, o.to.z - l.z) : B.dist(l, pts[0]);
+  if (far > 60 + straight * 5) return false;
+  let i = pts.length - 1;
+  return yield* chase(bot, () => {
+    const at = bot.entity.location;
+    while (i > 0 && B.flat(pts[i], at) < 3.5 && Math.abs(pts[i].y - at.y) < 3) i--;
+    return pts[i];
+  }, { near: 1.5, ticks: 3000, interrupt: o.interrupt });
 }
 
 /** Is its body inside a block (squeezed in, a block landed on it)? @param {any} bot */
@@ -250,6 +324,8 @@ export function* goTo(bot, goal, o = {}) {
   let route;
   for (let leg = 0; leg < 10 + tries * 4 && fails < tries; leg++) {
     if (bot.abort || o.interrupt?.()) break;
+    // (down a mine with nothing to dig with, and the makings on it: a new pickaxe first)
+    if (bot.covered && bot.world.build && !o.noBuild && hooks.pickaxe && !pickaxes(bot)) yield* hooks.pickaxe(bot);
     if (atGoal(bot, goal)) {
       B.stop(bot);
       return true;
@@ -351,6 +427,7 @@ export function* follow(bot, route, o = {}) {
   let hands;
   let work = -1;
   let digs = 0;
+  const picks = steps.some((s) => s.mine) ? pickaxes(bot) : 0;
   /** a door it opened, to shut behind it */
   let shut;
   let best = Infinity;
@@ -375,6 +452,14 @@ export function* follow(bot, route, o = {}) {
       const dy = l.y - s.y;
       const next = steps[i + 1];
       const goesOn = o.more?.(rest[i] + h) ?? false;
+      // a jump (or a push) took it further along than the step it was making for: on from there
+      if (h > 0.8 && !hands && (bot.onGround || bot.inWater)) {
+        const j = furtherOn(steps, i, l);
+        if (j > i) {
+          while (i < j) on();
+          continue;
+        }
+      }
 
       // ---------------------------------------------------------------- its hands
       if (!hands) {
@@ -403,6 +488,8 @@ export function* follow(bot, route, o = {}) {
         if (r.done) {
           hands = undefined;
           if (!r.value && ++digs > 3) return false;
+          // (its pickaxe broke: another way, or another pickaxe, before it goes on with bare hands)
+          if (picks && pickaxes(bot) < picks) return false;
         }
       }
 
@@ -449,12 +536,15 @@ export function* follow(bot, route, o = {}) {
         turn = k > 0.1 && len > 0.1 ? ((n.x - to.x) * ux + (n.z - to.z) * uz) / k : 0;
       }
       const goes = turn > 0.5;
+      // (round a corner it doesn't stop in the middle: it cuts it)
+      const bends = turn > -0.2;
       const firm = bot.onGround || bot.inWater;
       let there;
       if (s.how === "up") {
-        there = Math.abs(dy) < 0.8 && firm && h < (goes ? 0.8 : 0.35);
+        there = Math.abs(dy) < 0.8 && firm && (h < (goes ? 0.8 : bends ? 0.48 : 0.35) || (goes && past > 0 && aside < 0.5));
       } else if (s.how === "down") {
-        there = dy < 0.7 && (goes ? past > -0.3 && aside < 0.5 : h < 0.35 && firm);
+        // (over it, a block above it still: it goes on to what's next as it lands)
+        there = goes ? dy < 0.7 && past > -0.3 && aside < 0.5 : (dy < 0.7 && h < 0.35 && firm) || (dy < 1.05 && h < 0.48 && bends);
       } else if (s.how === "swim") {
         there = h < 0.5 && Math.abs(dy) < 1.1;
       } else if (s.how === "climb") {
@@ -462,7 +552,7 @@ export function* follow(bot, route, o = {}) {
       } else if (s.how === "leap") {
         there = firm && Math.abs(dy) < 0.8 && past > -0.8 && aside < 0.8;
       } else {
-        there = Math.abs(dy) < 1.1 && (h < 0.3 || (goes && past > -0.12 && aside < 0.4)) && (goes || firm);
+        there = Math.abs(dy) < 1.1 && (h < (bends && firm ? 0.48 : 0.3) || (goes && past > -0.12 && aside < 0.4)) && (goes || firm);
         // (a step up straight ahead: it jumps for it as it comes)
         if (next?.how === "up" && turn > 0.9 && !next.mine && h < 0.75 && aside < 0.3 && firm) there = true;
       }
@@ -493,7 +583,11 @@ export function* follow(bot, route, o = {}) {
         }
       } else if (s.how === "swim") {
         if (dy < -0.4) B.jump(bot);
-      } else if (hops && s.how === "walk" && speed === "sprint" && !hands && h > 4.6 && bot.onGround && bot.hunger > 13 && headroom(bot, ux, uz)) B.jump(bot);
+      }
+      // jumping along as it runs (some do, and all of them after someone who does), where the way goes straight on
+      if (firm && speed === "sprint" && !hands && !bot.jumpRec && bot.jumpReq !== system.currentTick && (bot.hopping || (hops && bot.hunger > 13)) && straightOn(steps, i, l) > 4.4) {
+        hopAlong(bot, (to.x - l.x) / (h || 1), (to.z - l.z) / (h || 1));
+      }
 
       // ---------------------------------------------------------------- is it getting anywhere?
       const d = B.dist(l, to);
@@ -537,10 +631,68 @@ export function* follow(bot, route, o = {}) {
   }
 }
 
-/** Room over its head to hop along? @param {any} bot @param {number} ux @param {number} uz */
-function headroom(bot, ux, uz) {
+/**
+ * The furthest of the next few steps of a way that it's already at (standing on it), with nothing
+ * to break, place or open on the way there; else i.
+ * @param {P.Step[]} steps @param {number} i @param {Vector3} l
+ */
+function furtherOn(steps, i, l) {
+  let best = i;
+  for (let j = i; j < steps.length && j < i + 8; j++) {
+    const s = steps[j];
+    if (s.place || s.mine || s.door) break;
+    if (j > i && Math.abs(l.x - s.x - 0.5) < 0.6 && Math.abs(l.z - s.z - 0.5) < 0.6 && Math.abs(l.y - s.y) < 0.6) best = j;
+  }
+  return best;
+}
+
+/** How far a way goes more or less straight on from where it is, with nothing to do on it but run. @param {P.Step[]} steps @param {number} i @param {Vector3} l */
+function straightOn(steps, i, l) {
+  let far = 0;
+  let px = l.x;
+  let pz = l.z;
+  let ux = 0;
+  let uz = 0;
+  for (let j = i; j < steps.length && far < 5; j++) {
+    const s = steps[j];
+    if (s.mine || s.place || s.door || (s.how !== "walk" && s.how !== "up" && s.how !== "down")) break;
+    const dx = s.x + 0.5 - px;
+    const dz = s.z + 0.5 - pz;
+    const k = Math.hypot(dx, dz);
+    if (k > 0.4) {
+      if (!ux && !uz) {
+        ux = dx / k;
+        uz = dz / k;
+      } else if ((dx * ux + dz * uz) / k < 0.85) break;
+    }
+    far += k;
+    px = s.x + 0.5;
+    pz = s.z + 0.5;
+  }
+  return far;
+}
+
+/**
+ * Jump as it runs, if it gets on faster for it: over level ground or down a slope, or onto the top
+ * of a step a block high (never into its side), with room over its head. True if it jumped.
+ * @param {any} bot @param {number} ux @param {number} uz the way it runs (a unit vector)
+ */
+export function hopAlong(bot, ux, uz) {
+  if (!bot.onGround || bot.jumpRec || bot.inWater) return false;
   const l = bot.entity.location;
-  return [0, 1.2, 2.4].every((k) => D.isPassable(idAt(bot, { x: l.x + ux * k, y: l.y + 2.3, z: l.z + uz * k })));
+  const id = (k, dy) => idAt(bot, { x: l.x + ux * k, y: l.y + dy, z: l.z + uz * k });
+  if (![0, 1.2, 2.4].every((k) => D.isPassable(id(k, 2.3)))) return false;
+  // the first step up in its way (its shoulders count)
+  for (let k = 0.6; k < 4.8; k += 0.5) {
+    const side = [0.3, -0.3].find((w) => D.isFloor(idAt(bot, { x: l.x + ux * k - uz * w, y: l.y + 0.1, z: l.z + uz * k + ux * w })));
+    if (side === undefined) continue;
+    // a jump from 1.5 to 3 blocks off lands on it; from further off it would go into its side
+    if (k < 1.5 || k > 3.1) return false;
+    for (const dy of [1.1, 2.1, 3.1]) if (!D.isPassable(idAt(bot, { x: l.x + ux * k - uz * side, y: l.y + dy, z: l.z + uz * k + ux * side }))) return false;
+    break;
+  }
+  B.jump(bot);
+  return true;
 }
 
 /** @param {string | number | (() => string | number) | undefined} speed */
@@ -573,12 +725,14 @@ export function* chase(bot, where, o = {}) {
     const l = bot.entity.location;
     const d = B.flat(l, p);
     if (d <= near && Math.abs(p.y - l.y) <= high) return true;
-    if (t - looked >= 4) {
+    // (in the middle of a jump it keeps on the way it was going)
+    if (t - looked >= 4 && (bot.onGround || !clear)) {
       looked = t;
-      clear = t >= stuckUntil && d < 18 && !bot.inWater && P.clearWay(dim, l, p, { drop: 2 });
+      clear = t >= stuckUntil && d < 18 && !bot.inWater && P.clearWay(dim, bot.onGround ? l : footing(bot), p, { drop: 2 });
     }
     if (clear) {
       B.moveTo(bot, p, { speed: pace(o.speed) ?? (runs(bot, d - near + 1) ? "sprint" : "walk"), tol: Math.min(0.3, near * 0.5), go: o.go });
+      if (bot.hopping && d > 5) hopAlong(bot, (p.x - l.x) / d, (p.z - l.z) / d);
       // up against something it didn't see: look for a way round
       if (last && B.flat(l, last) < 0.04 && !bot.jumpRec) {
         if (++still > 8) {
@@ -938,7 +1092,7 @@ export function* collect(bot, at, r = 6, ticks = 120) {
     // (on foot or digging: never a pillar up for a thing)
     let ok = yield* chase(bot, () => alive(it), { near: 0.8, high: 1.5, ticks: Math.min(100, until - now), maxNodes: 600, noPlace: true });
     // on top of it: it goes into its pockets in a moment, if there's room for it
-    for (let t = 0; ok && t < 8 && alive(it); t++) yield;
+    for (let t = 0; ok && t < 14 && alive(it); t++) yield;
     if (alive(it)) bot.tossed.set(it.id, now + 1200);
     if (system.currentTick === now) yield;
   }

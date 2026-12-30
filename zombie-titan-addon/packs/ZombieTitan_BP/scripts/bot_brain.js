@@ -25,7 +25,7 @@ import * as W from "./bot_world.js";
 /** @typedef {{name: string, prio: number, gen: () => Generator<undefined, any>, ttl?: number}} Offer */
 
 const m = D.mc;
-export const PRIO = { danger: 100, flee: 90, fight: 80, heal: 75, eat: 70, request: 60, sleep: 55, follow: 50, greet: 45, recover: 44,
+export const PRIO = { danger: 100, flee: 90, fight: 80, heal: 75, eat: 70, rest: 65, request: 60, sleep: 55, follow: 50, greet: 45, recover: 44,
   chores: 40, progress: 30, idle: 5 };
 
 // ---------------------------------------------------------------- running tasks
@@ -228,9 +228,17 @@ function flee(bot) {
   }
   const now = system.currentTick;
   const l = bot.entity.location;
+  // someone who won't stop hitting it, and it won't hit back: out of their way
+  const by = bot.lastAttacker;
+  if (by && by.typeId === "minecraft:player" && now - (bot.lastAttackerAt ?? -1e9) < 60 && by.isValid && !bot.angry.has(by.id) && !C.sparring(bot, by.id) &&
+      (bot.hitsFrom?.[by.name]?.n ?? 0) >= 2 && B.dist(by.location, l) < 7) {
+    return { name: "flee", prio: PRIO.flee, ttl: 100, gen: () => C.flee(bot, [by.location], bot.hitsFrom[by.name].n >= 4 ? 18 : 9) };
+  }
+  // (with its back to the wall it fights)
+  if (now < (bot.cornered ?? -1)) return undefined;
   const foes = C.foesNear(bot, 18).filter((f) => {
     const s = bot.seen.get(f.e.id);
-    return s && now - s.at < 80 && Sense.isThreat(bot, s);
+    return s && now - s.at < 80 && Sense.isThreat(bot, s) && C.getsAt(bot, f.e);
   });
   if (!foes.length) return undefined;
   const hp = B.health(bot);
@@ -238,6 +246,8 @@ function flee(bot) {
   const unarmed = !weapon || D.toolInfo(weapon).damage < 4;
   const away = (list, far) => ({ name: "flee", prio: PRIO.flee, ttl: 400, gen: function* () {
     bot.cautious = true;
+    // down a mine or a cave: a wall across it, between them and it
+    if (G.underground(bot) && (yield* C.wallOff(bot, list.map((f) => f.e.location)))) return true;
     // blocks to hand, and only things that can't reach it up there or shoot it: up a pillar
     if (list.length > 1 && list.every((f) => f.how === "melee" && !/spider/.test(f.id)) && S.scaffoldCount(bot) >= 3 && bot.world.build && (yield* C.towerUp(bot, 3))) {
       yield* C.fromTower(bot);
@@ -265,7 +275,8 @@ export function target(bot, now) {
   const ok = (e) => {
     try {
       return e && e.isValid && C.alive(e) && e.dimension.id === bot.entity.dimension.id &&
-        ((bot.ignore.get(e.id) ?? 0) < now || B.dist(e.location, l) < 3.5);
+        // (one that would lead it away from whoever it's with it lets be)
+        (B.dist(e.location, l) < 3.5 || ((bot.ignore.get(e.id) ?? 0) < now && !People.tooFarOff(bot, e, 4)));
     } catch {
       return false;
     }
@@ -273,7 +284,7 @@ export function target(bot, now) {
   // whoever just hit it (not a titan: it keeps out of its way)
   if (bot.lastAttacker && now - (bot.lastAttackerAt ?? 0) < 100 && ok(bot.lastAttacker) && B.dist(bot.lastAttacker.location, l) < 16) {
     const a = bot.lastAttacker;
-    if (!People.tooStrong(a) && !C.sparring(bot, a.id) && (a.typeId !== "minecraft:player" || bot.persona.brave > 0.5 || bot.angry.has(a.id))) return a;
+    if (!People.tooStrong(a) && !C.sparring(bot, a.id) && (a.typeId !== "minecraft:player" || bot.angry.has(a.id)) && C.getsAt(bot, a)) return a;
   }
   // something going for a friend, or for whoever (or whatever) it guards
   const theirs = People.foeFor(bot, now, ok);
@@ -286,19 +297,24 @@ export function target(bot, now) {
   const shy = (hp < 14 && Inv.getEquip(bot, "Offhand")?.typeId !== m("shield")) || bot.cautious;
   const seen = Sense.seenWhere(bot, (s) => Sense.isThreat(bot, s) && !People.tooStrong(s.entity) && !bot.peace?.includes(s.typeId) &&
     ok(s.entity) && B.dist(s.entity.location, l) < (weak || (shy && C.RANGED.has(s.typeId)) ? 3.5 : C.RANGED.has(s.typeId) ? 18 : 12), 60);
-  // a creeper is for hitting and backing off, unless it's hurt
-  const pick = seen.find((s) => !Sense.CREEPERS.has(s.typeId) || B.health(bot) > 8);
+  // a creeper is for hitting and backing off, unless it's hurt; what's shut out can stay there
+  const pick = seen.find((s) => (!Sense.CREEPERS.has(s.typeId) || B.health(bot) > 8) && C.getsAt(bot, s.entity));
   return pick?.entity;
 }
 /** @param {any} bot @param {number} now @returns {Offer | undefined} */
 function fight(bot, now) {
   const t = target(bot, now);
   if (!t) return undefined;
+  const person = t.typeId === "minecraft:player";
   return { name: "fight", prio: PRIO.fight, ttl: 1200, gen: function* () {
-    const r = yield* C.fight(bot, t);
+    const r = yield* C.fight(bot, t, { leave: person ? () => People.enough(bot, t) : (x) => People.tooFarOff(bot, x) });
+    if (person) {
+      People.makePeace(bot, t);
+      return true;
+    }
     // what it dropped (not with others still shooting at it: later)
     if (r === "killed" && bot.lastTargetPos && !C.shootersNear(bot, 20)) yield* S.collect(bot, bot.lastTargetPos, 7, 60);
-    else if (r === "lost" || r === "timeout") bot.ignore.set(t.id, system.currentTick + 400);
+    else if (r === "lost" || r === "timeout") bot.ignore.set(t.id, system.currentTick + (People.tooFarOff(bot, t) ? 60 : 400));
     else if (r === "flee") {
       bot.cautious = true;
       yield* C.flee(bot, [bot.lastTargetPos ?? t.location], 22);
@@ -340,6 +356,34 @@ function eat(bot, now) {
   // a fight first, unless it's starving
   if (bot.hunger > 6 && target(bot, now)) return undefined;
   return { name: "eat", prio: PRIO.eat, gen: () => S.eat(bot, food), ttl: 80 };
+}
+
+/**
+ * Behind a wall it put up with something after it: its breath back first, as players do: a sword
+ * if it has none and the makings of one, a bite to eat, and its health, before it goes on.
+ * @param {any} bot @param {number} now @returns {Offer | undefined}
+ */
+function rest(bot, now) {
+  const w = bot.walled;
+  if (!w || w.rested || now - w.at > 1000 || now < w.at || !C.shutIn(bot)) return undefined;
+  const heals = () => B.health(bot) < 18 && (bot.hunger >= 18 || !!Inv.bestFood(bot, 20 - bot.hunger));
+  if (!heals() && !G.canArm(bot)) return undefined;
+  return { name: "rest", prio: PRIO.rest, ttl: 1600, gen: function* () {
+    G.doing(bot, "getting its breath back behind a wall");
+    B.stop(bot);
+    if (G.canArm(bot)) yield* G.armItself(bot);
+    for (let t = 0; t < 1200 && heals() && C.shutIn(bot); t++) {
+      if (t % 50 === 0) {
+        const p = w.from[0];
+        const l = bot.entity.location;
+        if (p) B.lookAt(bot, { x: p.x + (Math.random() - 0.5) * 2, y: l.y + 1.2 + Math.random() * 0.6, z: p.z + (Math.random() - 0.5) * 2 }, 60, 1);
+      }
+      yield;
+    }
+    w.rested = true;
+    w.until = system.currentTick + 1200;
+    return true;
+  } };
 }
 
 /** Is it night (time to sleep)? */
@@ -405,8 +449,10 @@ function sleep(bot, now) {
  * @param {any} bot @param {number} now @returns {Offer | undefined}
  */
 function hide(bot, now) {
-  if (bot.entity.dimension.id !== "minecraft:overworld" || !isNight() || bot.follow || !bot.world.build) return undefined;
-  if (G.pickTier(bot) >= 1 && B.health(bot) >= 10) return undefined;
+  if (bot.entity.dimension.id !== "minecraft:overworld" || !isNight() || !bot.world.build) return undefined;
+  // (not when there's someone about, or something it's been asked to do: they'd be on their own)
+  if (bot.follow || bot.guard || bot.helping || bot.job || People.peopleNear(bot, 24).length) return undefined;
+  if ((G.pickTier(bot) >= 1 && B.health(bot) >= 10) || (G.armed(bot) && B.health(bot) >= 14)) return undefined;
   if (now - (bot.hidAt ?? -1e9) < 3000 || G.underground(bot) || bot.inWater) return undefined;
   if (B.health(bot) >= 14 && (bot.persona.brave > 0.6 || !Sense.seenWhere(bot, (x) => Sense.isThreat(bot, x), 200).length)) return undefined;
   if (target(bot, now)) return undefined;
@@ -452,8 +498,10 @@ function social(bot, now) {
   for (const s of Sense.seenWhere(bot, (x) => x.typeId === "minecraft:player" || x.typeId === "zt:player", 40)) {
     const name = s.entity.typeId === "minecraft:player" ? /** @type {Player} */ (s.entity).name : s.entity.nameTag;
     if (!name || B.dist(s.entity.location, bot.entity.location) > 16) continue;
-    if (now - (bot.greeted[name] ?? -99999) < 12000) continue;
+    // (hello again only after ten minutes without seeing them)
+    const before = bot.greeted[name] ?? -99999;
     bot.greeted[name] = now;
+    if (now - before < 12000) continue;
     return { name: "greet", prio: PRIO.greet, ttl: 120, gen: () => greet(bot, s.entity, name) };
   }
   return undefined;
@@ -666,6 +714,12 @@ function dress(bot) {
 /** @param {any} bot @param {number} now */
 export function brainTick(bot, now) {
   const dimId = bot.entity.dimension.id;
+  // (someone told it it's stuck: it looks at things afresh)
+  if (bot.restart) {
+    bot.restart = false;
+    stopTask(bot);
+    if (bot.job) bot.job.wait = 0;
+  }
   if (bot.lastDim && bot.lastDim !== dimId) {
     // through a portal: whatever it was doing is done with. The portal it came out of is its
     // way back
@@ -681,9 +735,18 @@ export function brainTick(bot, now) {
   if ((now + bot.phase) % 2 === 0) shieldReflex(bot, now);
   if ((now + bot.phase) % 40 === 0) dress(bot);
   if ((now + bot.phase) % 100 === 25) survey(bot);
+  if ((now + bot.phase) % 60 === 35) G.lookAbout(bot);
   // the people about: warned of what's behind them, fed when they're badly hurt, looked at back
   People.nodTick(bot, now);
   if ((now + bot.phase) % 10 === 3) People.lookOut(bot, now);
+  if ((now + bot.phase) % 10 === 7) {
+    S.crumb(bot);
+    const l = bot.entity.location;
+    if (!bot.movedFrom || B.dist(l, bot.movedFrom) > 1) {
+      bot.movedFrom = { ...l };
+      bot.movedAt = now;
+    }
+  }
   // a task running too long is stuck at something: let it go
   if (bot.task && now - bot.task.since > bot.task.ttl) stopTask(bot);
   if (!bot.task || (now + bot.phase) % 10 === 0) choose(bot, now);
@@ -739,6 +802,7 @@ function choose(bot, now) {
   if (floor < PRIO.flee) consider(flee(bot));
   if (floor < PRIO.fight) consider(fight(bot, now));
   if (floor < PRIO.eat) consider(eat(bot, now));
+  if (floor < PRIO.rest) consider(rest(bot, now));
   if (floor < PRIO.request) consider(social(bot, now));
   if (floor < PRIO.sleep) consider(sleep(bot, now) ?? hide(bot, now));
   if (cur) {
