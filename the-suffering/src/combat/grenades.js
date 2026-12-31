@@ -13,6 +13,7 @@
    ========================================================================== */
 import { Body, Island } from '../physics/world.js';
 import { WEAPONS } from './weapons.js';
+import { groundHeight } from '../world/city.js';
 import { rand, TAU } from '../core/util.js';
 
 const FRAGS = 120, REACH = 24, BLAST = 0.7;
@@ -41,7 +42,7 @@ export class Grenades {
     // (the lever and the ring are not on it any more)
     const inst = [];
     for (let i = 0; i < D.boxes.length - 2; i++) { const k = g.boxes.alloc(); g.boxes.colorHex(k, D.boxes[i][6]); inst.push(k); }
-    const gr = { by, body, island, inst, fuse, t: 0, ghost, lx: x, ly: y, lz: z, vy0: vy, down: false, clinkT: 0 };
+    const gr = { by, body, island, inst, fuse, t: 0, ghost, lx: x, ly: y, lz: z, vy0: vy, down: false, clinkT: 0, seenT: 0 };
     this.list.push(gr);
     if (ghost) this.stats.ghosts++; else this.stats.thrown++;
     if (lever) {
@@ -71,14 +72,19 @@ export class Grenades {
           this._clink(gr, Math.abs(vn));
         }
       }
+      // on the ground, it rolls and scrapes to a stop rather than sliding on as if on ice
+      if (b.py - groundHeight(b.px, b.pz) < 0.07) { const k = Math.max(0, 1 - 3.5 * dt); b.vx *= k; b.vz *= k; }
       // striking something hard: it goes up, or stops going down, all at once
       const sp = Math.hypot(b.vx, b.vy, b.vz);
       if (gr.vy0 < -1.5 && b.vy > gr.vy0 * 0.4) this._clink(gr, -gr.vy0);
       gr.vy0 = b.vy;
-      // come to rest, or near it: whoever can see it knows what it is
-      if (!gr.down && gr.t > 0.25 && sp < 2.5 && !gr.ghost) {
-        gr.down = true; this.stats.landed++;
-        g.minds?.witness({ kind: 'grenade', actor: gr.by, by: gr.by, x: b.px, y: b.py, z: b.pz });
+      // come to rest, or near it: whoever can see it knows what it is (the thump of it landing turns heads; and
+      // anybody whose eyes come round to it while it lies there sees it then)
+      gr.seenT -= dt;
+      if (!gr.ghost && gr.t > 0.25 && sp < 2.5 && gr.seenT <= 0) {
+        gr.seenT = 0.3;
+        if (!gr.down) { gr.down = true; this.stats.landed++; g.minds?.noise(b.px, b.py, b.pz, 62, 'thud', gr.by); }
+        g.minds?.witness({ kind: 'grenade', gr, actor: gr.by, by: gr.by, x: b.px, y: b.py + 0.05, z: b.pz });
       }
       gr.lx = b.px; gr.ly = b.py; gr.lz = b.pz;
       if (gr.t >= gr.fuse || b.py < -20) {

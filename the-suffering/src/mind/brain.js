@@ -156,7 +156,9 @@ export class Brain {
       else if (m.aimed > 0 && d < 16 && (this.mode === 'surrender' || p.bravery < 0.72 || e.fear > 80)) mode = 'surrender';
       else if (this.mode === 'surrender' && this.modeT < 3) mode = 'surrender';
       else if (e.fear > 26 || danger > 42) {
-        if (this.mode === 'cower' && this.modeT < 5 && d < 11) mode = 'cower';
+        // a grenade on the ground: away from it, whoever you are
+        if (t.nade) mode = 'flee';
+        else if (this.mode === 'cower' && this.modeT < 5 && d < 11) mode = 'cower';
         // the first sight of a weapon close by roots some people to the spot
         else if (calm && (gun || blade) && d < 9 && chance(p.bravery < 0.4 ? 0.55 : 0.22)) mode = gun ? 'surrender' : 'cower';
         else if (this.mode !== 'cower' && e.fear > 84 && d < 6 && p.bravery < 0.33 && chance(0.2)) mode = 'cower';

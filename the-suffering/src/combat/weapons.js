@@ -641,9 +641,10 @@ export class Weapons {
     const g = this.game, p = g.player;
     if (!this.seatGun(p)) return false;
     if (this.current >= 0) { this.lastItem = this.equipped; this.select(-1); return true; }
-    const ok = (it) => it && it.def.gun && !it.def.flame && !it.def.frost && it.def.hold !== 'bow' && !it.def.taser;
+    // (not a rocket launcher: its back blast would fill the car)
+    const ok = (it) => it && it.def.gun && !it.def.flame && !it.def.frost && it.def.hold !== 'bow' && !it.def.taser && !it.def.rocket;
     const it = ok(this.lastItem) && this.inventory.includes(this.lastItem) ? this.lastItem : this.inventory.find(ok);
-    if (!it) { g.ui?.toast('No gun to fire out of the window.', 2); return false; }
+    if (!it) { g.ui?.toast(this.inventory.some((x) => x.def.rocket) ? 'Not the RPG-7 in here: the back blast would fill the car.' : 'No gun to fire out of the window.', 2); return false; }
     this.select(this.inventory.indexOf(it));
     // the window beside the seat goes down
     if (p.car.lowerWindow) p.car.lowerWindow(p.car.windowFor(p.seat));
@@ -1719,7 +1720,7 @@ export class Weapons {
     if (!g.grenades || !h.anim.play('grenadeThrow')) return false;
     const act = h.anim.action;
     if (h.isPlayer) { act.hold = act.clip.dur * act.clip.holdAt; h.yaw += clamp(wrapAngle(g.camYaw - h.yaw), -1.2, 1.2); h.intent.face = g.camYaw; }
-    h.throwing = { item: e, k: 0.25, aim: null, pin: false };
+    h.throwing = { item: e, k: 0.12, aim: null, pin: false };
     return true;
   }
 
@@ -1774,7 +1775,7 @@ export class Weapons {
       const dir = lob(x, y, z, a[0], a[1], a[2], v) || [(a[0] - x) / d * 0.7, 0.7, (a[2] - z) / d * 0.7];
       vx = dir[0] * v + (h.vx || 0) * 0.5; vy = dir[1] * v; vz = dir[2] * v + (h.vz || 0) * 0.5;
     } else {
-      const a = g.aim, v = 6 + 13 * th.k;
+      const a = g.aim, v = 5.5 + 13.5 * th.k;
       let dx = a.dx, dy = a.dy + 0.22, dz = a.dz;
       const l = Math.hypot(dx, dy, dz) || 1;
       vx = dx / l * v + (h.vx || 0) * 0.5; vy = dy / l * v; vz = dz / l * v + (h.vz || 0) * 0.5;
@@ -1830,7 +1831,7 @@ export class Weapons {
     const tof = l / 135;
     dy += 0.6 * tof * tof;
     const sp = h.isPlayer ? d.spread * (h.speed > 2 ? 2.4 : 1) * (h.crouching ? 0.7 : 1) * (g.aiming ? 0.55 : 1)
-      : d.spread * 2 + (1 - skill) * 0.045 + clamp01(h.h.pain / 90) * 0.04 + (h.speed > 1 ? 0.02 : 0);
+      : d.spread * 2 + (1 - skill) * 0.03 + clamp01(h.h.pain / 90) * 0.04 + (h.speed > 1 ? 0.02 : 0);
     dx = dx / l + rand(-sp, sp); dy = dy / l + rand(-sp, sp); dz = dz / l + rand(-sp, sp);
     l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
     e.ammo--;

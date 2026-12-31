@@ -681,7 +681,9 @@ export class Multiplayer {
         // somebody else's grenade, thrown: here it only flies, rolls and bursts
         const m = vec(e[2], 1e4), v = vec(e[3], 60);
         if (!m || !v) return;
-        g.grenades?.live(r.h || null, m[0], m[1], m[2], v[0], v[1], v[2], num(e[4], 0.5, 8, 3.6), true);
+        const gr = g.grenades?.live(r.h || null, m[0], m[1], m[2], v[0], v[1], v[2], num(e[4], 0.5, 8, 3.6), true);
+        // (it leaves their stand-in's hand without striking it)
+        if (gr && r.h && r.h.island) gr.body.skipIsland = r.h.island;
         return;
       }
       case 'pw': {

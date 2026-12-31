@@ -899,15 +899,18 @@ export class Heli {
 
   /* ------------------------------- shots --------------------------------- */
 
-  /** A ray against it: roughly its fuselage and boom. Returns the distance, or -1. */
-  ray(ox, oy, oz, dx, dy, dz, maxT) {
+  /**
+   * A ray against it: roughly its fuselage and boom. Returns the distance, or -1. `solid`: the cabin counts as solid
+   * too (a rocket in through an open door meets the seats, the crew, the far side; a round goes on through).
+   */
+  ray(ox, oy, oz, dx, dy, dz, maxT, solid = false) {
     const o = this.toLocal(ox, oy, oz, _a);
     // directions into its space: the inverse turn only
     const q = this.group.quaternion, qx = -q.x, qy = -q.y, qz = -q.z, qw = q.w;
     const tx = 2 * (qy * dz - qz * dy), ty = 2 * (qz * dx - qx * dz), tz = 2 * (qx * dy - qy * dx);
     const lx = dx + qw * tx + (qy * tz - qz * ty), ly = dy + qw * ty + (qz * tx - qx * tz), lz = dz + qw * tz + (qx * ty - qy * tx);
     let best = -1;
-    for (const B of this.boxes) {
+    for (const B of solid && this.kind !== 'attack' ? [...this.boxes, CABIN] : this.boxes) {
       let t0 = 0, t1 = maxT;
       for (let k = 0; k < 3; k++) {
         const oo = o[k], dd = k === 0 ? lx : k === 1 ? ly : lz, lo = B[k] - B[k + 3], hi = B[k] + B[k + 3];
@@ -942,6 +945,8 @@ export class Heli {
  */
 const BOXES = [[0, 1.25, 1.6, 0.76, 0.75, 0.95], [0, 0.5, 0.35, 0.75, 0.14, 2.0], [0, 1.97, -0.2, 0.75, 0.06, 0.85], [0, 1.3, -1.45, 0.65, 0.65, 0.45],
   [0, 1.5, -3.6, 0.26, 0.26, 2.4], [0, 2.2, -0.25, 0.48, 0.22, 0.9], [0, 2.15, -5.75, 0.06, 0.6, 0.4]];
+/** The police one's cabin between them, which the doors open into (only a rocket counts it). */
+const CABIN = [0, 1.25, 0.1, 0.72, 0.62, 1.5];
 /** The attack helicopter's: body and nose, canopy, engines, wings and pods, boom, fin. */
 const ATTACK_BOXES = [[0, 0.75, 0.9, 0.48, 0.35, 1.7], [0, 0.62, 2.9, 0.4, 0.28, 0.4], [0, 1.4, 1.55, 0.42, 0.32, 1.1], [0, 1.25, -0.6, 0.5, 0.45, 0.8],
   [0, 0.92, -0.2, 1.6, 0.16, 0.65], [0, 1.22, -3.4, 0.22, 0.22, 2.1], [0, 1.95, -5.55, 0.05, 0.65, 0.4]];
@@ -1114,13 +1119,13 @@ export class Air {
   }
 
   /** A round's path against every helicopter but `skip` (the one the shooter is in). Nearest hit, or null. */
-  ray(ox, oy, oz, dx, dy, dz, far, skip = null) {
+  ray(ox, oy, oz, dx, dy, dz, far, skip = null, solid = false) {
     let best = null;
     for (const hl of this.list) {
       if (hl === skip) continue;
       const ex = hl.x - ox, ey = hl.y + 1.2 - oy, ez = hl.z - oz, along = ex * dx + ey * dy + ez * dz;
       if (along < -8 || along > far + 8 || ex * ex + ey * ey + ez * ez - along * along > 64) continue;
-      const t = hl.ray(ox, oy, oz, dx, dy, dz, far);
+      const t = hl.ray(ox, oy, oz, dx, dy, dz, far, solid);
       if (t >= 0 && t < far && (!best || t < best.t)) best = { t, heli: hl };
     }
     return best;

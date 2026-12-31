@@ -36,6 +36,7 @@ export const SPAWNABLE = ['crate', 'car', 'armytruck', 'gunjeep', 'tank', 'm1911
   'knife', 'machete', 'sword', 'crowbar', 'flamethrower', 'frostthrower', 'vest', 'vestM', 'helmet', 'helmetM', 'armsM', 'legsM'];
 
 const NOKIT = [];
+const _eye = [0, 0, 0];
 /** What it is doing, in a word or two, for doctor mode and the bot list. */
 const DOING = { explore: 'exploring', move_to: 'on the move', follow: 'following somebody', flee: 'running away', attack: 'fighting', pick_up: 'picking something up', equip: 'drawing',
   holster: 'holstering', reload: 'reloading', drop: 'dropping something', enter_vehicle: 'getting in', exit_vehicle: 'getting out', drive_to: 'driving', jump: 'jumping', crouch: 'crouching',
@@ -251,6 +252,14 @@ export class BotBrain extends Brain {
 
   /* -------------------------------- fighting ------------------------------- */
 
+  /** Can it see a car (or a helicopter), whoever is inside it: nothing fixed between its eyes and the body of it. */
+  _seeVehicle(v) {
+    const h = this.h, e = _eye;
+    h.eye(e);
+    const y = (v.y || 0) + (v.heli ? 1.2 : 0.9), d = Math.hypot(v.x - e[0], v.z - e[2]);
+    return d < 90 && this.g.world.lineClear(e[0], e[1], e[2], v.x, y, v.z);
+  }
+
   /** The best thing it has to fight with at this distance. */
   _best(d, vehicle = false) {
     const kit = (this.h.kit || NOKIT).filter(FIGHTS);
@@ -287,7 +296,8 @@ export class BotBrain extends Brain {
     if (want && h.weapon !== want && !h.swap && !h.reload && !h.anim.busy) W.draw(h, want);
     if (!want && h.weapon && !FIGHTS(h.weapon) && !h.swap) W.putAway(h);
     const w = h.weapon, gun = !!(w && w.def.gun && !w.def.flame && !w.def.frost), spray = !!(w && (w.def.flame || w.def.frost));
-    const seen = this.m ? this.m.canSeeHuman(T) > 0 || d < 3 : true;
+    // (somebody in a car: the car is what is seen, behind its doors or not)
+    const seen = this.m ? this.m.canSeeHuman(T) > 0 || d < 3 || (!!tgt && this._seeVehicle(tgt)) : true;
     if (w && w.def.grenade) {
       // drawn back and over at them, landing at their feet (where they are going to be)
       h.intent.face = yaw; h.aimYaw = null;
@@ -296,6 +306,8 @@ export class BotBrain extends Brain {
         const vx = tgt ? tgt.vx : T.vx || 0, vz = tgt ? tgt.vz : T.vz || 0;
         if (W.npcThrow(h, [tx + vx * 0.8, (tgt ? tgt.y : T.y) + 0.1, tz + vz * 0.8])) { this.nadeAt = g.time; this.nading = 0.8; }
       }
+      // (done with it, and nothing else to fight with: it goes back on the belt, and the fists come up)
+      if (!(this.nading > 0) && !h.swap && !h.anim.busy) W.putAway(h);
       if (!seen) this._moveTo(tx, tz, true, dt);
       return;
     }
@@ -313,10 +325,10 @@ export class BotBrain extends Brain {
       else if (d > 26) this._moveTo(tx, tz, true, dt);
       else if (d < 3) this._go(h.x - dx / d * 3, h.z - dz / d * 3, false, 0.8);
       else if (chance(dt * 0.6)) this.strafeDir = -(this.strafeDir || 1);
-      // a player circles as they shoot
-      if (seen && d > 4 && d < 26) { const s = this.strafeDir || 1; h.intent.mx += -dz / d * s * 0.5; h.intent.mz += dx / d * s * 0.5; }
+      // a player circles as they shoot (not with a rocket launcher on the shoulder: that is aimed standing)
+      if (seen && d > 4 && d < 26 && !w.def.rocket) { const s = this.strafeDir || 1; h.intent.mx += -dz / d * s * 0.5; h.intent.mz += dx / d * s * 0.5; }
       h.intent.face = yaw;
-      const eye = h.y + 1.42 * h.scale, aimY = c ? c.py : (tgt ? tgt.y + 1 : T.y + 1);
+      const eye = h.y + 1.42 * h.scale, aimY = c ? c.py : (tgt ? tgt.y + (tgt.heli ? 1.2 : 0.9) : T.y + 1);
       if (seen && !h.reload && !h.swap) { h.aimYaw = yaw; h.aimPitch = Math.atan2(aimY - eye, d); this.aimT += dt; } else { h.aimYaw = null; h.aimPitch = -0.85; this.aimT = 0; }
       if (!seen || this.aimT < 0.45 || d > 45 || h.reload || h.swap) return;
       if (w.ammo <= 0 && !w.def.taser) { W.reloadFor(h); return; }

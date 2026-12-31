@@ -488,9 +488,14 @@ export class Mind {
       case 'grenade':
         // a grenade come down near them, the fuse burning: away from it, now
         if (w.d > 16) return;
+        this._threaten(null, 96, ev.x, ev.z);
+        // (nobody stands frozen by one: Brain sends them away from it)
+        if (this.threat && !this.threat.src) this.threat.nade = true;
+        // the first sight of it is the fright and the shout; after that, only keep away from it
+        if (ev.gr && this._nade === ev.gr) break;
+        this._nade = ev.gr || null;
         this.note('saw', 'grenade', `saw a grenade land ${w.text}`, 1);
         this.stir('fear', 80 * k + 15); this.stir('surprise', 70);
-        this._threaten(null, 96, ev.x, ev.z);
         this.startle = 1;
         this.lookAt = { x: ev.x, y: ev.y, z: ev.z, until: this.game.time + 1.5 };
         this.ask('grenade', 96, null, rand(0.05, 0.3));
@@ -567,7 +572,8 @@ export class Mind {
       case 'horn': text = `heard a car horn ${w.text}`; sal = 0.3; this.stir('surprise', 16); if (w.d < 9) { this.ask('horn', 40); this.hurry = now + 3; } break;
       case 'screech': text = `heard tyres screech ${w.text}`; sal = 0.4; this.stir('surprise', 26); this.stir('fear', 8); break;
       case 'impact': if (w.d > 7) return; text = `a bullet struck something ${w.text}`; sal = 0.7; this.stir('fear', 24); this.startle = 1; break;
-      case 'thud': if (w.d > 8) return; text = `heard something heavy hit the ground ${w.text}`; sal = 0.3; this.stir('surprise', 12); break;
+      // (close by, heads turn to see what it was)
+      case 'thud': if (w.d > 8) return; text = `heard something heavy hit the ground ${w.text}`; sal = w.d < 6 ? 0.45 : 0.3; this.stir('surprise', 12); break;
       case 'vomit': if (w.d > 8) return; text = `heard someone being sick ${w.text}`; sal = 0.2; break;
       case 'engine': if (w.d > 24) return; text = `heard a generator running ${w.text}`; sal = 0.12; if (w.d < 12 && chance(0.05) && !this.flags.engine) { this.flags.engine = now; this.ask('hearEngine', 24, null, rand(0.5, 2)); } break;
       case 'glass': if (w.d > 18) return; text = `heard glass break ${w.text}`; sal = 0.35; this.stir('surprise', 24 * falloff(w.d)); if (w.d < 8) this.ask('hearGlass', 34, null, 0.4); break;

@@ -344,7 +344,7 @@ export class Army {
       const t = c.ray(s.x, s.y, s.z, dx, dy, dz, far, _ch);
       if (t >= 0 && t < far) { far = t; hit = true; what = { car: c }; }
     }
-    if (g.air && g.air.list.length) { const ah = g.air.ray(s.x, s.y, s.z, dx, dy, dz, far, s.heli); if (ah) { far = ah.t; hit = true; what = { heli: ah.heli }; } }
+    if (g.air && g.air.list.length) { const ah = g.air.ray(s.x, s.y, s.z, dx, dy, dz, far, s.heli, s.kind === 'rocket'); if (ah) { far = ah.t; hit = true; what = { heli: ah.heli }; } }
     const ph = g.rayPeople(s.x, s.y, s.z, dx, dy, dz, far, s.by && s.by.removed === false ? s.by : null, 0.05);
     if (ph && !(s.car && ph.human.car === s.car) && !(s.heli && ph.human.car === s.heli)) { far = ph.t; hit = true; what = { human: ph.human, part: ph.part }; }
     s.what = hit ? what : null;
@@ -373,9 +373,13 @@ export class Army {
   _heat(s, x, y, z) {
     const g = this.g, w = s.what, by = s.by;
     if (!w) return;
+    // (somebody it struck sitting in a car or a helicopter, in an open door or behind glass: the vehicle took it too)
+    const veh = w.car || w.heli || (w.human && w.human.car) || null;
+    if (!veh) return;
     this.stats.heat = (this.stats.heat || 0) + 1;
-    if (w.car && !w.car.wreck) {
-      const c = w.car, tank = c.kind === 'tank';
+    if (veh.heli) { if (!veh.down) veh.hurt(75, by, x, y, z); return; }
+    if (!veh.wreck) {
+      const c = veh, tank = c.kind === 'tank';
       c.damage(tank ? 40 : 75, by);
       if (!tank && c.fire < 0 && !c.wreck) c.catchFire(by);
       for (const h of c.seats) {
@@ -388,7 +392,6 @@ export class Army {
         }
       }
     }
-    if (w.heli && !w.heli.down) w.heli.hurt(75, by, x, y, z);
   }
 
   /** A rocket that hit something before it was armed: it breaks up there; a person it hit is hit hard by it. */
