@@ -9,7 +9,7 @@ cd Claude-games && open index.html      # or: python3 -m http.server
 ```
 
 **`pacman.html` is a single self-contained file** — the whole game inlined into
-one 69 KB HTML file with no external references. Download it, open it from your
+one HTML file of about 195 KB with no external references. Download it, open it from your
 phone's Files app or a browser, and it plays offline. Rebuild it after changing
 anything under `js/` or `css/`:
 
@@ -96,54 +96,52 @@ The title screen offers **1 PLAYER**, **2 PLAYER**, **AI MODE** and **MODS**.
 
 ### AI mode
 
-Hands the controls to a search agent. It is not replaying memorised patterns —
-it re-plans from scratch every few frames.
+Hands the controls to a search agent. It is not replaying memorised patterns.
+Unless they are blue, the ghosts never act at random, so where any route leads
+can be worked out exactly, and it works that out as it goes.
 
-**It knows the ghosts' AI.** Each hunting ghost is cloned and rolled forward
-through the game's *own* `decideGhost` — the real targeting rule, the real
-no-reverse and no-turn-up restrictions, the real scatter/chase phase — so the
-agent knows where each ghost is actually going, not merely where it could go.
-That prediction is blended with a reachability envelope, with each ghost's true
-speed folded in, so Cruise Elroy reads as fast and a ghost in the tunnel reads
-as slow. The simulation is pure: everything the game writes during it lands on
-throwaway copies, which is asserted by a test.
+**It knows the ghosts' AI.** `js/autopilot.js` carries a compact copy of the
+rules: speeds, cornering, the ghost house, scatter and chase, Elroy, energisers,
+fruit, and how all eight ghosts pick their targets. A test runs it alongside the
+real game and requires every position to agree.
 
-**It savours energisers.** They are the one resource worth hoarding, so they
-carry their own policy rather than a pellet's value: worthless while the ghosts
-are already blue, worth a great deal when two or more hunters are loitering
-near one, worth an escape when a single hunter is leaning on you, and worth
-taking anyway once they are all that stands between you and the next level.
-This is the change that measurably paid: over 20 full runs each it converts the
-same number of energisers into **2.21 ghosts apiece, up from 1.95**, worth
-**22 % more points from ghosts**.
+**It checks whether a route traps it.** On every new tile it plays possible
+routes out five seconds deep, drops the ones that end with him caught, and
+follows the best of the rest. A trap is just a place where every route ends that
+way, and he sees it before he is in it. If the usual dozen routes all fail, it
+looks again with more. Five seconds is not generous: at four he starts walking
+into traps on the late levels.
 
-**It checks whether a route traps it.** The route search is gated so it never
-paths *through* a tile a ghost reaches first, the same flood tallies how much
-maze stays reachable behind each opening, and two or more hunters converging is
-treated as an emergency — that state holds about a tenth of the time but caused
-most deaths, so the agent stops valuing food and goes wherever leaves the most
-daylight. Finally the chosen move is played out for a few tiles against ghosts
-that *re-target the simulated Pac-Man as he moves*, and overridden if that gets
-him killed almost immediately.
+**It commits.** The version before this one re-scored his surroundings every few
+frames, and whenever two directions came out about equal he flipped between them
+on the spot until something caught him. Now the route he is on stays a candidate
+and wins ties, and turning back has a price, a higher one if he has only just
+done it.
 
-Measured over 50 full runs it averages **level 2.3 and 13,500 points**, with
-best runs reaching level 5.
+**It savours energisers.** Using one up has a price too, so it has to buy
+something: ghosts close enough to catch, or a way out. The price falls away as
+the level runs out of dots to need it for.
 
-**What did not work, and why it is worth saying.** Survival is statistically
-unchanged from the previous version — the energiser gain is real, the rest is
-within noise. Two changes that looked obviously right made it measurably worse
-and were removed. Deaths clustered on two-exit corridor tiles (77 %) and on
-ghosts approaching head-on (90 %), so both got avoidance logic; both were base
-rates in disguise. 81 % of play *happens* on two-exit tiles, and a level-1
-ghost is slower than Pac-Man so it can barely catch him from behind at all.
-Only one signal survived that check — two-plus hunters within eight tiles is
-11 % of play and 85 % of deaths — and that is the one the emergency mode acts
-on. Letting the rollout overrule the planner whenever it foresaw any death also
-measured far worse than not having it; its stand-in Pac-Man is too crude to
-trust beyond a couple of tiles, so it only vetoes imminent death.
+The thinking is spread over the frames he spends crossing each tile. In an
+emulated phone with its processor slowed six times, the game holds 60 fps.
 
-A genuinely unbeatable Pac-Man would need the arcade's exact frame-level
-determinism, which this does not reproduce.
+Measured against the version before it, from level 1 unless it says otherwise:
+
+| | Before | Now |
+|---|---|---|
+| Games lost within 10 minutes | 40 of 40 | 0 of 40 |
+| Deaths in those games | 136 in 86 minutes | 1 in 328 minutes |
+| Turning back, then back again, within 3/4 s | 175 a minute | 0.2 a minute |
+| Level 256: games lost within 4 minutes | 24 of 24 | 0 of 24 |
+| All eight ghosts: games lost within 5 minutes | 24 of 24 | 0 of 24 |
+
+Eight games left running for 40 minutes averaged level 42 and 490,000 points
+without losing a life. It is still not unbeatable. It died twice in all of the
+above, both times in a trap about five seconds deep that had already shut by the
+time he could first see it.
+
+Its scores are shown but not saved as the high score, so watching it does not
+bury your own best.
 
 ### 2 player and chat
 
@@ -160,9 +158,10 @@ not flip between you every frame. A caught player drops out alone for a couple
 of seconds and respawns at their own start — the round does not stop — and the
 game ends when both have run out.
 
-The opponent plays with the same agent as AI mode, dialled slightly below
-perfect so it feels human, and talks in the chat panel (`T` to open, or the
-CHAT button on touch). It answers questions about the game from a real
+The opponent uses the same agent as AI mode but is meant to be beatable: it sees
+under half a second ahead instead of five, and looks up on only about three
+tiles in ten. It talks in the chat panel (`T` to open, or the CHAT button on
+touch). It answers questions about the game from a real
 knowledge base — dot counts, each ghost's rule, fruit values, the 200/400/800/
 1600 chain, scatter timings — and reacts to what is happening on screen.
 
@@ -235,6 +234,11 @@ they return to the ghost house, descend to a slot and re-enter play normally.
 Clicking Blinky ten times in the mod menu opens it. Set the starting level,
 scale the game speed from 0.25× to 3×, and turn on godmode.
 
+Levels go from 1 to 21 and then to 256, which is one press left of 1. Everything
+from 21 up plays by the same table, so 256 is an ordinary level at full
+difficulty. The arcade's own level 256, where half the screen is garbage, is not
+reproduced.
+
 ## Arcade rules that are actually implemented
 
 Behaviour follows the original board as documented in *The Pac-Man Dossier*:
@@ -291,6 +295,8 @@ npm install playwright
 node test/run-tests.js          # CHROMIUM_PATH=... to reuse a local browser
 ```
 
-125 assertions covering the maze checksums (244 dots, left-right symmetry, every
+143 assertions covering the maze checksums (244 dots, left-right symmetry, every
 dot reachable), ghost targeting including both quirks, phase timings, house
-release limits, the tunnel, scoring, and the per-level speed table.
+release limits, the tunnel, scoring, the per-level speed table, the menus and
+mods, and the AI: that what it predicts is what the game then does, that it stays
+alive, and that it does not shuffle on the spot.
