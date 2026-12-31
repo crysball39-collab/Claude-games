@@ -1,6 +1,6 @@
 // The Osmatron Trials: a pillar of four blocks, the key that wakes it, and the arena that spreads from it.
 // From the ground up: Osmatronated Block Base, Osmate Brick, Osmatron Trials Keyhole, Obsidian Brick. Put an
-// Osmatron Trial Key (Magmatizm drops one) into the keyhole, in the Overworld, and a floor runs out from the
+// Osmatron Trial Key (either Magmatizm drops one) into the keyhole, in the Overworld, and a floor runs out from the
 // pillar over everything round it; walls higher than a titan rise at its edge, and eight giant pillars about its
 // middle; and Osmatron comes down into it (osmatron.js, which breaks those pillars, and has them rise again).
 //
@@ -642,7 +642,7 @@ export function onKeyhole(p, block) {
     return;
   }
   if (held_?.typeId !== KEY) {
-    say(p, "§7It takes an §4Osmatron Trial Key§7. Magmatizm has one");
+    say(p, "§7It takes an §4Osmatron Trial Key§7. Magmatizm has one, and Soul Magmatizm");
     U.sound(dim, "zt.osmatron.locked", block.location, 1, 0.8);
     return;
   }

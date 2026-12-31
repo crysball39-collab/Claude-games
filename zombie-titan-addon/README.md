@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants, Osmatron
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants, Osmatron, Gilded Netherite, Soul Magmatizm
 
-**Version 1.18.0**
+**Version 1.19.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -47,6 +47,9 @@ bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron gole
   **Obsidian Piglin ships** with 10 to 15 Piglins, a Brute or two and chests aboard; and
   **Magmatizm**, a boss of 750 health who sleeps under the lava until you throw a **Lava Totem**
   in it. He leaves the **Soul of Fire**
+- **Soul Magmatizm**, who comes for a **Soul Lava Totem**: twice the health, harder blows, and four
+  attacks more. He leaves the **Soul of Soul Fire**, with six abilities. And **Soul Magma Blocks**,
+  on the shores of soul lava
 - The **Nether Reinforced Enchantment Table** and eight new enchants: **Soul Aspect**,
   **Electrical**, four **Elite Protections**, **Lava Walker** and **Agile**. Each comes as an
   **enchanted book** too, to be found in towers, ships and fortresses and merged with your gear
@@ -55,21 +58,25 @@ bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron gole
   it, and a giant arena spreads out from the pillar, with titan-sized walls and giant pillars. In it
   comes down **Osmatron**: 100,000 health, three phases and ten attacks. He leaves the **Soul of
   Blight**
+- **Gilded Netherite**, a step above netherite and Glowite. A **Block Extractor** draws the gold for
+  it out of gilded blackstone and gold ore, and the **Gilded Upgrade Template** lies on Piglin ships
+  and in treasure bastions. Its weapons set what they hit on fire, and do **25 times** the damage to
+  titans and Osmatron
 
 Made for the current Minecraft Bedrock (**26.71**) on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
-Glowshroom blocks, the Shroom Fortress's blocks, the bunker blocks, soul lava, the Nether
-Reinforced Enchantment Table and the blocks of the Osmatron Trials need 1.26.20 or newer, what Lava
-Serpents, Magmatizm and Osmatron drop 1.26.30 or newer, and the Glowshroom Door and the blast doors
-1.26.40 or newer. The two towers and the Piglin ships appear in the
-world on 1.21.120 or newer.
+Glowshroom blocks, the Shroom Fortress's blocks, the bunker blocks, soul lava, Soul Magma, the Nether
+Reinforced Enchantment Table, the blocks of the Osmatron Trials and the Block Extractor need 1.26.20
+or newer, Gilded Netherite gear and what Lava Serpents, Magmatizm, Soul Magmatizm and Osmatron drop
+1.26.30 or newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The two towers and
+the Piglin ships appear in the world on 1.21.120 or newer.
 
 ## Installing on Android
 
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.18.0*).
+   start with the version number (*Version 1.19.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -105,14 +112,18 @@ world on 1.21.120 or newer.
    - **Dread Zombie**, **Dread Skeleton**, **Dread Knight** and **Dread Lich**: with the other
      spawn eggs. **The Dreaded Staff**: in the Equipment tab. The Dread Tower's bricks, glass,
      cloth, carpet, lanterns, braziers and lights: in the Construction tab.
-   - **Lava Serpent**, **Soul Lava Serpent**, **Magmatizm** and **Mini Shard**: with the other
-     spawn eggs. The **Soul Lava Bucket**, Blackstone Patches, Magma Goop, the Lava Serpent Head
-     and the **Lava Totem**: in the Items tab. The **Soul of Fire**: in the Equipment tab.
+   - **Lava Serpent**, **Soul Lava Serpent**, **Magmatizm**, **Mini Shard**, **Soul Magmatizm** and
+     **Soul Mini Shard**: with the other spawn eggs. The **Soul Lava Bucket**, Blackstone Patches,
+     Magma Goop, the Lava Serpent Head, the **Lava Totem** and the **Soul Lava Totem**: in the Items
+     tab. The **Soul of Fire** and the **Soul of Soul Fire**: in the Equipment tab. **Soul Magma
+     Blocks**: in the Nature tab.
    - The **Nether Reinforced Enchantment Table** and the 25 **enchanted books**: in the Items tab,
      the books with the game's own enchanted books.
    - The **Osmatronated Block Base**, the **Osmate Brick**, the **Osmatron Trials Keyhole** and the
      **Obsidian Brick**: in the Construction tab. The **Osmatron Trial Key**: in the Items tab.
      **Osmatron**: with the other spawn eggs. The **Soul of Blight**: in the Equipment tab.
+   - **Gilded Netherite** weapons, tools and armor: in the Equipment tab. The **Block Extractor**,
+     Gilded Nuggets, Gilded Ingots and the **Gilded Upgrade Template**: in the Items tab.
    - The **Dungeon Tower** and the **Dread Tower** aren't items: find them with `/locate
      structure zt:dungeon_tower` and `/locate structure zt:dread_tower` (see
      [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)). Nor are
@@ -127,7 +138,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.18.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.19.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -196,8 +207,9 @@ It also crushes whatever it walks on, and pushes through trees and leaves (unles
    - ender chests
    - reinforced deepslate
 2. **Hit it hard.** Without its sword it takes damage. The **Dark Fists** deal
-   **5×** damage to the titan. Arrows and other projectiles bounce off while it is
-   armed, and again once it is enraged.
+   **5×** damage to the titan, and a **[Gilded Netherite](#gilded-netherite)** weapon
+   **25×**, to this one and to every other titan. Arrows and other projectiles bounce
+   off while it is armed, and again once it is enraged.
 3. **Enraged phase.** Below 20% health its skin glows red. It moves faster,
    attacks faster, summons more minions, and takes half damage, so the Dark
    Fists' bonus drops to 2.5×.
@@ -1113,11 +1125,15 @@ as a player, so zombies, skeletons and creepers go after it.
   it before it eats), and stays well away from titans and bosses.
   - It shoots Lava Serpents from the shore, and runs when one rears up to breathe fire or its tail
     comes out of the lava. With no bow it keeps off. It won't set foot in soul lava either.
+  - It knows what the pack's own swords, tools and armor are worth: Obsidian, Glowite and Gilded
+    Netherite.
+  - It turns its back when Soul Magmatizm's eye is about to open.
 - **Uses blocks properly.** Crafting tables, furnaces, smokers and blast furnaces;
   chests (it stores things and takes them back out); the enchanting table (power from
   the bookshelves around it, levels and lapis); the anvil (repairs, combining, naming);
-  the smithing table (diamond to netherite); the brewing stand (it brews real
-  potions); the grindstone, stonecutter, composter, cauldron, bell and beds.
+  the smithing table (diamond to netherite, and that to [Gilded Netherite](#gilded-netherite) if
+  it has a template and an ingot); the brewing stand (it brews real potions); the grindstone,
+  stonecutter, composter, cauldron, bell and beds.
   It makes use of the [new enchants](#the-nether-reinforced-enchantment-table) on what you give
   it, and can tell you about each of them. It can't make the Nether table or its books.
 - **Trades.** With villagers, by their job and level, for emeralds and what it
@@ -1972,8 +1988,20 @@ all: half a heart still gets through each time.
 - **Use a bucket on it** (on a pool, not on where it's running) and you have a **Soul Lava
   Bucket**. Use that to pour it out. In a furnace it burns twice as long as a Lava Bucket.
 - You sink in it slowly. Hold jump to swim up.
-- What you drop in it is gone, except what fire can't burn: netherite, Obsidian and Glowite gear,
-  the staffs, Everest, and everything in this chapter.
+- What you drop in it is gone, except what fire can't burn: netherite, Obsidian, Glowite and Gilded
+  gear, the staffs, Everest, and everything in this chapter.
+
+### Soul Magma
+
+What a magma block is to lava, the **Soul Magma Block** is to soul lava: dark rock with blue fire in
+its cracks. It glows a little.
+
+- It lies on the shores of soul lava, all about its oceans, and in the ground of the **Soul Sand
+  Valley**. Or make it: a **Magma Block** and a block of **Soul Sand** or **Soul Soil** give one.
+  Mine it with a pickaxe.
+- It burns the feet of whoever stands on it: **1 heart every half second**, twice what a magma block
+  does. **Crouch** and it leaves you alone. It does the same with Fire Resistance, boots with Frost
+  Walker or Lava Walker, or the Soul of Fire on you.
 
 ### Obsidian Piglin ships
 
@@ -1990,6 +2018,8 @@ from end to end, with a deck, a hold and the captain's cabin.
   the captain's in the cabin, with blocks of gold, ancient debris, netherite scrap, enchanted
   gear, **books of the new enchants** and, once in a while, a netherite ingot or an enchanted
   golden apple.
+- One captain's chest in four also has a **[Gilded Upgrade Template](#gilded-netherite)** in it, and
+  one in 25 of the others.
 - The crew you've killed stay dead.
 
 ### Summoning Magmatizm
@@ -2046,6 +2076,71 @@ His spawn egg calls him up anywhere, without the totem.
 - It never wears out, and nothing burns it.
 - Neither harms players, villagers, golems, pets or allies.
 
+### Summoning Soul Magmatizm
+
+Lay a **Lava Totem** and a **Soul Lava Bucket** next to each other in the crafting grid, and they
+make a **Soul Lava Totem**. You get the bucket back.
+
+**Throw it into a lake or an ocean of soul lava, or into a lava ocean**: in the Nether, just like the
+other one. The souls wail, the Nether shakes, and he rises. A small pool won't do: the totem comes
+back to you. So it does while either Magmatizm is up nearby. They come one at a time.
+
+### Soul Magmatizm
+
+Magmatizm with soul fire in him: a darker shard, a fifth bigger, with blue cracks, a blue eye, faces
+of souls in the clay and a crown of five splinters. He has **1,500 health**. He does all that
+Magmatizm does, only harder:
+
+| | Magmatizm | Soul Magmatizm |
+|---|---|---|
+| Health | 750 | **1,500** |
+| Laser Bullets, each | 2 and a half hearts | **4 hearts** |
+| Shard Impale, each shard | 5 hearts, and 2 on its way back | **8 hearts**, and 3 and a half |
+| Hitting a shard that's stuck costs him | 15 health | 25 health |
+| Reflecting Beam, twice a second | 2 hearts | **3 and a half hearts** |
+| Mini Shards | three at a time, six at most: 7 hearts each, 2 hearts a hit | **four** at a time, eight at most: **14 hearts** each, **3 and a half** a hit |
+
+**Whatever he hits burns with soul fire**, a heart a second for a few seconds. Water puts it out.
+Fire Resistance only halves it. And he has **four attacks of his own**:
+
+| Attack | What he does | What to do |
+|---|---|---|
+| **Soul Geysers** | drives his point at the ground, and three times over there are blue circles under you and about you. A second later a column of soul lava shoots up out of each: 7 and a half hearts, and it throws you into the air | keep moving, and leave the circles |
+| **Wheel of Shards** | his five shards tip over, spin and fly out round him, as far as 15 blocks and as high as your chest: 6 and a half hearts | run in under him, or get something solid between you and him |
+| **Soul Rain** | throws his crown up into the dark, and it comes down in 16 to 24 splinters, each on a circle you see for most of a second: 6 hearts. They stick, shake, and burst: 4 hearts to whoever's near | leave the circles. Then **hit a splinter while it's stuck**: it goes to pieces, and that costs him 25 health |
+| **Soul Gaze** | shuts his eye, and souls stream into it. The screen says **"Look away!"**, and 2 seconds later it opens: 9 hearts to whoever's looking his way, and nothing to be seen for 3 seconds. He gets 25 health back for each | **turn your back on him**, or get behind something |
+
+Everything else is as with [Magmatizm](#magmatizm): he floats, he has less and less time between his
+attacks from half health on, and he stays behind if you get more than 80 blocks from where he rose.
+
+**When he dies** he leaves, at your feet and not in the lava, the **Soul of Soul Fire**, 2 to 4
+**Netherite Ingots**, 6 to 12 Magma Goop, 3 to 6 Blackstone Patches, 8 to 16 Soul Magma Blocks, a
+**book** with one of the new enchants, an **Osmatron Trial Key**, and twice Magmatizm's experience.
+
+His spawn egg calls him up anywhere, without the totem.
+
+### The Soul of Soul Fire
+
+The Soul of Fire, and a good deal more.
+
+- **Carry it** on your hotbar or in your other hand, and **fire, lava, soul lava and soul fire don't
+  hurt you**.
+- **Hold it** and it does six of the things he did. **Crouch** to switch (the screen shows which one
+  you're on), and **use** it (tap and hold, or right click) to cast:
+
+| Ability | What it does | Rest |
+|---|---|---|
+| **Soul Bullets** | three bursts of three bolts, right where you look: **12 damage** (6 hearts) each | 2 and a half seconds |
+| **Soul Beam** | a beam from your hand for **4 seconds**, wherever you look, up to 48 blocks: **16 damage** (8 hearts) twice a second | 16 seconds |
+| **Soul Geysers** | soul lava shoots up under as many as six enemies in front of you, up to 36 blocks off: **30 damage** (15 hearts), and up they go. With nobody there, four of them come up in a row before you | 8 seconds |
+| **Wheel of Shards** | five splinters go round you for **10 seconds**, out to 4 and a half blocks and in again: **12 damage** (6 hearts) twice a second. They go on whatever you have in your hand by then | 24 seconds |
+| **Soul Rain** | 18 splinters come down round the place you look at, up to 44 blocks off: **20 damage** (10 hearts) each, and half that to all near one when it bursts | 16 seconds |
+| **Soul Gaze** | whatever you see within 28 blocks takes **26 damage** (13 hearts), and for 5 seconds it's blind, slow and weak. You get a heart back for each, 5 at most | 20 seconds |
+
+- What it hits burns with **soul fire**: 3 damage a second.
+- It never wears out, and nothing burns it.
+- None of it harms players, villagers, golems, pets or allies.
+
 ## The Nether Reinforced Enchantment Table
 
 An enchanting table that the Nether has got into: a blackstone frame with glowing corners, soul
@@ -2082,7 +2177,8 @@ A plain book gives you that enchant as an **enchanted book**, to keep or to give
 | **Agile I, II, III** | boots | you walk, sprint, sneak and swim **20%, 40% or 60% faster** | 6, 12, 20 |
 
 - Armor takes **one kind of protection** per piece, as ever: an Elite one takes the place of another.
-- They work on the pack's own gear too: Obsidian, Glowite, Everest, the Dark Fists...
+- They work on the pack's own gear too: Obsidian, Glowite, Gilded Netherite, Everest, the Dark
+  Fists...
 - They work with everything the game's own table gives: Sharpness, Unbreaking, Mending and the rest.
 
 ### Enchanted books, and the anvil
@@ -2093,7 +2189,7 @@ There's a book of every enchant at every level: 25 of them. You find them
   floor up, the **Piglin ships** and the **Shroom Fortress**;
 - on what lives in the Nether, now and then: Piglin Brutes, Ghasts, Wither Skeletons, Zoglins,
   Blazes, Hoglins and Magma Cubes (when a player kills them), Lava Serpents and Soul Lava Serpents;
-- on **Magmatizm**, always.
+- on **Magmatizm** and **Soul Magmatizm**, always.
 
 **To merge one with your gear: hold the book and tap an anvil.** A menu lists everything you have
 that it goes on. It costs a third of what the table would take in levels, and no lapis. Two books
@@ -2160,7 +2256,8 @@ Block Base glows.
 
 ### Calling him
 
-1. Get an **Osmatron Trial Key**: every **[Magmatizm](#magmatizm)** drops one.
+1. Get an **Osmatron Trial Key**: every **[Magmatizm](#magmatizm)** drops one, and so does every
+   **[Soul Magmatizm](#soul-magmatizm)**.
 2. In the **Overworld**, under the open sky, stack the four blocks. **From the ground up:
    Osmatronated Block Base, Osmate Brick, Osmatron Trials Keyhole, Obsidian Brick.** The pillar hums
    when it's right.
@@ -2214,6 +2311,8 @@ less: his veins burn **orange** in the second, and **green** with the blight in 
 3. **Hit him after Annihilation.** He's **overheated** for 4 and a half seconds: **2 and a half
    times** the damage.
 4. **Bring Dark Fists.** They do **5 times** the damage any time, and **20 times** while he's stunned.
+   Better still, bring a **[Gilded Netherite](#gilded-netherite)** weapon: **25 times**, stunned or
+   not.
 
 Fire, lava, magic, withering, explosions and falls do nothing to him. As one phase ends and the next
 begins, nothing does for a moment. He doesn't heal while anybody fights him.
@@ -2249,6 +2348,110 @@ of him lies:
 - It never wears out, and nothing burns it.
 - None of it harms players, villagers, golems, pets or allies, or breaks a block.
 
+## Gilded Netherite
+
+Netherite with gold in it: more armor than Glowite, more durability than netherite, and what titans
+ought to be afraid of. In short:
+
+1. A **Block Extractor** draws **Gilded Nuggets** out of blocks with traces of gold.
+2. Nine nuggets make a **Gilded Ingot** (and an ingot makes nine nuggets).
+3. Find a **Gilded Upgrade Template**.
+4. At a **smithing table**, a template, an ingot and a piece of netherite gear make a piece of
+   **Gilded Netherite**.
+
+### The Block Extractor
+
+| | | |
+|---|---|---|
+| Amethyst Shard | Iron Ingot | Amethyst Shard |
+| Iron Ingot | Redstone Dust | Iron Ingot |
+| Amethyst Shard | Iron Ingot | Amethyst Shard |
+
+(Crafting table.) Set it down and **tap it with one of these in your hand**:
+
+| Block | What's left of it |
+|---|---|
+| Gilded Blackstone | Blackstone |
+| Nether Gold Ore | Netherrack |
+| Gold Ore | Stone |
+| Deepslate Gold Ore | Deepslate |
+
+- Each gives **1 Gilded Nugget**, and you get the plain block back too.
+- It goes on with all of that block you have with you, one after the other. It warms up as it goes: a
+  stack of 64 takes a little over half a minute.
+- Tap it again to stop it. It also stops when you go more than 10 blocks off. What it hasn't done yet
+  stays yours.
+- Tap it with anything else in your hand and it lists what you have for it.
+- Gilded Blackstone lies about in bastions and usually drops as it is. The **ores** only do if you
+  mine them with **Silk Touch**.
+
+### The Gilded Upgrade Template
+
+It's **rare**. It's to be found
+
+- in the **treasure chests of bastions** (those that have a Netherite Upgrade and other treasure in
+  them): one time in five. Bastions you've already been to count too, as long as the treasure's
+  still in the chest;
+- on **[Obsidian Piglin ships](#obsidian-piglin-ships)**: in one captain's chest in four, and in one
+  in 25 of the others.
+
+**One template makes two**, with seven diamonds and a block of Gilded Blackstone:
+
+| | | |
+|---|---|---|
+| Diamond | Gilded Upgrade Template | Diamond |
+| Diamond | Gilded Blackstone | Diamond |
+| Diamond | Diamond | Diamond |
+
+### Gilding
+
+**Tap a smithing table with the template in your hand** (or an ingot; and with all three of them on
+you, whatever's in your hand). A menu lists your netherite gear and what each piece gets better at.
+Choose a piece, then *Gild it*. That takes 1 template and 1 ingot. The piece keeps its name, its
+enchantments, those of this pack too, and its wear. An **armor trim** doesn't come along.
+
+For the **smithing table's own screen**, choose it from the menu (or just close the menu) and tap the
+table again, or crouch while you tap. (Minecraft's own screen there takes nothing but a netherite
+ingot for upgrades, so this pack brings its own menu.)
+
+### The gear
+
+| Weapon or tool | Attack damage | Durability |
+|---|---|---|
+| **Gilded Netherite Sword** | **+10** | 3,000 |
+| Gilded Netherite Axe | +9 | 3,000 |
+| Gilded Netherite Pickaxe | +8 | 3,000 |
+| Gilded Netherite Shovel | +7 | 3,000 |
+| Gilded Netherite Hoe | +7 | 3,000 |
+| Gilded Netherite Spear | +7 | 3,000 |
+
+Netherite's have 2,031 durability, Glowite's 2,800. The tools also mine faster than either.
+
+- **25 times the damage to titans and Osmatron.** A blow with the sword comes to about 275. That goes
+  for all seven titans, enraged or not. But you still have to get at them: while a titan is
+  shielded (the Zombie Titan's sword, the Skeleton Titan on its feet, the Soul Obelisks...) nothing
+  hurts it, not even this. And it's only for blows with the weapon itself, not for arrows or a
+  staff's magic.
+- **What you hit burns** for 5 seconds, without any enchantment. With **Soul Aspect** on it, it's
+  soul fire instead.
+
+| Armor | Armor points | Durability |
+|---|---|---|
+| Gilded Netherite Helmet | 5 | 560 |
+| Gilded Netherite Chestplate | 10 | 820 |
+| Gilded Netherite Leggings | 7 | 760 |
+| Gilded Netherite Boots | 4 | 660 |
+
+That's 26 points in all, against Glowite's 22 and netherite's 20. It also has:
+
+- **Toughness**: each piece cuts hits of 2 hearts or more by 7% (and hits of 5 hearts or more by
+  10%). With all four, that's 28% (or 40%).
+- **Knockback resistance**: each piece takes 20% off the knockback from hits. With all four, you're
+  knocked back 80% less.
+
+All of it can be enchanted, survives lava and fire, and is repaired with Gilded Ingots at an anvil.
+Piglins don't take it for gold: wear a piece of the real thing among them.
+
 ## Building from source
 
 The models, textures, animations, particles, sound definitions and the obsidian
@@ -2271,11 +2474,13 @@ The Dungeon Tower is built block by block by `tools/gen_tower.py`, and the Dread
 them (a jigsaw structure, its set and its template pool each); `tools/towerkit.py` is what they
 share. The Ultima Iron Golem comes from `tools/gen_golem_*.py`, and the Necromancer Titan from
 `tools/gen_necrotitan_*.py`. In the Nether, `tools/gen_piglin_ship.py` builds the ships,
-`tools/gen_soul_lava.py` soul lava and its ocean, `tools/gen_serpent.py` the two serpents and
-`tools/gen_magmatizm_*.py` Magmatizm and what belongs to him. `tools/gen_enchants.py` makes the
-Nether Reinforced Enchantment Table and the enchanted books, and `tools/gen_osmatron_*.py` the
-blocks and the key of the Osmatron Trials, Osmatron and the Soul of Blight. (The arena itself is
-drawn by `scripts/osmatron_trials.js`.)
+`tools/gen_soul_lava.py` soul lava, its ocean and Soul Magma, `tools/gen_serpent.py` the two
+serpents, `tools/gen_magmatizm_*.py` Magmatizm and what belongs to him, and
+`tools/gen_soul_magmatizm_*.py` the same for Soul Magmatizm. `tools/gen_enchants.py` makes the
+Nether Reinforced Enchantment Table and the enchanted books, `tools/gen_osmatron_*.py` the
+blocks and the key of the Osmatron Trials, Osmatron and the Soul of Blight, and
+`tools/gen_gilded_*.py` Gilded Netherite with its extractor. (The arena itself is drawn by
+`scripts/osmatron_trials.js`.)
 
 Development checks:
 
@@ -2319,7 +2524,9 @@ Development checks:
   them all; `enchants` the Nether Reinforced Enchantment Table, its books, the anvil, and
   what every enchant does to whom; `osmatron` the pillar, the key, the arena block by block, his
   three phases, and each of his ten attacks: whether it hits who stands still and misses who does
-  what this page says; and `blight` the Soul of Blight.
+  what this page says; and `blight` the Soul of Blight. `gilded` covers the Block Extractor, the
+  template, the smithing, and what the gear does to each of the giants; `soulmagmatizm` Soul Magma,
+  the Soul Lava Totem, his eight attacks in the same way as Osmatron's, and the Soul of Soul Fire.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -2330,6 +2537,29 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.19.0** (Gilded Netherite and Soul Magmatizm)
+  - New: the **Block Extractor**, from 1 redstone, 4 iron and 4 amethyst shards. Out of Gilded
+    Blackstone, Nether Gold Ore, Gold Ore and Deepslate Gold Ore it draws a **Gilded Nugget** each,
+    and leaves the plain block. Nine nuggets make a **Gilded Ingot**.
+  - New: the **Gilded Upgrade Template**, rare on Piglin ships and in the treasure chests of
+    bastions. At a smithing table, a template and an ingot gild any netherite sword, axe, pickaxe,
+    shovel, hoe, spear or piece of armor.
+  - New: **Gilded Netherite**: a sword of 10 damage, more armor than Glowite, more durability than
+    netherite. Its weapons set what they hit on fire and do **25 times** the damage to titans and
+    Osmatron.
+  - New: **Soul Magma Blocks**, on the shores of soul lava and in the Soul Sand Valley.
+  - New: the **Soul Lava Totem**, from a Lava Totem and a Soul Lava Bucket. It calls **Soul
+    Magmatizm**: 1,500 health, all of Magmatizm's attacks, harder, and four of his own: Soul
+    Geysers, Wheel of Shards, Soul Rain and Soul Gaze.
+  - New: the **Soul of Soul Fire**, which he leaves. It has six abilities, and fire, lava, soul lava
+    and soul fire don't hurt whoever carries it.
+  - Changed: Players know all of these. They gild their netherite if they have what it takes, and
+    turn their backs on Soul Magmatizm's eye.
+  - Fixed: Players took Obsidian and Glowite swords, tools and armor for nothing special, and would
+    rather fight with a stone sword.
+  - Fixed: the Necromancer's Staff, the Dreaded Staff and the Soul of Fire didn't show what they do
+    under their names. A line of it was longer than the game allows.
 
 - **1.18.0** (the Osmatron Trials)
   - New: four blocks, the **Osmatronated Block Base**, the **Osmate Brick**, the **Osmatron Trials

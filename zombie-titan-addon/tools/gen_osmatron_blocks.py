@@ -5,7 +5,7 @@
   zt:osmate_brick                bricks of a dark red metal
   zt:osmatron_trials_keyhole     a brass lock on every side (zt:key: the key's in it)
   zt:obsidian_brick              obsidian, cut and laid
-  zt:osmatron_trial_key          Magmatizm drops it
+  zt:osmatron_trial_key          Magmatizm drops it, and so does Soul Magmatizm
 
 Stacked in that order, from the ground up, they make the pillar his arena spreads from; and
 the arena's made of them.
