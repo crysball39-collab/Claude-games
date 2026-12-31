@@ -304,8 +304,8 @@ export function livingAround(dim, location, radius, opts = {}) {
   return out;
 }
 
-/** What a blow comes to between two giants (titan.js sets it: they hit each other far harder than anything else). */
-let giants = (/** @type {Entity} */ target, /** @type {number} */ amount, /** @type {Entity} */ attacker) => amount;
+/** What a blow comes to on a giant (titan.js sets it: they hit each other far harder than anything else does). */
+let giants = (/** @type {Entity} */ target, /** @type {number} */ amount, /** @type {Entity} */ attacker, /** @type {string} */ cause) => amount;
 /** @param {typeof giants} fn */
 export function betweenGiants(fn) {
   giants = fn;
@@ -315,7 +315,7 @@ export function betweenGiants(fn) {
 export function hurt(target, amount, attacker, cause = "entityAttack") {
   try {
     if (attacker && isValid(attacker)) {
-      return target.applyDamage(giants(target, amount, attacker), { cause, damagingEntity: attacker });
+      return target.applyDamage(giants(target, amount, attacker, cause), { cause, damagingEntity: attacker });
     }
     return target.applyDamage(amount, { cause });
   } catch {

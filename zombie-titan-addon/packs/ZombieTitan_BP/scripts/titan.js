@@ -10,6 +10,7 @@
 // night spawns and the Growth Serum turning mobs into titans.
 import { Difficulty, system, world } from "@minecraft/server";
 import { CREEPER_TITAN } from "./creeper_titan.js";
+import * as Gilded from "./gilded.js";
 import { NECROMANCER_TITAN } from "./necromancer_titan.js";
 import { OMEGAFISH } from "./omegafish.js";
 import { OSMATRON } from "./osmatron.js";
@@ -58,10 +59,11 @@ export function sideOf(typeId) {
  * One that's down takes twice as much; not the four or five times it takes from anybody else (`soft`), or it would
  * never get up again.
  */
-U.betweenGiants((target, amount, attacker) => {
+U.betweenGiants((target, amount, attacker, cause) => {
   const A = TYPES[attacker.typeId];
   const B = TYPES[target.typeId];
-  if (!A || !B) return amount;
+  if (!B) return amount;
+  if (!A) return cause === "entityAttack" ? Gilded.unbladed(target, amount, attacker) : amount;
   const share = (0.02 * (A.might ?? 1)) / (B.bulk ?? 1);
   const s = C.titans.get(target.id);
   const soft = (s && B.soft?.(s)) || 1;

@@ -407,3 +407,20 @@ entity.zt:blight_beam.name=Blight Ray
 item.spawn_egg.entity.zt:osmatron.name=Spawn Osmatron
 item.zt:soul_of_blight.name=Soul of Blight
 ## osmatron end
+## gilded begin
+tile.zt:block_extractor.name=Block Extractor
+entity.zt:extractor_load.name=Block in an Extractor
+item.zt:gilded_nugget.name=Gilded Nugget
+item.zt:gilded_ingot.name=Gilded Ingot
+item.zt:gilded_upgrade_smithing_template.name=Gilded Upgrade Template
+item.zt:gilded_netherite_sword.name=Gilded Netherite Sword
+item.zt:gilded_netherite_pickaxe.name=Gilded Netherite Pickaxe
+item.zt:gilded_netherite_axe.name=Gilded Netherite Axe
+item.zt:gilded_netherite_shovel.name=Gilded Netherite Shovel
+item.zt:gilded_netherite_hoe.name=Gilded Netherite Hoe
+item.zt:gilded_netherite_spear.name=Gilded Netherite Spear
+item.zt:gilded_netherite_helmet.name=Gilded Netherite Helmet
+item.zt:gilded_netherite_chestplate.name=Gilded Netherite Chestplate
+item.zt:gilded_netherite_leggings.name=Gilded Netherite Leggings
+item.zt:gilded_netherite_boots.name=Gilded Netherite Boots
+## gilded end

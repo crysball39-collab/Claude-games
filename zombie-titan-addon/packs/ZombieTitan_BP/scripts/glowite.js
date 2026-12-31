@@ -1,5 +1,6 @@
 // Glowite: what its ore drops, the plain furnace that can't take raw glowite, and the armor's
-// toughness and knockback resistance (Bedrock armor items have neither, so they're done here).
+// toughness and knockback resistance, Glowite's and Gilded Netherite's (Bedrock armor items have
+// neither, so they're done here).
 import { GameMode, ItemStack, system, world } from "@minecraft/server";
 import * as U from "./util.js";
 
@@ -21,6 +22,11 @@ export const TOUGH_HIT = 4;
 export const TOUGH_CUT = 0.05;
 export const BIG_HIT = 10;
 export const BIG_CUT = 0.075;
+/** What each piece of a set does: of the push, of a hit, and of a big one. @type {[RegExp, { hold: number, cut: number, big: number }][]} */
+export const SETS = [
+  [/^zt:glowite_/, { hold: KNOCKBACK_RESISTANCE, cut: TOUGH_CUT, big: BIG_CUT }],
+  [/^zt:gilded_netherite_/, { hold: 0.2, cut: 0.07, big: 0.1 }],
+];
 /** How hard a hit knocks a player back (blocks per tick, as vanilla's). */
 const KNOCKBACK = 0.4;
 
@@ -212,18 +218,39 @@ export function piecesWorn(p) {
   return n;
 }
 
+/** What somebody's armor does, all of it together. @param {Player} p */
+export function tough(p) {
+  const all = { hold: 0, cut: 0, big: 0 };
+  let eq;
+  try {
+    eq = p.getComponent("minecraft:equippable");
+  } catch {
+    return all;
+  }
+  for (const slot of eq ? ARMOR_SLOTS : []) {
+    try {
+      const id = eq?.getEquipment(/** @type {any} */ (slot))?.typeId;
+      const set = id && SETS.find(([like]) => like.test(id));
+      if (set) for (const k of /** @type {const} */ (["hold", "cut", "big"])) all[k] += set[1][k];
+    } catch {
+      /* ignore */
+    }
+  }
+  return all;
+}
+
 const PUSHED_BY = new Set(["entityAttack", "projectile", "entityExplosion", "blockExplosion", "ramAttack", "sonicBoom", "maceSmash"]);
 
 /**
- * A player in Glowite armor was hurt. Toughness: a big hit is cut (5% a piece, 7.5% for a
- * hit of 10 or more), given back at once. Knockback resistance: 15% a piece of the push the
- * hit gave, pushed back the other way.
+ * A player in Glowite or Gilded Netherite armor was hurt. Toughness: a big hit is cut (Glowite: 5% a
+ * piece, 7.5% for a hit of 10 or more; Gilded Netherite: 7% and 10%), given back at once. Knockback
+ * resistance: 15% a piece (20%) of the push the hit gave, pushed back the other way.
  * @param {Player} p @param {number} damage @param {import("@minecraft/server").EntityDamageSource} source
  * @returns {number} how much of the damage was given back
  */
 export function onPlayerHurt(p, damage, source) {
-  const pieces = piecesWorn(p);
-  if (!pieces) return 0;
+  const armor = tough(p);
+  if (!armor.hold) return 0;
   let hp;
   try {
     hp = p.getComponent("minecraft:health");
@@ -233,18 +260,18 @@ export function onPlayerHurt(p, damage, source) {
   if (!hp || hp.currentValue <= 0) return 0;
   let back = 0;
   if (damage >= TOUGH_HIT) {
-    back = damage * pieces * (damage >= BIG_HIT ? BIG_CUT : TOUGH_CUT);
+    back = damage * (damage >= BIG_HIT ? armor.big : armor.cut);
     try {
       hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + back));
     } catch {
       /* ignore */
     }
   }
-  push(p, pieces, source);
+  push(p, armor.hold, source);
   return back;
 }
-/** Pushes them back the other way, by as much as their armor holds. @param {Player} p @param {number} pieces @param {import("@minecraft/server").EntityDamageSource} source */
-function push(p, pieces, source) {
+/** Pushes them back the other way, by as much as their armor holds. @param {Player} p @param {number} hold @param {import("@minecraft/server").EntityDamageSource} source */
+function push(p, hold, source) {
   const by = source.damagingEntity;
   if (!by || !PUSHED_BY.has(source.cause)) return;
   let from;
@@ -257,7 +284,7 @@ function push(p, pieces, source) {
   const dz = p.location.z - from.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return;
-  const back = KNOCKBACK * KNOCKBACK_RESISTANCE * pieces;
+  const back = KNOCKBACK * hold;
   try {
     p.applyKnockback({ x: (-dx / d) * back, z: (-dz / d) * back }, 0);
   } catch {

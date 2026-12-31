@@ -1,0 +1,35 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:extractor_load",
+			"materials": {
+				"default": "entity"
+			},
+			"textures": {
+				"look0": "textures/blocks/gilded_blackstone",
+				"look1": "textures/blocks/nether_gold_ore",
+				"look2": "textures/blocks/gold_ore",
+				"look3": "textures/blocks/deepslate/deepslate_gold_ore"
+			},
+			"geometry": {
+				"default": "geometry.zt.extractor_load"
+			},
+			"scripts": {
+				"pre_animation": [
+					"v.look = q.variant;",
+					"v.look = v.look > 0 ? v.look : q.property('zt:look');"
+				],
+				"animate": [
+					"turn"
+				]
+			},
+			"animations": {
+				"turn": "animation.zt.extractor_load.turn"
+			},
+			"render_controllers": [
+				"controller.render.zt.extractor_load"
+			]
+		}
+	}
+}

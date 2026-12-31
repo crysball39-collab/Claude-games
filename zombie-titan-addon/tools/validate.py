@@ -379,6 +379,16 @@ def main():
         proof = bool(item["components"].get("minecraft:fire_resistant", {}).get("value"))
         if proof != bool(re.search(keeps, ident)):
             problem(f"{ident}: fire {'does not burn it' if proof else 'burns it'}, but soul lava {'does' if proof else 'does not'} (soul_lava.js: KEEPS)")
+    # every giant takes as much more from a Gilded weapon as gilded.js says: it's a rule in each one's own file
+    times = float(re.search(r"titans: (\d+),", open(os.path.join(BP, "scripts", "gilded.js")).read()).group(1))
+    giants = [p for p in sorted(glob.glob(os.path.join(BP, "entities", "*.json"))) if "titan" in load(p)["minecraft:entity"].get("components", {}).get("minecraft:type_family", {}).get("family", [])]
+    for p in giants:
+        rules = load(p)["minecraft:entity"]["components"]["minecraft:damage_sensor"]["triggers"]
+        gilt = [i for i, r in enumerate(rules) if "zt:gilded_netherite_sword" in json.dumps(r)]
+        fists = [i for i, r in enumerate(rules) if "zt:dark_fists" in json.dumps(r)]
+        if len(gilt) != 1 or rules[gilt[0]].get("damage_multiplier") != times or (fists and gilt[0] > fists[0]):
+            problem(f"{os.path.basename(p)}: a Gilded weapon should deal it {times:g} times as much")
+    print("  %d giants take %g times as much from a Gilded weapon" % (len(giants), times))
     print("cross references")
     vanilla = vanilla_ids(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -629,6 +639,8 @@ def main():
                "zt:ships", "zt:ship", "zt:ship_crew",
                # the enchants a thing carries (enchants.js)
                "zt:enchants",
+               # the chests of the Nether that have been looked at for a Gilded Upgrade Template (gilded.js)
+               "zt:nether_chests",
                # script events to and from the Player AI Bridge pack
                "zt:ai_ping", "zt:ai_pong", "zt:ai_request", "zt:ai_reply"}
     dynamic |= {"zt:" + os.path.basename(p)[:-len(".mcstructure")] for p in glob.glob(os.path.join(BP, "structures", "zt", "*.mcstructure"))}

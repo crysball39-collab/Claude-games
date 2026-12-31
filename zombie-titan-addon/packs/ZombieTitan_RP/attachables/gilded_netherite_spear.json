@@ -1,0 +1,38 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:attachable": {
+		"description": {
+			"identifier": "zt:gilded_netherite_spear",
+			"materials": {
+				"default": "entity_alphatest",
+				"enchanted": "entity_alphatest_glint"
+			},
+			"textures": {
+				"default": "textures/entity/zt_gilded_netherite_spear",
+				"enchanted": "textures/misc/enchanted_item_glint"
+			},
+			"geometry": {
+				"default": "geometry.spear"
+			},
+			"animations": {
+				"held": "controller.animation.spear.held",
+				"struck": "controller.animation.spear.hit",
+				"held_first_person": "animation.spear.held_first_person",
+				"held_third_person": "animation.spear.held_third_person",
+				"hit": "animation.spear.hit"
+			},
+			"sound_effects": {
+				"hit": "item.spear.hit"
+			},
+			"scripts": {
+				"animate": [
+					"held",
+					"struck"
+				]
+			},
+			"render_controllers": [
+				"controller.render.item_default"
+			]
+		}
+	}
+}

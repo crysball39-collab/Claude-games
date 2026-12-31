@@ -1,0 +1,107 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:block_extractor",
+			"menu_category": {
+				"category": "items"
+			},
+			"states": {
+				"zt:working": {
+					"values": {
+						"min": 0,
+						"max": 1
+					}
+				}
+			}
+		},
+		"components": {
+			"minecraft:geometry": "geometry.zt.block_extractor",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_extractor_iron",
+					"render_method": "opaque"
+				},
+				"crystal": {
+					"texture": "zt_extractor_crystal",
+					"render_method": "opaque"
+				},
+				"core": {
+					"texture": "zt_extractor_core",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:collision_box": {
+				"origin": [
+					-8,
+					0,
+					-8
+				],
+				"size": [
+					16,
+					14,
+					16
+				]
+			},
+			"minecraft:selection_box": {
+				"origin": [
+					-8,
+					0,
+					-8
+				],
+				"size": [
+					16,
+					14,
+					16
+				]
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 3.5
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 6
+			},
+			"minecraft:light_emission": 2,
+			"minecraft:light_dampening": 0,
+			"minecraft:map_color": "#b0b2b8",
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible"
+			],
+			"minecraft:loot": "loot_tables/blocks/block_extractor.json",
+			"minecraft:tick": {
+				"interval_range": [
+					20,
+					20
+				],
+				"looping": true
+			},
+			"zt:block_extractor": {}
+		},
+		"permutations": [
+			{
+				"condition": "q.block_state('zt:working') == 1",
+				"components": {
+					"minecraft:material_instances": {
+						"*": {
+							"texture": "zt_extractor_iron",
+							"render_method": "opaque"
+						},
+						"crystal": {
+							"texture": "zt_extractor_crystal_lit",
+							"render_method": "opaque",
+							"face_dimming": false,
+							"ambient_occlusion": 0
+						},
+						"core": {
+							"texture": "zt_extractor_core_lit",
+							"render_method": "opaque",
+							"face_dimming": false,
+							"ambient_occlusion": 0
+						}
+					},
+					"minecraft:light_emission": 11
+				}
+			}
+		]
+	}
+}

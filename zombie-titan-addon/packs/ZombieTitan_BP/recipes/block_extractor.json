@@ -1,0 +1,36 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:block_extractor"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"AIA",
+			"IRI",
+			"AIA"
+		],
+		"key": {
+			"A": {
+				"item": "minecraft:amethyst_shard"
+			},
+			"I": {
+				"item": "minecraft:iron_ingot"
+			},
+			"R": {
+				"item": "minecraft:redstone"
+			}
+		},
+		"unlock": [
+			{
+				"item": "minecraft:amethyst_shard"
+			}
+		],
+		"result": {
+			"item": "zt:block_extractor",
+			"count": 1
+		}
+	}
+}

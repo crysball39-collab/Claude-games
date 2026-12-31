@@ -239,5 +239,8 @@
 	},
 	"zt:obsidian_brick": {
 		"sound": "deepslate_bricks"
+	},
+	"zt:block_extractor": {
+		"sound": "metal"
 	}
 }

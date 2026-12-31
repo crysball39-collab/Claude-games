@@ -441,6 +441,21 @@
 		},
 		"zt_osmatron_trials_keyhole_top_on": {
 			"textures": "textures/blocks/zt_osmatron_trials_keyhole_top_on"
+		},
+		"zt_extractor_iron": {
+			"textures": "textures/blocks/zt_extractor_iron"
+		},
+		"zt_extractor_crystal": {
+			"textures": "textures/blocks/zt_extractor_crystal"
+		},
+		"zt_extractor_crystal_lit": {
+			"textures": "textures/blocks/zt_extractor_crystal_lit"
+		},
+		"zt_extractor_core": {
+			"textures": "textures/blocks/zt_extractor_core"
+		},
+		"zt_extractor_core_lit": {
+			"textures": "textures/blocks/zt_extractor_core_lit"
 		}
 	}
 }

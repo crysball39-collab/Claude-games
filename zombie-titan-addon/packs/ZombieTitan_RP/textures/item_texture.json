@@ -346,6 +346,45 @@
 		},
 		"zt_soul_of_blight": {
 			"textures": "textures/items/zt_soul_of_blight"
+		},
+		"zt_gilded_netherite_sword": {
+			"textures": "textures/items/zt_gilded_netherite_sword"
+		},
+		"zt_gilded_netherite_pickaxe": {
+			"textures": "textures/items/zt_gilded_netherite_pickaxe"
+		},
+		"zt_gilded_netherite_axe": {
+			"textures": "textures/items/zt_gilded_netherite_axe"
+		},
+		"zt_gilded_netherite_shovel": {
+			"textures": "textures/items/zt_gilded_netherite_shovel"
+		},
+		"zt_gilded_netherite_hoe": {
+			"textures": "textures/items/zt_gilded_netherite_hoe"
+		},
+		"zt_gilded_netherite_spear": {
+			"textures": "textures/items/zt_gilded_netherite_spear"
+		},
+		"zt_gilded_netherite_helmet": {
+			"textures": "textures/items/zt_gilded_netherite_helmet"
+		},
+		"zt_gilded_netherite_chestplate": {
+			"textures": "textures/items/zt_gilded_netherite_chestplate"
+		},
+		"zt_gilded_netherite_leggings": {
+			"textures": "textures/items/zt_gilded_netherite_leggings"
+		},
+		"zt_gilded_netherite_boots": {
+			"textures": "textures/items/zt_gilded_netherite_boots"
+		},
+		"zt_gilded_nugget": {
+			"textures": "textures/items/zt_gilded_nugget"
+		},
+		"zt_gilded_ingot": {
+			"textures": "textures/items/zt_gilded_ingot"
+		},
+		"zt_gilded_upgrade_smithing_template": {
+			"textures": "textures/items/zt_gilded_upgrade_smithing_template"
 		}
 	}
 }

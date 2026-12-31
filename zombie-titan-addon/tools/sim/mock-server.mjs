@@ -958,6 +958,8 @@ function doEvent(e, d, other) {
   }
 }
 
+/** What somebody holds (with sim.oneHand that's what their bag has in the slot they've chosen). */
+const inHand = (e) => (sim.oneHand ? e.components?.["minecraft:equippable"]?.getEquipment("Mainhand") : e.held)?.typeId;
 /** Does a damage sensor filter pass? (the tests this pack uses; anything else is a mock gap) */
 function sensorFilter(f, self, other) {
   if (!f) return true;
@@ -969,7 +971,7 @@ function sensorFilter(f, self, other) {
   if (f.test === "is_family") result = !!subj && familiesOf(subj).includes(f.value);
   else if (f.test === "bool_property") result = !!subj && subj.props?.[f.domain] === (f.value ?? true);
   else if (f.test === "int_property") result = !!subj && subj.props?.[f.domain] === f.value;
-  else if (f.test === "has_equipment") result = !!subj && f.domain === "hand" && subj.held?.typeId === f.value;
+  else if (f.test === "has_equipment") result = !!subj && f.domain === "hand" && inHand(subj) === f.value;
   else throw new Error("mock damage sensor: no filter test " + f.test);
   return (f.operator ?? "==") === "!=" ? !result : result;
 }

@@ -462,6 +462,61 @@
 						"deals_damage": "no"
 					},
 					{
+						"cause": "entity_attack",
+						"on_damage": {
+							"filters": {
+								"all_of": [
+									{
+										"test": "is_family",
+										"subject": "other",
+										"value": "player"
+									},
+									{
+										"any_of": [
+											{
+												"test": "has_equipment",
+												"subject": "other",
+												"domain": "hand",
+												"value": "zt:gilded_netherite_sword"
+											},
+											{
+												"test": "has_equipment",
+												"subject": "other",
+												"domain": "hand",
+												"value": "zt:gilded_netherite_pickaxe"
+											},
+											{
+												"test": "has_equipment",
+												"subject": "other",
+												"domain": "hand",
+												"value": "zt:gilded_netherite_axe"
+											},
+											{
+												"test": "has_equipment",
+												"subject": "other",
+												"domain": "hand",
+												"value": "zt:gilded_netherite_shovel"
+											},
+											{
+												"test": "has_equipment",
+												"subject": "other",
+												"domain": "hand",
+												"value": "zt:gilded_netherite_hoe"
+											},
+											{
+												"test": "has_equipment",
+												"subject": "other",
+												"domain": "hand",
+												"value": "zt:gilded_netherite_spear"
+											}
+										]
+									}
+								]
+							}
+						},
+						"damage_multiplier": 25.0
+					},
+					{
 						"on_damage": {
 							"filters": {
 								"all_of": [

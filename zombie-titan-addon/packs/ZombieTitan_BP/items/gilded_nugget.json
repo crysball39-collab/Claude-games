@@ -1,0 +1,18 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:item": {
+		"description": {
+			"identifier": "zt:gilded_nugget",
+			"menu_category": {
+				"category": "items"
+			}
+		},
+		"components": {
+			"minecraft:icon": "zt_gilded_nugget",
+			"minecraft:display_name": {
+				"value": "item.zt:gilded_nugget.name"
+			},
+			"minecraft:max_stack_size": 64
+		}
+	}
+}

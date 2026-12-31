@@ -1,0 +1,56 @@
+{
+	"format_version": "1.26.30",
+	"minecraft:item": {
+		"description": {
+			"identifier": "zt:gilded_netherite_chestplate",
+			"menu_category": {
+				"category": "equipment",
+				"group": "minecraft:itemGroup.name.chestplate"
+			}
+		},
+		"components": {
+			"minecraft:icon": "zt_gilded_netherite_chestplate",
+			"minecraft:display_name": {
+				"value": "item.zt:gilded_netherite_chestplate.name"
+			},
+			"minecraft:max_stack_size": 1,
+			"minecraft:repairable": {
+				"repair_items": [
+					{
+						"items": [
+							"zt:gilded_ingot"
+						],
+						"repair_amount": "query.max_durability * 0.25"
+					},
+					{
+						"items": [
+							"zt:gilded_netherite_chestplate"
+						],
+						"repair_amount": "context.other->query.remaining_durability + 0.05 * context.other->query.max_durability"
+					}
+				]
+			},
+			"minecraft:fire_resistant": {
+				"value": true
+			},
+			"minecraft:rarity": "epic",
+			"minecraft:wearable": {
+				"slot": "slot.armor.chest",
+				"protection": 10
+			},
+			"minecraft:durability": {
+				"max_durability": 820
+			},
+			"minecraft:enchantable": {
+				"slot": "armor_torso",
+				"value": 15
+			},
+			"minecraft:tags": {
+				"tags": [
+					"minecraft:is_armor",
+					"minecraft:netherite_tier"
+				]
+			}
+		}
+	}
+}

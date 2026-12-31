@@ -1,0 +1,23 @@
+{
+	"format_version": "1.10.0",
+	"animations": {
+		"animation.zt.extractor_load.turn": {
+			"loop": true,
+			"bones": {
+				"load": {
+					"rotation": [
+						0,
+						"q.life_time * 100",
+						0
+					],
+					"position": [
+						0,
+						"math.sin(q.life_time * 200) * 0.35",
+						0
+					],
+					"scale": "math.min(1.0, 0.2 + q.life_time * 3.0)"
+				}
+			}
+		}
+	}
+}

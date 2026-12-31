@@ -2,7 +2,8 @@
 // and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
 // fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave;
 // what's new in the Nether: soul lava, the Obsidian Piglin ships, the Lava Serpent and Magmatizm;
-// and the Osmatron Trials, Osmatron, and the soul he leaves.
+// the Osmatron Trials, Osmatron, and the soul he leaves; and Gilded Netherite, with the extractor its
+// gold comes from.
 import { system, world } from "@minecraft/server";
 import * as Allies from "./allies.js";
 import * as Bot from "./bot.js";
@@ -33,6 +34,7 @@ import * as FallGuard from "./fallguard.js";
 import * as Fig from "./figure.js";
 import * as Fires from "./fires.js";
 import * as Fortress from "./fortress.js";
+import * as Gilded from "./gilded.js";
 import * as Glow from "./glowshroom.js";
 import * as Glowite from "./glowite.js";
 import * as Gum from "./gumgum.js";
@@ -115,6 +117,7 @@ world.afterEvents.entityHurt.subscribe(
     Radiation.onHurt(hurtEntity, damageSource);
     Golem.onAnyHurt(hurtEntity, damageSource.damagingEntity);
     Powers.onHurt(hurtEntity, damage, damageSource);
+    Gilded.onHurt(hurtEntity, damageSource);
     if (hurtEntity.typeId === Bot.TYPE) Powers.onWearerHurt(hurtEntity, damage, damageSource);
   }),
 );
@@ -170,6 +173,7 @@ world.afterEvents.playerPlaceBlock.subscribe(
     if (block.typeId === Soul.BLOCK) Soul.placed(player, block);
     else Soul.disturbed(dimension, block.location);
     Trials.onPlaced(block, player);
+    Gilded.onPlaced(block);
     People.sawWork(player, block.typeId, block.location, "place");
   }),
 );
@@ -351,9 +355,14 @@ world.afterEvents.itemCompleteUse.subscribe(
   }),
 );
 
-// hoes and bone meal on the Glowshroom Biome's blocks; and an anvil, for whoever has one of the Nether's enchanted books
+// hoes and bone meal on the Glowshroom Biome's blocks; an anvil, for whoever has one of the Nether's enchanted books; a
+// Block Extractor, a smithing table for whoever has something to gild, and the treasure chests of bastions
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Glow.beforeInteract(ev)));
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Table.atAnvil(ev)));
+world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Gilded.atExtractor(ev)));
+world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Gilded.atSmithing(ev)));
+world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Gilded.atChest(ev)));
+world.beforeEvents.playerBreakBlock.subscribe(safe((ev) => Gilded.atBreaking(ev)));
 
 // one leaf block in 100,000 drops a Gum Gum Fruit
 world.afterEvents.playerBreakBlock.subscribe(
@@ -415,6 +424,7 @@ world.afterEvents.playerLeave.subscribe(
     Fires.putOut(playerId);
     Powers.forget(playerId);
     Table.forget(playerId);
+    Gilded.forget(playerId);
     Soul.forgetPlayer(playerId);
     SoulOfFire.forgetPlayer(playerId);
     SoulOfBlight.forgetPlayer(playerId);
@@ -464,7 +474,7 @@ const EACH_TICK = [
   ["Glowite", Glowite.furnaceTick], ["Glowshroom", Glow.glowshroomTick], ["Shroom Fortress", Fortress.fortressTick], ["Crabulon", Crabulon.crabulonTick],
   ["Everest", Everest.everestTick], ["Shroom", Shroom.shroomTick], ["nukes", Nukes.nukesTick], ["radiation", Radiation.radiationTick],
   ["towers", Tower.towerTick], ["Necromancer", Necro.necromancerTick], ["Dread Lich", Lich.lichTick], ["Necromancer's Staff", Staff.staffTick],
-  ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["fires", Fires.firesTick], ["enchants", Powers.powersTick], ["enchanting table", Table.tableTick],
+  ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["fires", Fires.firesTick], ["enchants", Powers.powersTick], ["enchanting table", Table.tableTick], ["Gilded Netherite", Gilded.gildedTick],
   ["soul lava", Soul.soulTick], ["Nether", Nether.netherTick],
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
   ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],

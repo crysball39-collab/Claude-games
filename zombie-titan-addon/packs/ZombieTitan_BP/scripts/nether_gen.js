@@ -9,9 +9,10 @@
 //
 // What 1.16.0 got wrong in a world is put right the same way: where a ship should have been and one chunk of
 // soul lava lies instead, the lava comes back and she with it; and pools it hung in mid-air go.
-import { BlockPermutation, BlockVolume, system, world } from "@minecraft/server";
+import { BlockPermutation, BlockVolume, ItemStack, system, world } from "@minecraft/server";
 import { SHIP, SINK } from "./piglin_ship.js";
 import * as Soul from "./soul_lava.js";
+import { TEMPLATE } from "./gilded.js";
 import { treasure } from "./tower.js";
 import * as U from "./util.js";
 
@@ -525,6 +526,9 @@ const LOOT = [
       ["crossbow", 1, 1, 4, { quick_charge: 3, piercing: 3 }], ["enchanted_golden_apple", 1, 1, 1], ["netherite_ingot", 1, 1, 3], ["blackstone", 8, 16, 2]] },
 ];
 
+/** And how often there's a Gilded Upgrade Template with it: in each of the crew's chests, and in the captain's. */
+export const GILDED = [0.04, 0.25];
+
 /**
  * Finds a ship a place on the lava within reach of her mark, and sets her down there.
  * @param {Dimension} dim @param {Vector3} at @param {boolean} sure whether a ship has to come of it
@@ -692,7 +696,9 @@ export function launch(dim, p, mark) {
     for (const { c, kind } of found) {
       try {
         const slots = Array.from({ length: c.size }, (_, i) => i);
-        for (const it of treasure(kind, /** @type {any} */ ({ loot: LOOT }))) c.setItem(slots.splice(Math.floor(Math.random() * slots.length), 1)[0], it);
+        const items = treasure(kind, /** @type {any} */ ({ loot: LOOT }));
+        if (U.chance(GILDED[kind])) items.push(new ItemStack(TEMPLATE, 1));
+        for (const it of items) c.setItem(slots.splice(Math.floor(Math.random() * slots.length), 1)[0], it);
       } catch (err) {
         U.trouble("a Piglin ship's chest", err);
       }

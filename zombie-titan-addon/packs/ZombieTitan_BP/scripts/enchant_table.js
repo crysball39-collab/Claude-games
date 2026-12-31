@@ -6,9 +6,9 @@
 // crouching, or on the next tap after that, it's the anvil's own.
 //
 // The open book that hangs over a table is a mob (zt:nether_book): the table sees to it that it's there.
-import { BlockPermutation, GameMode, ItemStack, system, world } from "@minecraft/server";
-import { ActionFormData } from "@minecraft/server-ui";
+import { BlockPermutation, ItemStack, system, world } from "@minecraft/server";
 import * as Enchants from "./enchants.js";
+import * as Pockets from "./pockets.js";
 import * as Soul from "./soul_lava.js";
 import * as U from "./util.js";
 
@@ -18,7 +18,12 @@ import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {Enchants.Levels} Levels */
-/** Something somebody has with them: in a slot of their bag (slot), or on them (worn). @typedef {{ item: ItemStack, slot?: number, worn?: string }} Thing */
+/** @typedef {Pockets.Thing} Thing */
+/** @typedef {Pockets.Choice} Choice */
+
+const { bag, busy, count, free, hand, menu, named, near, now, put, same, spend, things } = Pockets;
+/** @param {ItemStack} item */
+const picture = (item) => Pockets.picture(item.typeId);
 
 export const TABLE = "zt:nether_enchanting_table";
 export const BOOK = "zt:nether_book";
@@ -34,8 +39,8 @@ export const PRICE = {
 export const CFG = {
   // lapis lazuli for each level; the least levels anything costs; what a book costs at an anvil, of all that
   lapis: 3, least: 3, anvil: 1 / 3,
-  // how often an anvil wears; how far off somebody may be by the time they've chosen; how near they open the book
-  wear: 0.12, reach: 8, opens: 4,
+  // how often an anvil wears; how near they open the book
+  wear: 0.12, opens: 4,
   // how long, after somebody's shut this menu at an anvil, a tap opens the anvil's own (ticks)
   pass: 200,
   // what now and then leaves a book, killed by a player: how often, and how high a level at most
@@ -50,135 +55,13 @@ export const price = (id, level, had = 0) => Math.max(CFG.least, PRICE[id][level
 /** At an anvil. @param {string} id @param {number} level */
 export const mergePrice = (id, level) => Math.max(1, Math.ceil(PRICE[id][level - 1] * CFG.anvil));
 
-// ---------------------------------------------------------------- what somebody has
-/** @param {Player} p */
-const bag = (p) => p.getComponent("minecraft:inventory")?.container;
-const WORN = ["Head", "Chest", "Legs", "Feet", "Offhand"];
-
-/** What somebody has with them that will do: what's in their hand first, then what they wear, then the rest. @param {Player} p @param {(item: ItemStack) => boolean} ok @returns {Thing[]} */
-export function things(p, ok) {
-  /** @type {Thing[]} */
-  const out = [];
-  const c = bag(p);
-  const hand = p.selectedSlotIndex;
-  const at = (/** @type {number} */ slot) => {
-    const item = c?.getItem(slot);
-    if (item && ok(item)) out.push({ item, slot });
-  };
-  at(hand);
-  const eq = p.getComponent("minecraft:equippable");
-  for (const worn of WORN) {
-    const item = eq?.getEquipment(/** @type {any} */ (worn));
-    if (item && ok(item)) out.push({ item, worn });
-  }
-  for (let i = 0; i < (c?.size ?? 0); i++) if (i !== hand) at(i);
-  return out;
-}
-/** What's in its place now. @param {Player} p @param {Thing} t @returns {ItemStack | undefined} */
-const now = (p, t) => (t.worn ? p.getComponent("minecraft:equippable")?.getEquipment(/** @type {any} */ (t.worn)) : bag(p)?.getItem(t.slot ?? 0));
-/** @param {Player} p @param {Thing} t @param {ItemStack | undefined} item */
-function put(p, t, item) {
-  if (t.worn) p.getComponent("minecraft:equippable")?.setEquipment(/** @type {any} */ (t.worn), item);
-  else bag(p)?.setItem(t.slot ?? 0, item);
-}
-/** Is it the thing it was, when they chose? @param {ItemStack | undefined} a @param {ItemStack} b */
-const same = (a, b) => !!a && a.typeId === b.typeId && a.nameTag === b.nameTag && JSON.stringify(Enchants.read(a)) === JSON.stringify(Enchants.read(b))
-  && JSON.stringify(Enchants.own(a)) === JSON.stringify(Enchants.own(b));
-
-/** @param {Player} p */
-const free = (p) => p.getGameMode() === GameMode.Creative;
-/** @param {Player} p @param {string} id */
-function count(p, id) {
-  const c = bag(p);
-  let n = 0;
-  for (let i = 0; i < (c?.size ?? 0); i++) {
-    const it = c?.getItem(i);
-    if (it?.typeId === id) n += it.amount;
-  }
-  return n;
-}
-/** @param {Player} p @param {string} id @param {number} n */
-function spend(p, id, n) {
-  const c = bag(p);
-  for (let i = 0; i < (c?.size ?? 0) && n > 0; i++) {
-    const it = c?.getItem(i);
-    if (it?.typeId !== id) continue;
-    const some = Math.min(n, it.amount);
-    n -= some;
-    if (some === it.amount) c?.setItem(i, undefined);
-    else {
-      it.amount -= some;
-      c?.setItem(i, it);
-    }
-  }
-}
-/** Into their bag, or at their feet. @param {Player} p @param {ItemStack} item */
-function hand(p, item) {
-  const left = bag(p)?.addItem(item);
-  if (left) p.dimension.spawnItem(left, p.location);
-}
-
-/** What a thing's called: the game's own name for it doesn't reach a menu's buttons. @param {ItemStack} item */
-export function named(item) {
-  const book = Enchants.bookOf(item.typeId);
-  if (book) return `${Enchants.label(book.id, book.level)} book`;
-  return item.nameTag || Enchants.title(item.typeId.replace(/^\w+:/, ""));
-}
-const METAL = { wooden: "wood", golden: "gold" };
-/** Its picture, for a button. @param {ItemStack} item @returns {string | undefined} */
-export function picture(item) {
-  const id = item.typeId;
-  const book = Enchants.bookOf(id);
-  if (book) return `textures/items/zt_book_${book.id}`;
-  const own = /^zt:((?:glowite|obsidian|hazmat)_\w+|everest|dark_fists)$/.exec(id);
-  if (own) return `textures/items/zt_${own[1]}`;
-  const m = /^minecraft:(?:(wooden|stone|copper|iron|golden|diamond|netherite|leather|chainmail|turtle)_)?(sword|axe|spear|helmet|chestplate|leggings|boots|bow|crossbow|trident|mace|book)$/.exec(id);
-  if (!m) return undefined;
-  const of = m[1] ? (/** @type {Record<string, string>} */ (METAL)[m[1]] ?? m[1]) : "";
-  if (m[2] === "spear") return `textures/items/spear/${of}_spear`;
-  if (m[2] === "book") return "textures/items/book_normal";
-  return `textures/items/${of ? `${of}_` : ""}${m[2]}${/bow$/.test(m[2]) ? "_standby" : ""}`;
-}
-
 // ---------------------------------------------------------------- the menu
-/** Who has one open, and since when: a tap held down is many. @type {Map<string, number>} */
-const opened = new Map();
-/** @param {Player} p */
-function busy(p) {
-  const at = opened.get(p.id) ?? -99;
-  opened.set(p.id, system.currentTick);
-  return system.currentTick - at < 10;
-}
-
-/** @typedef {{ text: string, icon?: string, then?: () => void }} Choice */
-/** @param {Player} p @param {string} title @param {string} body @param {Choice[]} choices @param {() => void} [shut] what then, if they close it */
-function menu(p, title, body, choices, shut) {
-  const form = new ActionFormData().title(title).body(body);
-  for (const c of choices) form.button(c.text, c.icon);
-  form.show(p).then((r) => {
-    opened.set(p.id, system.currentTick);
-    if (!p.isValid) return;
-    const c = r.canceled || r.selection === undefined ? undefined : choices[r.selection];
-    if (c?.then) c.then();
-    else shut?.();
-  }).catch((err) => U.trouble("the enchanting menu", err));
-}
-
 /** Can a thing be enchanted here? @param {ItemStack} item */
 const willDo = (item) => item.typeId === PLAIN || !!Enchants.sortOf(item);
 /** @param {string} id @param {ItemStack} item */
 const takes = (id, item) => item.typeId === PLAIN || Enchants.fits(id, item);
 /** What they have to pay with. @param {Player} p */
 const purse = (p) => (free(p) ? "§7(in Creative it costs nothing)" : `§7You have §a${p.level} level${p.level === 1 ? "" : "s"}§7 and §9${count(p, LAPIS)} lapis lazuli`);
-
-/** Is it still there, and are they? @param {Player} p @param {Dimension} dim @param {Vector3} at @param {RegExp} what */
-function near(p, dim, at, what) {
-  try {
-    return p.dimension.id === dim.id && U.len(U.sub(p.location, at)) <= CFG.reach && what.test(dim.getBlock(at)?.typeId ?? "");
-  } catch {
-    return false;
-  }
-}
 
 /** Somebody tapped a table. @param {Player} p @param {Block} block */
 export function open(p, block) {
@@ -554,7 +437,7 @@ export function tableTick(tick) {
 
 /** @param {string} id */
 export function forget(id) {
-  opened.delete(id);
+  Pockets.forget(id);
   passing.delete(id);
   hands.delete(id);
 }

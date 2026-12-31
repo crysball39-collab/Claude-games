@@ -13,6 +13,7 @@
 import { EquipmentSlot, system, world } from "@minecraft/server";
 import * as Doors from "./doors_common.js";
 import * as Enchants from "./enchants.js";
+import { unbladed } from "./gilded.js";
 import { atWar } from "./ultima_golem.js";
 import * as U from "./util.js";
 
@@ -183,7 +184,7 @@ function prey(dim, at, r, p) {
 /** @param {Entity} e @param {number} amount @param {Player} p */
 function strike(e, amount, p) {
   try {
-    return e.applyDamage(amount, { cause: /** @type {any} */ ("entityAttack"), damagingEntity: p });
+    return e.applyDamage(unbladed(e, amount, p), { cause: /** @type {any} */ ("entityAttack"), damagingEntity: p });
   } catch {
     return false;
   }

@@ -1,0 +1,36 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:gilded_upgrade_smithing_template"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"DTD",
+			"DGD",
+			"DDD"
+		],
+		"key": {
+			"D": {
+				"item": "minecraft:diamond"
+			},
+			"T": {
+				"item": "zt:gilded_upgrade_smithing_template"
+			},
+			"G": {
+				"item": "minecraft:gilded_blackstone"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:gilded_upgrade_smithing_template"
+			}
+		],
+		"result": {
+			"item": "zt:gilded_upgrade_smithing_template",
+			"count": 2
+		}
+	}
+}

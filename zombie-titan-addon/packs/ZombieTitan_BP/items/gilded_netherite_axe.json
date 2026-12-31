@@ -1,0 +1,67 @@
+{
+	"format_version": "1.26.30",
+	"minecraft:item": {
+		"description": {
+			"identifier": "zt:gilded_netherite_axe",
+			"menu_category": {
+				"category": "equipment",
+				"group": "minecraft:itemGroup.name.axe"
+			}
+		},
+		"components": {
+			"minecraft:icon": "zt_gilded_netherite_axe",
+			"minecraft:display_name": {
+				"value": "item.zt:gilded_netherite_axe.name"
+			},
+			"minecraft:max_stack_size": 1,
+			"minecraft:repairable": {
+				"repair_items": [
+					{
+						"items": [
+							"zt:gilded_ingot"
+						],
+						"repair_amount": "query.max_durability * 0.25"
+					},
+					{
+						"items": [
+							"zt:gilded_netherite_axe"
+						],
+						"repair_amount": "context.other->query.remaining_durability + 0.05 * context.other->query.max_durability"
+					}
+				]
+			},
+			"minecraft:fire_resistant": {
+				"value": true
+			},
+			"minecraft:rarity": "epic",
+			"minecraft:hand_equipped": true,
+			"minecraft:damage": 9,
+			"minecraft:durability": {
+				"max_durability": 3000
+			},
+			"minecraft:enchantable": {
+				"slot": "axe",
+				"value": 15
+			},
+			"minecraft:tags": {
+				"tags": [
+					"minecraft:is_axe",
+					"minecraft:digger",
+					"minecraft:is_tool",
+					"minecraft:netherite_tier"
+				]
+			},
+			"minecraft:digger": {
+				"use_efficiency": true,
+				"destroy_speeds": [
+					{
+						"block": {
+							"tags": "query.any_tag('minecraft:is_axe_item_destructible')"
+						},
+						"speed": 12
+					}
+				]
+			}
+		}
+	}
+}

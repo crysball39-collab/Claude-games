@@ -8,6 +8,7 @@
 // (Doing it here rather than with the game's projectiles makes sure every hit lands and is
 // counted the same way everywhere.)
 import { EquipmentSlot, system } from "@minecraft/server";
+import { unbladed } from "./gilded.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Entity} Entity */
@@ -241,7 +242,7 @@ function strike(b, t) {
   const damage = b.damage + (b.salvo?.get(t.id) ?? 0);
   b.salvo?.set(t.id, damage);
   try {
-    if (owner) t.applyDamage(damage, { cause: /** @type {any} */ ("entityAttack"), damagingEntity: owner });
+    if (owner) t.applyDamage(unbladed(t, damage, owner), { cause: /** @type {any} */ ("entityAttack"), damagingEntity: owner });
     else t.applyDamage(damage, { cause: /** @type {any} */ ("magic") });
   } catch {
     /* ignore */

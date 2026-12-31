@@ -9088,6 +9088,108 @@
 					"pitch": 1.0
 				}
 			]
+		},
+		"zt.extractor.start": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 16.0,
+			"sounds": [
+				{
+					"name": "sounds/block/respawn_anchor/charge1",
+					"volume": 0.5,
+					"pitch": 1.7
+				}
+			]
+		},
+		"zt.extractor.work": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 16.0,
+			"sounds": [
+				{
+					"name": "sounds/block/amethyst/step1",
+					"volume": 0.55,
+					"pitch": 1.5
+				},
+				{
+					"name": "sounds/block/amethyst/step2",
+					"volume": 0.55,
+					"pitch": 1.5
+				},
+				{
+					"name": "sounds/block/amethyst/step3",
+					"volume": 0.55,
+					"pitch": 1.5
+				},
+				{
+					"name": "sounds/block/amethyst/step4",
+					"volume": 0.55,
+					"pitch": 1.5
+				}
+			]
+		},
+		"zt.extractor.done": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 16.0,
+			"sounds": [
+				{
+					"name": "sounds/block/amethyst/shimmer",
+					"volume": 0.8,
+					"pitch": 1.4
+				}
+			]
+		},
+		"zt.extractor.stop": {
+			"category": "block",
+			"min_distance": 4.0,
+			"max_distance": 16.0,
+			"sounds": [
+				{
+					"name": "sounds/block/respawn_anchor/charge2",
+					"volume": 0.4,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.gilded.smith": {
+			"category": "player",
+			"min_distance": 4.0,
+			"max_distance": 20.0,
+			"sounds": [
+				{
+					"name": "sounds/random/smithing_table1",
+					"volume": 1.0,
+					"pitch": 0.9
+				},
+				{
+					"name": "sounds/random/smithing_table2",
+					"volume": 1.0,
+					"pitch": 0.9
+				},
+				{
+					"name": "sounds/random/smithing_table3",
+					"volume": 1.0,
+					"pitch": 0.9
+				},
+				{
+					"name": "sounds/random/anvil_use",
+					"volume": 0.6,
+					"pitch": 1.3
+				}
+			]
+		},
+		"zt.gilded.strike": {
+			"category": "player",
+			"min_distance": 4.0,
+			"max_distance": 18.0,
+			"sounds": [
+				{
+					"name": "sounds/fire/ignite",
+					"volume": 0.45,
+					"pitch": 1.5
+				}
+			]
 		}
 	}
 }

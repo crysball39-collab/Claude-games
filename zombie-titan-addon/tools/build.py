@@ -97,6 +97,8 @@ GENERATORS = (
     "gen_osmatron_art.py",
     "gen_osmatron_anims.py",  # after the art: it reads the model, and writes the timings osmatron.js goes by
     "gen_osmatron_data.py",  # after the other three and gen_magmatizm_art.py: it borrows from them, and adds to the same files
+    "gen_gilded_art.py",
+    "gen_gilded_data.py",  # after every titan's: it adds a rule to their files, and to the same lists as the rest
 )
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")
 STAMP = (2026, 1, 1, 0, 0, 0)
