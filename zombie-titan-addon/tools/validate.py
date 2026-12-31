@@ -662,7 +662,9 @@ def main():
             # a recipe named after nothing (a smelting route, an item back out of its block) still
             # has to make something that exists
             body = next(iter(v for k, v in r.items() if k.startswith("minecraft:recipe")))
-            made = body.get("output") or (body.get("result") or {}).get("item")
+            # (a list, where something's left over: the bucket)
+            result = body.get("result") or {}
+            made = body.get("output") or (result[0] if isinstance(result, list) else result).get("item")
             if ref == ident and ref not in ours and not ref.endswith("_to_obsidian") and \
                     not (made and (made in ours or not made.startswith("zt:"))):
                 problem(f"{os.path.basename(p)}: recipe {ref} has no matching item")

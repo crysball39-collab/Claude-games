@@ -92,6 +92,9 @@ GENERATORS = (
     "gen_magmatizm_art.py",
     "gen_magmatizm_anims.py",  # after the art: it reads the model, and writes the timings magmatizm.js goes by
     "gen_magmatizm_data.py",  # after gen_soul_lava.py and gen_serpent.py: it borrows from them, and adds to the same files
+    "gen_soul_magmatizm_art.py",
+    "gen_soul_magmatizm_anims.py",
+    "gen_soul_magmatizm_data.py",  # after gen_magmatizm_data.py: it's made out of what that writes
     "gen_enchants.py",  # it adds to the same files
     "gen_osmatron_blocks.py",  # it adds to the same files
     "gen_osmatron_art.py",

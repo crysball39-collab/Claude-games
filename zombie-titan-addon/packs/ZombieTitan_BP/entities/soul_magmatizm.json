@@ -1,0 +1,2006 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:soul_magmatizm",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"spawn_category": "monster",
+			"properties": {
+				"zt:anim": {
+					"type": "int",
+					"range": [
+						0,
+						10
+					],
+					"default": 0,
+					"client_sync": true
+				},
+				"zt:aim": {
+					"type": "float",
+					"range": [
+						-60.0,
+						60.0
+					],
+					"default": 0.0,
+					"client_sync": true
+				},
+				"zt:shards": {
+					"type": "int",
+					"range": [
+						0,
+						31
+					],
+					"default": 0,
+					"client_sync": true
+				}
+			}
+		},
+		"component_groups": {
+			"zt:warded": {
+				"minecraft:type_family": {
+					"family": [
+						"magmatizm",
+						"lava_born",
+						"boss",
+						"monster",
+						"mob",
+						"warded"
+					]
+				}
+			},
+			"zt:away_0": {
+				"minecraft:variant": {
+					"value": 0
+				}
+			},
+			"zt:away_1": {
+				"minecraft:variant": {
+					"value": 1
+				}
+			},
+			"zt:away_2": {
+				"minecraft:variant": {
+					"value": 2
+				}
+			},
+			"zt:away_3": {
+				"minecraft:variant": {
+					"value": 3
+				}
+			},
+			"zt:away_4": {
+				"minecraft:variant": {
+					"value": 4
+				}
+			},
+			"zt:away_5": {
+				"minecraft:variant": {
+					"value": 5
+				}
+			},
+			"zt:away_6": {
+				"minecraft:variant": {
+					"value": 6
+				}
+			},
+			"zt:away_7": {
+				"minecraft:variant": {
+					"value": 7
+				}
+			},
+			"zt:away_8": {
+				"minecraft:variant": {
+					"value": 8
+				}
+			},
+			"zt:away_9": {
+				"minecraft:variant": {
+					"value": 9
+				}
+			},
+			"zt:away_10": {
+				"minecraft:variant": {
+					"value": 10
+				}
+			},
+			"zt:away_11": {
+				"minecraft:variant": {
+					"value": 11
+				}
+			},
+			"zt:away_12": {
+				"minecraft:variant": {
+					"value": 12
+				}
+			},
+			"zt:away_13": {
+				"minecraft:variant": {
+					"value": 13
+				}
+			},
+			"zt:away_14": {
+				"minecraft:variant": {
+					"value": 14
+				}
+			},
+			"zt:away_15": {
+				"minecraft:variant": {
+					"value": 15
+				}
+			},
+			"zt:away_16": {
+				"minecraft:variant": {
+					"value": 16
+				}
+			},
+			"zt:away_17": {
+				"minecraft:variant": {
+					"value": 17
+				}
+			},
+			"zt:away_18": {
+				"minecraft:variant": {
+					"value": 18
+				}
+			},
+			"zt:away_19": {
+				"minecraft:variant": {
+					"value": 19
+				}
+			},
+			"zt:away_20": {
+				"minecraft:variant": {
+					"value": 20
+				}
+			},
+			"zt:away_21": {
+				"minecraft:variant": {
+					"value": 21
+				}
+			},
+			"zt:away_22": {
+				"minecraft:variant": {
+					"value": 22
+				}
+			},
+			"zt:away_23": {
+				"minecraft:variant": {
+					"value": 23
+				}
+			},
+			"zt:away_24": {
+				"minecraft:variant": {
+					"value": 24
+				}
+			},
+			"zt:away_25": {
+				"minecraft:variant": {
+					"value": 25
+				}
+			},
+			"zt:away_26": {
+				"minecraft:variant": {
+					"value": 26
+				}
+			},
+			"zt:away_27": {
+				"minecraft:variant": {
+					"value": 27
+				}
+			},
+			"zt:away_28": {
+				"minecraft:variant": {
+					"value": 28
+				}
+			},
+			"zt:away_29": {
+				"minecraft:variant": {
+					"value": 29
+				}
+			},
+			"zt:away_30": {
+				"minecraft:variant": {
+					"value": 30
+				}
+			},
+			"zt:away_31": {
+				"minecraft:variant": {
+					"value": 31
+				}
+			},
+			"zt:act_0": {
+				"minecraft:mark_variant": {
+					"value": 0
+				}
+			},
+			"zt:act_1": {
+				"minecraft:mark_variant": {
+					"value": 1
+				}
+			},
+			"zt:act_2": {
+				"minecraft:mark_variant": {
+					"value": 2
+				}
+			},
+			"zt:act_3": {
+				"minecraft:mark_variant": {
+					"value": 3
+				}
+			},
+			"zt:act_4": {
+				"minecraft:mark_variant": {
+					"value": 4
+				}
+			},
+			"zt:act_5": {
+				"minecraft:mark_variant": {
+					"value": 5
+				}
+			},
+			"zt:act_6": {
+				"minecraft:mark_variant": {
+					"value": 6
+				}
+			},
+			"zt:act_7": {
+				"minecraft:mark_variant": {
+					"value": 7
+				}
+			},
+			"zt:act_8": {
+				"minecraft:mark_variant": {
+					"value": 8
+				}
+			},
+			"zt:act_9": {
+				"minecraft:mark_variant": {
+					"value": 9
+				}
+			},
+			"zt:act_10": {
+				"minecraft:mark_variant": {
+					"value": 10
+				}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"magmatizm",
+					"lava_born",
+					"boss",
+					"monster",
+					"mob"
+				]
+			},
+			"minecraft:health": {
+				"value": 1500,
+				"max": 1500
+			},
+			"minecraft:collision_box": {
+				"width": 5.5,
+				"height": 7.4
+			},
+			"minecraft:physics": {
+				"has_gravity": false,
+				"has_collision": false
+			},
+			"minecraft:movement": {
+				"value": 0.0
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": false
+			},
+			"minecraft:knockback_resistance": {
+				"value": 1.0
+			},
+			"minecraft:fire_immune": {},
+			"minecraft:breathable": {
+				"breathes_air": true,
+				"breathes_lava": true,
+				"breathes_water": true,
+				"breathes_solids": true,
+				"total_supply": 15,
+				"suffocate_time": 0
+			},
+			"minecraft:mob_effect_immunity": {
+				"mob_effects": [
+					"poison",
+					"fatal_poison",
+					"wither",
+					"slowness",
+					"levitation",
+					"blindness",
+					"darkness",
+					"nausea",
+					"mining_fatigue",
+					"hunger",
+					"slow_falling",
+					"infested",
+					"oozing",
+					"weaving",
+					"wind_charged"
+				]
+			},
+			"minecraft:boss": {
+				"name": "Soul Magmatizm",
+				"should_darken_sky": false,
+				"hud_range": 72
+			},
+			"minecraft:persistent": {},
+			"minecraft:nameable": {
+				"allow_name_tag_renaming": false,
+				"always_show": false
+			},
+			"minecraft:follow_range": {
+				"value": 64,
+				"max": 64
+			},
+			"minecraft:loot": {
+				"table": "loot_tables/entities/dungeon_nothing.json"
+			},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "self",
+								"value": "warded"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "other",
+								"value": "lava_born"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fire",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fire_tick",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "lava",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "magma",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "campfire",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "soul_campfire",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "suffocation",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "drowning",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fly_into_wall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "contact",
+						"deals_damage": "no"
+					}
+				]
+			}
+		},
+		"events": {
+			"zt:ward": {
+				"add": {
+					"component_groups": [
+						"zt:warded"
+					]
+				}
+			},
+			"zt:unward": {
+				"remove": {
+					"component_groups": [
+						"zt:warded"
+					]
+				}
+			},
+			"zt:away_0": {
+				"remove": {
+					"component_groups": [
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_0"
+					]
+				}
+			},
+			"zt:away_1": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_1"
+					]
+				}
+			},
+			"zt:away_2": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_2"
+					]
+				}
+			},
+			"zt:away_3": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_3"
+					]
+				}
+			},
+			"zt:away_4": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_4"
+					]
+				}
+			},
+			"zt:away_5": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_5"
+					]
+				}
+			},
+			"zt:away_6": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_6"
+					]
+				}
+			},
+			"zt:away_7": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_7"
+					]
+				}
+			},
+			"zt:away_8": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_8"
+					]
+				}
+			},
+			"zt:away_9": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_9"
+					]
+				}
+			},
+			"zt:away_10": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_10"
+					]
+				}
+			},
+			"zt:away_11": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_11"
+					]
+				}
+			},
+			"zt:away_12": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_12"
+					]
+				}
+			},
+			"zt:away_13": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_13"
+					]
+				}
+			},
+			"zt:away_14": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_14"
+					]
+				}
+			},
+			"zt:away_15": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_15"
+					]
+				}
+			},
+			"zt:away_16": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_16"
+					]
+				}
+			},
+			"zt:away_17": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_17"
+					]
+				}
+			},
+			"zt:away_18": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_18"
+					]
+				}
+			},
+			"zt:away_19": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_19"
+					]
+				}
+			},
+			"zt:away_20": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_20"
+					]
+				}
+			},
+			"zt:away_21": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_21"
+					]
+				}
+			},
+			"zt:away_22": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_22"
+					]
+				}
+			},
+			"zt:away_23": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_23"
+					]
+				}
+			},
+			"zt:away_24": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_24"
+					]
+				}
+			},
+			"zt:away_25": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_25"
+					]
+				}
+			},
+			"zt:away_26": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_26"
+					]
+				}
+			},
+			"zt:away_27": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_27"
+					]
+				}
+			},
+			"zt:away_28": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_29",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_28"
+					]
+				}
+			},
+			"zt:away_29": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_30",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_29"
+					]
+				}
+			},
+			"zt:away_30": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_31"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_30"
+					]
+				}
+			},
+			"zt:away_31": {
+				"remove": {
+					"component_groups": [
+						"zt:away_0",
+						"zt:away_1",
+						"zt:away_2",
+						"zt:away_3",
+						"zt:away_4",
+						"zt:away_5",
+						"zt:away_6",
+						"zt:away_7",
+						"zt:away_8",
+						"zt:away_9",
+						"zt:away_10",
+						"zt:away_11",
+						"zt:away_12",
+						"zt:away_13",
+						"zt:away_14",
+						"zt:away_15",
+						"zt:away_16",
+						"zt:away_17",
+						"zt:away_18",
+						"zt:away_19",
+						"zt:away_20",
+						"zt:away_21",
+						"zt:away_22",
+						"zt:away_23",
+						"zt:away_24",
+						"zt:away_25",
+						"zt:away_26",
+						"zt:away_27",
+						"zt:away_28",
+						"zt:away_29",
+						"zt:away_30"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:away_31"
+					]
+				}
+			},
+			"zt:act_0": {
+				"remove": {
+					"component_groups": [
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_0"
+					]
+				}
+			},
+			"zt:act_1": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_1"
+					]
+				}
+			},
+			"zt:act_2": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_2"
+					]
+				}
+			},
+			"zt:act_3": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_3"
+					]
+				}
+			},
+			"zt:act_4": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_4"
+					]
+				}
+			},
+			"zt:act_5": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_5"
+					]
+				}
+			},
+			"zt:act_6": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_6"
+					]
+				}
+			},
+			"zt:act_7": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_8",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_7"
+					]
+				}
+			},
+			"zt:act_8": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_9",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_8"
+					]
+				}
+			},
+			"zt:act_9": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_10"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_9"
+					]
+				}
+			},
+			"zt:act_10": {
+				"remove": {
+					"component_groups": [
+						"zt:act_0",
+						"zt:act_1",
+						"zt:act_2",
+						"zt:act_3",
+						"zt:act_4",
+						"zt:act_5",
+						"zt:act_6",
+						"zt:act_7",
+						"zt:act_8",
+						"zt:act_9"
+					]
+				},
+				"add": {
+					"component_groups": [
+						"zt:act_10"
+					]
+				}
+			}
+		}
+	}
+}

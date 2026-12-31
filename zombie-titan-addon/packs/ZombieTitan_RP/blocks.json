@@ -213,6 +213,9 @@
 	"zt:dread_gate": {
 		"sound": "chain"
 	},
+	"zt:soul_magma": {
+		"sound": "stone"
+	},
 	"zt:nether_heart": {
 		"sound": "netherrack"
 	},
@@ -242,8 +245,5 @@
 	},
 	"zt:block_extractor": {
 		"sound": "metal"
-	},
-	"zt:soul_magma": {
-		"sound": "stone"
 	}
 }

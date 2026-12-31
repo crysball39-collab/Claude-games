@@ -45,7 +45,7 @@ const FIREPROOF = new Set(["minecraft:blaze", "minecraft:ghast", "minecraft:happ
   "minecraft:vex", "minecraft:xp_orb", "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:fireball", "minecraft:small_fireball",
   "minecraft:wither_skull", "minecraft:wither_skull_dangerous", "minecraft:arrow", "minecraft:thrown_trident", "minecraft:ender_pearl"]);
 /** Things that come out of any fire as they went in: netherite, and every item of this pack that's made to (tools/validate.py sees to it that none's missing). */
-const KEEPS = /netherite|ancient_debris|^zt:((obsidian|glowite)_(sword|pickaxe|axe|shovel|hoe|helmet|chestplate|leggings|boots|ingot)|raw_glowite|everest|necromancer_staff|dreaded_staff|lava_totem|soul_of_fire|osmatron_trial_key|soul_of_blight|lava_serpent_head|blackstone_patch|magma_goop|soul_lava_bucket)$/;
+const KEEPS = /netherite|ancient_debris|^zt:((obsidian|glowite)_(sword|pickaxe|axe|shovel|hoe|helmet|chestplate|leggings|boots|ingot)|raw_glowite|everest|necromancer_staff|dreaded_staff|(soul_)?lava_totem|soul_of_(soul_)?fire|osmatron_trial_key|soul_of_blight|lava_serpent_head|blackstone_patch|magma_goop|soul_lava_bucket)$/;
 /** What it runs into and burns away. */
 const TINDER = /^minecraft:(fire|soul_fire|.*_roots|nether_sprouts|.*_fungus|nether_wart|short_grass|tall_grass|fern|large_fern|deadbush|snow_layer|vine|web|.*torch|.*_vines|.*_carpet|redstone_wire|.*rail|.*_mushroom|.*_sapling|leaf_litter|wildflowers|dandelion|poppy|light_block.*)$/;
 const WATER = /^minecraft:(flowing_)?water$/;

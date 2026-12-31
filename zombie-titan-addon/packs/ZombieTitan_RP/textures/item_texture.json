@@ -385,6 +385,12 @@
 		},
 		"zt_gilded_upgrade_smithing_template": {
 			"textures": "textures/items/zt_gilded_upgrade_smithing_template"
+		},
+		"zt_soul_lava_totem": {
+			"textures": "textures/items/zt_soul_lava_totem"
+		},
+		"zt_soul_of_soul_fire": {
+			"textures": "textures/items/zt_soul_of_soul_fire"
 		}
 	}
 }

@@ -1,0 +1,200 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.soul_magmatizm": {
+			"initial_state": "float",
+			"states": {
+				"float": {
+					"animations": [
+						"float",
+						"look",
+						"dark",
+						"crown"
+					],
+					"transitions": [
+						{
+							"bullets": "v.act == 1"
+						},
+						{
+							"impale": "v.act == 2"
+						},
+						{
+							"beam": "v.act == 3"
+						},
+						{
+							"summon": "v.act == 4"
+						},
+						{
+							"rise": "v.act == 5"
+						},
+						{
+							"roar": "v.act == 6"
+						},
+						{
+							"geysers": "v.act == 7"
+						},
+						{
+							"wheel": "v.act == 8"
+						},
+						{
+							"rain": "v.act == 9"
+						},
+						{
+							"gaze": "v.act == 10"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"bullets": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"bullets"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 1"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"impale": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"impale"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 2"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"beam": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"beam"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 3"
+						}
+					],
+					"blend_transition": 0.2
+				},
+				"summon": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"summon"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 4"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"rise": {
+					"animations": [
+						"float",
+						"crown",
+						"dark",
+						"rise",
+						"crown_rise"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 5"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"roar": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"roar",
+						"crown_roar"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 6"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"geysers": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"geysers"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 7"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"wheel": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"wheel"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 8"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"rain": {
+					"animations": [
+						"float",
+						"crown",
+						"look",
+						"dark",
+						"rain"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 9"
+						}
+					],
+					"blend_transition": 0.3
+				},
+				"gaze": {
+					"animations": [
+						"float",
+						"crown",
+						"dark",
+						"gaze"
+					],
+					"transitions": [
+						{
+							"float": "v.act != 10"
+						}
+					],
+					"blend_transition": 0.3
+				}
+			}
+		}
+	}
+}

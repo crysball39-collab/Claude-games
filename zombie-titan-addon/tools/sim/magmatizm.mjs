@@ -187,7 +187,7 @@ let e;
   runTicks(80, () => Totem.states().waking.length > 0);
   const w = Totem.states().waking[0];
   check(!!w && !things(Totem.TOTEM).length, "in the ocean it sinks");
-  check(w && w.at.y === 32 && w.at.x < SHORE - 3 && U.dist2D(w.at, w.sunk) <= Totem.CFG.within + 1, `he's to come up in the open, near it (${w?.at.x.toFixed(0)}, ${w?.at.z.toFixed(0)}: ${U.dist2D(w.at, p.location).toFixed(0)} blocks from the player)`);
+  check(w && w.at.y === 32 && w.at.x < SHORE - 3 && U.dist2D(w.at, w.sunk) <= Totem.CFG.ocean.within + 1, `he's to come up in the open, near it (${w?.at.x.toFixed(0)}, ${w?.at.z.toFixed(0)}: ${U.dist2D(w.at, p.location).toFixed(0)} blocks from the player)`);
   const c0 = log.commands.length;
   const a0 = log.particleAt.length;
   const t0 = NOW();

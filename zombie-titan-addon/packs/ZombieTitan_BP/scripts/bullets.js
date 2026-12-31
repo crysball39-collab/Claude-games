@@ -28,13 +28,15 @@ export const DREAD = "zt:dread_orb";
 export const SOUL = "zt:soul_arrow";
 /** What Magmatizm's eye shoots, and the Soul of Fire he leaves (magmatizm.js, soul_of_fire.js). */
 export const LASER = "zt:laser_bullet";
+/** And what Soul Magmatizm's does, and the Soul of Soul Fire (soul_magmatizm.js, soul_of_soul_fire.js). */
+export const SOUL_LASER = "zt:soul_laser_bullet";
 /** The monsters' own: they spare each other. */
-const MONSTROUS = new Set([SPIT, ARROW, ORB, DREAD, LASER]);
+const MONSTROUS = new Set([SPIT, ARROW, ORB, DREAD, LASER, SOUL_LASER]);
 /** How long a bullet flies before it fades (ticks). */
 const LIFE = 80;
 /** Things a bullet flies through. */
 const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(soul_lava|spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate|dread_carpet)$/;
-const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|laser_bullet|light_beam|magma_shard|osma_rocket|osma_laser|blight_glob|blight_pool|blight_rocket|blight_beam|nuke_rocket|mushroom_cloud)$/;
+const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|(soul_)?laser_bullet|(soul_)?light_beam|(soul_)?magma_shard|soul_geyser|osma_rocket|osma_laser|blight_glob|blight_pool|blight_rocket|blight_beam|nuke_rocket|mushroom_cloud)$/;
 /** Hostile by family, but not to be shot unless they start it. */
 const NEUTRAL = new Set(["minecraft:enderman", "minecraft:zombie_pigman", "minecraft:piglin"]);
 
@@ -47,7 +49,7 @@ const live = new Map();
 
 /**
  * Fires a bullet.
- * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB, DREAD, SOUL or LASER @param {Vector3} at @param {Vector3} dir (unit)
+ * @param {Dimension} dim @param {string} type HOSTILE, FRIENDLY, SPIT, ARROW, ORB, DREAD, SOUL, LASER or SOUL_LASER @param {Vector3} at @param {Vector3} dir (unit)
  * @param {number} speed blocks a tick @param {Entity | undefined} owner credited with what it hits
  * @param {number} damage
  * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean, hits?: (e: Entity) => boolean,

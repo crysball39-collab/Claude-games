@@ -82,10 +82,10 @@ function variables(e, ways) {
 }
 
 /**
- * @param {any} e @param {string} name its files' name @param {Ways} [ways]
+ * @param {any} e @param {string} name its files' name @param {Ways} [ways] @param {string} [skin] whose render controller it has, if not one of its own
  * @returns {{ act: string, texture: string, hidden: string[] }}
  */
-export function screen(e, name, ways = {}) {
+export function screen(e, name, ways = {}, skin = name) {
   const v = variables(e, ways);
   const c = file(`animation_controllers/${name}.animation_controllers.json`).animation_controllers[`controller.animation.zt.${name}`];
   let act = c.initial_state;
@@ -94,7 +94,7 @@ export function screen(e, name, ways = {}) {
     if (!next) break;
     act = Object.keys(next)[0];
   }
-  const r = file(`render_controllers/${name}.render_controllers.json`).render_controllers[`controller.render.zt.${name}`];
+  const r = file(`render_controllers/${skin}.render_controllers.json`).render_controllers[`controller.render.zt.${skin}`];
   const one = /^(Array\.\w+)\[(.+)\]$/.exec(r.textures[0]);
   const texture = one ? r.arrays.textures[one[1]][Math.floor(Number(asked(one[2], e, ways, v)))].replace("Texture.", "")
     : r.textures[0].includes("?") ? asked(r.textures[0], e, ways, v) : r.textures[0].replace("Texture.", "");
@@ -103,9 +103,9 @@ export function screen(e, name, ways = {}) {
   return { act, texture, hidden: Object.keys(drawn).filter((p) => !drawn[p]) };
 }
 /** Whether both ways, and each by itself (whatever the game does about a property it doesn't know), show the same thing: that, or what they show instead. */
-export function shown(e, name, what) {
+export function shown(e, name, what, skin = name) {
   /** @type {Ways[]} */
   const cases = [{}, { variants: "none" }, { properties: "none" }, { properties: "zero" }, { properties: "skip" }];
-  const all = cases.map((ways) => what(screen(e, name, ways)));
+  const all = cases.map((ways) => what(screen(e, name, ways, skin)));
   return all.every((a) => a === all[0]) ? all[0] : all.join(" / ");
 }

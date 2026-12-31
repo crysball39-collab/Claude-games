@@ -1,0 +1,32 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_magmatizm_corpse",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_magmatizm"
+			},
+			"geometry": {
+				"default": "geometry.zt.soul_magmatizm"
+			},
+			"scripts": {
+				"scale": "2.40",
+				"animate": [
+					"death",
+					"crown"
+				]
+			},
+			"animations": {
+				"death": "animation.zt.magmatizm.death",
+				"crown": "animation.zt.soul_magmatizm.crown_death"
+			},
+			"render_controllers": [
+				"controller.render.zt.magmatizm_corpse"
+			]
+		}
+	}
+}

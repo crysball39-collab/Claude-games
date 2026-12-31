@@ -52,6 +52,7 @@ import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
 import * as Soul from "./soul_lava.js";
 import * as SoulMagma from "./soul_magma.js";
+import * as SoulMagmatizm from "./soul_magmatizm.js";
 import * as SoulOfBlight from "./soul_of_blight.js";
 import * as SoulOfFire from "./soul_of_fire.js";
 import * as Staff from "./staff.js";
@@ -89,7 +90,7 @@ world.afterEvents.entitySpawn.subscribe(
     else if (type === Necro.TYPE) Necro.onSpawn(entity, cause);
     else if (type === Lich.TYPE) Lich.onSpawn(entity, cause);
     else if (Serpent.isSerpent(type)) Serpent.onSpawn(entity, cause);
-    else if (type === Magma.TYPE) Magma.onSpawn(entity, cause);
+    else if (Magma.KINDS.has(type)) Magma.onSpawn(entity, cause);
     else if (type === "minecraft:item") Totem.onItem(entity);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
   }),
@@ -119,6 +120,7 @@ world.afterEvents.entityHurt.subscribe(
     Golem.onAnyHurt(hurtEntity, damageSource.damagingEntity);
     Powers.onHurt(hurtEntity, damage, damageSource);
     Gilded.onHurt(hurtEntity, damageSource);
+    SoulMagmatizm.onAnyHurt(hurtEntity, damageSource);
     if (hurtEntity.typeId === Bot.TYPE) Powers.onWearerHurt(hurtEntity, damage, damageSource);
   }),
 );
@@ -145,14 +147,14 @@ world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => Serpent.onDied(deadEntity, damageSource)),
   { entityTypes: [Serpent.TYPE, Serpent.SOUL] },
 );
-// Magmatizm
+// Magmatizm, and Soul Magmatizm
 world.afterEvents.entityHurt.subscribe(
   safe(({ hurtEntity, damageSource }) => Magma.onHurt(hurtEntity, damageSource.damagingEntity)),
-  { entityTypes: [Magma.TYPE] },
+  { entityTypes: [...Magma.KINDS.keys()] },
 );
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => Magma.onDied(deadEntity, damageSource)),
-  { entityTypes: [Magma.TYPE] },
+  { entityTypes: [...Magma.KINDS.keys()] },
 );
 // (the Ultima Iron Golem holds nothing against the dead)
 world.afterEvents.entityDie.subscribe(
@@ -259,7 +261,7 @@ world.afterEvents.entityHitEntity.subscribe(
     } else if (hitEntity.typeId === Golem.FIST) Golem.onFistStruck(hitEntity, damagingEntity);
     else if (hitEntity.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hitEntity, damagingEntity);
     else if (Serpent.isSerpent(hitEntity.typeId)) Serpent.onStruck(hitEntity, damagingEntity);
-    else if (hitEntity.typeId === Magma.SHARD) Magma.onShardStruck(hitEntity, damagingEntity);
+    else if (Magma.isShard(hitEntity.typeId)) Magma.onShardStruck(hitEntity, damagingEntity);
     else if (damagingEntity.typeId === Golem.MINION) Golem.onMinionHit(hitEntity);
   }),
 );
@@ -283,7 +285,7 @@ function projectileHit(ev, hit) {
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
   if (hit?.typeId === Golem.FIST) Golem.onFistStruck(hit, ev.source);
   if (hit?.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hit, ev.source);
-  if (hit?.typeId === Magma.SHARD) Magma.onShardStruck(hit, ev.source);
+  if (hit && Magma.isShard(hit.typeId)) Magma.onShardStruck(hit, ev.source);
   if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
     Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
   }
@@ -321,7 +323,7 @@ function itemUsed({ source, itemStack }) {
   else if (id === Dreaded.ITEM) Dreaded.onUse(source);
   else if (id === SoulOfFire.ITEM) SoulOfFire.onUse(source);
   else if (id === SoulOfBlight.ITEM) SoulOfBlight.onUse(source);
-  else if (id === Totem.TOTEM) Totem.onUse(source);
+  else if (Totem.isTotem(id)) Totem.onUse(source);
   else if (id === "minecraft:bucket") Soul.bucketUsed(source);
   else if (bookOf(id)) Table.onBookUsed(source, /** @type {string} */ (id));
   else if (id === Radiation.DETECTOR) {

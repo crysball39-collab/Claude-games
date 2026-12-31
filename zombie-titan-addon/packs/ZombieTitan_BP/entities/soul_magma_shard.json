@@ -1,0 +1,94 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:soul_magma_shard",
+			"is_spawnable": false,
+			"is_summonable": true,
+			"properties": {
+				"zt:kind": {
+					"type": "int",
+					"range": [
+						0,
+						1
+					],
+					"default": 0,
+					"client_sync": true
+				},
+				"zt:pitch": {
+					"type": "float",
+					"range": [
+						-90.0,
+						90.0
+					],
+					"default": 0.0,
+					"client_sync": true
+				},
+				"zt:shake": {
+					"type": "bool",
+					"default": false,
+					"client_sync": true
+				}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"soul_magma_shard",
+					"magma_shard",
+					"lava_born",
+					"inanimate"
+				]
+			},
+			"minecraft:collision_box": {
+				"width": 1.8,
+				"height": 1.8
+			},
+			"minecraft:physics": {
+				"has_gravity": false,
+				"has_collision": false
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": false
+			},
+			"minecraft:knockback_resistance": {
+				"value": 1.0
+			},
+			"minecraft:fire_immune": {},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"cause": "all",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:health": {
+				"value": 100,
+				"max": 100
+			},
+			"minecraft:timer": {
+				"looping": false,
+				"time": 20,
+				"time_down_event": {
+					"event": "zt:fade"
+				}
+			}
+		},
+		"events": {
+			"zt:fade": {
+				"add": {
+					"component_groups": [
+						"zt:fade"
+					]
+				}
+			}
+		},
+		"component_groups": {
+			"zt:fade": {
+				"minecraft:instant_despawn": {}
+			}
+		}
+	}
+}

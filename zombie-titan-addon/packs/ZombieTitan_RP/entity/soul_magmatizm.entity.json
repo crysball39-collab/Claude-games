@@ -1,0 +1,66 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_magmatizm",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_magmatizm"
+			},
+			"geometry": {
+				"default": "geometry.zt.soul_magmatizm"
+			},
+			"spawn_egg": {
+				"base_color": "#17131c",
+				"overlay_color": "#38d0ec"
+			},
+			"scripts": {
+				"scale": "2.40",
+				"initialize": [
+					"v.ring = 0.0;",
+					"v.calm = 1.0;",
+					"v.aim = 0.0;",
+					"v.act = 0.0;",
+					"v.away = 0.0;"
+				],
+				"pre_animation": [
+					"v.act = q.mark_variant;",
+					"v.act = v.act > 0 ? v.act : q.property('zt:anim');",
+					"v.away = q.variant;",
+					"v.away = v.away > 0 ? v.away : q.property('zt:shards');",
+					"v.calm = math.lerp(v.calm, (v.act == 2 || v.act == 3 || v.act == 8) ? 0.0 : 1.0, math.min(1.0, q.delta_time * 7.0));",
+					"v.ring = (v.act == 2 || v.act == 3 || v.act == 8) ? v.ring * (1.0 - math.min(1.0, q.delta_time * 8.0)) : math.min_angle(v.ring + q.delta_time * (v.act == 6 ? 260.0 : 30.0));",
+					"v.aim = math.lerp(v.aim, q.property('zt:aim'), math.min(1.0, q.delta_time * 9.0));"
+				],
+				"animate": [
+					"main"
+				]
+			},
+			"animations": {
+				"float": "animation.zt.magmatizm.float",
+				"look": "animation.zt.magmatizm.look",
+				"dark": "animation.zt.magmatizm.dark",
+				"bullets": "animation.zt.magmatizm.bullets",
+				"impale": "animation.zt.magmatizm.impale",
+				"beam": "animation.zt.magmatizm.beam",
+				"summon": "animation.zt.magmatizm.summon",
+				"rise": "animation.zt.magmatizm.rise",
+				"roar": "animation.zt.magmatizm.roar",
+				"main": "controller.animation.zt.soul_magmatizm",
+				"geysers": "animation.zt.soul_magmatizm.geysers",
+				"wheel": "animation.zt.soul_magmatizm.wheel",
+				"rain": "animation.zt.soul_magmatizm.rain",
+				"gaze": "animation.zt.soul_magmatizm.gaze",
+				"crown": "animation.zt.soul_magmatizm.crown",
+				"crown_rise": "animation.zt.soul_magmatizm.crown_rise",
+				"crown_roar": "animation.zt.soul_magmatizm.crown_roar"
+			},
+			"render_controllers": [
+				"controller.render.zt.magmatizm"
+			]
+		}
+	}
+}

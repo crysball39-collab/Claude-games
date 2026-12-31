@@ -2,7 +2,7 @@
 	"namespace": "hud",
 
 	// Every boss bar goes through this panel. A bar whose name contains "Zombie Titan",
-	// "Skeleton Titan", "Creeper Titan", "Spider Titan", "Omegafish", "Ultima Iron Golem", "Necromancer Titan", "Crabulon", "Necromancer", "Dread Lich", "Magmatizm" or "Osmatron" (the
+	// "Skeleton Titan", "Creeper Titan", "Spider Titan", "Omegafish", "Ultima Iron Golem", "Necromancer Titan", "Crabulon", "Necromancer", "Dread Lich", "Magmatizm", "Soul Magmatizm" or "Osmatron" (the
 	// minecraft:boss names in the behaviour files), "The Figure" (its danger meter), "Seek" (the chase's progress) or "Breaker
 	// Switches" (door 100's switches found) gets its own bar;
 	// all others keep the vanilla look. The panel is 36 tall (vanilla: 20) so a second boss bar
@@ -83,6 +83,9 @@
 			},
 			{
 				"zt_magmatizm_bar@hud.zt_magmatizm_bar": {}
+			},
+			{
+				"zt_soul_magmatizm_bar@hud.zt_soul_magmatizm_bar": {}
 			},
 			{
 				"zt_osmatron_bar@hud.zt_osmatron_bar": {}
@@ -1601,7 +1604,107 @@
 			},
 			{
 				"binding_type": "view",
-				"source_property_name": "(not ((#bossName - 'Magmatizm') = #bossName))",
+				"source_property_name": "((not ((#bossName - 'Magmatizm') = #bossName)) and ((#bossName - 'Soul Magmatizm') = #bossName))",
+				"target_property_name": "#visible"
+			}
+		]
+	},
+	"zt_soul_magmatizm_bar": {
+		"type": "panel",
+		"size": [
+			200,
+			34
+		],
+		"anchor_from": "top_middle",
+		"anchor_to": "top_middle",
+		"controls": [
+			{
+				"soul_magmatizm_name@hud.boss_name_panel": {}
+			},
+			{
+				"soul_magmatizm_frame_panel": {
+					"type": "panel",
+					"size": [
+						200,
+						26
+					],
+					"offset": [
+						0,
+						8
+					],
+					"anchor_from": "top_middle",
+					"anchor_to": "top_middle",
+					"controls": [
+						{
+							"soul_magmatizm_back": {
+								"type": "image",
+								"texture": "textures/ui/zt/soul_magmatizm_bar_back",
+								"size": [
+									182,
+									6
+								],
+								"offset": [
+									0,
+									13
+								],
+								"anchor_from": "top_middle",
+								"anchor_to": "top_middle",
+								"layer": 1
+							}
+						},
+						{
+							"soul_magmatizm_fill": {
+								"type": "image",
+								"texture": "textures/ui/zt/soul_magmatizm_bar_fill",
+								"size": [
+									182,
+									6
+								],
+								"offset": [
+									0,
+									13
+								],
+								"anchor_from": "top_middle",
+								"anchor_to": "top_middle",
+								"layer": 2,
+								"clip_direction": "left",
+								"clip_pixelperfect": false,
+								"bindings": [
+									{
+										"binding_name": "#progress_percentage",
+										"binding_name_override": "#clip_ratio",
+										"binding_type": "collection",
+										"binding_collection_name": "boss_bars"
+									}
+								]
+							}
+						},
+						{
+							"soul_magmatizm_frame": {
+								"type": "image",
+								"texture": "textures/ui/zt/soul_magmatizm_bar_frame",
+								"size": [
+									200,
+									26
+								],
+								"anchor_from": "top_middle",
+								"anchor_to": "top_middle",
+								"layer": 3
+							}
+						}
+					]
+				}
+			}
+		],
+		"bindings": [
+			{
+				"binding_type": "collection",
+				"binding_collection_name": "boss_bars",
+				"binding_name": "#bossName"
+			},
+			{
+				"binding_type": "view",
+				"source_property_name": "(not ((#bossName - 'Soul Magmatizm') = #bossName))",
 				"target_property_name": "#visible"
 			}
 		]

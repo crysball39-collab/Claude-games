@@ -1,0 +1,41 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:soul_lava_totem_over"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"group": "zt_soul_lava_totem",
+		"pattern": [
+			"B",
+			"T"
+		],
+		"key": {
+			"T": {
+				"item": "zt:lava_totem"
+			},
+			"B": {
+				"item": "zt:soul_lava_bucket"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:lava_totem"
+			},
+			{
+				"item": "zt:soul_lava_bucket"
+			}
+		],
+		"result": [
+			{
+				"item": "zt:soul_lava_totem"
+			},
+			{
+				"item": "minecraft:bucket",
+				"count": 1
+			}
+		]
+	}
+}

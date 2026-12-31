@@ -54,10 +54,10 @@ export const CFG = {
   // ticks between one thing he does and the next: hale, and with next to no health left; how long he leaves each before he does it again
   rest: [[30, 46], [10, 20]], every: { bullets: 0, impale: 140, beam: 400, summon: 360 }, weight: { bullets: 3, impale: 3, beam: 3, summon: 2.5 },
   // damage: of each of the nine; lead: how far ahead of someone running he aims, hale and at the end; fan: how far apart the three of a
-  // burst fly (degrees)
-  laser: { damage: 5, speed: 1.3, lead: [0.4, 0.8], fan: 1.6 },
+  // burst fly (degrees); fire: for how long whoever's hit burns (seconds)
+  laser: { damage: 5, speed: 1.3, lead: [0.4, 0.8], fan: 1.6, fire: 0 },
   // stuck: for how long, the last so many of it shaking; reel: what he takes from a blow to one
-  shard: { damage: 10, back: 4, speed: 1.7, homeSpeed: 1.4, reach: 56, stuck: 28, shaking: 9, reel: 15, wide: 0.8 },
+  shard: { damage: 10, back: 4, speed: 1.7, homeSpeed: 1.4, reach: 56, stuck: 28, shaking: 9, reel: 15, wide: 0.8, fire: 0 },
   // walk: how fast it comes after you (blocks a tick), hale and at the end; short: how far short of you it starts (or, if you're right before
   // him, how far to one side); thick: in tenths
   ray: { damage: 4, every: 5, fire: 4, wide: 0.7, reach: 72, walk: [0.2, 0.26], short: [9, 6], thick: 9 },
@@ -74,11 +74,12 @@ export const CFG = {
 /**
  * One kind of him: his body, what's left of it, his shards, his beam, his small ones and his bolts; what he's called, what that's written under, and in
  * which colours; how much bigger than the first of them he is, how much health he has, how strong he is; how much deeper his voice is; what's seen of
- * him; what else he does; how what he touches burns; and what he leaves
+ * him; what else he does; how what he touches burns; what he leaves; and of what only he does: what's about of it, what of it goes on whatever he's
+ * doing, and whether something that's been struck was part of it
  * @typedef {{ type: string, corpse: string, shard: string, ray: string, mini: string, bolt: string, name: string, lore: string, dark: string, light: string,
  *   size: number, hp: number, cfg: typeof CFG, tone: number, fx: { burst: string, chips: string, embers: string, circle: string, ping: string, gather: string,
  *   burn: string, pop: string, surge: string }, acts: Record<string, Act>, burn: (e: Entity, seconds: number, by: Entity) => void, leaves: () => ItemStack[],
- *   mine?: (s: State) => Entity[] }} Kind
+ *   mine?: (s: State) => Entity[], tick?: (s: State, tick: number) => void, struck?: (s: State, e: Entity, who: Entity) => boolean }} Kind
  */
 /** @type {Kind} */
 export const PLAIN = {
@@ -99,6 +100,8 @@ export const PLAIN = {
 };
 /** Every kind of him, by what he is. @type {Map<string, Kind>} */
 export const KINDS = new Map([[TYPE, PLAIN]]);
+/** Is it a shard of one of them? @param {string} type */
+export const isShard = (type) => [...KINDS.values()].some((k) => k.shard === type);
 
 /**
  * One of his shards, away from him: which, its body, what it's doing ("fly", "stuck", "home"; or what soul_magmatizm.js has it do) and for how long, where its middle
@@ -119,8 +122,8 @@ export const KINDS = new Map([[TYPE, PLAIN]]);
 const live = new Map();
 /** (for the tests) */
 export const states = () => live;
-/** Is there one near a place? @param {Dimension} dim @param {Vector3} at @param {number} r */
-export const near = (dim, at, r) => [...live.values()].some((s) => U.isValid(s.e) && s.e.dimension.id === dim.id && U.dist2D(s.e.location, at) <= r);
+/** Which kind of him there is near a place, if there is one. @param {Dimension} dim @param {Vector3} at @param {number} r @returns {Kind | undefined} */
+export const near = (dim, at, r) => [...live.values()].find((s) => U.isValid(s.e) && s.e.dimension.id === dim.id && U.dist2D(s.e.location, at) <= r)?.kind;
 
 const clamp = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, v));
 /** @param {number[]} range */
@@ -289,21 +292,27 @@ function pose(s) {
   prop(s, "zt:aim", Math.round(s.pitch));
 }
 
+/** Everyone he goes after, this near to his eye: players, and whatever fights at their side. @param {State} s @param {number} reach @param {number} [others] how near those are to be @returns {Entity[]} */
+export function about(s, reach, others = reach) {
+  const dim = s.e.dimension;
+  const l = eye(s);
+  /** @type {Entity[]} */
+  let all = [];
+  try {
+    all = dim.getPlayers({ location: l, maxDistance: reach }).filter((p) => U.isVulnerablePlayer(p));
+    for (const type of Necro.FOES) all.push(...dim.getEntities({ type, location: l, maxDistance: others }));
+  } catch {
+    all = [];
+  }
+  return all.filter((e) => U.isValid(e) && health(e) > 0);
+}
 /** What's he after: whoever hit him last, if he can see them; the nearest he can see; or else the nearest. @param {State} s @param {number} tick */
 function choose(s, tick) {
   const dim = s.e.dimension;
   const l = eye(s);
   const { sight } = s.kind.cfg;
-  /** @type {Entity[]} */
-  let all = [];
-  try {
-    all = dim.getPlayers({ location: l, maxDistance: sight }).filter((p) => U.isVulnerablePlayer(p));
-    for (const type of Necro.FOES) all.push(...dim.getEntities({ type, location: l, maxDistance: sight * 0.7 }));
-  } catch {
-    all = [];
-  }
   const grudge = tick < s.grudgeTill && U.isValid(s.grudge) ? s.grudge : undefined;
-  const byNear = all.filter((e) => U.isValid(e) && health(e) > 0).map((e) => ({ e, d: U.len(U.sub(e.location, l)) - (grudge?.id === e.id ? 100 : 0) })).sort((a, b) => a.d - b.d);
+  const byNear = about(s, sight, sight * 0.7).map((e) => ({ e, d: U.len(U.sub(e.location, l)) - (grudge?.id === e.id ? 100 : 0) })).sort((a, b) => a.d - b.d);
   const seen = byNear.slice(0, 5).find((c) => U.clearLine(dim, l, U.centerOf(c.e)));
   s.sees = !!seen;
   s.foe = (seen ?? byNear[0])?.e;
@@ -413,7 +422,8 @@ function shoot(s, n) {
   // (they leave side by side, a hair apart)
   const a = (n - 1) * L.fan * U.DEG;
   dir = { x: dir.x * Math.cos(a) - dir.z * Math.sin(a), y: dir.y, z: dir.x * Math.sin(a) + dir.z * Math.cos(a) };
-  Bullets.fire(dim, s.kind.bolt, from, dir, L.speed, s.e, L.damage, { pop: s.kind.fx.pop, bang: "zt.magma.laser_hit", blockable: true, points: true, hits: prey, salvo: s.salvo });
+  Bullets.fire(dim, s.kind.bolt, from, dir, L.speed, s.e, L.damage, { pop: s.kind.fx.pop, bang: "zt.magma.laser_hit", blockable: true, points: true, hits: prey, salvo: s.salvo,
+    onHit: L.fire ? (v) => s.kind.burn(v, L.fire, s.e) : undefined });
   U.particle(dim, s.kind.fx.pop, from);
   say(s, "zt.magma.laser", from, 1.4, U.rand(0.94, 1.06) + n * 0.06);
 }
@@ -487,8 +497,8 @@ export function stage(f, to) {
   f.hit.clear();
   shake(f, false);
 }
-/** @param {Shard} f @param {boolean} on */
-function shake(f, on) {
+/** It shakes, before it's off again. @param {{ e: Entity, shaking: boolean }} f @param {boolean} on */
+export function shake(f, on) {
   if (f.shaking === on) return;
   f.shaking = on;
   try {
@@ -497,17 +507,19 @@ function shake(f, on) {
     /* gone */
   }
 }
-/** Whoever's in a shard's way. @param {State} s @param {Shard} f @param {Vector3} a @param {Vector3} b @param {number} damage */
-export function run(s, f, a, b, damage) {
+/** Whoever's in a shard's way. @param {State} s @param {Shard} f @param {Vector3} a @param {Vector3} b @param {number} damage @param {(e: Entity) => boolean} [ok] whom it may hurt */
+export function run(s, f, a, b, damage, ok = prey) {
   const dim = s.e.dimension;
+  const { fire } = s.kind.cfg.shard;
   const wide = s.kind.cfg.shard.wide * s.kind.size;
   for (const v of U.livingAround(dim, U.scale(U.add(a, b), 0.5), U.len(U.sub(b, a)) / 2 + 3)) {
-    if (f.hit.has(v.id) || !prey(v)) continue;
+    if (f.hit.has(v.id)) continue;
     const size = U.bodySize(v);
     const c = v.location;
-    if (U.distToSegment({ x: c.x, y: c.y + size.h / 2, z: c.z }, a, b) > wide + Math.max(size.r, Math.min(size.h, 3) / 3)) continue;
+    if (U.distToSegment({ x: c.x, y: c.y + size.h / 2, z: c.z }, a, b) > wide + Math.max(size.r, Math.min(size.h, 3) / 3) || !ok(v)) continue;
     f.hit.add(v.id);
     U.hurt(v, damage, s.e);
+    if (fire) s.kind.burn(v, fire, s.e);
     U.knock(v, f.dir.x * (f.stage === "home" ? -1 : 1), f.dir.z * (f.stage === "home" ? -1 : 1), 0.9, 0.3);
     U.particle(dim, s.kind.fx.burst, U.centerOf(v), { size: 0.9 });
     say(s, "zt.magma.impale", c, 1.2, 1.3);
@@ -589,9 +601,12 @@ function pull(s, f) {
 }
 /** Somebody's hit one of them. Stuck fast, it's as good as hitting him. @param {Entity} e @param {Entity | undefined} who */
 export function onShardStruck(e, who) {
+  if (!who || !U.isValid(who)) return;
   for (const s of live.values()) {
+    if (!U.isValid(s.e)) continue;
+    if (s.kind.struck?.(s, e, who)) return;
     const f = s.shards.find((o) => o.e.id === e.id);
-    if (!f || f.stage !== "stuck" || !who || !U.isValid(who) || !U.isValid(s.e)) continue;
+    if (!f || f.stage !== "stuck") continue;
     pull(s, f);
     reel(s, f.pos, who);
     return;
@@ -893,6 +908,7 @@ function tickOne(s, tick) {
   if (health(s.e) <= 0) return;
   if (tick % 5 === 0) choose(s, tick);
   tickShards(s);
+  s.kind.tick?.(s, tick);
   if (tick % 9 === 0) U.particle(s.e.dimension, s.kind.fx.embers, place(s, [U.rand(-0.5, 0.5), U.rand(-3, 2.6), U.rand(-2.6, 2.6)]));
   if (s.act) actTick(s, tick);
   else {

@@ -1,0 +1,30 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_geyser",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_geyser"
+			},
+			"geometry": {
+				"default": "geometry.zt.soul_geyser"
+			},
+			"scripts": {
+				"scale": "1.0",
+				"animate": [
+					"burst"
+				]
+			},
+			"animations": {
+				"burst": "animation.zt.soul_geyser.burst"
+			},
+			"render_controllers": [
+				"controller.render.zt.magma_light"
+			]
+		}
+	}
+}

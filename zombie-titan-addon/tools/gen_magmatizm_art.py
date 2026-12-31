@@ -255,11 +255,12 @@ class Model:
         self.paint.append((name, origin, how))
         return self.g.cube(name, origin, **k)
 
-    def draw(self):
+    def draw(self, tint=None):
+        """Paints it (tint: what's to become of what each painter makes: gen_soul_magmatizm_art.py)."""
         c = Canvas(self.g.tw * S, self.g.th * S, CLEAR)
         for part, origin, how in self.paint:
             for side, spot, x, y, z in where(self.g, part, origin):
-                c.a[spot] = how(side, x, y, z)
+                c.a[spot] = tint(how, how(side, x, y, z)) if tint else how(side, x, y, z)
         return c
 
 
@@ -515,16 +516,18 @@ def mini():
     return m
 
 
-def bullet():
-    """A bolt of purple light, as long as somebody's arm, flying the way it points."""
+PURPLE = (((236, 190, 255, 3), (255, 246, 255, 2)), ((178, 70, 255, 5), (214, 120, 255, 4)), ((70, 14, 130, 255), (112, 30, 190, 255)))
+
+
+def bullet(light=PURPLE):
+    """A bolt of light (purple, unless it's said), as long as somebody's arm, flying the way it points."""
     m = Model("geometry.zt.laser_bullet", 2, 2, (0, 0, 0))
 
-    def purple(a, b):
-        return lambda side, x, y, z: tones(noise(x, y, z, 2, 97), (a, b))
+    def of(k):
+        return lambda side, x, y, z: tones(noise(x, y, z, 2, 97), light[k])
     m.g.bone("all", pivot=(0, 0, 0))
-    m.g.bone("bolt", "all", (0, 0, 0), cubes=[m.box((-1, -1, -8), (2, 2, 16), purple((236, 190, 255, 3), (255, 246, 255, 2))),
-                                              m.box((-1.5, -1.5, -5), (3, 3, 10), purple((178, 70, 255, 5), (214, 120, 255, 4)))])
-    m.g.bone("halo", "all", (0, 0, 0), cubes=[m.box((-2.5, -2.5, -9), (5, 5, 18), purple((70, 14, 130, 255), (112, 30, 190, 255)))])
+    m.g.bone("bolt", "all", (0, 0, 0), cubes=[m.box((-1, -1, -8), (2, 2, 16), of(0)), m.box((-1.5, -1.5, -5), (3, 3, 10), of(1))])
+    m.g.bone("halo", "all", (0, 0, 0), cubes=[m.box((-2.5, -2.5, -9), (5, 5, 18), of(2))])
     return m
 
 

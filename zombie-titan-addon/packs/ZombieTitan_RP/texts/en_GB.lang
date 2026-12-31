@@ -327,6 +327,16 @@ entity.zt:soul_obelisk.name=Soul Obelisk
 item.spawn_egg.entity.zt:necromancer_titan.name=Spawn Necromancer Titan
 item.spawn_egg.entity.zt:necromancer_minion.name=Spawn Necromancer Minion
 ## necrotitan end
+## soul_lava begin
+tile.zt:soul_lava.name=Soul Lava
+tile.zt:soul_magma.name=Soul Magma Block
+tile.zt:nether_heart.name=Heart of the Nether
+tile.zt:nether_heart_spring.name=Heart of the Nether
+tile.zt:nether_heart_sea.name=Heart of the Nether
+tile.zt:nether_heart_ship.name=Heart of the Nether
+item.zt:soul_lava_bucket.name=Soul Lava Bucket
+biome.zt:soul_lava_ocean.name=Soul Lava Ocean
+## soul_lava end
 ## serpent begin
 entity.zt:lava_serpent.name=Lava Serpent
 entity.zt:lava_serpent_corpse.name=Lava Serpent
@@ -350,6 +360,19 @@ item.spawn_egg.entity.zt:mini_shard.name=Spawn Mini Shard
 item.zt:lava_totem.name=Lava Totem
 item.zt:soul_of_fire.name=Soul of Fire
 ## magmatizm end
+## soul magmatizm begin
+entity.zt:soul_magmatizm.name=Soul Magmatizm
+entity.zt:soul_magmatizm_corpse.name=Soul Magmatizm
+entity.zt:soul_magma_shard.name=Soul Magmatizm's Shard
+entity.zt:soul_laser_bullet.name=Soul Laser Bullet
+entity.zt:soul_light_beam.name=Beam of Soul Light
+entity.zt:soul_mini_shard.name=Soul Mini Shard
+entity.zt:soul_geyser.name=Soul Geyser
+item.spawn_egg.entity.zt:soul_magmatizm.name=Spawn Soul Magmatizm
+item.spawn_egg.entity.zt:soul_mini_shard.name=Spawn Soul Mini Shard
+item.zt:soul_lava_totem.name=Soul Lava Totem
+item.zt:soul_of_soul_fire.name=Soul of Soul Fire
+## soul magmatizm end
 ## enchants begin
 tile.zt:nether_enchanting_table.name=Nether Reinforced Enchantment Table
 entity.zt:nether_book.name=Enchantment Table's Book
@@ -415,13 +438,3 @@ item.zt:gilded_netherite_chestplate.name=Gilded Netherite Chestplate
 item.zt:gilded_netherite_leggings.name=Gilded Netherite Leggings
 item.zt:gilded_netherite_boots.name=Gilded Netherite Boots
 ## gilded end
-## soul_lava begin
-tile.zt:soul_lava.name=Soul Lava
-tile.zt:soul_magma.name=Soul Magma Block
-tile.zt:nether_heart.name=Heart of the Nether
-tile.zt:nether_heart_spring.name=Heart of the Nether
-tile.zt:nether_heart_sea.name=Heart of the Nether
-tile.zt:nether_heart_ship.name=Heart of the Nether
-item.zt:soul_lava_bucket.name=Soul Lava Bucket
-biome.zt:soul_lava_ocean.name=Soul Lava Ocean
-## soul_lava end

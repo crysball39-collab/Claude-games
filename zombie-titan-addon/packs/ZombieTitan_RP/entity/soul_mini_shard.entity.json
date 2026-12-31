@@ -1,0 +1,38 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_mini_shard",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_mini_shard"
+			},
+			"geometry": {
+				"default": "geometry.zt.mini_shard"
+			},
+			"spawn_egg": {
+				"base_color": "#1f1b26",
+				"overlay_color": "#7ceefa"
+			},
+			"scripts": {
+				"scale": "1.15",
+				"animate": [
+					"idle",
+					"main"
+				]
+			},
+			"animations": {
+				"idle": "animation.zt.mini_shard.idle",
+				"attack": "animation.zt.mini_shard.attack",
+				"rise": "animation.zt.mini_shard.rise",
+				"main": "controller.animation.zt.mini_shard"
+			},
+			"render_controllers": [
+				"controller.render.zt.magma_plain"
+			]
+		}
+	}
+}

@@ -642,6 +642,37 @@
 					}
 				}
 			},
+			"zt:soul_magmatizm": {
+				"volume": 1.0,
+				"pitch": [
+					0.78,
+					0.92
+				],
+				"events": {
+					"ambient": "zt.soulmagma.idle",
+					"hurt": "zt.magma.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
+			},
+			"zt:soul_mini_shard": {
+				"volume": 1.0,
+				"pitch": [
+					0.76,
+					0.96
+				],
+				"events": {
+					"ambient": "zt.mini_shard.idle",
+					"hurt": "zt.mini_shard.hurt",
+					"death": "zt.mini_shard.death",
+					"step": {
+						"sound": "zt.mini_shard.step",
+						"volume": 0.45
+					}
+				}
+			},
 			"zt:osmatron": {
 				"volume": 1.0,
 				"pitch": [

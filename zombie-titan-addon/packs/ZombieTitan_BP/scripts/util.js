@@ -216,8 +216,12 @@ export function bodySize(e) {
       return { r: 1.5, h: 2.9 };
     case "zt:magmatizm":
       return { r: 2.3, h: 6.2 };
+    case "zt:soul_magmatizm":
+      return { r: 2.75, h: 7.4 };
     case "zt:mini_shard":
       return { r: 0.45, h: 1.5 };
+    case "zt:soul_mini_shard":
+      return { r: 0.5, h: 1.7 };
     case "zt:dread_knight":
     case "zt:dread_ally_knight":
       return { r: 0.55, h: 2.5 };

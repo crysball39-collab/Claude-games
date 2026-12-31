@@ -406,6 +406,9 @@
 		"zt_nether_heart": {
 			"textures": "textures/blocks/zt_nether_heart"
 		},
+		"zt_soul_magma": {
+			"textures": "textures/blocks/zt_soul_magma"
+		},
 		"zt_nether_table_side": {
 			"textures": "textures/blocks/zt_nether_table_side"
 		},
@@ -456,9 +459,6 @@
 		},
 		"zt_extractor_core_lit": {
 			"textures": "textures/blocks/zt_extractor_core_lit"
-		},
-		"zt_soul_magma": {
-			"textures": "textures/blocks/zt_soul_magma"
 		}
 	}
 }

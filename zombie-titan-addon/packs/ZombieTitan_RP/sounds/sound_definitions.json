@@ -7849,6 +7849,334 @@
 				}
 			]
 		},
+		"zt.soulmagma.idle": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/magmacube/big1",
+					"volume": 0.8,
+					"pitch": 0.36
+				},
+				{
+					"name": "sounds/mob/magmacube/big2",
+					"volume": 0.8,
+					"pitch": 0.36
+				},
+				{
+					"name": "sounds/mob/magmacube/big3",
+					"volume": 0.8,
+					"pitch": 0.36
+				},
+				{
+					"name": "sounds/mob/magmacube/big4",
+					"volume": 0.8,
+					"pitch": 0.36
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/whisper1",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/whisper2",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/whisper3",
+					"volume": 1.0,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/whisper4",
+					"volume": 1.0,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.soulmagma.slam": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 80.0,
+			"sounds": [
+				{
+					"name": "sounds/item/mace/smash_ground_heavy",
+					"volume": 1.0,
+					"pitch": 0.6
+				}
+			]
+		},
+		"zt.soulmagma.seethe": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 40.0,
+			"sounds": [
+				{
+					"name": "sounds/liquid/lavapop",
+					"volume": 1.0,
+					"pitch": 0.5
+				},
+				{
+					"name": "sounds/liquid/lava",
+					"volume": 0.8,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.soulmagma.geyser": {
+			"category": "hostile",
+			"min_distance": 10.0,
+			"max_distance": 44.0,
+			"sounds": [
+				{
+					"name": "sounds/item/trident/riptide_mono1",
+					"volume": 1.0,
+					"pitch": 0.65
+				},
+				{
+					"name": "sounds/item/trident/riptide_mono2",
+					"volume": 1.0,
+					"pitch": 0.65
+				},
+				{
+					"name": "sounds/item/trident/riptide_mono3",
+					"volume": 1.0,
+					"pitch": 0.65
+				}
+			]
+		},
+		"zt.soulmagma.whirl": {
+			"category": "hostile",
+			"min_distance": 14.0,
+			"max_distance": 56.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/breeze/whirl1",
+					"volume": 1.0,
+					"pitch": 0.65
+				},
+				{
+					"name": "sounds/mob/breeze/whirl2",
+					"volume": 1.0,
+					"pitch": 0.65
+				},
+				{
+					"name": "sounds/mob/breeze/whirl3",
+					"volume": 1.0,
+					"pitch": 0.65
+				},
+				{
+					"name": "sounds/mob/breeze/whirl4",
+					"volume": 1.0,
+					"pitch": 0.65
+				},
+				{
+					"name": "sounds/mob/breeze/whirl5",
+					"volume": 1.0,
+					"pitch": 0.65
+				}
+			]
+		},
+		"zt.soulmagma.crown": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 80.0,
+			"sounds": [
+				{
+					"name": "sounds/item/trident/throw1",
+					"volume": 1.0,
+					"pitch": 0.42
+				},
+				{
+					"name": "sounds/item/trident/throw2",
+					"volume": 1.0,
+					"pitch": 0.42
+				}
+			]
+		},
+		"zt.soulmagma.falling": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 32.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/phantom/swoop1",
+					"volume": 0.8,
+					"pitch": 1.1
+				},
+				{
+					"name": "sounds/mob/phantom/swoop2",
+					"volume": 0.8,
+					"pitch": 1.1
+				},
+				{
+					"name": "sounds/mob/phantom/swoop3",
+					"volume": 0.8,
+					"pitch": 1.1
+				},
+				{
+					"name": "sounds/mob/phantom/swoop4",
+					"volume": 0.8,
+					"pitch": 1.1
+				}
+			]
+		},
+		"zt.soulmagma.land": {
+			"category": "hostile",
+			"min_distance": 8.0,
+			"max_distance": 36.0,
+			"sounds": [
+				{
+					"name": "sounds/item/trident/ground_impact1",
+					"volume": 1.0,
+					"pitch": 0.75
+				},
+				{
+					"name": "sounds/item/trident/ground_impact2",
+					"volume": 1.0,
+					"pitch": 0.75
+				},
+				{
+					"name": "sounds/item/trident/ground_impact3",
+					"volume": 1.0,
+					"pitch": 0.75
+				},
+				{
+					"name": "sounds/item/trident/ground_impact4",
+					"volume": 1.0,
+					"pitch": 0.75
+				}
+			]
+		},
+		"zt.soulmagma.souls": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 80.0,
+			"sounds": [
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/voices1",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/voices2",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/voices3",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/voices4",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/ambient/nether/soulsand_valley/voices5",
+					"volume": 1.0,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.soulmagma.heart": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 64.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/warden/heartbeat_1",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_2",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_3",
+					"volume": 1.0,
+					"pitch": 0.8
+				},
+				{
+					"name": "sounds/mob/warden/heartbeat_4",
+					"volume": 1.0,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.soulmagma.gaze": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 80.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/guardian/curse",
+					"volume": 1.0,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.soulmagma.wail": {
+			"category": "hostile",
+			"min_distance": 16.0,
+			"max_distance": 80.0,
+			"sounds": [
+				{
+					"name": "sounds/block/sculk_shrieker/shriek1",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk_shrieker/shriek2",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk_shrieker/shriek3",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk_shrieker/shriek4",
+					"volume": 0.9,
+					"pitch": 0.7
+				},
+				{
+					"name": "sounds/block/sculk_shrieker/shriek5",
+					"volume": 0.9,
+					"pitch": 0.7
+				}
+			]
+		},
+		"zt.soul_of_soul_fire.switch": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/fire/ignite",
+					"volume": 0.5,
+					"pitch": 0.9
+				}
+			]
+		},
+		"zt.soul_of_soul_fire.ready": {
+			"category": "player",
+			"min_distance": 3.0,
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/block/respawn_anchor/set_spawn2",
+					"volume": 0.4,
+					"pitch": 1.3
+				}
+			]
+		},
 		"zt.soul_fire.catch": {
 			"category": "player",
 			"min_distance": 6.0,
