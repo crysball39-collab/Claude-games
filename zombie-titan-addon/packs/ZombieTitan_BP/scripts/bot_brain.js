@@ -20,6 +20,7 @@ import * as S from "./bot_skills.js";
 import * as St from "./bot_stations.js";
 import * as T from "./bot_travel.js";
 import * as W from "./bot_world.js";
+import * as SoulMagmatizm from "./soul_magmatizm.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {{name: string, prio: number, gen: () => Generator<undefined, any>, ttl?: number}} Offer */
@@ -751,7 +752,10 @@ export function brainTick(bot, now) {
     }
   }
   bot.lastDim = dimId;
-  if ((now + bot.phase) % 2 === 0) shieldReflex(bot, now);
+  if ((now + bot.phase) % 2 === 0) {
+    shieldReflex(bot, now);
+    gazeReflex(bot, now);
+  }
   if ((now + bot.phase) % 40 === 0) dress(bot);
   if ((now + bot.phase) % 100 === 25) survey(bot);
   if ((now + bot.phase) % 60 === 35) G.lookAbout(bot);
@@ -801,6 +805,14 @@ function shieldReflex(bot, now) {
   const by = C.whoShot(bot);
   if (by) Sense.feel(bot, by, now);
   bot.reflexUntil = now + 5;
+}
+
+/** Another: Soul Magmatizm's shut his eye, and is about to open it on whoever's looking. It turns away (once it has seen it) till that's over. @param {any} bot @param {number} now */
+function gazeReflex(bot, now) {
+  if (bot.shun?.until > now) return;
+  const g = SoulMagmatizm.opening(bot.entity.dimension, B.eye(bot));
+  if (!g) bot.gazeAt = undefined;
+  else if (now >= (bot.gazeAt ??= now + 14 + Math.floor(Math.random() * 12))) B.shun(bot, g.at, g.left + 6);
 }
 
 /** Weigh what to do, and switch to it if it's more urgent than what it's doing. @param {any} bot @param {number} now */

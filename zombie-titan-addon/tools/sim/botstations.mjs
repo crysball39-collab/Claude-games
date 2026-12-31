@@ -5,6 +5,8 @@
 // composter; trading with villagers by profession and level; drinking potions; dropping junk;
 // sleeping in its bed at night; never standing about with nothing going on; doors it opens and closes.
 //   node tools/sim/run.mjs botstations
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { blockId, blockContainer, ItemStack, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
 
 const warnings = [];
@@ -23,6 +25,7 @@ const S = await import("./scripts/bot_skills.js");
 const St = await import("./scripts/bot_stations.js");
 const Inv = await import("./scripts/bot_inv.js");
 const D = await import("./scripts/bot_data.js");
+const P = await import("./scripts/bot_progress.js");
 const ow = world.getDimension("overworld");
 let failures = 0;
 function check(cond, msg) {
@@ -144,6 +147,57 @@ r = run(bot, St.smithNetherite(bot), 600);
 const ns = Inv.stacks(bot).find((s) => s.item.typeId === "minecraft:netherite_sword")?.item;
 check(r.result && ns && ns.nameTag === "Excalibur" && enchOf(ns, "sharpness") === 3, "upgrades its named, enchanted diamond sword to netherite");
 check(!Inv.has(bot, "minecraft:netherite_upgrade_smithing_template") && !Inv.has(bot, "minecraft:netherite_ingot"), "using up the template and the ingot");
+// and the same again, with this pack's own
+const Gilded = await import("./scripts/gilded.js");
+r = run(bot, St.smithGilded(bot), 600);
+check(!r.result, "without a Gilded Ingot and the template it goes no further");
+Inv.add(bot, new ItemStack(Gilded.TEMPLATE, 1));
+Inv.add(bot, new ItemStack(Gilded.INGOT, 2));
+check(P.STEPS.find((s) => s.id === "gilded").need(bot), "with those on it, it has a mind to");
+r = run(bot, St.smithGilded(bot), 600);
+const gs = Inv.stacks(bot).find((s) => s.item.typeId === "zt:gilded_netherite_sword")?.item;
+check(r.result && gs && gs.nameTag === "Excalibur" && enchOf(gs, "sharpness") === 3 && !Inv.has(bot, "minecraft:netherite_sword"), "makes Gilded Netherite of its netherite sword, name, enchantments and all");
+check(!Inv.has(bot, Gilded.TEMPLATE) && Inv.count(bot, Gilded.INGOT) === 1 && !P.STEPS.find((s) => s.id === "gilded").need(bot), "using up the template and one ingot");
+
+console.log("this pack's own gear");
+{
+  // what a Player goes by is what the items say
+  const root = process.env.ZT_ROOT ?? "../..";
+  const item = (id) => JSON.parse(readFileSync(join(root, "packs/ZombieTitan_BP/items", id + ".json"), "utf8"))["minecraft:item"].components;
+  const wrong = [];
+  for (const mat of ["glowite", "obsidian", "gilded_netherite"]) {
+    for (const kind of ["sword", "axe", "pickaxe", "shovel", "hoe", ...(mat === "gilded_netherite" ? ["spear"] : [])]) {
+      const c = item(`${mat}_${kind}`);
+      const t = D.toolInfo(`zt:${mat}_${kind}`);
+      const speed = c["minecraft:digger"]?.destroy_speeds?.[0]?.speed;
+      if (t.type !== kind || t.damage !== c["minecraft:damage"] || (speed && kind !== "sword" && t.speed !== speed) || D.USES[mat] !== c["minecraft:durability"].max_durability ||
+        !c["minecraft:repairable"].repair_items.some((o) => o.items.some((k) => (k.name ?? k) === D.repairMaterial(`zt:${mat}_${kind}`)))) wrong.push(`${mat}_${kind} ${JSON.stringify(t)}`);
+    }
+    for (const part of D.ARMOR_SLOTS) {
+      const a = D.armorInfo(`zt:${mat}_${part}`);
+      const has = item(`${mat}_${part}`)["minecraft:wearable"].protection;
+      if (a?.slot !== part || a.points !== has + (mat === "gilded_netherite" ? 1 : 0) || !D.repairMaterial(`zt:${mat}_${part}`)) wrong.push(`${mat}_${part} ${JSON.stringify(a)}`);
+    }
+  }
+  check(!wrong.length, "it knows how hard each piece hits, how fast it digs, what it keeps off and what mends it" + (wrong.length ? ": " + wrong.slice(0, 4).join("; ") : ""));
+  const spare = Inv.stacks(bot).map((s) => s.slot);
+  const kept = spare.map((k) => Inv.takeSlot(bot, k)).filter(Boolean);
+  for (const id of ["minecraft:netherite_sword", "zt:gilded_netherite_sword", "minecraft:diamond_axe", "minecraft:diamond_pickaxe", "zt:gilded_netherite_pickaxe", ...D.ARMOR_SLOTS.flatMap((o) => ["minecraft:netherite_" + o, "zt:gilded_netherite_" + o])]) Inv.add(bot, new ItemStack(id, 1));
+  check(Inv.bestWeapon(bot) === "zt:gilded_netherite_sword" && Inv.bestTool(bot, "minecraft:obsidian") === "zt:gilded_netherite_pickaxe", "takes the Gilded sword over a netherite one, and the Gilded pickaxe over diamond");
+  Inv.equipArmor(bot);
+  const on = D.ARMOR_SLOTS.map((o) => Inv.getEquip(bot, D.ARMOR_EQUIP[o])?.typeId);
+  check(on.every((o) => o?.startsWith("zt:gilded_netherite_")), `and has the Gilded armor on rather than the other (${on.map((o) => o?.replace(/^.*_/, "")).join(", ")})`);
+  Inv.holdId(bot, "zt:gilded_netherite_sword");
+  const cow = ow.spawnEntity("minecraft:zombie", { x: bot.entity.location.x + 1, y: 64, z: bot.entity.location.z });
+  const C = await import("./scripts/bot_combat.js");
+  C.hit(bot, cow, system.currentTick);
+  runTicks(2);
+  check(cow.damageTaken >= 10 && cow.onFire === Gilded.CFG.burn, `what it hits with that sword burns (${cow.damageTaken} damage, and ${cow.onFire} seconds of fire)`);
+  cow.remove();
+  for (const o of D.ARMOR_SLOTS) Inv.setEquip(bot, D.ARMOR_EQUIP[o], undefined);
+  for (const s of Inv.stacks(bot)) Inv.takeSlot(bot, s.slot);
+  for (const it of kept) Inv.add(bot, it);
+}
 
 console.log("the grindstone and stonecutter");
 setBlock(ow, 22, 64, 0, "minecraft:grindstone");

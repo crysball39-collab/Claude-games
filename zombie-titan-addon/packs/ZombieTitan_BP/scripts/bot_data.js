@@ -233,6 +233,18 @@ const SWORD_DMG = { wooden: 5, golden: 5, stone: 6, iron: 7, diamond: 8, netheri
 const AXE_DMG = { wooden: 4, golden: 4, stone: 4, iron: 5, diamond: 6, netherite: 7 };
 const PICK_DMG = { wooden: 3, golden: 3, stone: 4, iron: 5, diamond: 6, netherite: 7 };
 const SHOVEL_DMG = { wooden: 2, golden: 2, stone: 3, iron: 4, diamond: 5, netherite: 6 };
+/** This pack's own gear, by what it's made of: how fast its tools dig, how hard each piece hits, what its armor keeps off, and what mends it (as its items say: botstations.mjs compares). */
+const OWN_GEAR = {
+  glowite: { speed: 10, sword: 9, axe: 8, pickaxe: 7, shovel: 6, hoe: 6, armor: [4, 9, 6, 3], uses: 2800, mends: "zt:glowite_ingot" },
+  obsidian: { speed: 10, sword: 15, axe: 12, pickaxe: 9, shovel: 8, hoe: 7, armor: [3, 8, 6, 3], uses: 2500, mends: "zt:compact_obsidian" },
+  gilded_netherite: { speed: 12, sword: 10, axe: 9, pickaxe: 8, shovel: 7, hoe: 7, spear: 7, armor: [5, 10, 7, 4], uses: 3000, mends: "zt:gilded_ingot" },
+};
+const OWN_TOOL = /^zt:(glowite|obsidian|gilded_netherite)_(pickaxe|axe|shovel|hoe|sword|spear)$/;
+const OWN_ARMOR = /^zt:(glowite|obsidian|gilded_netherite)_(helmet|chestplate|leggings|boots)$/;
+/** How many blocks a new pickaxe breaks. @type {Record<string, number>} */
+export const USES = { wooden: 59, stone: 131, golden: 32, iron: 250, diamond: 1561, netherite: 2031, ...Object.fromEntries(Object.entries(OWN_GEAR).map(([k, g]) => [k, g.uses])) };
+/** Armor of iron, or better? @param {string} material */
+export const sturdy = (material) => /iron|diamond|netherite|glowite|obsidian/.test(material);
 
 /**
  * What a held item is to a Player: a tool (type, tier, mining speed), a weapon (damage) or neither.
@@ -242,6 +254,8 @@ const SHOVEL_DMG = { wooden: 2, golden: 2, stone: 3, iron: 4, diamond: 5, nether
 export function toolInfo(id) {
   const m = id && /^minecraft:(wooden|stone|iron|golden|diamond|netherite)_(pickaxe|axe|shovel|hoe|sword)$/.exec(id);
   if (!m) {
+    const own = id && OWN_TOOL.exec(id);
+    if (own) return { type: own[2], tier: 5, speed: own[2] === "sword" || own[2] === "spear" ? 1 : OWN_GEAR[own[1]].speed, damage: OWN_GEAR[own[1]][own[2]], material: own[1] };
     if (id === "minecraft:shears") return { type: "shears", tier: 0, speed: 15, damage: 1 };
     if (id === "minecraft:trident") return { type: "trident", tier: 0, speed: 1, damage: 9 };
     if (id === "minecraft:mace") return { type: "mace", tier: 0, speed: 1, damage: 6 };
@@ -262,6 +276,8 @@ export const ARMOR_EQUIP = { helmet: "Head", chestplate: "Chest", leggings: "Leg
 /** Armour points and slot of an armour item. @param {string | undefined} id */
 export function armorInfo(id) {
   if (id === "minecraft:turtle_helmet") return { slot: "helmet", points: 2, material: "turtle" };
+  const own = id && OWN_ARMOR.exec(id);
+  if (own) return { slot: own[2], points: OWN_GEAR[own[1]].armor[ARMOR_SLOTS.indexOf(own[2])] + (own[1] === "gilded_netherite" ? 1 : 0), material: own[1] };
   const m = id && /^minecraft:(leather|chainmail|iron|golden|diamond|netherite)_(helmet|chestplate|leggings|boots)$/.exec(id);
   if (!m) return undefined;
   return { slot: m[2], points: ARMOR_POINTS[m[1]][ARMOR_SLOTS.indexOf(m[2])] + (m[1] === "netherite" ? 1 : 0), material: m[1] };
@@ -269,6 +285,8 @@ export function armorInfo(id) {
 
 /** The material that repairs a tool or armour piece at an anvil. @param {string} id */
 export function repairMaterial(id) {
+  const own = (OWN_TOOL.exec(id) ?? OWN_ARMOR.exec(id))?.[1];
+  if (own) return OWN_GEAR[own].mends;
   const m = /^minecraft:(wooden|stone|iron|golden|diamond|netherite|leather|chainmail)_/.exec(id);
   if (!m) return id === "minecraft:shield" ? "planks" : id === "minecraft:elytra" ? "minecraft:phantom_membrane" : undefined;
   return { wooden: "planks", stone: "stone_tool", iron: "minecraft:iron_ingot", golden: "minecraft:gold_ingot",

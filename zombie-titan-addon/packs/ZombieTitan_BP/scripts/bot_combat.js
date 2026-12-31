@@ -40,7 +40,7 @@ const SIZE = {
   "minecraft:phantom": [0.45, 0.5], "minecraft:vex": [0.2, 0.8], "minecraft:guardian": [0.42, 0.85], "minecraft:zoglin": [0.7, 1.4], "minecraft:blaze": [0.25, 1.8],
   "zt:dread_knight": [0.42, 2.5], "zt:necromancer": [0.35, 2.3], "zt:dread_lich": [0.45, 3.2], "zt:crabulon": [4.5, 6], "zt:shroomy_crab": [0.4, 0.55],
   "zt:spider_minion": [0.7, 0.9], "zt:silverfish_minion": [0.3, 0.4], "zt:iron_golem_minion": [0.7, 2.9],
-  "zt:lava_serpent": [2.2, 3.1], "zt:soul_lava_serpent": [2.5, 3.5], "zt:mini_shard": [0.45, 1.5],
+  "zt:lava_serpent": [2.2, 3.1], "zt:soul_lava_serpent": [2.5, 3.5], "zt:mini_shard": [0.45, 1.5], "zt:soul_mini_shard": [0.5, 1.7],
 };
 /** How high up to aim at it, where that isn't its middle (a Lava Serpent's is under the lava). */
 const MARK = { "zt:lava_serpent": 2.5, "zt:soul_lava_serpent": 2.8 };
@@ -50,7 +50,7 @@ const BLOW = {
   "minecraft:zoglin": 6, "minecraft:wither_skeleton": 6, "minecraft:iron_golem": 14, "minecraft:phantom": 6, "minecraft:blaze": 5, "minecraft:magma_cube": 4,
   "minecraft:zombie_pigman": 5, "minecraft:zombified_piglin": 5, "minecraft:piglin": 5,
   "zt:dread_knight": 11, "zt:zombie_minion": 5, "zt:dread_zombie": 4, "zt:radiation_zombie": 4, "zt:shroom_zombie": 4, "zt:iron_golem_minion": 12, "zt:necromancer": 6,
-  "zt:lava_serpent": 8, "zt:soul_lava_serpent": 16, "zt:mini_shard": 4,
+  "zt:lava_serpent": 8, "zt:soul_lava_serpent": 16, "zt:mini_shard": 4, "zt:soul_mini_shard": 9,
 };
 /** Experience a player gets for a kill. */
 export function killXp(typeId) {
@@ -122,7 +122,7 @@ function effectBonus(bot) {
  */
 export function hit(bot, t, now) {
   if (now - (bot.lastHit ?? -99) < (bot.hitGap ?? 10)) return false;
-  if (!inReach(bot, t)) return false;
+  if (!inReach(bot, t) || B.shunned(bot, t.location)) return false;
   bot.lastHit = now;
   // (what's been hurt can't be hurt again for half a second)
   bot.hitGap = 10 + Math.floor(Math.random() * 2);
@@ -389,8 +389,11 @@ export function* shoot(bot, t, o = {}) {
     }
     yield;
   }
+  // (its face turned away from something behind that one: it holds its shot)
+  while (alive(t) && B.shunned(bot, t.location)) yield;
   B.setUse(bot, 0);
   B.stop(bot);
+  if (!alive(t)) return false;
   const e = bot.entity;
   const eye = B.eye(bot);
   let target = centre(t);

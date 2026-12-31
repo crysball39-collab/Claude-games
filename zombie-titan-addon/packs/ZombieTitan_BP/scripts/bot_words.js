@@ -86,6 +86,8 @@ says("zombie", "zombi zomby zombee zombys");
 says("weapon", "wepon weopon wepons weapin");
 says("titan", "tital tytan titen");
 says("magmatizm", "magmatism magmatizim magmatizum magmatisim magmatsm magmatzm magmatizam");
+says("gilded", "guilded gildid gildded gilden gildet guilted");
+says("extractor", "extracter extracto extracktor exctractor extactor");
 says("osmatron", "osmotron osmatrom osmotrom osmatrn osmatren osmaton osmatorn osmatran ozmatron");
 says("blight", "blite blyte bligth blihgt");
 says("serpent", "serpant serpint serpents sepent");
@@ -408,7 +410,7 @@ for (const id of ("husk drowned stray bogged witch slime enderman blaze ghast wi
   "warden wither ender_dragon hoglin zoglin piglin shulker magma_cube breeze creaking cow pig sheep chicken rabbit wolf horse cat fox bee iron_golem snow_golem bat squid goat " +
   "zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan zt:ultima_iron_golem zt:crabulon zt:shroomy_crab zt:dread_lich zt:dread_knight " +
   "zt:necromancer zt:figure zt:seek zt:rush zt:ambush zt:shroom_zombie zt:shroom_skeleton zt:radiation_zombie zt:radioactive_skeleton zt:radioactive_creeper " +
-  "zt:lava_serpent zt:soul_lava_serpent zt:magmatizm zt:mini_shard zt:osmatron piglin_brute").split(" ")) {
+  "zt:lava_serpent zt:soul_lava_serpent zt:magmatizm zt:soul_magmatizm zt:mini_shard zt:soul_mini_shard zt:osmatron piglin_brute").split(" ")) {
   mob(id, id.replace(/^zt:/, "").replace(/_/g, " "));
 }
 mob("villager_v2 villager wandering_trader", "villager,trader,wandering trader");
@@ -423,7 +425,9 @@ mob("zt:lava_serpent zt:soul_lava_serpent", "lava serpent,serpent,lava snake,lav
 mob("zt:soul_lava_serpent", "soul lava serpent,soul serpent,blue serpent,blue lava serpent,soul lava snake,soul snake");
 mob("zt:magmatizm", "magmatizm,magma boss,shard boss,lava boss");
 mob("zt:osmatron", "osmatron,brain boss,brain monster,brain titan,giant brain");
-mob("zt:mini_shard", "mini shard,shard minion,mini shard minion");
+mob("zt:soul_magmatizm", "soul magmatizm,blue magmatizm,soul magma boss,soul lava boss,soul shard boss,soul boss,blue magma boss");
+mob("zt:mini_shard zt:soul_mini_shard", "mini shard,shard minion,mini shard minion");
+mob("zt:soul_mini_shard", "soul mini shard,mini soul shard,blue mini shard,soul shard minion,soul shard");
 mob("piglin_brute", "piglin brute,brute");
 mob("wolf", "wolf,dog");
 /** "the mobs", "everything": whatever is hostile. */

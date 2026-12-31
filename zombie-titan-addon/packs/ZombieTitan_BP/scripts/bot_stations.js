@@ -12,6 +12,7 @@ import * as D from "./bot_data.js";
 import * as G from "./bot_gather.js";
 import * as Inv from "./bot_inv.js";
 import * as S from "./bot_skills.js";
+import * as Gilded from "./gilded.js";
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {import("@minecraft/server").Entity} Entity */
 
@@ -395,30 +396,37 @@ function remake(from, id) {
   return out;
 }
 
+/** What it takes, besides the gear, for netherite of diamond, and for Gilded Netherite of that; and what comes of a piece. */
+const SMITHING = {
+  netherite: { tpl: m("netherite_upgrade_smithing_template"), ingot: m("netherite_ingot"), to: (/** @type {string} */ id) => D.NETHERITE_UPGRADES[id], make: (/** @type {ItemStack} */ it) => remake(it, D.NETHERITE_UPGRADES[it.typeId]) },
+  "gilded netherite": { tpl: Gilded.TEMPLATE, ingot: Gilded.INGOT, to: Gilded.gilded, make: Gilded.upgraded },
+};
+export const smithNetherite = (/** @type {any} */ bot) => smith(bot, "netherite");
+export const smithGilded = (/** @type {any} */ bot) => smith(bot, "gilded netherite");
 /**
- * Upgrade diamond gear to netherite at a smithing table: the gear, a netherite ingot and a
- * netherite upgrade template (it keeps its enchantments and wear).
- * @param {any} bot
+ * Upgrade a piece of gear at a smithing table: the gear, an ingot and a template (it keeps its
+ * enchantments and wear).
+ * @param {any} bot @param {keyof typeof SMITHING} what
  */
-export function* smithNetherite(bot) {
-  const tpl = m("netherite_upgrade_smithing_template");
-  if (!Inv.has(bot, tpl) || !Inv.has(bot, m("netherite_ingot"))) return false;
+function* smith(bot, what) {
+  const { tpl, ingot, to, make } = SMITHING[what];
+  if (!Inv.has(bot, tpl) || !Inv.has(bot, ingot)) return false;
   const order = ["sword", "pickaxe", "chestplate", "leggings", "helmet", "boots", "axe", "shovel", "hoe"];
-  const gear = where(bot, (it) => !!D.NETHERITE_UPGRADES[it.typeId])
+  const gear = where(bot, (it) => !!to(it.typeId))
     .sort((a, b) => order.indexOf(D.enchantKind(a.item.typeId) ?? "") - order.indexOf(D.enchantKind(b.item.typeId) ?? ""))[0];
   if (!gear) return false;
   const at = yield* atStation(bot, m("smithing_table"), { make: true });
   if (!at) return false;
-  G.doing(bot, "upgrading its " + G.nice(gear.item.typeId) + " to netherite");
+  G.doing(bot, "upgrading its " + G.nice(gear.item.typeId) + " to " + what);
   B.setUse(bot, 4);
   yield* S.wait(40);
   B.setUse(bot, 0);
   const now = where(bot, (it) => it.typeId === gear.item.typeId)[0];
-  if (!now || !Inv.has(bot, tpl) || !Inv.has(bot, m("netherite_ingot"))) return false;
-  const out = remake(now.item, D.NETHERITE_UPGRADES[now.item.typeId]);
+  const out = now && Inv.has(bot, tpl) && Inv.has(bot, ingot) ? make(now.item) : undefined;
+  if (!now || !out) return false;
   putBack(bot, now.slot, out);
   Inv.take(bot, tpl, 1);
-  Inv.take(bot, m("netherite_ingot"), 1);
+  Inv.take(bot, ingot, 1);
   sound(bot, "smithing_table.use", mid(at));
   B.swing(bot);
   bot.events.push({ kind: "netherite", id: out.typeId, at: system.currentTick });

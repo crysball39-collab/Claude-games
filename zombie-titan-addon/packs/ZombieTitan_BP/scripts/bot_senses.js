@@ -20,7 +20,7 @@ export const HOSTILE = new Set(mc("zombie husk drowned skeleton stray bogged spi
   "zombie_villager zombie_villager_v2 breeze creaking parched ender_dragon zt:zombie_minion zt:skeleton_minion zt:creeper_minion " +
   "zt:spider_minion zt:silverfish_minion zt:necromancer_minion zt:shroom_zombie zt:shroom_skeleton zt:radiation_zombie zt:radioactive_skeleton " +
   "zt:radioactive_creeper zt:armored_zombie zt:armored_skeleton zt:dread_zombie zt:dread_skeleton zt:dread_knight zt:necromancer " +
-  "zt:lava_serpent zt:soul_lava_serpent zt:mini_shard"));
+  "zt:lava_serpent zt:soul_lava_serpent zt:mini_shard zt:soul_mini_shard"));
 /** What blows up when it's close. */
 export const CREEPERS = new Set(mc("creeper zt:radioactive_creeper zt:creeper_minion"));
 /** Neutral until provoked (an enderman you look at, a piglin when you wear no gold, a golem). */
@@ -31,6 +31,7 @@ export const FEAR = new Map(/** @type {Array<[string, number]>} */ ([
   ...mc("warden wither ravager elder_guardian zt:figure zt:seek zt:rush zt:ambush").map((id) => [id, 24]),
   ...mc("zt:crabulon zt:dread_lich").map((id) => [id, 30]),
   ...mc("zt:magmatizm").map((id) => [id, 36]),
+  ...mc("zt:soul_magmatizm").map((id) => [id, 42]),
   ...mc("zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan zt:osmatron").map((id) => [id, 56]),
 ]));
 export const DREAD = new Set(FEAR.keys());

@@ -1,7 +1,8 @@
 // A Player on the shore of one of the Nether's lava oceans, walking along it with somebody, and what's new
 // there: a Lava Serpent (with a bow it shoots it, from out of its reach whenever it rears up; without
 // one it gets away from the lava), one that's turned to stone (a statue: nothing to fight), soul lava,
-// Magmatizm (it runs), his bolts (its shield), his Mini Shards (it fights them), and what it says when it's asked about all that.
+// Magmatizm (it runs), his bolts (its shield), his Mini Shards (it fights them), Soul Magmatizm, his, and his eye (it turns
+// away), and what it says when it's asked about all that.
 //   node tools/sim/run.mjs botnether          ZT_SEED=<n> ZT_TRACE=1|2 ZT_ONLY=<part of a scene's name>
 import { ItemStack, blockId, runTicks, sim, system, world } from "@minecraft/server";
 
@@ -33,6 +34,8 @@ const Pr = await import("./scripts/bot_progress.js");
 const Serpent = await import("./scripts/lava_serpent.js");
 const Magma = await import("./scripts/magmatizm.js");
 const Bullets = await import("./scripts/bullets.js");
+const Soul = await import("./scripts/soul_magmatizm.js");
+const { GAZE } = await import("./scripts/soul_magmatizm_shape.js");
 const U = await import("./scripts/util.js");
 const { person } = await import("./person.mjs");
 const nether = world.getDimension("nether");
@@ -67,6 +70,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 });
 
 const IRON = [["iron_sword", 1], ["shield", 1], ["iron_helmet", 1], ["iron_chestplate", 1], ["iron_leggings", 1], ["iron_boots", 1], ["cooked_beef", 32], ["cobblestone", 32], ["iron_pickaxe", 1]];
+const GILDED = IRON.map(([id, n]) => /** @type {[string, number]} */ ([id.replace(/^iron_/, "zt:gilded_netherite_"), n]));
 const BOW = [["bow", 1], ["arrow", 64]];
 /** A Player at a place, with these things on it, and nothing of its own to do; by itself, or following Steve. */
 function player(at, kit, along = false) {
@@ -83,7 +87,7 @@ function player(at, kit, along = false) {
   bot.known.netherPortal = { dim: "minecraft:nether", pos: { x: 90, y: 32, z: 0 } };
   bot.stepCool ??= {};
   for (const s of Pr.STEPS) bot.stepCool[s.id] = 1e9;
-  for (const [id, n] of kit) Inv.add(bot, new ItemStack("minecraft:" + id, n));
+  for (const [id, n] of kit) Inv.add(bot, new ItemStack(id.includes(":") ? id : "minecraft:" + id, n));
   Inv.equipArmor(bot);
   if (along) {
     bot.friends.Steve = 5;
@@ -231,6 +235,74 @@ scene("Mini Shards", () => {
   check(all.every((r) => !r.dead) && all.filter((r) => !r.left).length >= 3, `three of them it fights, and wins (${all.filter((r) => !r.left).length} of 4 times)`);
 });
 
+scene("Soul Mini Shards", () => {
+  /** @type {any[]} */
+  const all = [];
+  for (let k = 0; k < 4; k++) {
+    const z = 40 * k + 0.5;
+    const bot = player({ x: shore(z) + 24.5, y: 32, z }, GILDED);
+    const l = bot.entity.location;
+    const minis = [0, 1, 2].map((i) => nether.spawnEntity(Soul.MINI, { x: l.x + 7 * Math.cos(i * 2.1), y: 32, z: l.z + 7 * Math.sin(i * 2.1) }));
+    const r = watch(bot, minis[0], 1200, () => minis.every((m) => !m.valid));
+    all.push({ ...r, hurt, left: minis.filter((m) => m.valid).length });
+    console.log(`    (${r.dead ? "it DIED" : `${3 - all[k].left} of 3 dead`} after ${(r.took / 20).toFixed(0)} seconds, ${hurt.toFixed(0)} damage, ${JSON.stringify(r.tasks)})`);
+    gone();
+  }
+  check(all.every((r) => !r.dead) && all.filter((r) => !r.left).length >= 3, `three of them it fights in Gilded Netherite, and wins (${all.filter((r) => !r.left).length} of 4 times)`);
+});
+
+scene("Soul Magmatizm", () => {
+  const z = 0.5;
+  const bot = player({ x: shore(z) + 16.5, y: 32, z }, [...IRON, ...BOW], true);
+  const e = nether.spawnEntity(Soul.TYPE, { x: shore(z) - 4, y: 34, z });
+  world.afterEvents.entitySpawn.fire({ entity: e, cause: "Spawned" });
+  const d0 = B.flat(bot.entity.location, e.location);
+  let far = 0;
+  const r = watch(bot, e, 240, () => {
+    if (!bot.dead && e.valid) far = Math.max(far, B.flat(bot.entity.location, e.location));
+    return false;
+  });
+  console.log(`    (${r.dead ? "it DIED" : "alive"}, from ${d0.toFixed(0)} to ${far.toFixed(0)} blocks off, ${hurt.toFixed(0)} damage, ${JSON.stringify(r.tasks)})`);
+  check((r.tasks.flee ?? 0) > 60 && !r.tasks.fight && far > d0 + 10, `him it runs from as well (${d0.toFixed(0)} blocks off, then ${far.toFixed(0)})`);
+  gone();
+});
+
+scene("his eye", () => {
+  // it stands and watches him, whatever else it might do (from where there's no pillar between them)
+  let z = 0.5;
+  while (!U.clearLine(nether, { x: shore(z) + 28.5, y: 33.6, z }, { x: shore(z) - 2, y: 38, z }) || !U.clearLine(nether, { x: shore(z) + 28.5, y: 33.6, z }, { x: shore(z) - 2, y: 34.5, z })) z += 3;
+  const met = { heedless: 0, itself: 0 };
+  for (const how of /** @type {const} */ (["heedless", "itself"])) {
+    for (let k = 0; k < 6; k++) {
+      const bot = player({ x: shore(z) + 28.5, y: 32, z }, IRON);
+      const e = nether.spawnEntity(Soul.TYPE, { x: shore(z) - 2, y: 34, z });
+      world.afterEvents.entitySpawn.fire({ entity: e, cause: "Spawned" });
+      runTicks(3);
+      const s = Magma.states().get(e.id);
+      bot.task = { name: "test", prio: 1000, since: system.currentTick, ttl: 1e9, gen: (function* () {
+        while (true) {
+          B.stop(bot);
+          yield;
+        }
+      })() };
+      const keep = () => {
+        s.rest = 9999;
+        if (!s.act) s.moveAt = system.currentTick + 9999;
+        bot.look = { p: Magma.eye(s), until: system.currentTick + 5, prio: 99 };
+        if (how === "heedless") bot.shun = undefined;
+      };
+      runTicks(60, () => void keep());
+      hurt = 0;
+      Magma.start(s, "gaze", Soul.ANIM.GAZE);
+      runTicks(GAZE.end - 4, () => void keep());
+      if (hurt >= Soul.CFG.gaze.damage * 0.3) met[how]++;
+      if (process.env.ZT_TRACE) process.stderr.write(`   ${how} ${hurt.toFixed(1)} at ${B.dist(bot.entity.location, e.location).toFixed(0)} blocks, ${JSON.stringify(by)}\n`);
+      gone();
+    }
+  }
+  check(met.heedless >= 5 && met.itself <= 1, `it turns its back on him before his eye opens (it met it ${met.itself} of 6 times; ${met.heedless} of 6 if it went on staring)`);
+});
+
 scene("Magmatizm", () => {
   const z = 0.5;
   const bot = player({ x: shore(z) + 16.5, y: 32, z }, [...IRON, ...BOW], true);
@@ -300,11 +372,31 @@ scene("asked about it", () => {
     ["how do i make the osmatron trials keyhole", /tripwire hook/],
     ["get me 10 obsidian bricks", /can't get you that one/],
     ["what does the soul of blight do", /minigun/],
+    ["how do i beat soul magmatizm", /turn your back/],
+    ["kill soul magmatism", /turn your back/],
+    ["where is soul magmatizm", /soul lava totem/],
+    ["how do i summon soul magmatizm", /bucket of soul lava/],
+    ["how do i make a soul lava totem", /a lava totem and a bucket of soul lava/],
+    ["what does the soul of soul fire do", /geysers/],
+    ["what is soul magma", /twice as hard as magma/],
+    ["how do i kill soul mini shards", /water/],
+    ["where are the soul mini shards", /soul magmatizm/],
+    ["how do i make a block extractor", /amethyst shards in the corners, iron ingots on the sides, redstone in the middle/],
+    ["whats an extracter", /gilded nugget/],
+    ["how to get guilded nuggets", /block extractor/],
+    ["how do i get gilded ingots", /9 nuggets/],
+    ["where do i find a gilded upgrade template", /piglin ships.*bastions/],
+    ["how do i make a gilded sword", /smithing table/],
+    ["how do i get gilded netherite armor", /smithing table/],
+    ["get me a gilded netherite sword", /can't get you that one.*smithing table/],
+    ["where can i find gilded blackstone", /bastions/],
+    ["what is the best armor", /gilded/],
+    ["whats the best sword", /titans/],
     ["how do i fight a piglin brute", /gold/],
     ["where are the piglin brutes", /ships/],
   ])) {
     const a = ask(text);
-    check(want.test(a), `"${text}": "${a}"`);
+    check(want.test(a) && !/\.\.\."?$/.test(a), `"${text}": "${a}"`);
   }
   gone();
 });

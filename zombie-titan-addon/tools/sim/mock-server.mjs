@@ -1739,6 +1739,7 @@ const MOB_AI = {
   "minecraft:piglin": { kind: "neutral", speed: 0.1, dmg: 5, reach: 1.7 },
   "minecraft:wither_skeleton": { kind: "melee", speed: 0.12, dmg: 8, reach: 2 },
   "zt:mini_shard": { kind: "melee", speed: 0.185, dmg: 4, reach: 1.7 },
+  "zt:soul_mini_shard": { kind: "melee", speed: 0.225, dmg: 7, reach: 1.8 },
   "minecraft:cow": { kind: "passive" },
   "minecraft:pig": { kind: "passive" },
   "minecraft:sheep": { kind: "passive" },

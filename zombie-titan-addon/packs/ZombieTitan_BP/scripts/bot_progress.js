@@ -18,6 +18,7 @@ import * as N from "./bot_nether.js";
 import * as S from "./bot_skills.js";
 import * as St from "./bot_stations.js";
 import * as W from "./bot_world.js";
+import * as Gilded from "./gilded.js";
 
 const m = D.mc;
 const OW = "minecraft:overworld";
@@ -40,7 +41,7 @@ function goodArmor(bot) {
   const have = new Set();
   for (const { item } of Inv.stacks(bot)) {
     const a = D.armorInfo(item.typeId);
-    if (a && /iron|diamond|netherite/.test(a.material)) have.add(a.slot);
+    if (a && D.sturdy(a.material)) have.add(a.slot);
   }
   return have;
 }
@@ -187,6 +188,7 @@ export const STEPS = [
     cool: 12000,
   },
   { id: "netherite", up: true, say: "making netherite gear", need: (b) => Inv.has(b, m("netherite_upgrade_smithing_template")) && Inv.has(b, m("netherite_ingot")), go: (b) => St.smithNetherite(b), cool: 6000 },
+  { id: "gilded", up: true, say: "making gilded netherite gear", need: (b) => Inv.has(b, Gilded.TEMPLATE) && Inv.has(b, Gilded.INGOT) && Inv.has(b, (id) => !!Gilded.gilded(id)), go: (b) => St.smithGilded(b), cool: 1200 },
   // and there's always something to stock up on
   { id: "timber", up: true, say: "chopping wood", need: (b) => Inv.count(b, "log") * 4 + Inv.count(b, "planks") < 48, go: (b) => G.obtain(b, "log", Inv.count(b, "log") + 10), cool: 2400 },
   { id: "pantry", up: true, say: "stocking up on food", need: (b) => foodCount(b) < 16, go: (b) => G.getFood(b, 20, {}), cool: 4800 },

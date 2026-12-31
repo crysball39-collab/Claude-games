@@ -485,7 +485,7 @@ function digsLeft(bot) {
   let n = 0;
   for (const { item } of Inv.stacks(bot)) {
     const t = D.toolInfo(item.typeId);
-    if (t.type === "pickaxe") n += Inv.durabilityLeft(item) * ({ wooden: 59, stone: 131, golden: 32, iron: 250, diamond: 1561, netherite: 2031 }[t.material] ?? 59);
+    if (t.type === "pickaxe") n += Inv.durabilityLeft(item) * (D.USES[t.material ?? ""] ?? 59);
   }
   return n;
 }
@@ -544,7 +544,7 @@ export function ironWanted(bot) {
   const worn = new Set();
   for (const { item } of Inv.stacks(bot)) {
     const a = D.armorInfo(item.typeId);
-    if (a && /iron|diamond|netherite/.test(a.material)) worn.add(a.slot);
+    if (a && D.sturdy(a.material)) worn.add(a.slot);
   }
   for (const [slot, k] of /** @type {Array<[string, number]>} */ ([["helmet", 5], ["chestplate", 8], ["leggings", 7], ["boots", 4]])) if (!worn.has(slot)) n += k;
   return n - Inv.count(bot, m("iron_ingot")) - Inv.count(bot, m("raw_iron"));

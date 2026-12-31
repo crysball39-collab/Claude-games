@@ -158,7 +158,7 @@ export function diedAtIt(bot) {
 
 // ---------------------------------------------------------------- what it's got, and what it keeps
 /** Things it doesn't hand to just anyone. */
-const PRECIOUS = /diamond|netherite|emerald|ender_|blaze_rod|elytra|totem|golden_apple|enchanted|nether_star/;
+const PRECIOUS = /diamond|netherite|gilded|emerald|ender_|blaze_rod|elytra|totem|golden_apple|enchanted|nether_star/;
 
 /** "food" someone asks for is food that's ready to eat: no rotten flesh, nothing raw. @param {string} id */
 const kindOf = (id) => (id === "food" ? "meal" : id);
@@ -1716,7 +1716,7 @@ function answer(bot, p, it) {
   }
 }
 /** "a creeper titan", "an omegafish" @param {string} w */
-const a = (w) => (/^(?:the |that|this|monsters|(?:crabulon|magmatizm|osmatron|seek|rush|ambush)$)/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
+const a = (w) => (/^(?:the |that|this|monsters|(?:crabulon|magmatizm|soul magmatizm|osmatron|seek|rush|ambush)$)/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
 
 /** The mob someone's looking at. @param {any} p @returns {Entity | undefined} */
 function lookedAt(p) {
@@ -2113,7 +2113,7 @@ const LAIRS = { crabulon: "in the shroom fortress, down in the glowshroom cavern
   wither: "you make it yourself, soul sand and 3 wither skeleton skulls", warden: "deep dark, way down. don't.", figure: "in the hotel's library, door 50", seek: "in the hotel, he chases you down the halls",
   rush: "in the hotel. closets are your friend", ambush: "in the hotel. closets are your friend", blaze: "nether fortress", "wither skeleton": "nether fortress", ghast: "all over the nether",
   "shroomy crab": "in the ponds of the glowshroom caverns", "lava serpent": "in the nether's lava oceans", "soul lava serpent": "in the nether's soul lava oceans. /locate biome zt:soul_lava_ocean",
-  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", osmatron: "you call him yourself, with a pillar and a key. ask me how to start the osmatron trials", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
+  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", "soul magmatizm": "in the nether. you call him: throw a soul lava totem in a big lake of soul lava, or in a lava ocean", "soul mini shard": "wherever soul magmatizm is", osmatron: "you call him yourself, with a pillar and a key. ask me how to start the osmatron trials", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
 /** Where someone, something or some place is. @param {any} bot @param {any} p @param {Intent} it */
 function where(bot, p, it) {
   const tellAt = (q, dim) => `${at3(q)} in the ${WORLDS[dim] ?? "?"}`;

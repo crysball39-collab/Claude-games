@@ -163,6 +163,16 @@ export function lookAt(bot, p, ticks = 20, prio = 1) {
   bot.look = { p: { x: p.x, y: p.y, z: p.z }, until: now + ticks, prio };
 }
 /** Look at an entity's face. @param {any} bot @param {Entity} e @param {number} [ticks] @param {number} [prio] */
+/** For so many ticks it won't look at a place, nor to within some way of it: its back turned, or its side. @param {any} bot @param {Vector3} at @param {number} ticks */
+export function shun(bot, at, ticks) {
+  bot.shun = { at: { x: at.x, y: at.y, z: at.z }, until: system.currentTick + ticks };
+}
+/** Would it look that way if it looked at a place? @param {any} bot @param {Vector3} p */
+export function shunned(bot, p) {
+  if (!bot.shun || bot.shun.until <= system.currentTick) return false;
+  const from = bot.entity.location;
+  return Math.abs(wrap(yawTo(from, p) - yawTo(from, bot.shun.at))) < 90;
+}
 export function lookAtEntity(bot, e, ticks = 20, prio = 1) {
   try {
     const h = e.getHeadLocation();
@@ -491,6 +501,13 @@ function lookTick(bot, now, want) {
     }
     target = bot.glance?.until >= now ? bot.glance.p : undefined;
   }
+  const shy = bot.shun?.until > now;
+  if (shy && (!target || shunned(bot, target))) {
+    // (round to whichever side's nearer)
+    const to = yawTo(eyeP, bot.shun.at);
+    const yaw = (to + (wrap(bot.headYaw - to) < 0 ? -120 : 120)) * DEG;
+    target = { x: eyeP.x - Math.sin(yaw) * 8, y: eyeP.y - 0.8, z: eyeP.z + Math.cos(yaw) * 8 };
+  }
   if (target) {
     const yaw = yawTo(eyeP, target);
     const pitch = Math.max(-89, Math.min(89, -Math.atan2(target.y - eyeP.y, Math.hypot(target.x - eyeP.x, target.z - eyeP.z)) / DEG));
@@ -498,13 +515,14 @@ function lookTick(bot, now, want) {
     bot.headPitch += Math.max(-18, Math.min(18, pitch - bot.headPitch));
   }
   // its body turns toward where it walks, or after its head
-  const moving = Math.hypot(want.x, want.z) > 0.02;
+  const moving = Math.hypot(want.x, want.z) > 0.02 && !shy;
   if (moving) {
     const wy = Math.atan2(-want.x, want.z) / DEG;
     bot.yaw = wrap(bot.yaw + Math.max(-20, Math.min(20, wrap(wy - bot.yaw))));
   }
   const rel = wrap(bot.headYaw - bot.yaw);
-  if (Math.abs(rel) > 50) bot.yaw = wrap(bot.yaw + Math.sign(rel) * Math.min(Math.abs(rel) - 45, 12));
+  if (shy) bot.yaw = wrap(bot.yaw + Math.max(-20, Math.min(20, rel)));
+  else if (Math.abs(rel) > 50) bot.yaw = wrap(bot.yaw + Math.sign(rel) * Math.min(Math.abs(rel) - 45, 12));
   const relYaw = Math.max(-85, Math.min(85, wrap(bot.headYaw - bot.yaw)));
   try {
     e.setRotation({ x: bot.headPitch, y: bot.yaw });
