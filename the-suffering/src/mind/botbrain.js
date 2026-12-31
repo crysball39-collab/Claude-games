@@ -321,8 +321,10 @@ export class BotBrain extends Brain {
       return;
     }
     if (gun) {
+      // (a rocket is worth stopping for from further off: it stands, aims, and only then fires)
+      const stand = !!w.def.rocket && w.ammo > 0 && d < 42;
       if (!seen && d > 2) this._moveTo(tx, tz, true, dt);
-      else if (d > 26) this._moveTo(tx, tz, true, dt);
+      else if (d > 26 && !stand) this._moveTo(tx, tz, true, dt);
       else if (d < 3) this._go(h.x - dx / d * 3, h.z - dz / d * 3, false, 0.8);
       else if (chance(dt * 0.6)) this.strafeDir = -(this.strafeDir || 1);
       // a player circles as they shoot (not with a rocket launcher on the shoulder: that is aimed standing)
@@ -334,6 +336,7 @@ export class BotBrain extends Brain {
       if (w.ammo <= 0 && !w.def.taser) { W.reloadFor(h); return; }
       // (a rocket launcher is not fired at anybody near enough for its blast to come back: it backs off first)
       if (w.def.rocket && d < 12) { this._go(h.x - dx / d * 4, h.z - dz / d * 4, true, 1); return; }
+      if (w.def.rocket && h.speed > 0.8) return;
       // (a rocket takes a moment to get there: it is sent where they will be)
       const vx = tgt ? tgt.vx : T.vx || 0, vz = tgt ? tgt.vz : T.vz || 0, lead = w.def.rocket ? d / 130 : 0.08;
       W.npcFire(h, [tx + vx * lead, aimY + rand(-0.12, 0.1), tz + vz * lead], this.bot.skill);
