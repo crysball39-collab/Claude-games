@@ -242,5 +242,8 @@
 	},
 	"zt:block_extractor": {
 		"sound": "metal"
+	},
+	"zt:soul_magma": {
+		"sound": "stone"
 	}
 }

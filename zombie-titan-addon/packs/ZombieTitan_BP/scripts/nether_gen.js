@@ -278,7 +278,7 @@ function* mend(dim, cx, cz) {
  */
 const SEAMS = [63, 79, 95, 111];
 /** What its shore's made of. */
-const RIM = ["minecraft:soul_soil", "minecraft:soul_sand", "minecraft:blackstone", "minecraft:magma", "minecraft:basalt", "minecraft:soul_fire"];
+const RIM = ["minecraft:soul_soil", "minecraft:soul_sand", "minecraft:blackstone", "minecraft:magma", "zt:soul_magma", "minecraft:basalt", "minecraft:soul_fire"];
 /** Does away with the pools at one of those heights in a chunk that hang in the air, and their shores. @param {Dimension} dim @param {number} cx @param {number} cz @param {number} y @returns {Generator<undefined, void>} */
 function* unhang(dim, cx, cz, y) {
   // (as far as the biggest of them can go from the chunk its middle's in, shore and all)
@@ -359,7 +359,7 @@ const LOOSE = ["minecraft:air", "minecraft:fire", "minecraft:soul_fire", "minecr
 const BUILT = ["minecraft:nether_brick", "minecraft:nether_brick_fence", "minecraft:nether_brick_stairs", "minecraft:polished_blackstone_bricks",
   "minecraft:gold_block", "minecraft:gilded_blackstone", "minecraft:chest", "minecraft:obsidian", "minecraft:portal", "minecraft:cobblestone",
   "minecraft:crimson_stem", "minecraft:warped_stem", "minecraft:lava", "minecraft:flowing_lava", "minecraft:bone_block"];
-const SHORE = [["minecraft:soul_soil", 0.55], ["minecraft:soul_sand", 0.75], ["minecraft:blackstone", 0.92], ["minecraft:magma", 1]];
+const SHORE = [["minecraft:soul_soil", 0.55], ["minecraft:soul_sand", 0.75], ["minecraft:blackstone", 0.86], ["zt:soul_magma", 1]];
 
 /** @param {Dimension} dim @param {Vector3} at @returns {Generator<undefined, void>} */
 function* spring(dim, at) {
@@ -528,6 +528,13 @@ const LOOT = [
 
 /** And how often there's a Gilded Upgrade Template with it: in each of the crew's chests, and in the captain's. */
 export const GILDED = [0.04, 0.25];
+/** Fills one of her chests. @param {import("@minecraft/server").Container} c @param {number} kind 0: the crew's, 1: the captain's */
+export function stow(c, kind) {
+  const items = treasure(kind, /** @type {any} */ ({ loot: LOOT }));
+  if (U.chance(GILDED[kind])) items.push(new ItemStack(TEMPLATE, 1));
+  const slots = Array.from({ length: c.size }, (_, i) => i);
+  for (const it of items) c.setItem(slots.splice(Math.floor(Math.random() * slots.length), 1)[0], it);
+}
 
 /**
  * Finds a ship a place on the lava within reach of her mark, and sets her down there.
@@ -695,10 +702,7 @@ export function launch(dim, p, mark) {
     }
     for (const { c, kind } of found) {
       try {
-        const slots = Array.from({ length: c.size }, (_, i) => i);
-        const items = treasure(kind, /** @type {any} */ ({ loot: LOOT }));
-        if (U.chance(GILDED[kind])) items.push(new ItemStack(TEMPLATE, 1));
-        for (const it of items) c.setItem(slots.splice(Math.floor(Math.random() * slots.length), 1)[0], it);
+        stow(c, kind);
       } catch (err) {
         U.trouble("a Piglin ship's chest", err);
       }

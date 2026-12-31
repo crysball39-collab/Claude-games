@@ -327,15 +327,6 @@ entity.zt:soul_obelisk.name=Soul Obelisk
 item.spawn_egg.entity.zt:necromancer_titan.name=Spawn Necromancer Titan
 item.spawn_egg.entity.zt:necromancer_minion.name=Spawn Necromancer Minion
 ## necrotitan end
-## soul_lava begin
-tile.zt:soul_lava.name=Soul Lava
-tile.zt:nether_heart.name=Heart of the Nether
-tile.zt:nether_heart_spring.name=Heart of the Nether
-tile.zt:nether_heart_sea.name=Heart of the Nether
-tile.zt:nether_heart_ship.name=Heart of the Nether
-item.zt:soul_lava_bucket.name=Soul Lava Bucket
-biome.zt:soul_lava_ocean.name=Soul Lava Ocean
-## soul_lava end
 ## serpent begin
 entity.zt:lava_serpent.name=Lava Serpent
 entity.zt:lava_serpent_corpse.name=Lava Serpent
@@ -424,3 +415,13 @@ item.zt:gilded_netherite_chestplate.name=Gilded Netherite Chestplate
 item.zt:gilded_netherite_leggings.name=Gilded Netherite Leggings
 item.zt:gilded_netherite_boots.name=Gilded Netherite Boots
 ## gilded end
+## soul_lava begin
+tile.zt:soul_lava.name=Soul Lava
+tile.zt:soul_magma.name=Soul Magma Block
+tile.zt:nether_heart.name=Heart of the Nether
+tile.zt:nether_heart_spring.name=Heart of the Nether
+tile.zt:nether_heart_sea.name=Heart of the Nether
+tile.zt:nether_heart_ship.name=Heart of the Nether
+item.zt:soul_lava_bucket.name=Soul Lava Bucket
+biome.zt:soul_lava_ocean.name=Soul Lava Ocean
+## soul_lava end

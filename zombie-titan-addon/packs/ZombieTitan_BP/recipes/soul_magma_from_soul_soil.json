@@ -1,0 +1,28 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shapeless": {
+		"description": {
+			"identifier": "zt:soul_magma_from_soul_soil"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"ingredients": [
+			{
+				"item": "minecraft:magma"
+			},
+			{
+				"item": "minecraft:soul_soil"
+			}
+		],
+		"unlock": [
+			{
+				"item": "minecraft:magma"
+			}
+		],
+		"result": {
+			"item": "zt:soul_magma",
+			"count": 1
+		}
+	}
+}

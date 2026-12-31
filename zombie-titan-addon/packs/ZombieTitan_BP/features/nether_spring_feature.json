@@ -21,7 +21,8 @@
 			"minecraft:nether_gold_ore",
 			"minecraft:quartz_ore",
 			"minecraft:ancient_debris",
-			"zt:soul_lava"
+			"zt:soul_lava",
+			"zt:soul_magma"
 		]
 	}
 }

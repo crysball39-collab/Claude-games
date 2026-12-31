@@ -128,5 +128,28 @@
 			14,
 			15
 		]
+	},
+	{
+		"flipbook_texture": "textures/blocks/zt_soul_magma",
+		"atlas_tile": "zt_soul_magma",
+		"ticks_per_frame": 5,
+		"frames": [
+			0,
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8,
+			9,
+			10,
+			11,
+			12,
+			13,
+			14,
+			15
+		]
 	}
 ]

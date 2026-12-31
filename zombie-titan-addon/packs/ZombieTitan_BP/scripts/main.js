@@ -51,6 +51,7 @@ import * as Serum from "./serum.js";
 import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
 import * as Soul from "./soul_lava.js";
+import * as SoulMagma from "./soul_magma.js";
 import * as SoulOfBlight from "./soul_of_blight.js";
 import * as SoulOfFire from "./soul_of_fire.js";
 import * as Staff from "./staff.js";
@@ -424,6 +425,7 @@ world.afterEvents.playerLeave.subscribe(
     Fires.putOut(playerId);
     Powers.forget(playerId);
     Table.forget(playerId);
+    SoulMagma.forget(playerId);
     Gilded.forget(playerId);
     Soul.forgetPlayer(playerId);
     SoulOfFire.forgetPlayer(playerId);
@@ -475,7 +477,7 @@ const EACH_TICK = [
   ["Everest", Everest.everestTick], ["Shroom", Shroom.shroomTick], ["nukes", Nukes.nukesTick], ["radiation", Radiation.radiationTick],
   ["towers", Tower.towerTick], ["Necromancer", Necro.necromancerTick], ["Dread Lich", Lich.lichTick], ["Necromancer's Staff", Staff.staffTick],
   ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["fires", Fires.firesTick], ["enchants", Powers.powersTick], ["enchanting table", Table.tableTick], ["Gilded Netherite", Gilded.gildedTick],
-  ["soul lava", Soul.soulTick], ["Nether", Nether.netherTick],
+  ["soul lava", Soul.soulTick], ["soul magma", SoulMagma.soulMagmaTick], ["Nether", Nether.netherTick],
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
   ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],
 ];

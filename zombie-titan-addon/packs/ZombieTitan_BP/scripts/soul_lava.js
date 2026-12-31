@@ -329,6 +329,8 @@ function about(p) {
   if (!s) known.set(p.id, s = { since: -1, sunk: false, near: false, up: false, told: false });
   return s;
 }
+/** Whether lava, of either kind, and what it heats leave a player alone (the Soul of Fire sees to that). @param {Player} p */
+export const unburnt = (p) => atHome(p);
 /** Whether a player's in soul lava. @param {Player} p */
 export const inIt = (p) => (known.get(p.id)?.since ?? -1) >= 0;
 

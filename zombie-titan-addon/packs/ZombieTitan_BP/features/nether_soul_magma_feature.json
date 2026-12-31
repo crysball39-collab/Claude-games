@@ -1,0 +1,20 @@
+{
+	"format_version": "1.13.0",
+	"minecraft:ore_feature": {
+		"description": {
+			"identifier": "zt:nether_soul_magma_feature"
+		},
+		"count": 28,
+		"replace_rules": [
+			{
+				"places_block": "zt:soul_magma",
+				"may_replace": [
+					"minecraft:netherrack",
+					"minecraft:soul_sand",
+					"minecraft:soul_soil",
+					"minecraft:magma"
+				]
+			}
+		]
+	}
+}

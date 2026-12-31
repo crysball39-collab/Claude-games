@@ -195,6 +195,54 @@ function dip(ticks, before) {
   blaze.remove();
   debris.remove();
 }
+// ---------------------------------------------------------------- soul magma
+console.log("soul magma");
+{
+  const step = sim.blockComponents.get("zt:soul_magma");
+  check(typeof step?.onStepOn === "function", "its component is registered");
+  for (let x = 80; x < 90; x++) for (let z = 0; z < 4; z++) setBlock(ow, x, 63, z, "zt:soul_magma");
+  const php = p.components["minecraft:health"];
+  const feet = p.components["minecraft:equippable"].slots;
+  /** What it does to somebody standing there for so long. */
+  const stand = (ticks = 40) => {
+    php.setCurrentValue(20);
+    for (let i = 0; i < ticks; i++) {
+      p.location = { x: 82.5, y: 64, z: 1.5 };
+      runTicks(1);
+    }
+    return 20 - php.currentValue;
+  };
+  hand(undefined);
+  p.isInLava = false;
+  check(stand() === 8, "whoever stands on it is hurt twice as much as by magma: 2 every half second");
+  check(log.messages.some((m) => /Crouch/.test(m)), "and told what to do about it");
+  p.isSneaking = true;
+  check(stand() === 0, "crouching, not at all");
+  p.isSneaking = false;
+  p.addEffect("fire_resistance", 200, {});
+  check(stand() === 0, "nor with Fire Resistance");
+  p.removeEffect("fire_resistance");
+  const Enchants = await import("./scripts/enchants.js");
+  feet.Feet = Enchants.write(new ItemStack("minecraft:diamond_boots", 1), { lava_walker: 1 });
+  check(stand() === 0, "nor in boots that walk on lava");
+  feet.Feet = undefined;
+  p.location = { x: 95.5, y: 64, z: 1.5 };
+  const husk = ow.spawnEntity("minecraft:husk", { x: 84.5, y: 64, z: 2.5 });
+  const blaze = ow.spawnEntity("minecraft:blaze", { x: 86.5, y: 64, z: 2.5 });
+  for (const e of [husk, blaze]) step.onStepOn({ entity: e, block: ow.getBlock({ x: 84, y: 63, z: 2 }), dimension: ow });
+  const was = husk.components["minecraft:health"].currentValue;
+  const cool = blaze.components["minecraft:health"].currentValue;
+  runTicks(20);
+  check(was - husk.components["minecraft:health"].currentValue === 4 && blaze.components["minecraft:health"].currentValue === cool, "it burns a mob that's on it, but not a blaze");
+  husk.location = { x: 95.5, y: 64, z: 2.5 };
+  runTicks(20);
+  check(was - husk.components["minecraft:health"].currentValue === 4 && !(await import("./scripts/soul_magma.js")).treading().has(husk.id), "till it's off it again");
+  husk.remove();
+  blaze.remove();
+  const rules = ["nether_valley_soul_magma", "nether_sea_soul_magma"].map((n) => pack(`ZombieTitan_BP/feature_rules/${n}.json`)["minecraft:feature_rules"]);
+  check(rules.every((r) => r.description.places_feature === "zt:nether_soul_magma_feature") && pack("ZombieTitan_BP/features/nether_soul_magma_feature.json")["minecraft:ore_feature"].replace_rules[0].places_block === "zt:soul_magma",
+    "it's in the ground of the Soul Sand Valley, and by the soul lava oceans");
+}
 check(warnings.length === 0, "nothing went wrong in the scripts" + (warnings.length ? ": " + warnings[0] : ""));
 p.remove();
 ow.entities.splice(ow.entities.indexOf(p), 1);
@@ -442,6 +490,20 @@ function survey(s) {
   });
   check(lots.length === 5 && lots.every((l) => l.items.length >= 6), `five chests, all of them full of something (${lots.map((l) => l.items.length).join(", ")})`);
   const captain = lots.find((l) => l.kind === 1);
+  // (a Gilded Upgrade Template now and then)
+  const chest = blockContainer(nether, { x: s.x + plan(s).chests[0][0], y: s.y + plan(s).chests[0][1], z: s.z + plan(s).chests[0][2] });
+  const before = Array.from({ length: chest.size }, (_, i) => chest.getItem(i));
+  const often = [0, 1].map((kind) => {
+    let n = 0;
+    for (let i = 0; i < 600; i++) {
+      for (let k = 0; k < chest.size; k++) chest.setItem(k, undefined);
+      Gen.stow(chest, kind);
+      for (let k = 0; k < chest.size; k++) n += chest.getItem(k)?.typeId === "zt:gilded_upgrade_smithing_template";
+    }
+    return n / 600;
+  });
+  before.forEach((it, k) => chest.setItem(k, it));
+  check(Math.abs(often[1] - 0.25) < 0.07 && often[0] > 0.01 && often[0] < 0.08, `a Gilded Upgrade Template is in ${Math.round(often[1] * 100)}% of the captains' chests, and in ${Math.round(often[0] * 100)}% of the crews'`);
   check(!!captain && ["minecraft:gold_block", "minecraft:netherite_scrap", "minecraft:ancient_debris"].every((id) => captain.items.some((i) => i.typeId === id)), "the captain's has gold blocks, netherite scrap and ancient debris");
   // her crew
   const crew = () => nether.entities.filter((e) => e.valid && e.hasTag("zt:ship_crew"));
@@ -567,7 +629,7 @@ console.log("the files");
   const used = block.permutations.map((x) => x.components["minecraft:geometry"]).filter(Boolean);
   check(used.length === 6 && used.every((g) => geo.includes(g.identifier) && g.culling === culling.description.identifier), "each height it lies at has its shape, and its rules for what isn't drawn");
   const flips = pack("ZombieTitan_RP/textures/flipbook_textures.json").map((f) => f.atlas_tile);
-  check(["zt_soul_lava", "zt_soul_lava_flow"].every((t) => flips.includes(t)), "it moves");
+  check(["zt_soul_lava", "zt_soul_lava_flow", "zt_soul_magma"].every((t) => flips.includes(t)), "it moves, and soul magma glows and dims");
   const biome = pack("ZombieTitan_BP/biomes/soul_lava_ocean.json")["minecraft:biome"];
   const client = pack("ZombieTitan_RP/biomes/soul_lava_ocean.client_biome.json")["minecraft:client_biome"];
   const rule = pack("ZombieTitan_BP/feature_rules/nether_soul_sea.json")["minecraft:feature_rules"];
