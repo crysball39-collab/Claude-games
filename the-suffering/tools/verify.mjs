@@ -43,7 +43,7 @@ await run(() => {
       for (const it of g.weapons.items.slice()) g.weapons.remove(it);
       g.grab?.clear();
       g.powers?.clear();
-      g.ropes?.clear(); g.fire?.clear(); g.frost?.clear(); g.arrows?.clear(); g.air?.clear(); g.army?.clear(); g.power?.clear(); g.voxels?.clear(); g.scenes?.clear(); if (g.daylight && g.daylight.mode !== 'day') g.daylight.set('day');
+      g.ropes?.clear(); g.fire?.clear(); g.frost?.clear(); g.arrows?.clear(); g.grenades?.clear(); p.throwing = null; g.air?.clear(); g.army?.clear(); g.power?.clear(); g.voxels?.clear(); g.scenes?.clear(); if (g.daylight && g.daylight.mode !== 'day') g.daylight.set('day');
       if (p.car) g.traffic.exit(p);
       g.traffic?.clearCars();
       p.h.heal(); p.reset(0, -18, Math.PI / 2);
@@ -4018,6 +4018,245 @@ if (want('Sniper and shotgun')) {
   check('a bot fires either, and works the bolt or the pump after each shot', bots.mossberg.cycles >= 1 && bots.mossberg.wounds >= 1 && bots.l96a1.cycles >= 1 && bots.l96a1.wounds >= 1, JSON.stringify(bots));
 }
 
+/* ------------------------------ rockets and grenades ------------------------------ */
+head('Rockets and grenades');
+if (want('Rockets and grenades')) {
+  await run(() => { V.stage(); const g = window.__game; g.player.reset(-54, -60, 0); g.camYaw = 0; g.camPitch = -0.05; g.advance(0.3); g.paused = true; });
+  const listed = await run(() => ['rpg7', 'f1'].map((k) => { const b = document.querySelector(`[data-spawn="${k}"]`); return b ? b.querySelector('b').textContent : null; }));
+  await t.page.click('#btn-menu');
+  await t.page.click('[data-spawn="rpg7"]');
+  await t.page.click('[data-close="sandbox"]');
+  const rk = await run(() => {
+    const g = window.__game, p = g.player, W = g.weapons, Tr = g.traffic, A = g.army;
+    g.paused = false; g.advance(0.5);
+    const it = W.items.find((i) => i.type === 'rpg7' && i.body);
+    if (!it) { g.paused = true; return { found: false }; }
+    p.reset(it.body.px, it.body.pz - 0.6, 0); g.advance(0.3);
+    W.pickUp(it); g.advance(1.2);
+    p.reset(-54, -60, 0); g.advance(0.3);
+    const car = Tr.spawnParked('sedan', p.x + 0.5, p.z + 28, Math.PI / 2);
+    const back = V.still(g.spawnHuman(p.x, p.z - 2.2, 0)), side = V.still(g.spawnHuman(p.x + 2.6, p.z - 0.4, 0));
+    g.advance(0.5);
+    const at = { px: car.x, py: 1.0, pz: car.z };
+    for (let i = 0; i < 30; i++) { V.aimAt(at); g.advance(1 / 60); }
+    const out = { found: true, held: p.weapon === it, mag: it.ammo, label: document.querySelector('#attack-label').textContent };
+    const b0 = A.stats.booms, h0 = A.stats.heat || 0;
+    out.fired = W.fire();
+    out.flying = A.shots.filter((s) => s.kind === 'rocket' && s.by === p).length;
+    out.ammo = it.ammo;
+    let maxSp = 0, minSp = 999, t = 0;
+    for (let i = 0; i < 90 && A.shots.some((s) => s.kind === 'rocket'); i++) {
+      for (const s of A.shots) if (s.kind === 'rocket') { const v = Math.hypot(s.vx, s.vy, s.vz); maxSp = Math.max(maxSp, v); minSp = Math.min(minSp, v); }
+      g.advance(1 / 60); t += 1 / 60;
+    }
+    out.flight = { t: +t.toFixed(2), from: Math.round(minSp), to: Math.round(maxSp), booms: A.stats.booms - b0, heat: (A.stats.heat || 0) - h0 };
+    out.car = { hp: Math.round(car.hp), burning: car.fire >= 0 || car.wreck };
+    g.advance(0.5);
+    const burns = (h) => +Array.from(h.h.burns).reduce((a, b) => a + b, 0).toFixed(1);
+    out.back = { down: back.state === 2, burns: burns(back) };
+    out.side = { down: side.state === 2, burns: burns(side) };
+    // RELOAD: the tube stood up, the next rocket from the bag on the back into its mouth
+    W.reload(); out.kind = p.reload && p.reload.kind;
+    let inHand = false, tilt = 0;
+    for (let i = 0; i < 300 && p.reload; i++) { g.advance(1 / 60); if (p.reload && p.reload.magIdx >= 0) inHand = true; tilt = Math.max(tilt, p.anim.reloadW); }
+    out.reload = { inHand, tilt: +tilt.toFixed(2), ammo: it.ammo, done: !p.reload };
+    g.paused = true;
+    return out;
+  });
+  check('an RPG-7 and F1 grenades in the spawn menu', listed[0] === 'RPG-7' && listed[1] === 'F1 grenade', JSON.stringify(listed));
+  check('the RPG-7: one rocket; FIRE sends it, faster and faster, at whatever the crosshair is on', rk.found && rk.held && rk.mag === 1 && rk.label === 'FIRE' && rk.fired && rk.flying === 1 && rk.ammo === 0 && rk.flight.to > rk.flight.from + 10 && rk.flight.booms === 1, JSON.stringify(rk));
+  check('a car it hits square burns (its shaped charge, more than the blast alone)', rk.flight.heat === 1 && rk.car.burning && rk.car.hp === 0, JSON.stringify({ flight: rk.flight, car: rk.car }));
+  check('the back blast: a man close behind the tube is thrown and burnt; a man beside it is not', rk.back.down && rk.back.burns > 3 && !rk.side.down && rk.side.burns === 0, JSON.stringify({ back: rk.back, side: rk.side }));
+  check('RELOAD stands the tube up and feeds the next rocket into its mouth, from the hand', rk.kind === 'rocket' && rk.reload.inHand && rk.reload.tilt > 0.8 && rk.reload.ammo === 1 && rk.reload.done, JSON.stringify({ kind: rk.kind, ...rk.reload }));
+  const rk2 = await run(() => {
+    const g = window.__game, p = g.player, W = g.weapons, Tr = g.traffic, A = g.army;
+    g.paused = false; Tr.clearCars(); for (const o of g.humans.slice()) if (!o.isPlayer) g.removeHuman(o);
+    const it = p.weapon, out = {};
+    const full = () => { if (it.ammo <= 0) { W.reload(); for (let i = 0; i < 300 && p.reload; i++) g.advance(1 / 60); } };
+    const shoot = (at) => { full(); for (let i = 0; i < 25; i++) { V.aimAt(at); g.advance(1 / 60); } W.cool = 0; const f = W.fire(); for (let i = 0; i < 60; i++) g.advance(1 / 60); return f; };
+    // 1. too close to the tube to have armed: it breaks on the van, and nothing goes off
+    const van = Tr.spawnParked('van', p.x, p.z + 3.4, Math.PI / 2); g.advance(0.4);
+    const b0 = A.stats.booms, d0 = A.stats.duds || 0;
+    out.dud = { fired: shoot({ px: van.x, py: 1.1, pz: van.z }), duds: (A.stats.duds || 0) - d0, booms: A.stats.booms - b0, burning: van.fire >= 0, me: p.h.alive && p.state !== 2 };
+    Tr.clearCars(); g.advance(0.2);
+    // 2. a tank: twice, and it burns
+    const tk = Tr.spawnParked('tank', p.x, p.z + 30, Math.PI / 2); g.advance(0.5);
+    const hp = [];
+    for (let n = 0; n < 2; n++) { shoot({ px: tk.x, py: (tk.y || 0) + 1.0, pz: tk.z }); hp.push(Math.round(tk.hp)); }
+    out.tank = { hp, burning: tk.fire >= 0 || tk.wreck };
+    Tr.clearCars(); g.advance(0.2);
+    // 3. a police helicopter hanging in the air (its doors open on either side): one, and it is coming down
+    const hl = g.air.spawn('gunner');
+    if (hl) {
+      hl.update = () => {};
+      hl.x = p.x; hl.z = p.z + 36; hl.y = 12; hl.vx = hl.vy = hl.vz = 0; hl.group.position.set(hl.x, hl.y, hl.z);
+      g.advance(0.1);
+      shoot({ px: hl.x, py: hl.y + 1.2, pz: hl.z });
+      out.heli = { hp: Math.round(hl.hp) };
+    }
+    g.air.clear();
+    // 4. not from a car seat
+    const car = Tr.spawnParked('sedan', p.x + 3, p.z, 0); g.advance(0.3);
+    full();
+    W.select(-1); g.advance(0.8);
+    Tr.enter(p, car); g.advance(1.2);
+    W.cool = 0;
+    const gun = W.carGun(), toast = document.querySelector('#toast').textContent;
+    out.car = { in: p.car === car, gun, toast, fired: W._rocket(p, it), ammo: it.ammo };
+    Tr.exit(p); g.advance(1);
+    Tr.clearCars();
+    g.paused = true;
+    return out;
+  });
+  check('it arms only some metres from the tube: closer, it breaks on what it hits without going off', rk2.dud.fired && rk2.dud.duds === 1 && rk2.dud.booms === 0 && !rk2.dud.burning && rk2.dud.me, JSON.stringify(rk2.dud));
+  check('a tank takes one on its armour, and a second sets it burning', rk2.tank.hp[0] > 0 && rk2.tank.hp[0] < 80 && rk2.tank.burning, JSON.stringify(rk2.tank));
+  check('a police helicopter hit square is brought down', !!rk2.heli && rk2.heli.hp <= 0, JSON.stringify(rk2.heli));
+  check('it cannot be fired from a car seat (the back blast would fill the car)', rk2.car.in && !rk2.car.gun && !rk2.car.fired && rk2.car.ammo === 1 && /back blast/.test(rk2.car.toast), JSON.stringify(rk2.car));
+  // F1 grenades
+  const gr = await run(() => {
+    const g = window.__game, p = g.player, W = g.weapons, G = g.grenades;
+    g.paused = false;
+    for (const it of W.items.slice()) W.remove(it);
+    p.reset(-54, -60, 0); p.h.god = true; g.advance(0.3);
+    const it = V.give('f1'); g.advance(1);
+    const out = { held: p.weapon === it, ammo: it.ammo, label: document.querySelector('#attack-label').textContent, box: document.querySelector('#ammo').textContent };
+    const throwFor = (frames) => {
+      g.camYaw = 0; g.camPitch = 0.05;
+      T.press('attack');
+      let pin = -1, k = 0;
+      for (let i = 0; i < frames; i++) { g.camYaw = 0; g.camPitch = 0.05; g.advance(1 / 60); if (pin < 0 && p.throwing && p.throwing.pin) pin = i; if (p.throwing) k = p.throwing.k; }
+      const box = document.querySelector('#ammo').textContent, act = p.anim.action && p.anim.action.name, before = G.list.length;
+      T.release('attack');
+      const x0 = p.x, z0 = p.z;
+      for (let i = 0; i < 60 && G.list.length === before; i++) { g.camYaw = 0; g.advance(1 / 60); }
+      // (the fuse burns from the moment it leaves the hand)
+      const one = G.list[G.list.length - 1], t0 = g.time;
+      let rest = null, burst = -1;
+      for (let i = 0; i < 330; i++) {
+        g.advance(1 / 60);
+        if (!G.list.includes(one)) { burst = +(g.time - t0).toFixed(2); break; }
+        if (!rest && Math.hypot(one.body.vx, one.body.vy, one.body.vz) < 0.4) rest = +Math.hypot(one.body.px - x0, one.body.pz - z0).toFixed(1);
+      }
+      return { pin, k: +k.toFixed(2), box, act, out: !!one, rest, burst, fuse: one ? +one.fuse.toFixed(2) : -1 };
+    };
+    const f0 = G.stats.frags;
+    out.full = throwFor(70);
+    out.afterFull = { ammo: it.ammo, held: p.weapon === it, frags: G.stats.frags - f0 };
+    out.tap = throwFor(3);
+    out.left = it.ammo;
+    // knocked flat with the pin out: it falls from the hand, live
+    g.camYaw = 0; T.press('attack');
+    for (let i = 0; i < 40 && !(p.throwing && p.throwing.pin); i++) g.advance(1 / 60);
+    const pinned = !!(p.throwing && p.throwing.pin), n0 = G.list.length;
+    p.toRagdoll(); g.advance(1 / 60); g.advance(1 / 60);
+    T.release('attack');
+    const dropped = G.list[G.list.length - 1];
+    out.dropped = { pinned, live: G.list.length - n0, near: dropped ? +Math.hypot(dropped.body.px - p.x, dropped.body.pz - p.z).toFixed(1) : -1, ammo: it.ammo };
+    G.clear();
+    // and that was the last: nothing left in the hand
+    out.gone = { inHand: p.weapon === it, carried: W.inventory.includes(it), exists: W.items.includes(it) };
+    for (let i = 0; i < 180 && p.state === 2; i++) g.advance(1 / 60);
+    p.h.god = false;
+    g.paused = true;
+    return out;
+  });
+  check('F1 grenades: three to a pick up; FIRE says THROW, and the ammo box how many are left', gr.held && gr.ammo === 3 && gr.label === 'THROW' && gr.box === '3 LEFT', JSON.stringify({ held: gr.held, ammo: gr.ammo, label: gr.label, box: gr.box }));
+  check('FIRE held: the arm goes back, the pin comes out, and the throw grows stronger the longer it is held', gr.full.act === 'grenadeThrow' && gr.full.pin > 0 && gr.full.k === 1 && gr.tap.k < 0.3 && /^THROW 100%$/.test(gr.full.box), JSON.stringify({ full: gr.full, tap: gr.tap.k }));
+  check('let go and it is thrown along the crosshair, far; a tap only lobs it', gr.full.out && gr.full.rest > 14 && gr.tap.out && gr.tap.rest > 1 && gr.tap.rest < 10, JSON.stringify({ full: gr.full.rest, tap: gr.tap.rest }));
+  check('three to four seconds after it leaves the hand, it bursts: its pieces fly out every way', gr.full.burst >= 3.1 && gr.full.burst <= 4.3 && Math.abs(gr.full.burst - gr.full.fuse) < 0.1 && gr.afterFull.frags >= 100, JSON.stringify({ burst: gr.full.burst, fuse: gr.full.fuse, frags: gr.afterFull.frags }));
+  check('knocked flat with the pin out, it falls from the hand, live; and after the last, the hand is empty', gr.dropped.pinned && gr.dropped.live === 1 && gr.dropped.near < 1.5 && gr.dropped.ammo === 0 && !gr.gone.inHand && !gr.gone.carried && !gr.gone.exists, JSON.stringify({ dropped: gr.dropped, gone: gr.gone }));
+  const fr = await run(() => {
+    const g = window.__game, p = g.player, G = g.grenades;
+    g.paused = false;
+    const empty = () => { for (const o of g.humans.slice()) if (!o.isPlayer) g.removeHuman(o); };
+    empty();
+    p.reset(-54, -90, 0); g.advance(0.3);
+    const cx = -54, cz = -60, out = {};
+    // where it went off: a man two metres off, one four, one thirty
+    const ds = [2, 4, 30], vs = ds.map((d, i) => V.still(g.spawnHuman(cx + Math.cos(i * 2.1) * d, cz + Math.sin(i * 2.1) * d, 0)));
+    g.advance(0.3);
+    G.live(p, cx, 0.3, cz, 0, 0, 0, 0.05, false, false);
+    for (let i = 0; i < 40; i++) g.advance(1 / 60);
+    out.hit = vs.map((v, i) => ({ d: ds[i], wounds: v.h.wounds.length, down: v.state === 2, pct: Math.round(v.h.condition.pct) }));
+    // people who see one land near them run from it: three of them, whatever they are like, one at a time
+    out.ran = [];
+    for (let k = 0; k < 3; k++) {
+      empty();
+      const man = g.spawnHuman(cx + 5, cz, -Math.PI / 2); g.advance(0.5);
+      const d0 = Math.hypot(man.x - cx, man.z - cz);
+      G.live(p, cx, 1.4, cz, 0, 1, 0, 9, false, false);
+      for (let i = 0; i < 210; i++) g.advance(1 / 60);
+      out.ran.push({ from: +d0.toFixed(1), to: +Math.hypot(man.x - cx, man.z - cz).toFixed(1), saw: !!man.mind && man.mind.memory.some((m) => m.kind === 'grenade') });
+      G.clear();
+    }
+    empty();
+    g.paused = true;
+    return out;
+  });
+  check('it wounds whoever is close (most of all the nearest) and leaves somebody thirty metres off alone', fr.hit[0].wounds >= 2 && fr.hit[0].down && fr.hit[1].wounds >= 1 && fr.hit[2].wounds === 0, JSON.stringify(fr.hit));
+  check('people who see a grenade land near them run from it', fr.ran.every((r) => r.saw && r.to > r.from + 3), JSON.stringify(fr.ran));
+  // bots: the RPG at a car, a grenade at somebody a throw away, and away from one burning at their feet
+  const bt = await run(() => {
+    const g = window.__game, B = g.bots, W = g.weapons, Tr = g.traffic, G = g.grenades, out = {};
+    g.paused = false;
+    const fresh = () => {
+      B.clear(); g.police?.reset(); for (const o of g.humans.slice()) if (!o.isPlayer) g.removeHuman(o);
+      Tr.clearCars(); G.clear();
+      const b = B.spawn({ persona: 'camper' }); b.thinkT = 999; g.advance(0.5);
+      if (b.h.car) Tr.exit(b.h);
+      W.dropFrom(b.h, true); b.h.reset(-54, -40, 0); g.advance(0.2);
+      return b;
+    };
+    // 1. an RPG (and a steady hand), and somebody sitting still at the wheel of a car thirty metres off
+    let b = fresh(), h = b.h;
+    b.skill = 1;
+    W.give(h, 'm1911', true); W.give(h, 'rpg7', true); g.advance(1);
+    const car = Tr.spawnParked('sedan', -54, -10, Math.PI / 2), d = V.still(window.T.dummy(1, 0)); g.advance(0.3);
+    Tr.enter(d, car); car.hand = 1; g.advance(0.5);
+    const r0 = W.stats.rockets || 0;
+    b.brain.setPlan({ action: 'attack', target: 'p' + d.id }, 'test');
+    for (let i = 0; i < 120 && !(car.fire >= 0 || car.wreck); i++) { b.thinkT = 999; g.advance(0.1); }
+    out.rpg = { weapon: h.weapon && h.weapon.type, rockets: (W.stats.rockets || 0) - r0, burning: car.fire >= 0 || car.wreck };
+    // 2. grenades, and a man fourteen metres off
+    b = fresh(); h = b.h;
+    W.give(h, 'ak47', true); W.give(h, 'f1', true); g.advance(1);
+    const m = V.still(window.T.dummy(1, 0)); m.reset(-54, -26, Math.PI); g.advance(0.3);
+    const t0 = G.stats.thrown;
+    b.brain.nadeT = 0;
+    b.brain.setPlan({ action: 'attack', target: 'p' + m.id }, 'test');
+    let landed = -1;
+    for (let i = 0; i < 100 && G.stats.thrown === t0; i++) { b.thinkT = 999; g.advance(0.1); }
+    const mine = G.list.find((x) => x.by === h);
+    for (let i = 0; i < 60 && mine && G.list.includes(mine); i++) { g.advance(0.05); if (mine.down) { landed = +Math.hypot(mine.body.px - m.x, mine.body.pz - m.z).toFixed(1); break; } }
+    out.nade = { thrown: G.stats.thrown - t0, by: !!mine, landed };
+    G.clear();
+    // 3. nothing but grenades: one thrown, the rest go back on the belt, and its fists come up
+    b = fresh(); h = b.h;
+    W.give(h, 'f1', true); g.advance(1);
+    const m3 = V.still(window.T.dummy(1, 0)); m3.reset(-54, -26, Math.PI); g.advance(0.3);
+    const t3 = G.stats.thrown;
+    b.brain.nadeT = 0;
+    b.brain.setPlan({ action: 'attack', target: 'p' + m3.id }, 'test');
+    let fists = false;
+    for (let i = 0; i < 100 && !fists; i++) { b.thinkT = 999; g.advance(0.1); G.clear(); fists = G.stats.thrown > t3 && !h.weapon && !h.swap; }
+    out.fists = { thrown: G.stats.thrown - t3, fists, left: (h.kit || []).filter((x) => x.type === 'f1').map((x) => x.ammo)[0] || 0 };
+    // 4. a grenade at its own feet: away from it
+    b = fresh(); h = b.h;
+    b.brain.setPlan({ action: 'wait', idle: true }, 'test');
+    const x0 = h.x, z0 = h.z;
+    G.live(h, x0 + 1.5, 0.4, z0, 0, 0, 0, 9, false, false);
+    for (let i = 0; i < 20; i++) { b.thinkT = 999; g.advance(0.1); }
+    out.flee = { moved: +Math.hypot(h.x - x0, h.z - z0).toFixed(1), away: +Math.hypot(h.x - (x0 + 1.5), h.z - z0).toFixed(1) };
+    G.clear(); B.clear(); Tr.clearCars();
+    g.paused = true;
+    return out;
+  });
+  check('a bot fires the RPG-7 at somebody in a car, and the car burns', bt.rpg.rockets >= 1 && bt.rpg.burning, JSON.stringify(bt.rpg));
+  check('a bot throws a grenade at somebody a throw away, and it comes down near them', bt.nade.thrown >= 1 && bt.nade.by && bt.nade.landed >= 0 && bt.nade.landed < 6, JSON.stringify(bt.nade));
+  check('a bot with nothing but grenades throws one, puts the rest away and brings its fists up', bt.fists.thrown === 1 && bt.fists.fists && bt.fists.left === 2, JSON.stringify(bt.fists));
+  check('and a bot runs from a grenade burning at its feet', bt.flee.away > 6, JSON.stringify(bt.flee));
+}
+
 /* ------------------------- car chases and crime scenes ------------------------- */
 head('Car chases and crime scenes');
 if (want('Car chases and crime scenes')) {
@@ -4450,6 +4689,32 @@ if (want('Multiplayer')) {
   await step(1);
   const iceB = await B.ev(() => +(window.__game.player.iced || 0).toFixed(2));
   check('and frost: whoever it reaches is iced in their own game', iceB > 0.05, `${iceB} of the skin`);
+  // a rocket (the host's, off down the street behind them) and a grenade (the other player's, at the host's feet): each is
+  // seen in the air on the other screen, where it harms nobody itself; whoever the real one reaches is told by the game it went off in
+  await face(12);
+  const before = await B.ev(() => { const g = window.__game; return { rockets: g.army.stats.rockets || 0, booms: g.army.stats.booms, wounds: g.player.h.wounds.length }; });
+  await A.ev(() => { const g = window.__game; g.weapons.give(g.player, 'rpg7', true); g.camYaw += Math.PI; g.camPitch = 0.12; g.paused = false; g.advance(1); g.weapons.cool = 0; window.__k = g.weapons.fire(); g.paused = true; });
+  let ghostRk = 0;
+  for (let i = 0; i < 12 && !ghostRk; i++) { await step(0.1); ghostRk = await B.ev(() => window.__game.army.shots.filter((s) => s.kind === 'rocket' && s.ghost).length); }
+  for (let i = 0; i < 12 && (await B.ev(() => window.__game.army.shots.length)); i++) await step(0.5);
+  const rkB = await B.ev((b) => { const g = window.__game; return { rockets: (g.army.stats.rockets || 0) - b.rockets, booms: g.army.stats.booms - b.booms, wounds: g.player.h.wounds.length - b.wounds, left: g.army.shots.length }; }, before);
+  check('a player’s rocket is seen flying on the other screen, and bursts there harming nobody by itself', (await A.ev(() => window.__k)) && ghostRk === 1 && rkB.rockets === 1 && rkB.booms === 0 && rkB.wounds === 0 && rkB.left === 0, JSON.stringify({ ghostRk, ...rkB }));
+  for (const x of [A, B]) await x.ev(() => { const p = window.__game.player; p.h.heal(); p.h.tough = 4; });
+  const g0 = await A.ev(() => { const g = window.__game; return { ghosts: g.grenades.stats.ghosts, frags: g.grenades.stats.frags, wounds: g.player.h.wounds.length }; });
+  await B.ev(() => { const g = window.__game, W = g.weapons; W.give(g.player, 'f1', true); g.paused = false; g.advance(0.5); g.paused = true; });
+  await B.ev(() => {
+    const g = window.__game, p = g.player, r = [...window.__ts.mp.remotes.values()][0].h, dx = p.x - r.x, dz = p.z - r.z, d = Math.hypot(dx, dz) || 1;
+    window.__k = g.weapons._windup(p, p.weapon);
+    if (p.throwing) p.throwing.aim = [r.x + dx / d * 2.5, 0.1, r.z + dz / d * 2.5];
+  });
+  let ghostGr = 0;
+  for (let i = 0; i < 20 && !ghostGr; i++) { await step(0.1); ghostGr = await A.ev(() => window.__game.grenades.list.filter((q) => q.ghost).length); }
+  await step(5);
+  const grA = await A.ev((b) => { const g = window.__game, p = g.player; return { ghosts: g.grenades.stats.ghosts - b.ghosts, frags: g.grenades.stats.frags - b.frags, wounds: p.h.wounds.length - b.wounds, by: p.lastAttacker && p.lastAttacker.remote ? p.lastAttacker.remote.name : null, live: g.grenades.list.length }; }, g0);
+  check('so is a grenade; and the player it goes off beside is wounded, put down to whoever threw it', (await B.ev(() => window.__k)) && ghostGr === 1 && grA.ghosts === 1 && grA.frags === 0 && grA.wounds >= 1 && grA.by === 'Friend' && grA.live === 0, JSON.stringify({ ghostGr, ...grA }));
+  await A.ev(() => { const g = window.__game, p = g.player; p.h.heal(); p.h.tough = 1.35; p.reset(p.x, p.z, p.yaw); });
+  await B.ev(() => { const g = window.__game, p = g.player; p.h.heal(); p.h.tough = 1; p.reset(p.x, p.z, p.yaw); });
+  await step(1);
   // talk
   await B.ev(() => window.__game.speech.playerSay('hello boss!'));
   await step(0.6);

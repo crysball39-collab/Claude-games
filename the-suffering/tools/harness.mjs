@@ -34,7 +34,9 @@ const TEST_ADMIN_KEY = 'a3dab8f423c533b19fb171f54f029af9d8fd56ece286cb379710baa0
 async function prep(page, logs, claude) {
   await page.addInitScript((keys) => { window.__TS_ADMIN_KEYS = keys; }, [TEST_ADMIN_KEY]);
   if (claude) await page.addInitScript(installMockClaude, claude);
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push('[' + m.type() + '] ' + m.text()); });
+  // (newer headless browsers copy the canvas to the screen by reading it back, and tell themselves off for it: that one
+  // notice is the browser's, not the game's)
+  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message .*GPU stall due to ReadPixels/.test(m.text())) logs.push('[' + m.type() + '] ' + m.text()); });
   page.on('pageerror', (e) => logs.push('[pageerror] ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
 }
 
