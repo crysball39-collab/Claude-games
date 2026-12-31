@@ -461,11 +461,11 @@ function launch(s, i) {
 }
 /** From a shard's feet to its middle (of the first kind of him). */
 const MID = 0.75;
-/** One of his shards, as a thing of its own. @param {State} s @param {number} i @param {Vector3} pos @param {Vector3} dir @returns {Entity | undefined} */
-export function shardAt(s, i, pos, dir) {
+/** A shard, as a thing of its own. @param {Dimension} dim @param {string} type @param {number} size how big it is beside Magmatizm's @param {number} i @param {Vector3} pos @param {Vector3} dir @returns {Entity | undefined} */
+export function newShard(dim, type, size, i, pos, dir) {
   let e;
   try {
-    e = s.e.dimension.spawnEntity(s.kind.shard, { x: pos.x, y: pos.y - MID * s.kind.size, z: pos.z });
+    e = dim.spawnEntity(type, { x: pos.x, y: pos.y - MID * size, z: pos.z });
     e.setProperty("zt:kind", SHAPE[i % 5]);
     aimAlong(e, dir);
     return e;
@@ -474,8 +474,12 @@ export function shardAt(s, i, pos, dir) {
     return undefined;
   }
 }
-/** Takes one to where its middle's to be. @param {State} s @param {Entity} e @param {Vector3} pos */
-export const shardTo = (s, e, pos) => glide(e, { x: pos.x, y: pos.y - MID * s.kind.size, z: pos.z });
+/** One of his. @param {State} s @param {number} i @param {Vector3} pos @param {Vector3} dir */
+export const shardAt = (s, i, pos, dir) => newShard(s.e.dimension, s.kind.shard, s.kind.size, i, pos, dir);
+/** Takes one to where its middle's to be. @param {Entity} e @param {number} size @param {Vector3} pos */
+export const moveShard = (e, size, pos) => glide(e, { x: pos.x, y: pos.y - MID * size, z: pos.z });
+/** @param {State} s @param {Entity} e @param {Vector3} pos */
+export const shardTo = (s, e, pos) => moveShard(e, s.kind.size, pos);
 /** One of the five is off him. @param {State} s @param {number} i @param {Vector3} pos @param {Vector3} dir @param {string} what it's to do */
 export function loosen(s, i, pos, dir, what) {
   const e = shardAt(s, i, pos, dir);

@@ -1,6 +1,6 @@
 // The Soul of Fire, which Magmatizm leaves when he goes to pieces (magmatizm.js). Whoever has it on
 // their hotbar or in their other hand is at home in fire: neither flames, nor lava, nor soul lava
-// do anything to them. And in the hand it does two of the things he did (crouch to switch, use to cast: wand.js):
+// do anything to them (nor to whoever has the Soul of Soul Fire: soul_of_soul_fire.js). And in the hand it does two of the things he did (crouch to switch, use to cast: wand.js):
 //   Laser Bullets    three bursts of three purple bolts, right where the player looks
 //   Beam of Light    a beam that goes with the player's eyes for four seconds, and sets on fire what it touches
 // Neither harms players, pets, villagers or golems, nor what a staff has raised.
@@ -102,12 +102,14 @@ function stop(id) {
 }
 
 // ---------------------------------------------------------------- at home in fire
-/** Those who have it on them. @type {Set<string>} */
+/** What does that for whoever has one of them on them. */
+const WARM = [ITEM, "zt:soul_of_soul_fire"];
+/** Those who have. @type {Set<string>} */
 const carriers = new Set();
 setAtHome((p) => carriers.has(p.id));
 /** @param {Player} p */
 function warm(p) {
-  if (!U.carries(p, ITEM)) {
+  if (!WARM.some((id) => U.carries(p, id))) {
     carriers.delete(p.id);
     return;
   }

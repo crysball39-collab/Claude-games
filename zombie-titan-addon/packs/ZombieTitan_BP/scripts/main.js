@@ -55,6 +55,7 @@ import * as SoulMagma from "./soul_magma.js";
 import * as SoulMagmatizm from "./soul_magmatizm.js";
 import * as SoulOfBlight from "./soul_of_blight.js";
 import * as SoulOfFire from "./soul_of_fire.js";
+import * as SoulOfSoulFire from "./soul_of_soul_fire.js";
 import * as Staff from "./staff.js";
 import * as Stun from "./stun.js";
 import * as Titan from "./titan.js";
@@ -247,6 +248,7 @@ world.afterEvents.entityDie.subscribe(
     Staff.onPlayerDeath(p.id);
     Dreaded.onPlayerDeath(p.id);
     SoulOfFire.onPlayerDeath(p.id);
+    SoulOfSoulFire.onPlayerDeath(p.id);
     SoulOfBlight.onPlayerDeath(p.id);
     Fires.putOut(p.id);
     Powers.forget(p.id);
@@ -322,6 +324,7 @@ function itemUsed({ source, itemStack }) {
   else if (id === Staff.ITEM) Staff.onUse(source);
   else if (id === Dreaded.ITEM) Dreaded.onUse(source);
   else if (id === SoulOfFire.ITEM) SoulOfFire.onUse(source);
+  else if (id === SoulOfSoulFire.ITEM) SoulOfSoulFire.onUse(source);
   else if (id === SoulOfBlight.ITEM) SoulOfBlight.onUse(source);
   else if (Totem.isTotem(id)) Totem.onUse(source);
   else if (id === "minecraft:bucket") Soul.bucketUsed(source);
@@ -431,6 +434,7 @@ world.afterEvents.playerLeave.subscribe(
     Gilded.forget(playerId);
     Soul.forgetPlayer(playerId);
     SoulOfFire.forgetPlayer(playerId);
+    SoulOfSoulFire.forgetPlayer(playerId);
     SoulOfBlight.forgetPlayer(playerId);
     Trials.forget(playerId);
     Totem.forgetPlayer(playerId);
@@ -481,6 +485,7 @@ const EACH_TICK = [
   ["Dreaded Staff", Dreaded.dreadedTick], ["Dread Tower", Dread.dreadTick], ["fires", Fires.firesTick], ["enchants", Powers.powersTick], ["enchanting table", Table.tableTick], ["Gilded Netherite", Gilded.gildedTick],
   ["soul lava", Soul.soulTick], ["soul magma", SoulMagma.soulMagmaTick], ["Nether", Nether.netherTick],
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
+  ["Soul of Soul Fire", SoulOfSoulFire.soulOfSoulFireTick],
   ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],
 ];
 system.runInterval(() => {

@@ -66,11 +66,17 @@ export const CFG = {
 };
 
 /**
- * What of these is about: circles that geysers are coming up out of (at: where; t: ticks since it was seen; wave: whom this lot's hit), the wheel (y: how
- * high; turn: where each of the five is round it; struck: when it last hit whom), and the splinters of his crown (from: how high it started; t: ticks since)
- * @typedef {{ marks: { at: Vector3, t: number, e: Entity | undefined, wave: Set<string> }[], wheel: { y: number, turn: { a: number, r: number }[], struck: Map<string, number> },
- *   rain: { e: Entity, at: Vector3, from: number, t: number, shaking: boolean }[], left: number, next: number, many: number }} Own
+ * Whose doing it is, his or a player's who has his soul (soul_of_soul_fire.js): by: who; ok: whom it may hurt; hurt, burn: how that's done; tone, loud: of its sounds
+ * @typedef {{ by: Entity, ok: (v: Entity) => boolean, hurt: (v: Entity, much: number) => void, burn: (v: Entity, seconds: number) => void, tone: number, loud: number }} Whose
  */
+/** A circle that a geyser's coming up out of: t ticks since it was seen; hit: whom it (and those that came with it) has hit. @typedef {{ at: Vector3, t: number, e: Entity | undefined, hit: Set<string> }} Mark */
+/** Something that comes down with its point first; from: how high it started; t ticks since. @typedef {{ e: Entity, at: Vector3, from: number, t: number, shaking: boolean }} Splinter */
+/**
+ * What of these is about: the circles, the wheel (y: how high; turn: where each of the five is round it; struck: when it last hit whom), and the splinters of his crown
+ * @typedef {{ marks: Mark[], wheel: { y: number, turn: { a: number, r: number }[], struck: Map<string, number> }, rain: Splinter[], left: number, next: number, many: number }} Own
+ */
+/** @param {State} s @returns {Whose} */
+const his = (s) => ({ by: s.e, ok: Magma.prey, hurt: (v, much) => U.hurt(v, much, s.e), burn: (v, seconds) => burn(v, seconds, s.e), tone: s.kind.tone, loud: 1 });
 /** @param {State} s @returns {Own} */
 function own(s) {
   s.own.marks ??= [];
@@ -95,7 +101,7 @@ function ahead(e, ticks) {
   }
 }
 /** The ground, or the lava, under a place that isn't in a wall. @param {Dimension} dim @param {Vector3} at @returns {Vector3 | undefined} */
-function under(dim, at) {
+export function under(dim, at) {
   try {
     if (dim.getBlockFromRay({ x: at.x, y: at.y + 1.2, z: at.z }, { x: 0, y: 1, z: 0 }, { maxDistance: 0.3, includeLiquidBlocks: false, includePassableBlocks: false })) return undefined;
   } catch {
@@ -105,7 +111,7 @@ function under(dim, at) {
   return y === undefined ? undefined : { x: at.x, y, z: at.z };
 }
 /** How much room there is over a place, up to so much. @param {Dimension} dim @param {Vector3} at @param {number} most */
-function over(dim, at, most) {
+export function over(dim, at, most) {
   try {
     const hit = dim.getBlockFromRay({ x: at.x, y: at.y + 0.6, z: at.z }, { x: 0, y: 1, z: 0 }, { maxDistance: most, includeLiquidBlocks: true, includePassableBlocks: false });
     return hit ? Math.max(0, hit.block.y - at.y) : most;
@@ -147,52 +153,59 @@ function mark(s) {
     const at = here.length < G.most ? under(dim, to) : undefined;
     if (!at || here.some((h) => U.dist2D(h, at) < G.wide * 1.2)) return;
     here.push(at);
-    o.marks.push({ at, t: 0, e: undefined, wave });
-    U.particle(dim, "zt:soul_magma_circle", U.onFloor(dim, at), { size: G.wide });
+    o.marks.push(circle(dim, at, G.wide, wave));
   };
   for (const v of all.slice(0, 5)) put(ahead(v, GEYSERS.wait * Magma.by(s, CFG.laser.lead)));
   const mids = all.length ? all.map((v) => v.location) : [s.e.location];
   for (let n = between(G.about); n > 0; n--) put(U.offsetFrom(mids[n % mids.length], U.rand(0, 360), U.rand(G.spread[0], G.spread[1])));
   if (here.length) Magma.say(s, "zt.soulmagma.seethe", here[0], 1.6);
 }
+/** One of them's there to be seen. @param {Dimension} dim @param {Vector3} at @param {number} wide @param {Set<string>} hit @returns {Mark} */
+export function circle(dim, at, wide, hit) {
+  U.particle(dim, "zt:soul_magma_circle", U.onFloor(dim, at), { size: wide });
+  return { at, t: 0, e: undefined, hit };
+}
+/**
+ * One of them, a tick on: it seethes, and then there's a column of soul lava on it, for whoever's there. (Those that are very big are hit once for all of it.)
+ * @param {Dimension} dim @param {Mark} m @param {{ damage: number, wide: number, high: number, up: number, fire: number }} G @param {number} wait ticks before it's up @param {Whose} whose
+ * @returns {boolean} whether there's more to come
+ */
+export function boil(dim, m, G, wait, whose) {
+  m.t++;
+  const up = m.t - wait;
+  if (up < 0) {
+    if (m.t % 4 === 1) U.particle(dim, "zt:soul_seethe", { x: m.at.x, y: m.at.y + 0.1, z: m.at.z }, { wide: G.wide * 0.8 });
+    return true;
+  }
+  if (up === 0) {
+    try {
+      m.e = dim.spawnEntity(GEYSER, m.at);
+    } catch {
+      /* it's hot there all the same */
+    }
+    U.particle(dim, "zt:soul_geyser_drops", m.at);
+    U.sound(dim, "zt.soulmagma.geyser", m.at, 1.6 * whose.loud, U.rand(1, 1.2) * whose.tone);
+    U.quake(dim, m.at, 12, 0.6 * whose.loud, 0.3);
+  }
+  if (up <= COLUMN.falls && up % 3 === 0) {
+    for (const v of U.livingAround(dim, { x: m.at.x, y: m.at.y + G.high / 2, z: m.at.z }, G.high / 2 + 5)) {
+      const l = v.location;
+      const size = U.bodySize(v);
+      if (m.hit.has(v.id) || U.dist2D(l, m.at) > G.wide + size.r * 0.6 || l.y > m.at.y + G.high || l.y + size.h < m.at.y - 0.6 || !whose.ok(v)) continue;
+      m.hit.add(v.id);
+      whose.hurt(v, G.damage);
+      U.knock(v, l.x - m.at.x || 0.1, l.z - m.at.z, 0.35, G.up);
+      whose.burn(v, G.fire);
+    }
+  }
+  if (up < COLUMN.gone) return true;
+  Magma.remove(m.e);
+  return false;
+}
 /** The circles, a tick on. @param {State} s */
 function tickMarks(s) {
   const o = own(s);
-  const G = CFG.geyser;
-  const dim = s.e.dimension;
-  for (const m of [...o.marks]) {
-    m.t++;
-    const up = m.t - GEYSERS.wait;
-    if (up < 0) {
-      if (m.t % 4 === 1) U.particle(dim, "zt:soul_seethe", { x: m.at.x, y: m.at.y + 0.1, z: m.at.z }, { wide: G.wide * 0.8 });
-      continue;
-    }
-    if (up === 0) {
-      try {
-        m.e = dim.spawnEntity(GEYSER, m.at);
-      } catch {
-        /* it's hot there all the same */
-      }
-      U.particle(dim, "zt:soul_geyser_drops", m.at);
-      Magma.say(s, "zt.soulmagma.geyser", m.at, 1.6, U.rand(1, 1.2));
-      U.quake(dim, m.at, 12, 0.6, 0.3);
-    }
-    if (up <= COLUMN.falls && up % 3 === 0) {
-      for (const v of U.livingAround(dim, { x: m.at.x, y: m.at.y + G.high / 2, z: m.at.z }, G.high / 2 + 3)) {
-        const l = v.location;
-        const size = U.bodySize(v);
-        if (m.wave.has(v.id) || U.dist2D(l, m.at) > G.wide + size.r * 0.6 || l.y > m.at.y + G.high || l.y + size.h < m.at.y - 0.6 || !Magma.prey(v)) continue;
-        m.wave.add(v.id);
-        U.hurt(v, G.damage, s.e);
-        U.knock(v, l.x - m.at.x || 0.1, l.z - m.at.z, 0.35, G.up);
-        burn(v, G.fire, s.e);
-      }
-    }
-    if (up >= COLUMN.gone) {
-      Magma.remove(m.e);
-      o.marks.splice(o.marks.indexOf(m), 1);
-    }
-  }
+  if (o.marks.length) o.marks = o.marks.filter((m) => boil(s.e.dimension, m, CFG.geyser, GEYSERS.wait, his(s)));
 }
 
 // ---------------------------------------------------------------- Wheel of Shards
@@ -300,63 +313,62 @@ function drop(s, n) {
   const e = Magma.shardAt(s, n, { x: at.x, y: from, z: at.z }, DOWN);
   if (!e) return;
   o.rain.push({ e, at, from, t: 0, shaking: false });
-  U.particle(dim, "zt:soul_magma_circle", U.onFloor(dim, at), { size: R.wide });
+  circle(dim, at, R.wide, new Set());
   if (n % 2 === 0) Magma.say(s, "zt.soulmagma.falling", at, 1.2, U.rand(1, 1.25));
+}
+/**
+ * One that's falling, or stuck, a tick on: it comes down on whoever's there, shakes, and bursts.
+ * @param {Dimension} dim @param {Splinter} r @param {{ damage: number, burst: number, blast: number, falls: number, wide: number, stuck: number, shaking: number, fire: number }} R
+ * @param {number} size how big it is beside Magmatizm's @param {Whose} whose @returns {boolean} whether there's more to come
+ */
+export function plunge(dim, r, R, size, whose) {
+  r.t++;
+  if (!U.isValid(r.e)) return false;
+  // (half its point goes in)
+  const stop = r.at.y + SHARD_TIP * size * 0.5;
+  const pos = { x: r.at.x, y: r.t < R.falls ? r.from + (stop - r.from) * (r.t / R.falls) ** 1.7 : stop, z: r.at.z };
+  Magma.moveShard(r.e, size, pos);
+  if (r.t < R.falls) {
+    if (r.t % 3 === 0) U.particle(dim, "zt:soul_magma_embers", pos);
+    return true;
+  }
+  if (r.t === R.falls) {
+    U.particle(dim, "zt:soul_clay_chips", r.at, { size: 0.8 });
+    U.particle(dim, "zt:soul_magma_burst", r.at, { size: 1.1 });
+    U.sound(dim, "zt.soulmagma.land", r.at, 1.4 * whose.loud, U.rand(0.95, 1.15) * whose.tone);
+    U.quake(dim, r.at, 9, 0.4 * whose.loud, 0.2);
+    strike(dim, r.at, R.wide, R.damage, R.fire, whose);
+  }
+  const stuck = r.t - R.falls;
+  if (stuck > R.stuck - R.shaking) Magma.shake(r, true);
+  else if (stuck % 8 === 4) U.particle(dim, "zt:soul_magma_embers", pos);
+  if (stuck < R.stuck) return true;
+  U.particle(dim, "zt:soul_magma_burst", pos, { size: 1.8 });
+  U.sound(dim, "zt.magma.crack", pos, 0.9 * whose.loud, 1.3 * whose.tone);
+  strike(dim, r.at, R.blast, R.burst, R.fire, whose);
+  shatter(dim, r);
+  return false;
+}
+/** Whoever's by it when it comes down, or bursts. @param {Dimension} dim @param {Vector3} at @param {number} wide @param {number} damage @param {number} fire @param {Whose} whose */
+function strike(dim, at, wide, damage, fire, whose) {
+  for (const v of U.livingAround(dim, at, wide + 5)) {
+    const l = v.location;
+    const size = U.bodySize(v);
+    if (U.dist2D(l, at) > wide + size.r * 0.6 || l.y > at.y + 3 || l.y + size.h < at.y - 0.6 || !whose.ok(v)) continue;
+    whose.hurt(v, damage);
+    U.knock(v, l.x - at.x || 0.1, l.z - at.z, 0.7, 0.3);
+    whose.burn(v, fire);
+  }
+}
+/** One goes to pieces. @param {Dimension} dim @param {Splinter} r */
+function shatter(dim, r) {
+  U.particle(dim, "zt:soul_clay_chips", { x: r.at.x, y: r.at.y + 0.8, z: r.at.z }, { size: 1.2 });
+  Magma.remove(r.e);
 }
 /** Those that are falling, and those that are stuck, a tick on. @param {State} s */
 function tickRain(s) {
   const o = own(s);
-  const R = CFG.rain;
-  const dim = s.e.dimension;
-  const point = SHARD_TIP * s.kind.size;
-  for (const r of [...o.rain]) {
-    r.t++;
-    if (!U.isValid(r.e)) {
-      o.rain.splice(o.rain.indexOf(r), 1);
-      continue;
-    }
-    // (half its point goes in)
-    const stop = r.at.y + point * 0.5;
-    const pos = { x: r.at.x, y: r.t < R.falls ? r.from + (stop - r.from) * (r.t / R.falls) ** 1.7 : stop, z: r.at.z };
-    Magma.shardTo(s, r.e, pos);
-    if (r.t < R.falls) {
-      if (r.t % 3 === 0) U.particle(dim, "zt:soul_magma_embers", pos);
-      continue;
-    }
-    if (r.t === R.falls) {
-      U.particle(dim, "zt:soul_clay_chips", r.at, { size: 0.8 });
-      U.particle(dim, "zt:soul_magma_burst", r.at, { size: 1.1 });
-      Magma.say(s, "zt.soulmagma.land", r.at, 1.4, U.rand(0.95, 1.15));
-      U.quake(dim, r.at, 9, 0.4, 0.2);
-      strike(s, r.at, R.wide, R.damage);
-    }
-    const stuck = r.t - R.falls;
-    if (stuck > R.stuck - R.shaking) Magma.shake(r, true);
-    else if (stuck % 8 === 4) U.particle(dim, "zt:soul_magma_embers", pos);
-    if (stuck < R.stuck) continue;
-    U.particle(dim, "zt:soul_magma_burst", pos, { size: 1.8 });
-    Magma.say(s, "zt.magma.crack", pos, 0.9, 1.3);
-    strike(s, r.at, R.blast, R.burst);
-    shatter(s, r);
-  }
-}
-/** Whoever's by it when it comes down, or bursts. @param {State} s @param {Vector3} at @param {number} wide @param {number} damage */
-function strike(s, at, wide, damage) {
-  for (const v of U.livingAround(s.e.dimension, at, wide + 3)) {
-    const l = v.location;
-    const size = U.bodySize(v);
-    if (U.dist2D(l, at) > wide + size.r * 0.6 || l.y > at.y + 3 || l.y + size.h < at.y - 0.6 || !Magma.prey(v)) continue;
-    U.hurt(v, damage, s.e);
-    U.knock(v, l.x - at.x || 0.1, l.z - at.z, 0.7, 0.3);
-    burn(v, CFG.rain.fire, s.e);
-  }
-}
-/** One goes to pieces. @param {State} s @param {Own["rain"][0]} r */
-function shatter(s, r) {
-  const o = own(s);
-  U.particle(s.e.dimension, "zt:soul_clay_chips", { x: r.at.x, y: r.at.y + 0.8, z: r.at.z }, { size: 1.2 });
-  Magma.remove(r.e);
-  o.rain.splice(o.rain.indexOf(r), 1);
+  if (o.rain.length) o.rain = o.rain.filter((r) => plunge(s.e.dimension, r, CFG.rain, s.kind.size, his(s)));
 }
 
 // ---------------------------------------------------------------- Soul Gaze
@@ -479,7 +491,8 @@ export const KIND = {
     const r = own(s).rain.find((o) => o.e.id === e.id);
     if (!r) return false;
     if (r.t > CFG.rain.falls) {
-      shatter(s, r);
+      shatter(s.e.dimension, r);
+      own(s).rain = own(s).rain.filter((o) => o !== r);
       Magma.reel(s, { x: r.at.x, y: r.at.y + 0.8, z: r.at.z }, who);
     }
     return true;

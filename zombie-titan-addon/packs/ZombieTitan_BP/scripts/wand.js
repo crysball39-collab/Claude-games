@@ -117,7 +117,9 @@ export class Wand {
       const it = slot?.getItem();
       if (slot && it && it.typeId === this.make.item && it.getLore().length === 0) {
         const { dark, light, abilities } = this.make;
-        it.setLore([`${dark}Crouch§7: switch ability`, `${dark}Use§7: cast it`, ...abilities.map((a) => `${light}${a.name} §7- ${a.lore}`)]);
+        // (what it does goes under its name, if there's no room for it beside it)
+        it.setLore(U.lore([`${dark}Crouch§7: switch ability`, `${dark}Use§7: cast it`,
+          ...abilities.flatMap((a) => (`${light}${a.name} §7- ${a.lore}`.length > 50 ? [light + a.name, "§7 " + a.lore] : [`${light}${a.name} §7- ${a.lore}`]))]));
         slot.setItem(it);
       }
     } catch {

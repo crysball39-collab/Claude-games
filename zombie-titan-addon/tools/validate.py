@@ -647,7 +647,7 @@ def main():
     for pid in set(re.findall(r'"(zt:[a-z_]*[a-z])"', scripts)):  # (ids built from a prefix like "zt:gum_" skipped)
         if pid.startswith("zt:") and pid not in pids and pid not in bp_ids and pid not in item_ids:
             if not pid.startswith("zt:as_") and pid not in ("zt:start_birth", "zt:end_birth", "zt:natural_spawns",
-                                                            "zt:looted", "zt:df_mode", "zt:last_natural_spawn", "zt:gum_gum",
+                                                            "zt:looted", "zt:soul_of_soul_fire_mode", "zt:df_mode", "zt:last_natural_spawn", "zt:gum_gum",
                                                             ) and pid not in all_props and pid not in block_ids \
                     and pid not in events and pid not in dynamic:
                 problem(f"script references unknown id {pid}")

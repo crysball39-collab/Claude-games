@@ -6,6 +6,7 @@ soul_magmatizm.js knows what sets him apart, soul_of_soul_fire.js is what he lea
   zt:soul_magmatizm_corpse, zt:soul_magma_shard, zt:soul_laser_bullet, zt:soul_light_beam   as the other's
   zt:soul_mini_shard   the small ones he calls up: 28 health, and what they hit burns with soul fire
   zt:soul_geyser       a column of soul lava, out of the ground
+  zt:soul_splinter     a small one of his shards: those that whoever has his soul calls up
   zt:soul_lava_totem   what calls him (thrown into a lake or an ocean of soul lava): a Lava Totem and a
                        Bucket of Soul Lava
   zt:soul_of_soul_fire what he leaves
@@ -23,13 +24,15 @@ from gen_crab_data import billboard, particle  # noqa: E402
 from gen_fallout_data import drop, register, several  # noqa: E402
 from gen_glowite_data import fade  # noqa: E402
 from gen_magmatizm_art import SCALE  # noqa: E402
-from gen_magmatizm_data import BP, FAR, MOB, NEAR, POT, RP, entity, one  # noqa: E402
+from gen_magmatizm_data import BP, FAR, MOB, NEAR, RP, entity, one  # noqa: E402
 from gen_nuke_data import acting, drifting, dump, event, int_prop, load  # noqa: E402
 from gen_soul_lava import fireproof  # noqa: E402
 from gen_soul_magmatizm_anims import A, ACTS, MINE, OTHER  # noqa: E402
 from gen_soul_magmatizm_art import SIZE  # noqa: E402
+from gen_tower_anims import keys  # noqa: E402
 
 HP = 1500
+SMALL = 0.6  # how big a player's shards are beside Magmatizm's (soul_of_soul_fire.js: SIZE)
 
 
 def another(name, new, change):
@@ -68,10 +71,16 @@ def entities():
         c["minecraft:collision_box"] = {"width": 1.0, "height": 1.7}
         c["minecraft:experience_reward"] = {"on_death": "query.last_hit_by_player ? 8 : 0"}
         c["minecraft:loot"] = {"table": "loot_tables/entities/soul_mini_shard.json"}
+    def splinter(e, c):
+        c["minecraft:collision_box"] = {"width": round(1.5 * SMALL, 1), "height": round(1.5 * SMALL, 1)}
+        c["minecraft:type_family"]["family"] = ["soul_splinter", "inanimate"]
+        # (as long as a player's wheel goes round, and a little)
+        c["minecraft:timer"]["time"] = 12
     same = lambda e, c: None  # noqa: E731
     another("magmatizm", "soul_magmatizm", boss)
     another("magmatizm_corpse", "soul_magmatizm_corpse", same)
     another("magma_shard", "soul_magma_shard", shard)
+    another("magma_shard", "soul_splinter", splinter)
     another("light_beam", "soul_light_beam", same)
     another("laser_bullet", "soul_laser_bullet", same)
     another("mini_shard", "soul_mini_shard", small)
@@ -115,6 +124,7 @@ def clients():
     as_his("magmatizm", "soul_magmatizm", SCALE * SIZE, boss)
     as_his("magmatizm_corpse", "soul_magmatizm_corpse", SCALE * SIZE, corpse)
     as_his("magma_shard", "soul_magma_shard", SCALE * SIZE)
+    as_his("magma_shard", "soul_splinter", SCALE * SMALL, lambda e: e.update(textures={"default": "textures/entity/zt_soul_magma_shard"}))
     as_his("laser_bullet", "soul_laser_bullet", 1.4)
     as_his("light_beam", "soul_light_beam", 4.0)
     as_his("mini_shard", "soul_mini_shard", 1.15, small)
@@ -133,6 +143,30 @@ def items():
     tap = {"minecraft:use_modifiers": {"use_duration": 0.3, "movement_modifier": 1.0}, "minecraft:hand_equipped": False}
     fireproof("zt:soul_lava_totem", {**tap, "minecraft:rarity": "epic", "minecraft:glint": True}, 1)
     fireproof("zt:soul_of_soul_fire", {**tap, "minecraft:rarity": "epic", "minecraft:cooldown": {"category": "zt_soul_of_soul_fire", "duration": 0.25, "type": "use"}}, 1, "equipment")
+    # the player's arm: down with a fist, and the ground opens; round, and the wheel's off; up, and it rains; and his eye held out before them
+    # (whoever's doing it sees their own hand move a little; the bolts and the beam are the Soul of Fire's: gen_magmatizm_data.py)
+    arm = lambda x, y=0, z=0: ["v.is_first_person ? 0 : %s" % x, "v.is_first_person ? 0 : %s" % y, "v.is_first_person ? 0 : %s" % z]  # noqa: E731
+    look = "(-88 + q.target_x_rotation)"
+    nil = [0, 0, 0]
+    P = "animation.zt.soul_of_soul_fire."
+    dump(RP, "animations/soul_of_soul_fire.animation.json", {"format_version": "1.10.0", "animations": {
+        P + "geysers": {"animation_length": 1.0, "bones": {
+            "rightArm": {"rotation": {"0.0": nil, "0.22": arm(-172, 0, 6), "0.34": arm(-172, 0, 6), "0.46": arm(-26, -8, 0), "0.8": arm(-26, -8, 0), "1.0": nil},
+                         "position": keys((0.0, nil), (0.22, [0, 1.3, 0]), (0.34, [0, 1.3, 0]), (0.46, [0, -1.6, 0.8]), (0.8, [0, -1.4, 0.6]), (1.0, nil))},
+            "leftArm": {"rotation": {"0.0": nil, "0.22": arm(-150, 0, -8), "0.34": arm(-150, 0, -8), "0.46": arm(-20, 8, 0), "0.8": arm(-20, 8, 0), "1.0": nil}}}},
+        P + "wheel": {"animation_length": 1.1, "bones": {
+            "rightArm": {"rotation": {"0.0": nil, "0.2": arm(-86, 62, 0), "0.5": arm(-86, -58, 0), "0.8": arm(-86, -58, 0), "1.1": nil},
+                         "position": keys((0.0, nil), (0.2, [-1.4, 0.3, 0]), (0.5, [1.6, 0.3, 0.4]), (0.8, [1.6, 0.2, 0.3]), (1.1, nil))},
+            "leftArm": {"rotation": {"0.0": nil, "0.2": arm(-60, 50, 0), "0.5": arm(-60, -48, 0), "0.8": arm(-60, -48, 0), "1.1": nil}}}},
+        P + "rain": {"animation_length": 1.8, "bones": {
+            "rightArm": {"rotation": {"0.0": nil, "0.25": arm(-178, 0, 8), "1.4": arm(-178, 0, 8), "1.8": nil},
+                         "position": keys((0.0, nil), (0.25, [0, 1.5, 0]), (0.8, [0, 1.7, 0]), (1.4, [0, 1.5, 0]), (1.8, nil))},
+            "leftArm": {"rotation": {"0.0": nil, "0.25": arm(-150, 0, -14), "1.4": arm(-150, 0, -14), "1.8": nil}}}},
+        P + "gaze": {"animation_length": 1.4, "bones": {
+            "rightArm": {"rotation": {"0.0": nil, "0.25": arm("(-104 + q.target_x_rotation)", -34), "0.62": arm("(-104 + q.target_x_rotation)", -34), "0.72": arm(look, -10), "1.1": arm(look, -10), "1.4": nil},
+                         "position": keys((0.0, nil), (0.25, [0.6, 0.6, -1.2]), (0.62, [0.8, 0.8, -1.4]), (0.72, [0, 0.4, 1.6]), (1.1, [0, 0.2, 1.0]), (1.4, nil))},
+            "leftArm": {"rotation": {"0.0": nil, "0.25": arm("(-104 + q.target_x_rotation)", 34), "0.62": arm("(-104 + q.target_x_rotation)", 34), "0.72": arm(look, 26), "1.1": arm(look, 26), "1.4": nil}}}},
+    }})
     # the bucket's left over, as a cake's are; the two may lie beside each other, or either on top
     key = {"T": {"item": "zt:lava_totem"}, "B": {"item": "zt:soul_lava_bucket"}}
     for name, rows in (("soul_lava_totem", ["TB"]), ("soul_lava_totem_under", ["T", "B"]), ("soul_lava_totem_over", ["B", "T"])):
@@ -247,6 +281,7 @@ NAMES = {
     "entity.zt:soul_magmatizm.name": "Soul Magmatizm",
     "entity.zt:soul_magmatizm_corpse.name": "Soul Magmatizm",
     "entity.zt:soul_magma_shard.name": "Soul Magmatizm's Shard",
+    "entity.zt:soul_splinter.name": "Soul Splinter",
     "entity.zt:soul_laser_bullet.name": "Soul Laser Bullet",
     "entity.zt:soul_light_beam.name": "Beam of Soul Light",
     "entity.zt:soul_mini_shard.name": "Soul Mini Shard",

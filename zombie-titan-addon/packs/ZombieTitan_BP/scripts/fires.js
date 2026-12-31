@@ -45,9 +45,16 @@ export function setGuard(fn) {
   guard = fn;
 }
 
+/** Whom one of these fires doesn't take hold of at all (soul_of_soul_fire.js knows). @type {(e: Entity, look: Look) => boolean} */
+let safe = () => false;
+/** @param {typeof safe} fn */
+export function setSafe(fn) {
+  safe = fn;
+}
+
 /** Sets somebody on fire (or keeps them burning). @param {Entity} e @param {Entity | undefined} by @param {Look} look @param {Burn} o */
 export function ignite(e, by, look, o) {
-  if (!U.isValid(e) || wet(e)) return;
+  if (!U.isValid(e) || wet(e) || safe(e, look)) return;
   const now = system.currentTick;
   const b = burning.get(e.id);
   if (b) {
@@ -71,7 +78,7 @@ export function putOut(id) {
 export function firesTick(tick) {
   if (!burning.size) return;
   for (const [id, b] of [...burning]) {
-    if (!U.isValid(b.e) || tick >= b.until) {
+    if (!U.isValid(b.e) || tick >= b.until || safe(b.e, b.look)) {
       burning.delete(id);
       continue;
     }

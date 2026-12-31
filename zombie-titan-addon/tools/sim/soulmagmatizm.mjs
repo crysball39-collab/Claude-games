@@ -32,6 +32,7 @@ const Magma = await import("./scripts/magmatizm.js");
 const Mine = await import("./scripts/soul_magmatizm.js");
 const Shape = await import("./scripts/soul_magmatizm_shape.js");
 const Totem = await import("./scripts/lava_totem.js");
+const Soul = await import("./scripts/soul_of_soul_fire.js");
 const Fires = await import("./scripts/fires.js");
 const Serpent = await import("./scripts/lava_serpent.js");
 const U = await import("./scripts/util.js");
@@ -80,6 +81,17 @@ function tender(e) {
 const still = { x: SHORE + 6.5, y: 32, z: 0.5 };
 const p = tender(new Player(nether, { ...still }));
 nether.entities.push(p);
+// (up and down as well: the simulator's players only look round)
+p.getViewDirection = () => {
+  const f = U.forward(p.rotation.y);
+  const down = p.rotation.x * U.DEG;
+  return { x: f.x * Math.cos(down), y: -Math.sin(down), z: f.z * Math.cos(down) };
+};
+/** The player looks at a place. */
+const look = (to) => {
+  const h = p.getHeadLocation();
+  p.rotation = { x: -Math.asin(U.norm(U.sub(to, h)).y) / U.DEG, y: U.yawTo(h, to) };
+};
 sim.items = true;
 const hand = p.components["minecraft:equippable"].slots;
 const bag = p.components["minecraft:inventory"].container;
@@ -467,10 +479,6 @@ console.log("Soul Gaze");
 {
   p.location = { ...still };
   at(SHORE - 7, 33.6, 0.5);
-  const look = (to) => {
-    const h = p.getHeadLocation();
-    p.rotation = { x: -Math.asin(U.norm(U.sub(to, h)).y) / U.DEG, y: U.yawTo(h, to) };
-  };
   hpOf().setCurrentValue(1000);
   let n = log.messages.length;
   let blind = 0;
@@ -603,6 +611,231 @@ console.log("his end");
   g.remove();
   runTicks(2);
   check(!Magma.states().size, "taken away, he's forgotten");
+}
+
+// ---------------------------------------------------------------- the Soul of Soul Fire
+console.log("the Soul of Soul Fire");
+{
+  for (const o of nether.entities) if (o !== p && o.valid) o.remove();
+  Fires.fires().clear();
+  runTicks(2);
+  const X = SHORE + 12.5;
+  p.location = { x: X, y: 32, z: 0.5 };
+  p.rotation = { x: 0, y: -90 };
+  p.isSneaking = false;
+  p.effects = [];
+  /** Those who stay where they're put, and never die of it. @type {{ o: any, to: any }[]} */
+  const there = [];
+  const put = (type, dx, dz, tame = false) => {
+    const o = tender(nether.spawnEntity(type, { x: X + dx, y: 32, z: 0.5 + dz }));
+    o.damageTaken = 0;
+    o.flung = 0;
+    // (or a zombie's gone after the first blow)
+    const health = o.getComponent("minecraft:health");
+    health.max = health.value = 500;
+    const raw = o.applyKnockback?.bind(o);
+    o.applyKnockback = (h, v) => {
+      o.flung = Math.max(o.flung, v);
+      return raw?.(h, v);
+    };
+    there.push({ o, to: { x: X + dx, y: 32, z: 0.5 + dz }, tame });
+    return o;
+  };
+  const keep = () => {
+    heal();
+    for (const { o, to } of there) {
+      if (!o.valid) continue;
+      o.getComponent("minecraft:health")?.resetToMaxValue();
+      o.location = { ...to };
+    }
+  };
+  const pass = (n, each) => runTicks(n, () => {
+    keep();
+    return each?.();
+  });
+  const clear = () => {
+    for (const { o } of there.splice(0)) if (o.valid) o.remove();
+    Fires.fires().clear();
+  };
+  /** One of its abilities, used at once. */
+  const cast = (mode) => {
+    const st = Soul.state(p);
+    st.mode = mode;
+    st.ready = Soul.MODES.map(() => 0);
+    st.lastUse = -99;
+    use();
+  };
+  let n = log.messages.length;
+  hold(new ItemStack(Soul.ITEM, 1));
+  pass(25);
+  const lore = hand.Mainhand.getLore().map((l) => l.replace(/§./g, ""));
+  trace(JSON.stringify(lore));
+  check(said(n, /Soul of Soul Fire.*Soul Bullets/s) && Soul.MODES.every((m) => lore.some((l) => l.includes(m))), "taken in the hand, it says what it does, and it's all written on it");
+  const seen = [];
+  for (let k = 0; k < 6; k++) {
+    p.isSneaking = true;
+    pass(2);
+    p.isSneaking = false;
+    pass(2);
+    seen.push(Soul.state(p).mode);
+  }
+  check(seen.join() === "1,2,3,4,5,0", `crouching goes through all six of what it does (${Soul.MODES.join(", ")})`);
+  const moves = Object.keys(pack("ZombieTitan_RP/animations/soul_of_soul_fire.animation.json").animations).concat(Object.keys(pack("ZombieTitan_RP/animations/soul_of_fire.animation.json").animations));
+  const a0 = log.animations.length;
+
+  // the bolts
+  let foe = put("zt:dread_knight", 10, 0);
+  let friend = put("minecraft:villager_v2", 5, 0);
+  const shots = new Set();
+  look(U.centerOf(foe));
+  cast(0);
+  pass(60, () => {
+    for (const o of all("zt:soul_laser_bullet")) shots.add(o.id);
+  });
+  const C = Soul.CFG;
+  trace("bolts", foe.damageTaken);
+  check(shots.size === 9 && foe.damageTaken >= 9 * C.boltDamage - 9 && friend.damageTaken === 0, `Soul Bullets: nine bolts, twice as hard as the Soul of Fire's (${foe.damageTaken}), and past a villager who's in the way`);
+  check(Fires.fires().has(foe.id) && !Fires.fires().has(friend.id), "burning with soul fire");
+  clear();
+  // the beam
+  foe = put("zt:dread_knight", 14, 0);
+  friend = put("minecraft:villager_v2", 7, 0);
+  let lit = 0;
+  look(U.centerOf(foe));
+  cast(1);
+  pass(100, () => {
+    lit += all(Mine.RAY).length;
+  });
+  trace("beam", foe.damageTaken, lit);
+  check(lit >= C.beamTicks - 2 && lit <= C.beamTicks + 1 && !all(Mine.RAY).length && foe.damageTaken >= 7 * C.beamDamage - 8 && friend.damageTaken === 0, `Soul Beam: ${(lit / 20).toFixed(1)} seconds of it (${foe.damageTaken})`);
+  clear();
+  // geysers
+  const some = [put("minecraft:zombie", 10, 0), put("minecraft:zombie", 16, 5), put("minecraft:skeleton", 12, -5)];
+  const behind = put("minecraft:zombie", -8, 0);
+  friend = put("minecraft:villager_v2", 10.6, 0.4);
+  p.rotation = { x: 0, y: -90 };
+  cast(2);
+  let up = 0;
+  pass(50, () => {
+    up = Math.max(up, all(Mine.GEYSER).length);
+  });
+  trace("geysers", up, some.map((o) => o.damageTaken + "/" + o.flung));
+  check(up === 3 && some.every((o) => o.damageTaken > C.geyser.damage && o.damageTaken < C.geyser.damage * 1.5 && o.flung > 0.8) && !all(Mine.GEYSER).length, "Soul Geysers: one under each of those before the player, and up they go");
+  check(behind.damageTaken === 0 && friend.damageTaken === 0, "not whoever's behind them, nor the villager beside");
+  clear();
+  up = 0;
+  cast(2);
+  pass(60, () => {
+    up = Math.max(up, all(Mine.GEYSER).length);
+  });
+  check(up >= 3, `with nobody there, a row of them (${up} at a time)`);
+  // the wheel
+  foe = put("zt:dread_knight", 2.6, 0);
+  const far = put("minecraft:zombie", 0, 7.5);
+  friend = put("minecraft:villager_v2", 0, -3);
+  cast(3);
+  let on = 0;
+  let out = 0;
+  pass(40, () => {
+    if (all(Soul.SPLINTER).length === 5) on++;
+    for (const o of all(Soul.SPLINTER)) out = Math.max(out, U.dist2D(o.location, p.location));
+  });
+  // (a sword in the hand meanwhile)
+  hold(new ItemStack("minecraft:iron_sword", 1));
+  bag.setItem(3, new ItemStack(Soul.ITEM, 1));
+  pass(190, () => {
+    if (all(Soul.SPLINTER).length === 5) on++;
+    for (const o of all(Soul.SPLINTER)) out = Math.max(out, U.dist2D(o.location, p.location));
+  });
+  trace("wheel", on, out.toFixed(1), foe.damageTaken);
+  check(on >= C.wheelTicks - 3 && on <= C.wheelTicks + 1 && !all(Soul.SPLINTER).length && out > 3.6 && out < 5.2, `Wheel of Shards: five of them round the player for ${(on / 20).toFixed(0)} seconds, up to ${out.toFixed(1)} blocks off, even with a sword in the hand`);
+  check(foe.damageTaken >= 6 * C.wheelDamage && far.damageTaken === 0 && friend.damageTaken === 0, `cutting whoever comes near (${foe.damageTaken}), not the villager`);
+  bag.setItem(3, undefined);
+  hold(new ItemStack(Soul.ITEM, 1));
+  pass(12);
+  clear();
+  // the rain
+  foe = put("zt:dread_knight", 18, 3);
+  const beside = put("minecraft:zombie", 20, 0);
+  friend = put("minecraft:villager_v2", 18, 0.5);
+  look({ x: X + 18, y: 32, z: 2 });
+  cast(4);
+  const fell = new Set();
+  pass(130, () => {
+    for (const o of all(Soul.SPLINTER)) fell.add(o.id);
+  });
+  trace("rain", fell.size, foe.damageTaken, beside.damageTaken);
+  check(fell.size >= C.splinters - 3 && !all(Soul.SPLINTER).length, `Soul Rain: ${fell.size} splinters come down where the player looks, and none's left`);
+  check(foe.damageTaken >= 3 * C.rain.damage && beside.damageTaken >= C.rain.damage && friend.damageTaken === 0, `on whoever's there (${foe.damageTaken} and ${beside.damageTaken})`);
+  clear();
+  // the gaze
+  foe = put("zt:dread_knight", 12, 0);
+  const side = put("minecraft:zombie", 10, 5);
+  const back = put("minecraft:zombie", -6, 0);
+  friend = put("minecraft:villager_v2", 8, -2);
+  p.rotation = { x: 0, y: -90 };
+  const hp = p.getComponent("minecraft:health");
+  cast(5);
+  runTicks(4, keep);
+  hp.setCurrentValue(10);
+  runTicks(22, () => {
+    for (const { o, to } of there) o.location = { ...to };
+  });
+  trace("gaze", foe.damageTaken, side.damageTaken, hp.currentValue);
+  check(foe.damageTaken >= C.gazeDamage && side.damageTaken >= C.gazeDamage && back.damageTaken === 0 && friend.damageTaken === 0, `Soul Gaze: it burns those before the player (${foe.damageTaken}), not those behind`);
+  check(!!foe.getEffect?.("slowness") && !!foe.getEffect?.("weakness"), "leaves them dazed");
+  check(hp.currentValue === 10 + 2 * C.heals, `and heals the player for each (${hp.currentValue - 10})`);
+  clear();
+  const played = [...new Set(log.animations.slice(a0).map(([, o]) => o))].filter((o) => /soul_of/.test(o));
+  check(played.length === 6 && played.every((o) => moves.includes(o)), "each with a movement of the arms that the pack has");
+  n = log.messages.length;
+  use();
+  check(said(n, /recharging/), "then it has to rest");
+  // put away in the middle of the beam
+  cast(1);
+  pass(10);
+  const was = all(Mine.RAY).length;
+  hold(undefined);
+  pass(2);
+  check(was === 1 && !all(Mine.RAY).length, "put away, the beam stops");
+  // dead in the middle of the wheel
+  hold(new ItemStack(Soul.ITEM, 1));
+  pass(12);
+  cast(3);
+  pass(20);
+  const five = all(Soul.SPLINTER).length;
+  Soul.onPlayerDeath(p.id);
+  check(five === 5 && !all(Soul.SPLINTER).length, "dead, their wheel's gone");
+}
+{
+  // at home in fire, and in soul fire
+  hold(undefined);
+  runTicks(12, heal);
+  Fires.fires().clear();
+  const deep = { x: LAKE.x, y: 30, z: LAKE.z };
+  p.location = { ...deep };
+  hurts.length = 0;
+  runTicks(100, heal);
+  const without = hurts.length;
+  p.location = { ...still };
+  runTicks(20, heal);
+  Fires.ignite(p, undefined, Fires.SOUL, { ticks: 200, damage: 2 });
+  const caught = Fires.fires().has(p.id);
+  bag.setItem(5, new ItemStack(Soul.ITEM, 1));
+  runTicks(22);
+  check(caught && !Fires.fires().has(p.id), "on the hotbar, it puts soul fire out");
+  Fires.ignite(p, undefined, Fires.SOUL, { ticks: 200, damage: 2 });
+  check(!Fires.fires().has(p.id), "which doesn't take hold of them again");
+  Fires.ignite(p, undefined, Fires.GREEN, { ticks: 20, damage: 1 });
+  check(Fires.fires().has(p.id), "(the green one does)");
+  Fires.fires().clear();
+  p.location = { ...deep };
+  hurts.length = 0;
+  runTicks(100);
+  check(without >= 5 && hurts.length === 0 && !!p.effectInfo?.fire_resistance, `and lava, soul lava and fire don't hurt (without it: ${without} times in five seconds)`);
+  bag.setItem(5, undefined);
+  p.location = { ...still };
+  runTicks(20);
 }
 
 check(warnings.length === 0, `no warnings ${warnings.slice(0, 3).join(" | ")}`);

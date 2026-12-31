@@ -425,6 +425,27 @@ export function wrap(text) {
   const style = [...new Set(codes.match(/§[klo]/g) ?? [])].join("");
   return wrap(first) + "\n" + wrap(color + style + text.slice(best + 1));
 }
+/** What the game takes for a line of what's written on a thing (letters, its colors with them), and how many lines. */
+const LORE = { wide: 50, most: 20 };
+/** Lines to write on a thing, broken so that none's too long: the game throws them all out for one that is. @param {string[]} lines @returns {string[]} */
+export function lore(lines) {
+  /** @type {string[]} */
+  const out = [];
+  for (const line of lines) {
+    let rest = line;
+    while (rest.length > LORE.wide) {
+      const at = rest.lastIndexOf(" ", LORE.wide);
+      const cut = at > 6 ? at : LORE.wide;
+      const first = rest.slice(0, cut);
+      out.push(first);
+      // (it goes on in the color it had)
+      const color = first.match(/§[0-9a-gk-u]/g);
+      rest = (color ? color[color.length - 1] : "") + rest.slice(cut).trimStart();
+    }
+    out.push(rest);
+  }
+  return out.slice(0, LORE.most);
+}
 /** @param {Player} player @param {string} text */
 export function actionbar(player, text) {
   try {

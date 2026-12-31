@@ -1,0 +1,30 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:soul_splinter",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/zt_soul_magma_shard"
+			},
+			"geometry": {
+				"default": "geometry.zt.magma_shard"
+			},
+			"scripts": {
+				"scale": "1.20",
+				"animate": [
+					"fly"
+				]
+			},
+			"animations": {
+				"fly": "animation.zt.magma_shard.fly"
+			},
+			"render_controllers": [
+				"controller.render.zt.magma_shard"
+			]
+		}
+	}
+}

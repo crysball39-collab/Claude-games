@@ -6,7 +6,8 @@
 //   Blight Ray      three seconds of a beam that goes through everything there, and withers it
 //   Mind Crush      whatever's about the place the player looks at is lifted up, and thrown down
 // None of it harms players, pets, villagers or golems, nor what a staff has raised, nor a single block.
-import { system, world } from "@minecraft/server";
+import { world } from "@minecraft/server";
+import { FELT, between, blow, due, foes, off, reaches, seen, spot } from "./aim.js";
 import { foe } from "./allies.js";
 import * as U from "./util.js";
 import { Wand } from "./wand.js";
@@ -31,8 +32,6 @@ export const CFG = {
   // how far off it can be, how far about; when they're lifted, and when they're thrown down (ticks); and what that does
   crushFar: 44, crushWide: 8, crushLift: 5, crushSlam: 22, crushDamage: 120, crushRest: 320,
 };
-/** For so long after a blow (ticks) the game only counts what the next one's harder by. */
-const FELT = 10;
 
 const wand = new Wand({
   item: ITEM, title: "Soul of Blight", key: "zt:soul_of_blight_mode", dark: "§2", light: "§a", cooldown: "zt_soul_of_blight",
@@ -51,7 +50,7 @@ export const state = (p) => wand.state(p);
 /**
  * What each player is in the middle of, t ticks in; struck: when it last hurt whom; ray: the beam's body; marks: what the
  * rockets are for; felt: what those have done to whom (blow); at, held: where minds are being crushed, and whose
- * @typedef {{ p: Player, act: string, t: number, struck: Map<string, number>, ray?: Entity, marks?: Entity[], felt: Map<string, { at: number, sum: number }>, at?: Vector3, held?: Entity[] }} Busy
+ * @typedef {{ p: Player, act: string, t: number, struck: Map<string, number>, ray?: Entity, marks?: Entity[], felt: import("./aim.js").Felt, at?: Vector3, held?: Entity[] }} Busy
  */
 /** @type {Map<string, Busy>} */
 const busy = new Map();
@@ -65,50 +64,7 @@ export function onUse(p) {
   return !busy.has(p.id) && wand.use(p);
 }
 
-// ---------------------------------------------------------------- what's in the way
-/** How far something gets before a block stops it. @param {Dimension} dim @param {Vector3} from @param {Vector3} dir @param {number} far */
-function reaches(dim, from, dir, far) {
-  try {
-    const b = dim.getBlockFromRay(from, dir, { maxDistance: far, includeLiquidBlocks: false, includePassableBlocks: false });
-    if (b) return Math.min(far, U.len(U.sub({ x: b.block.x + b.faceLocation.x, y: b.block.y + b.faceLocation.y, z: b.block.z + b.faceLocation.z }, from)));
-  } catch {
-    /* as far as it goes */
-  }
-  return far;
-}
-/** How far somebody's body is from a line (some of them are thirty blocks high). @param {Entity} v @param {Vector3} a @param {Vector3} b */
-function off(v, a, b) {
-  const { r, h } = U.bodySize(v);
-  const l = v.location;
-  const n = Math.max(1, Math.ceil(h / 1.5));
-  let least = Infinity;
-  for (let k = 0; k < n; k++) least = Math.min(least, U.distToSegment({ x: l.x, y: l.y + ((k + 0.5) * h) / n, z: l.z }, a, b));
-  return least - r;
-}
-/** Whatever it may hurt about a place. @param {Player} p @param {Vector3} at @param {number} r @returns {Entity[]} */
-const foes = (p, at, r) => U.livingAround(p.dimension, at, r).filter((/** @type {Entity} */ v) => v.id !== p.id && foe(v));
-/** Whatever it may hurt that's in the way from a to b, the nearest first. @param {Player} p @param {Vector3} a @param {Vector3} b @param {number} wide */
-function between(p, a, b, wide) {
-  const d = U.sub(b, a);
-  return foes(p, U.scale(U.add(a, b), 0.5), U.len(d) / 2 + 16)
-    .filter((v) => off(v, a, b) <= wide)
-    .sort((x, y) => U.dist2D(x.location, a) - U.bodySize(x).r - U.dist2D(y.location, a) + U.bodySize(y).r);
-}
-/** Is it time to hurt this one again? @param {Busy} b @param {Entity} v @param {number} now */
-function due(b, v, now) {
-  if (now - (b.struck.get(v.id) ?? -99) < FELT) return false;
-  b.struck.set(v.id, now);
-  return true;
-}
-/** One of several blows right after each other: each is as hard as those before it and itself, and so every one's felt. @param {Player} p @param {Busy["felt"]} felt @param {Entity} v @param {number} much */
-function blow(p, felt, v, much) {
-  const now = system.currentTick;
-  const last = felt.get(v.id);
-  const on = last && now - last.at < FELT ? last : { at: now, sum: 0 };
-  on.sum += much;
-  felt.set(v.id, on);
-  U.hurt(v, on.sum, p);
-}
+// ---------------------------------------------------------------- its bodies
 /** @param {Entity | undefined} e */
 function remove(e) {
   try {
@@ -148,7 +104,7 @@ function guns(b, tick) {
   if (far > 1.5) U.particle(dim, "zt:osma_tracer", from, { dir, len: far, size: 0.5 });
   U.particle(dim, "zt:osma_hit", tip, { size: 0.35 });
   if (n % 4 === 0) U.sound(dim, "zt.soul_of_blight.gun", from, 0.8, U.rand(0.92, 1.1));
-  if (first && due(b, first, tick)) U.hurt(first, CFG.gunDamage, p);
+  if (first && due(b.struck, first, tick)) U.hurt(first, CFG.gunDamage, p);
   return n < CFG.gunTicks;
 }
 
@@ -159,22 +115,6 @@ function guns(b, tick) {
  */
 /** @type {Set<Rocket>} */
 const flying = new Set();
-/** What's near where a player looks, whatever's nearest to the middle of it first. @param {Player} p @param {Vector3} dir @returns {Entity[]} */
-function seen(p, dir) {
-  const eyes = p.getHeadLocation();
-  const how = (/** @type {Entity} */ v) => {
-    const to = U.norm(U.sub(U.centerOf(v), eyes));
-    return Math.acos(Math.max(-1, Math.min(1, to.x * dir.x + to.y * dir.y + to.z * dir.z))) / U.DEG;
-  };
-  // (somebody very big, and near, is under the crosshair whichever part of him one looks at)
-  const right = (/** @type {Entity} */ v) => off(v, eyes, U.add(eyes, U.scale(dir, CFG.rocketFar))) <= 0;
-  return foes(p, eyes, CFG.rocketFar)
-    .map((v) => ({ v, off: right(v) ? 0 : how(v) + (U.clearLine(p.dimension, eyes, U.centerOf(v)) ? 0 : 20) }))
-    .filter((x) => x.off <= CFG.rocketSees)
-    .sort((x, y) => x.off - y.off)
-    .slice(0, CFG.rockets)
-    .map((x) => x.v);
-}
 /** @param {Busy} b @returns {boolean} */
 function rockets(b) {
   const { p } = b;
@@ -183,7 +123,7 @@ function rockets(b) {
   if (n < 0 || n % CFG.rocketEvery) return true;
   const k = n / CFG.rocketEvery;
   const { from, dir } = U.aimFrom(p, wand.tip(p), foe, CFG.rocketFar);
-  b.marks ??= seen(p, U.norm(p.getViewDirection()));
+  b.marks ??= seen(p, U.norm(p.getViewDirection()), CFG.rocketFar, CFG.rocketSees, CFG.rockets);
   const marks = b.marks.filter((v) => U.isValid(v));
   // up, and to one side or the other: and from there it finds its way
   const side = U.scale(U.rightOf(p.getRotation().y), (k % 2 ? -1 : 1) * (0.35 + 0.15 * (k % 3)));
@@ -272,7 +212,7 @@ function ray(b, tick) {
   if (tick % 2 === 0) U.particle(dim, "zt:blight_drip", tip, { size: 1.1 });
   if (tick % 6 === 0) U.particle(dim, "zt:blight_splash", tip, { radius: 1.2 });
   for (const v of between(p, from, tip, CFG.rayWide)) {
-    if (!due(b, v, tick)) continue;
+    if (!due(b.struck, v, tick)) continue;
     U.hurt(v, CFG.rayDamage, p);
     U.particle(dim, "zt:blight_splash", U.centerOf(v), { radius: 1 });
     try {
@@ -292,11 +232,7 @@ function crush(b, tick) {
   const r = CFG.crushWide;
   if (b.t === 1) {
     // where they look: at somebody, or at the ground
-    const eyes = p.getHeadLocation();
-    const dir = U.norm(p.getViewDirection());
-    const far = reaches(dim, eyes, dir, CFG.crushFar);
-    const tip = U.add(eyes, U.scale(dir, far));
-    const at = between(p, eyes, tip, 0.4)[0]?.location ?? tip;
+    const at = spot(p, CFG.crushFar);
     b.at = { x: at.x, y: U.groundY(dim, at.x, at.z, at.y + 1, 24) ?? at.y, z: at.z };
     U.particle(dim, "zt:mind_circle", U.onFloor(dim, b.at, 0.1), { radius: r, life: CFG.crushSlam / 20 });
     U.sound(dim, "zt.soul_of_blight.lift", b.at, 1.2, 1);

@@ -344,6 +344,9 @@ export class ItemStack {
     return this.lore;
   }
   setLore(l) {
+    // (as the game does)
+    if ((l?.length ?? 0) > 20) throw new Error("more than 20 lines of lore");
+    for (const line of l ?? []) if (line.length > 50) throw new Error(`a line of lore longer than 50: ${line}`);
     this.lore = l ?? [];
   }
   getDynamicProperty(k) {
