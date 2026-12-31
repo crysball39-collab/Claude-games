@@ -4,9 +4,9 @@
 
      npm install
      node tools/build.mjs                 -> dist/the-suffering.html
-     node tools/build.mjs --page out.html    the same game as bare page content,
-                                             for hosts that supply their own
-                                             <html> and <head>
+     node tools/build.mjs --page out.html    the same game as the page that is
+                                             published, in the plain wrapper it
+                                             is served in there
    ========================================================================== */
 import { build } from 'esbuild';
 import fs from 'node:fs';
@@ -39,9 +39,14 @@ if (body.includes('src/main.js')) throw new Error('could not remove the module s
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 const pageAt = process.argv.indexOf('--page');
 if (pageAt > 0) {
-  // content only: the host wraps it in its own document
+  // the wrapper first (clear of a phone's notch and home bar, and no margins), then the game
   const out = path.resolve(process.argv[pageAt + 1]);
-  const page = `<title>The Suffering</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n${css}\n</style>\n${body}\n<script>\n${js}\n</script>\n`;
+  const wrap = ':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
+  // what it is, for somebody looking for it by description
+  const about = 'The Suffering is a 3D physics sandbox game set in a small city, played on a phone or a computer. You walk, drive, fly, fight and shoot, and spawn people, cars, weapons and objects; everybody is a ragdoll with realistic injuries and a mind of their own, and police, S.W.A.T. and the army come after you as your wanted stars rise. A plain, blocky 3D city seen over the shoulder, with touch controls or keyboard and mouse. An open-world ragdoll shooter with violence and gore, alone, with friends on a server, or with bots.';
+  if (about.length >= 600) throw new Error('the description of the page has to be under 600 characters');
+  const page = `<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>${wrap}</style></head><body>\n`
+    + `<title>The Suffering</title>\n<meta name="claude:search" content="${about}">\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n${css}\n</style>\n${body}\n<script>\n${js}\n</script>\n\n</body></html>`;
   fs.writeFileSync(out, page);
   console.log(`wrote ${out}  (${kb(page.length)})`);
 } else {
