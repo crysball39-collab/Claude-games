@@ -257,7 +257,23 @@ function auditFont() {
     g3.x=g.pac.x; g3.y=g.pac.y;
     const lives2=g.lives; g.collisionCheck();
     ok('godmode survives a ghost', g.lives===lives2 && g.state==='playing');
-    MO.dev.unlocked=false; MO.dev.god=false; MO.dev.speed=1;
+    { // the level picker: 1 to 21, then 256, wrapping both ways
+      MO.openDev(g); MO.dev.level=1;
+      const offered=[MO.dev.level];
+      for (let i=0;i<21;i++){ MO.handleInput(g,'right'); offered.push(MO.dev.level); }
+      ok('level select offers 1 to 21 and then 256',
+         offered.join()===[...Array(21).keys()].map(i=>i+1).concat(256).join(), offered.join(' '));
+      MO.handleInput(g,'right');
+      const after=MO.dev.level;
+      MO.handleInput(g,'left');
+      ok('256 is one press left of 1', after===1 && MO.dev.level===256, after+' then '+MO.dev.level);
+      MO.dev.index=3; MO.handleInput(g,'select');         // START GAME
+      ok('level 256 starts, on the late-level table',
+         g.level===256 && g.state==='ready' && g.dotsRemaining===244 &&
+         g.spec.pacSpeed===0.90 && g.spec.ghostSpeed===0.95 && g.spec.frightTime===0,
+         'level='+g.level+' state='+g.state);
+    }
+    MO.dev.unlocked=false; MO.dev.god=false; MO.dev.speed=1; MO.dev.level=1;
     MO.state.enabled.rampage=false;
 
 
@@ -469,17 +485,58 @@ function auditFont() {
     ok('AI mode starts one player under autopilot', g.playerCount===1 && g.autoPlay);
     g.state='playing'; g.stateTime=0;
     const startDots=g.dotsRemaining;
-    let deaths=0, prevLives=g.lives, cleared=0;
+    let deaths=0, prevLives=g.lives, cleared=0, clearing=false;
+    const BACK={up:'down',down:'up',left:'right',right:'left'};
+    let facing=null, turnedAt=-1e9, turnBacks=0, dithers=0;
     for (let i=0;i<60*90;i++){                 // 90 simulated seconds, played out properly
       g.update(1/60);
+      if (g.state!=='playing') facing=null;
+      else {
+        if (facing && g.pac.dir===BACK[facing]){
+          turnBacks++;
+          if (i-turnedAt<=45) dithers++;       // back again within 3/4 of a second
+          turnedAt=i;
+        }
+        facing=g.pac.dir;
+      }
       if (g.lives<prevLives){ deaths++; }
       prevLives=g.lives;
       g.lives=Math.max(g.lives,3);             // keep it alive so the run continues
-      if (g.state==='levelclear') cleared++;
+      if (g.state==='levelclear' && !clearing) cleared++;   // once per level, not per frame
+      clearing = g.state==='levelclear';
     }
     const eaten=startDots-g.dotsRemaining+cleared*244;
     ok('autopilot actually plays', eaten>150, 'ate '+eaten+' dots, cleared '+cleared+' level(s) in 90s');
-    ok('autopilot survives reasonably', deaths<=6, deaths+' deaths in 90s');
+    ok('autopilot stays alive', deaths<=1, deaths+' deaths in 90s');
+    ok('autopilot does not shuffle on the spot', dithers<=3 && turnBacks<=30,
+       dithers+' double turn-backs, '+turnBacks+' turn-backs in all, in 90s');
+
+    // watching must not interfere: touching the maze used to turn him around
+    const box=g.canvas.getBoundingClientRect();
+    const swipe=(dx,dy)=>[['pointerdown',0],['pointermove',1],['pointerup',1]].forEach(([type,on])=>
+      g.canvas.dispatchEvent(new PointerEvent(type,{bubbles:true, buttons:1,
+        clientX:box.left+box.width/2+dx*on, clientY:box.top+box.height/2+dy*on})));
+    const steered=()=>[[-60,0],[60,0],[0,-60],[0,60]].filter(([dx,dy])=>{
+      g.pac.want='none'; swipe(dx,dy); return g.pac.want!=='none';
+    }).length;
+    const plan=g.pac.want;
+    ok('swiping the maze does not steer him in AI mode', steered()===0, steered()+'/4 swipes got through');
+    g.pac.want=plan;
+
+    // nor should an endless AI run replace the player's own best
+    const best=g.highScore, kept=localStorage.getItem('pacman.highscore');
+    g.addScore(best+50000);
+    ok('an AI score is shown but not saved as the high score',
+       g.highScore>best && localStorage.getItem('pacman.highscore')===kept,
+       'shown '+g.highScore+', saved '+localStorage.getItem('pacman.highscore'));
+    g.startOnePlayer(); g.state='playing';
+    ok('...while a player can still steer by swiping', steered()===4, steered()+'/4 swipes got through');
+    g.addScore(g.highScore+10);
+    ok('...and set a high score of their own',
+       localStorage.getItem('pacman.highscore')===String(g.highScore), 'saved '+g.highScore);
+    g.highScore=best;
+    if (kept===null) localStorage.removeItem('pacman.highscore'); else localStorage.setItem('pacman.highscore',kept);
+    g.startAiGame(); g.state='playing'; g.stateTime=0; run(60*10);
 
     // it should not steer into a wall
     ok('autopilot never sits inside a wall',
@@ -570,6 +627,20 @@ function auditFont() {
     ok('every ghost hunts the opponent, not the armed player',
        focused.every(id=>id===1), 'focus ids '+focused.join(','));
 
+    // ...and really go after them, rather than running from everybody
+    const toward=(who)=>{                          // Blinky at a junction with who off to the right
+      const red=g.ghosts[0]; red.state='normal'; red.frightened=false; red.dir='right';
+      red.x=9*8+4; red.y=5*8+4; who.x=21*8+4; who.y=5*8+4;
+      g.phaseIndex=1; g.mode='chase'; g.decideGhost(red);
+      return red.dir;
+    };
+    rp1.x=1*8+4; rp1.y=29*8+4;
+    ok('ghosts chase the opponent down', toward(rp2)==='right', 'turned '+toward(rp2));
+    rp2.out=true;                                  // on his own, the armed player is the one they see
+    ok('ghosts run from the player with the shotgun', toward(rp1)!=='right', 'turned '+toward(rp1));
+    rp2.out=false;
+    rp1.x=6*8+4; rp1.y=5*8+4; rp2.x=21*8+4; rp2.y=5*8+4;
+
     // contact is harmless for the owner, lethal for the opponent
     const rgh=g.ghosts[0]; rgh.state='normal'; rgh.frightened=false;
     rgh.x=rp1.x; rgh.y=rp1.y;
@@ -590,8 +661,29 @@ function auditFont() {
        modLines.filter(l=>leak.test(l)).join(' | ') || 'clean across '+modLines.length+' lines');
 
 
-    /* ---- the agent's planner: it simulates ghosts through the game's own
-       decision function, so it must leave no trace on the real ones ---- */
+    /* ---- eating the last dot in the same instant a ghost arrives. It used to
+       count as a death and put him back on an empty maze, which can never be
+       cleared, so every life he had left went the same way ---- */
+    const photoFinish=(players)=>{
+      if (players===2) g.startTwoPlayerGame(); else g.startOnePlayer();
+      g.state='playing';
+      g.dots.forEach(row=>row.fill(0)); g.dots[23][10]=1; g.dotsRemaining=1; g.dotsEaten=243;
+      if (players===2) { g.players[1].x=1*8+4; g.players[1].y=1*8+4; }
+      const him=g.players[0]; him.x=11*8+0.5; him.y=23*8+4; him.dir=him.want='left';   // one step away
+      const red=g.ghosts[0]; red.x=him.x-5; red.y=him.y; red.dir='right';
+      const said=window.Autopilot.forecast(g,him,['left']), lives=g.lives;
+      g.tick();
+      return {state:g.state, lost:lives-g.lives, left:g.dotsRemaining, said};
+    };
+    const solo=photoFinish(1), duo=photoFinish(2);
+    ok('the last dot wins the level even as a ghost arrives',
+       solo.state==='levelclear' && solo.lost===0 && solo.left===0, 'state='+solo.state+', lives lost '+solo.lost);
+    ok('...in 2 player too', duo.state==='levelclear' && duo.lost===0, 'state='+duo.state+', lives lost '+duo.lost);
+    ok('...and the simulator says the same', solo.said.cleared && !solo.said.caught,
+       'cleared='+solo.said.cleared+' caught='+solo.said.caught);
+
+    /* ---- the agent's planner: it works on its own copy of the board, so it
+       must leave no trace on the real one ---- */
     const AP = window.Autopilot, EG = window.ExtraGhosts;
     EG.ROSTER.forEach(d=>EG.setOn(d.id,true));      // include the extras' AI
     g.startAiGame(); g.state='playing'; g.stateTime=0;
@@ -627,18 +719,105 @@ function auditFont() {
     ok('an energiser with no ghosts near is not worth a detour', wentUp===0,
        wentUp+'/20 planned toward it');
 
-    // ...but it is when two hunters are converging on it
-    g.reset(1,true); g.state='playing';
-    for(let r=1;r<6;r++) g.dots[r][1]=0;
-    g.dots[3][1]=2;
-    g.pac.x=1*8+4; g.pac.y=5*8+4; g.pac.dir='down';
-    g.ghosts.forEach((x,i)=>{ x.state = i<2 ? 'normal':'house'; x.frightened=false; });
-    g.ghosts[0].x=1*8+4; g.ghosts[0].y=8*8+4; g.ghosts[0].dir='up';
-    g.ghosts[1].x=3*8+4; g.ghosts[1].y=5*8+4; g.ghosts[1].dir='left';
+    // ...but it is when two hunters have him cornered next to it
+    EG.ROSTER.forEach(d=>EG.setOn(d.id,false));    // just the two of them
+    const corner=(mode)=>{
+      g.reset(1,true); g.state='playing';
+      g.mode=mode; g.phaseIndex = mode==='chase' ? 1 : 0;
+      for(let r=1;r<6;r++) g.dots[r][1]=0;
+      g.dots[3][1]=2;
+      g.pac.x=1*8+4; g.pac.y=5*8+4; g.pac.dir='down';
+      g.ghosts.forEach((x,i)=>{ x.state = i<2 ? 'normal':'house'; x.frightened=false; });
+      g.ghosts[0].x=1*8+4; g.ghosts[0].y=8*8+4; g.ghosts[0].dir='up';
+      g.ghosts[1].x=3*8+4; g.ghosts[1].y=5*8+4; g.ghosts[1].dir='left';
+    };
+    corner('chase');
     let toEnerg=0;
     for(let i=0;i<20;i++){ if(AP.choose(g,g.pac,1)==='up') toEnerg++; }
     ok('with hunters closing, the energiser becomes the plan', toEnerg>10,
        toEnerg+'/20 planned toward it');
+
+    // The very same positions in scatter are a bluff: both ghosts are on their
+    // way to their corners and will turn off. He should know that, walk through,
+    // and still have the energiser afterwards.
+    corner('scatter');
+    g.players[0].auto=true;
+    const livesThen=g.lives;
+    for(let i=0;i<60*3;i++) g.tick();
+    ok('he knows a bluff from a threat, and saves the energiser',
+       g.state==='playing' && g.lives===livesThen && g.dots[3][1]===2 && g.frightTimer===0,
+       'state='+g.state+' energiser '+(g.dots[3][1]===2?'saved':'spent'));
+
+    /* ---- the agent thinks with a simulator of its own, so that simulator has
+       to *be* the game. Predict, play the same inputs for real, compare. Blue
+       ghosts turn at random, so a prediction stops counting once one does. ---- */
+    {
+      const KEYS=['up','left','down','right'];
+      const timers=g.updateModeTimers, decide=g.decideGhost;
+      let seed=20260, guessed=false, caught=false, worst=0, where='';
+      const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+      const begin=()=>{ g.globalTime+=g.RULES.TICK; timers.call(g); };   // what a tick does before asking
+      g.updateModeTimers=()=>{}; g.die=()=>{ caught=true; };
+      g.decideGhost=function(x){ if(x.frightened&&x.state!=='eaten') guessed=true; return decide.call(g,x); };
+      const counted={four:0, eight:0};
+      g.autoPlay=false;
+      for (const extras of [false,true]) for (const level of [1,3,10,19,256]) {
+        EG.ROSTER.forEach(d=>EG.setOn(d.id,extras));
+        g.reset(level,true); g.state='playing';
+        let hold='left';
+        const wander=()=>{ if(rnd()<0.12) hold=KEYS[rnd()*4|0]; return hold; };
+        for (let round=0; round<16; round++) {
+          if (round%4===0) g.reset(level,true);                    // from a standing start
+          else for (let i=0;i<97;i++){ g.pac.want=wander(); begin(); g.tick(); }
+          g.state='playing';
+          const plan=[...Array([8,40,120,240][round%4])].map(wander);
+          begin();
+          const f=AP.forecast(g,g.pac,plan);
+          guessed=caught=false;
+          for (let i=0;i<plan.length&&!caught&&!guessed&&g.state==='playing';i++){
+            if(i) begin();
+            g.pac.want=plan[i]; g.tick();
+          }
+          if (guessed) continue;
+          let off=Math.abs(f.x-g.pac.x)+Math.abs(f.y-g.pac.y)+(f.caught!==caught?100:0);
+          if (!caught && g.state==='playing') f.ghosts.forEach((a,i)=>{
+            const b=g.ghosts[i];
+            if (a.state!==b.state || a.frightened!==!!b.frightened) off+=100;
+            if (b.state!=='house'&&b.state!=='waiting') off+=Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+          });
+          if (off>worst){ worst=off; where='level '+level+(extras?' with 8 ghosts':'')+', '+plan.length+' ticks'; }
+          counted[extras?'eight':'four']++;
+        }
+      }
+      ok('the simulator predicts the real game exactly', worst<1e-6 && counted.four>40 && counted.eight>40,
+         counted.four+' predictions with 4 ghosts, '+counted.eight+' with 8, worst error '+worst+(where?' px at '+where:' px'));
+      delete g.updateModeTimers; delete g.decideGhost; delete g.die;
+      EG.ROSTER.forEach(d=>EG.setOn(d.id,false));
+    }
+
+    // a ghost on its way out of the house can already kill, and he knows it
+    g.reset(1,true); g.state='playing';
+    g.ghosts.forEach(x=>{ x.state='house'; });
+    g.leaveHouse(g.ghosts[1]); g.ghosts[1].y=11*8+4+16;      // coming up through the door
+    g.pac.x=9*8+4; g.pac.y=11*8+4; g.pac.dir='right';
+    ok('a ghost leaving the house counts as a threat',
+       AP.forecast(g,g.pac,Array(60).fill('right')).caught===true);
+
+    // cheap enough to run inside a frame; the median, so one hiccup cannot fail it
+    g.startAiGame(); g.state='playing'; run(60*5);
+    const spent=[...Array(41)].map(()=>{ const t=performance.now(); AP.choose(g,g.pac,1); return performance.now()-t; })
+                              .sort((a,b)=>a-b)[20];
+    ok('a decision fits comfortably in a frame', spent<12, spent.toFixed(1)+' ms');
+
+    // the late levels are the hard ones: faster ghosts, and nothing turns them blue
+    g.startAiGame(); g.reset(256,false); g.state='playing'; g.stateTime=0;
+    let lost=0, had=g.lives, secs=0;
+    for (; secs<150 && g.level===256 && g.state!=='gameover'; secs++) {
+      run(60);
+      if (g.lives<had) lost+=had-g.lives;
+      had=g.lives;
+    }
+    ok('the AI can clear level 256', g.level===257 && lost<=1, 'level '+g.level+' after '+secs+'s, '+lost+' lives lost');
 
     return R;
   });

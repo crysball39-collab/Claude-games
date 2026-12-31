@@ -1,477 +1,1002 @@
 /* The playing AI.
  *
- * It does not replay memorised patterns. Every few frames it rebuilds a
- * picture of the next couple of seconds and re-plans from scratch:
+ * Unless they are blue, the ghosts never act at random: where each one turns
+ * depends only on where Pac-Man is and which way he faces. So for any route he
+ * might take, what the ghosts will do about it can be worked out exactly. That
+ * is the whole idea here, in three parts:
  *
- *   1. Ghost prediction. Each hunting ghost is cloned and rolled forward
- *      through the game's own decideGhost - the real targeting rule, the real
- *      no-reverse and no-turn-up restrictions - so the agent knows where each
- *      ghost is actually going, not merely where it could go. That prediction
- *      is blended with a reachability envelope so a ghost changing its mind
- *      still costs something rather than being a surprise.
- *   2. Contested tiles. A tile is only ours if we arrive first by a margin,
- *      measured in Pac-Man tile-steps, with each ghost's real speed folded in
- *      so Cruise Elroy reads as fast and a ghost in the tunnel reads as slow.
- *      The route search is gated on that map, so it never paths *through* a
- *      contested tile, only to one.
- *   3. Room. The same flood tallies how much of the maze stays reachable
- *      behind each opening, which is what stops it walking into a pocket that
- *      is about to be sealed.
- *   4. Value. Pellets, fruit and edible ghosts by distance - and energisers on
- *      their own policy, because spending one with nobody near is the single
- *      most expensive mistake available.
+ *   1. A simulator. The board boiled down to a row of numbers, moved on by the
+ *      same rules as js/game.js, one tick at a time: speeds, cornering, house
+ *      release, scatter and chase, Elroy, energisers, fruit, all eight ghosts.
+ *      A test runs it side by side with the real game and compares positions.
+ *   2. A search. On every new tile it plays possible routes out five seconds
+ *      deep, throws away the ones that end with him caught, and carries the
+ *      most promising of the rest forward. If a light search finds no way out it
+ *      looks again, harder. The work is spread over the frames he spends
+ *      crossing the tile before, so that no single one has to wait for it.
+ *   3. Commitment. The route already chosen is always one of the candidates and
+ *      wins ties, and turning back costs something. Without that a player who
+ *      re-thinks constantly shuffles on the spot between two equal choices
+ *      while the ghosts close in.
  */
 (function (global) {
   'use strict';
 
-  var DIRS = ['up', 'left', 'down', 'right'];
-  var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  var OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  var COLS = 28, ROWS = 31, TILE = 8, SIZE = COLS * ROWS, WIDTH = COLS * TILE;
 
-  var COLS = 28, ROWS = 31, TILE = 8;
-  var SIZE = COLS * ROWS;
-  var INF = 1e9;
+  // Numbered in the order ghosts consider their exits, which settles their
+  // ties. d ^ 2 is the way back.
+  var UP = 0, LEFT = 1, RIGHT = 3;
+  var NAMES = ['up', 'left', 'down', 'right'];
+  var CODE = { up: 0, left: 1, down: 2, right: 3 };
+  var DX = [0, -1, 0, 1], DY = [-1, 0, 1, 0];
 
-  /* How far ahead each ghost is simulated, in ghost tiles. Far enough to see a
-     pincer forming, short enough that the prediction is still worth trusting. */
-  var HORIZON = 16;
-  /* Cost added to a tile a ghost can reach but is not currently heading for. */
-  var DIVERGENCE = 4;
+  /* ---- tuning --------------------------------------------------------- */
 
-  function idx(c, r) { return r * COLS + c; }
-  function wrapCol(c) { return ((c % COLS) + COLS) % COLS; }
-  function tileOf(px) { return Math.floor(px / TILE); }
-  function inBounds(r) { return r >= 0 && r < ROWS; }
+  /* Rewards are in points, so they can be read against the game's own. */
+  var WORTH = {
+    dot: 10,
+    clear: 600,
+    ghost: 0.7,          // of face value: a blue ghost may still wander off
+    fruit: 0.8,
+    spend: 260,          // what using up an energiser costs, so it buys something
+    turn: 40,            // turning back at all
+    fidget: 130,         // turning back again straight afterwards, on top
+    stick: 2             // per step a route agrees with the one being followed
+  };
+  var FADE = 340;        // ticks for a future reward to lose about 63% of its pull
 
-  // Scratch buffers, reused so a decision allocates almost nothing.
-  var pacDist = new Int32Array(SIZE);
-  var pacStep = new Int8Array(SIZE);      // index into DIRS of the first move
-  var ghostDist = new Int32Array(SIZE);
-  var predicted = new Float64Array(SIZE);
-  var threat = new Float64Array(SIZE);
-  var queue = new Int32Array(SIZE);
-  var room = [0, 0, 0, 0];
+  /* How hard it thinks: how many ticks ahead, and how many routes it carries at
+     once. The first is enough more than 99 times in 100. Five seconds is not
+     generous - at four it starts walking into traps on the late levels, where
+     the ghosts are the faster ones. */
+  var EFFORT = [{ ticks: 300, width: 12 }, { ticks: 300, width: 30 }, { ticks: 300, width: 64 }];
+  /* The two-player opponent is meant to be beatable. He sees under half a second
+     ahead and does not always look up; see `glances`. */
+  var CASUAL = { ticks: 24, width: 6 };
+  var SLICE = 6;         // ticks per search layer: no more than it takes to cross a tile
+  var SHARE = 240;       // steps to look at per tick while he is on his way
 
-  /**
-   * Flood the maze from one or more sources.
-   * @param {function} passable (c, r) -> boolean
-   * @param {Int32Array} dist filled with step counts, INF where unreachable
-   * @param {Int8Array} [step] first-move direction index, for path recovery
-   * @param {function} [gate] (tileIndex, dist) -> boolean, refuses a tile
-   */
-  function flood(sources, passable, dist, step, gate) {
-    dist.fill(INF);
-    if (step) step.fill(-1);
-    var head = 0, tail = 0;
-    for (var s = 0; s < sources.length; s++) {
-      var c = wrapCol(sources[s][0]), r = sources[s][1];
-      if (!inBounds(r)) continue;
-      var i = idx(c, r);
-      if (dist[i] !== INF) continue;
-      dist[i] = 0;
-      queue[tail++] = i;
-    }
-    while (head < tail) {
-      var cur = queue[head++];
-      var cc = cur % COLS, cr = (cur - cc) / COLS;
-      var d = dist[cur];
-      for (var k = 0; k < DIRS.length; k++) {
-        var v = DIRV[DIRS[k]];
-        var nc = wrapCol(cc + v[0]), nr = cr + v[1];
-        if (!inBounds(nr) || !passable(nc, nr)) continue;
-        var ni = idx(nc, nr);
-        if (dist[ni] !== INF) continue;
-        if (gate && !gate(ni, d + 1)) continue;
-        dist[ni] = d + 1;
-        if (step) step[ni] = d === 0 ? k : step[cur];
-        queue[tail++] = ni;
+  /* ---- the maze as lookup tables -------------------------------------- */
+
+  var ready = false;
+  var next = new Int16Array(SIZE * 4);        // neighbour tile, -1 for a wall
+  var ghostMay = new Uint8Array(SIZE * 4);    // the same, less the no-up tiles
+  var eyesMay = new Uint8Array(SIZE * 4);     // eaten ghosts use the house door
+  var exits = new Uint8Array(SIZE);
+  var dotAt = new Int16Array(SIZE);           // dot number on a tile, -1 for none
+  var dotInfo = [];                           // by dot number: { tile, power }
+  var cell = new Int16Array(SIZE);            // compact index of a corridor tile
+  var cells = 0, dots = 0, tunnelRow = 0;
+  var apart = null;                           // steps between any two corridor tiles
+  var nearby = null;                          // for each tile, every dot, nearest first
+
+  function buildMaze() {
+    var Maze = global.Maze, fresh = Maze.freshDots(), t, d;
+    function at(c, r) { return r * COLS + (c + COLS) % COLS; }
+    tunnelRow = Maze.TUNNEL_ROW;
+    cell.fill(-1);
+    dotAt.fill(-1);
+    for (t = 0; t < SIZE; t++) {
+      var c = t % COLS, r = (t - c) / COLS;
+      if (!Maze.isWall(c, r)) cell[t] = cells++;
+      if (fresh[r][c]) { dotAt[t] = dots++; dotInfo.push({ tile: t, power: fresh[r][c] === 2 }); }
+      for (d = 0; d < 4; d++) {
+        var nc = c + DX[d], nr = r + DY[d], wc = (nc + COLS) % COLS;
+        var open = Maze.isWalkable(wc, nr);
+        next[t * 4 + d] = open ? at(nc, nr) : -1;
+        ghostMay[t * 4 + d] = open && !(d === UP && Maze.isNoUpTile(c, r)) ? 1 : 0;
+        eyesMay[t * 4 + d] = Maze.isWalkableGhost(wc, nr, true) ? 1 : 0;
+        if (open) exits[t]++;
       }
     }
-  }
-
-  function pacPassable(c, r) { return global.Maze.isWalkable(c, r); }
-  function ghostPassable(c, r) { return global.Maze.isWalkableGhost(c, r, false); }
-
-  /** Ghosts that can currently kill this player. */
-  function hunters(game, pac) {
-    return game.ghosts.filter(function (g) {
-      if (g.state !== 'normal' || g.frightened) return false;
-      if (game.ghostsFlee && pac.armedOwner) return false;   // rampage: they run
-      return true;
-    });
-  }
-
-  function edible(game) {
-    return game.ghosts.filter(function (g) {
-      return g.state === 'normal' && g.frightened;
-    });
-  }
-
-  /* ---- knowing the ghosts ------------------------------------------- */
-
-  /* A stand-in ghost the game's own decideGhost can steer without any of it
-     reaching the real one. Everything decideGhost writes - dir, focusId, the
-     stalk and patrol state of the extra ghosts, the recent-tile list - lands
-     on this copy. */
-  function cloneGhost(g) {
-    var c = wrapCol(tileOf(g.x)), r = tileOf(g.y);
-    return {
-      name: g.name, ai: g.ai, state: g.state, frightened: false,
-      x: c * TILE + 4, y: r * TILE + 4, dir: g.dir,
-      scatter: g.scatter, home: g.home,
-      focusId: g.focusId, stalk: g.stalk, patrolIndex: g.patrolIndex,
-      recent: g.recent ? g.recent.slice() : []
-    };
-  }
-
-  /**
-   * Roll a ghost forward through its real decision rule.
-   * @param {Float64Array} out arrival step per tile, in ghost tiles
-   */
-  function predictGhost(game, g, out) {
-    out.fill(INF);
-    var sim = cloneGhost(g);
-    for (var s = 1; s <= HORIZON; s++) {
-      game.decideGhost(sim);
-      var v = DIRV[sim.dir];
-      if (!v) break;
-      var nc = wrapCol(tileOf(sim.x) + v[0]);
-      var nr = tileOf(sim.y) + v[1];
-      if (!inBounds(nr) || !global.Maze.isWalkableGhost(nc, nr, false)) break;
-      sim.x = nc * TILE + 4;
-      sim.y = nr * TILE + 4;
-      var i = idx(nc, nr);
-      if (s < out[i]) out[i] = s;
-    }
-  }
-
-  /* ---- the decision --------------------------------------------------- */
-
-  /**
-   * @param {number} [skill] 0..1; below 1 the agent sometimes takes the second
-   *   best route, which is what makes the bot opponent feel human.
-   * @return {string|null} a direction, or null to keep going
-   */
-  function choose(game, pac, skill) {
-    var Maze = global.Maze;
-    var c = wrapCol(tileOf(pac.x)), r = tileOf(pac.y);
-    if (!inBounds(r)) return null;
-
-    var hunt = hunters(game, pac);
-    var pacSpd = game.pacSpeed ? game.pacSpeed(pac) : 1;
-
-    // Energiser tiles, and how many hunters are loitering near each.
-    var energisers = [], nearCount = [];
-    for (var er = 0; er < ROWS; er++) {
-      for (var ec = 0; ec < COLS; ec++) {
-        if (game.dots[er][ec] === 2) { energisers.push(idx(ec, er)); nearCount.push(0); }
-      }
-    }
-
-    threat.fill(INF);
-    for (var h = 0; h < hunt.length; h++) {
-      var g = hunt[h];
-      var gc = wrapCol(tileOf(g.x)), gr = tileOf(g.y);
-      if (!inBounds(gr)) continue;
-
-      // Ghost tiles per Pac-Man tile. Elroy runs hot, the tunnel runs cold.
-      var ratio = (game.ghostSpeed ? game.ghostSpeed(g) : pacSpd) / pacSpd;
-      if (!(ratio > 0.05)) ratio = 0.05;
-
-      // A ghost cannot turn round, so danger must not spread back through the
-      // tile behind it - otherwise the map invents threat it can never deliver.
-      var v = DIRV[g.dir] || [0, 0];
-      var behind = idx(wrapCol(gc - v[0]),
-                       Math.max(0, Math.min(ROWS - 1, gr - v[1])));
-      var seeds = [[gc, gr]];
-      if (Maze.isWalkableGhost(wrapCol(gc + v[0]), gr + v[1], false)) {
-        seeds.push([wrapCol(gc + v[0]), gr + v[1]]);
-      }
-      flood(seeds, ghostPassable, ghostDist, null,
-            (v[0] || v[1]) ? function (i) { return i !== behind; } : null);
-
-      predictGhost(game, g, predicted);
-
-      for (var i = 0; i < SIZE; i++) {
-        if (ghostDist[i] === INF) continue;
-        var env = ghostDist[i] / ratio;
-        // On its predicted route it arrives when it arrives; anywhere else it
-        // would first have to change its mind, which costs it.
-        var t = predicted[i] === INF ? env + DIVERGENCE
-                                     : Math.min(env, predicted[i] / ratio);
-        if (t < threat[i]) threat[i] = t;
-      }
-
-      for (var k = 0; k < energisers.length; k++) {
-        if (ghostDist[energisers[k]] <= 9) nearCount[k]++;
-      }
-    }
-
-    var chase = edible(game);
-    var dots = game.dots;
-    var best = null, bestScore = -INF, second = null, secondScore = -INF;
-
-    // How many hunters are actually leaning on us right now?
-    var pressure = 0;
-    for (var t2 = 0; t2 < hunt.length; t2++) {
-      var hx = hunt[t2].x - pac.x, hy = hunt[t2].y - pac.y;
-      if (Math.abs(hx) + Math.abs(hy) < 72) pressure++;
-    }
-    var urgency = game.dotsRemaining <= 12 ? 6 : 1;
-
-    /* Two or more hunters converging is the trap that actually kills. Measured
-       over live play that state holds about a tenth of the time yet accounts
-       for the large majority of deaths, so it is treated as an emergency
-       rather than as pellet collection at a tighter margin: stop valuing food
-       and go wherever leaves the most daylight on arrival. A reachable
-       energiser is the best exit there is, which is also exactly the moment
-       spending one pays for itself. */
-    if (pressure >= 2 && game.frightTimer <= 0.6) {
-      flood([[c, r]], pacPassable, pacDist, pacStep,
-            function (ti, d) { return threat[ti] - d > 0; });
-      var eBest = null, eScore = -INF, eSecond = null, eSecondScore = -INF;
-      for (var si = 0; si < SIZE; si++) {
-        if (pacDist[si] === INF || pacStep[si] < 0) continue;
-        var sc2 = si % COLS, sr2 = (si - sc2) / COLS;
-        // Daylight on arrival, lightly discounted by how far off it is.
-        var sc = (threat[si] - pacDist[si]) - pacDist[si] * 0.06;
-        if (dots[sr2][sc2] === 2) sc += 14;             // the way out
-        if (sc > eScore) {
-          eSecond = eBest; eSecondScore = eScore;
-          eBest = DIRS[pacStep[si]]; eScore = sc;
-        } else if (sc > eSecondScore) {
-          eSecond = DIRS[pacStep[si]]; eSecondScore = sc;
+    apart = new Uint8Array(cells * cells).fill(255);
+    nearby = new Uint8Array(cells * dots);
+    var queue = new Int16Array(SIZE);
+    for (t = 0; t < SIZE; t++) {
+      if (cell[t] < 0) continue;
+      var row = cell[t] * cells, seen = cell[t] * dots, head = 0, tail = 0;
+      apart[row + cell[t]] = 0;
+      queue[tail++] = t;
+      while (head < tail) {
+        var q = queue[head++];
+        if (dotAt[q] >= 0) nearby[seen++] = dotAt[q];
+        for (d = 0; d < 4; d++) {
+          var n = next[q * 4 + d];
+          if (n < 0 || apart[row + cell[n]] !== 255) continue;
+          apart[row + cell[n]] = apart[row + cell[q]] + 1;
+          queue[tail++] = n;
         }
       }
-      if (eBest && stepIsSafe(c, r, eBest)) return eBest;
-      if (eSecond && stepIsSafe(c, r, eSecond)) return eSecond;
-      return escapeDirection(game, pac, c, r);
     }
+    ready = true;
+  }
 
-    /* Energisers are the one resource worth hoarding. Spending one with nobody
-       around throws away the only window in which the ghosts are worth points
-       and the maze is safe to cross. */
-    function energiserValue(k) {
-      if (game.frightTimer > 0.6) return 1;            // already blue, save it
-      if (nearCount[k] >= 2) return 420;               // a real chain is on
-      if (nearCount[k] === 1 && pressure) return 240;  // buy an escape with it
-      if (game.dotsRemaining <= 8) return 90;          // needed to finish up
-      return 4;                                         // otherwise leave it
+  /* ---- a board as a row of numbers ------------------------------------ */
+
+  // One simulated board is STRIDE doubles in `S`, so copying it is one memmove.
+  var X = 0, Y = 1, DIR = 2, FRIGHT = 3, CHAIN = 4, PHASE = 5, PHASE_T = 6,
+      REMAIN = 7, ATE = 8, FORCE = 9, HOUSE_N = 10, ELROY = 11, FRUIT = 12,
+      CLOCK = 13, AGE = 14, VALUE = 15, TURNED = 16, TURNS = 17,
+      X2 = 18, Y2 = 19, DIR2 = 20,            // the other player, laid out as X, Y, DIR
+      PELLETS = 21,                           // eight words: a bit for each dot still there
+      TRAIL = 29,                             // Nox's last six tiles
+      GHOSTS = 35;
+  // ...and each ghost within it.
+  var G_STATE = 3, G_BLUE = 4, G_REVERSE = 5, G_COUNT = 6, G_BOB = 7, G_LEG = 8,
+      G_FOCUS = 9, G_PATROL = 10, G_STALK = 11, G_RUN = 12, G_SIZE = 13;
+
+  var NORMAL = 0, HOUSE = 1, LEAVING = 2, EATEN = 3, ENTERING = 4, WAITING = 5;
+  var STATES = { normal: 0, house: 1, leaving: 2, eaten: 3, entering: 4, waiting: 5 };
+  var STATE_NAMES = Object.keys(STATES);
+  var KINDS = ['blinky', 'pinky', 'inky', 'clyde', 'lumo', 'vexa', 'grimm', 'nox'];
+  var BLINKY = 0, PINKY = 1, INKY = 2, CLYDE = 3, LUMO = 4, VEXA = 5, GRIMM = 6, NOX = 7;
+
+  var MAX_GHOSTS = KINDS.length;
+  var STRIDE = GHOSTS + MAX_GHOSTS * G_SIZE;
+  var SLOTS = 900;
+  var S = new Float64Array(SLOTS * STRIDE);
+
+  // What stays fixed for the length of one search.
+  var rules, spec, phases, forceLimit, ghosts, last;    // `last` is one past the final ghost
+  var harmless, fleeing, rival, focusMode, rivalMoved, clockStep;
+  var kind = [], info = [], patrol = [];
+
+  function tileOf(b) { return (S[b + 1] >> 3) * COLS + (S[b] >> 3); }
+
+  /** Read the real game into the first slot. Nothing is ever written back. */
+  function load(game, pac) {
+    var i, k;
+    if (!ready) buildMaze();
+    rules = game.RULES;
+    spec = game.spec;
+    phases = game.phases;
+    forceLimit = rules.forceExitTime(game.level);
+    clockStep = rules.TICK / (game.speedScale || 1);
+    fleeing = !!game.ghostsFlee;
+    harmless = !!game.godmode || (fleeing && !!pac.armedOwner);
+
+    rival = null;
+    for (i = 0; i < game.players.length; i++) {
+      var o = game.players[i];
+      if (o !== pac && !o.out && !o.dead) rival = o;
     }
+    // Who the ghosts are after: 0 always him, 1 always the other, 2 the nearer.
+    focusMode = !rival ? 0 : !fleeing ? 2 : pac.armedOwner ? 1 : rival.armedOwner ? 0 : 2;
+    rivalMoved = !!rival && rival.id < pac.id;
+    fleeing = fleeing && !!pac.armedOwner && !rival;       // with company, they hunt the other one
 
-    function offer(i, value, factor) {
-      if (pacDist[i] === INF || pacStep[i] < 0) return;
-      var score = value / (pacDist[i] + 1) * factor(pacStep[i]);
-      if (score > bestScore) {
-        second = best; secondScore = bestScore;
-        best = DIRS[pacStep[i]]; bestScore = score;
-      } else if (score > secondScore) {
-        second = DIRS[pacStep[i]]; secondScore = score;
+    S[X] = pac.x; S[Y] = pac.y; S[DIR] = CODE[pac.dir];
+    S[FRIGHT] = game.frightTimer; S[CHAIN] = game.ghostsEaten;
+    S[PHASE] = game.phaseIndex; S[PHASE_T] = game.phaseTimer;
+    S[REMAIN] = game.dotsRemaining; S[ATE] = game.dotsEaten;
+    S[FORCE] = game.forceExitTimer; S[HOUSE_N] = game.globalDotCounter;
+    S[ELROY] = game.elroyStage; S[FRUIT] = game.fruit ? game.fruitTimer : 0;
+    S[CLOCK] = game.globalTime; S[AGE] = 0; S[VALUE] = 0;
+    S[TURNED] = -1e4; S[TURNS] = 0;
+    S[X2] = rival ? rival.x : 0; S[Y2] = rival ? rival.y : 0; S[DIR2] = rival ? CODE[rival.dir] : 0;
+
+    for (i = 0; i < 8; i++) S[PELLETS + i] = 0;
+    for (i = 0; i < SIZE; i++) {
+      k = dotAt[i];
+      if (k >= 0 && game.dots[(i / COLS) | 0][i % COLS]) S[PELLETS + (k >> 5)] |= 1 << (k & 31);
+    }
+    for (i = 0; i < 6; i++) S[TRAIL + i] = -1;
+
+    ghosts = Math.min(game.ghosts.length, MAX_GHOSTS);
+    last = GHOSTS + ghosts * G_SIZE;
+    for (i = 0; i < ghosts; i++) {
+      var gh = game.ghosts[i], g = GHOSTS + i * G_SIZE;
+      kind[i] = KINDS.indexOf(gh.name);
+      info[i] = gh;
+      patrol[i] = gh.ai ? global.ExtraGhosts.byId(gh.ai).patrol : null;
+      S[g] = gh.x; S[g + 1] = gh.y; S[g + 2] = CODE[gh.dir];
+      S[g + G_STATE] = STATES[gh.state];
+      S[g + G_BLUE] = gh.frightened ? 1 : 0;
+      S[g + G_REVERSE] = gh.pendingReverse ? 1 : 0;
+      S[g + G_COUNT] = gh.dotCounter;
+      S[g + G_BOB] = gh.bob;
+      S[g + G_LEG] = gh.waypoints ? 2 - gh.waypoints.length : 0;
+      S[g + G_RUN] = 0;
+      S[g + G_FOCUS] = gh.focusId === undefined ? -1 : gh.focusId;
+      S[g + G_PATROL] = gh.patrolIndex || 0;
+      S[g + G_STALK] = gh.stalk === 'back' ? 1 : 0;
+      if (gh.recent) {
+        for (k = 0; k < gh.recent.length; k++) {
+          var cr = gh.recent[k].split(',');
+          S[TRAIL + 6 - gh.recent.length + k] = cr[1] * COLS + +cr[0];
+        }
       }
     }
+  }
 
-    /* If nothing at all is reachable under the strict margin the standard drops
-       a step at a time - otherwise the last pellets in a contested corner never
-       get taken and the level simply never ends. */
-    var MARGINS = [4, 2, 1];
-    for (var mi = 0; mi < MARGINS.length && best === null; mi++) {
-      var margin = MARGINS[mi];
-      flood([[c, r]], pacPassable, pacDist, pacStep,
-            (function (m) {
-              return function (ti, d) { return threat[ti] - d > m; };
-            })(margin));
+  /* ---- moving a board on by one tick ----------------------------------- */
 
-      // How much maze is still ours behind each opening? A move that leaves
-      // almost nothing reachable is a pocket waiting to be sealed.
-      room[0] = room[1] = room[2] = room[3] = 0;
-      for (var ri = 0; ri < SIZE; ri++) {
-        if (pacDist[ri] !== INF && pacStep[ri] >= 0) room[pacStep[ri]]++;
+  function modeTimers(b) {
+    var g;
+    if (S[b + FRIGHT] > 0) {
+      S[b + FRIGHT] -= rules.TICK;
+      if (S[b + FRIGHT] <= 0) {
+        S[b + FRIGHT] = 0;
+        S[b + CHAIN] = 0;
+        for (g = b + GHOSTS; g < b + last; g += G_SIZE) S[g + G_BLUE] = 0;
       }
-      var roomFactor = function (stepIdx) {
-        return Math.max(0.3, Math.min(1, room[stepIdx] / 22));
-      };
+      return;                                  // scatter and chase wait while they are blue
+    }
+    S[b + PHASE_T] += rules.TICK;
+    if (S[b + PHASE_T] >= phases[S[b + PHASE]]) {
+      S[b + PHASE_T] = 0;
+      S[b + PHASE] = Math.min(S[b + PHASE] + 1, phases.length - 1);
+      reverseAll(b);
+    }
+  }
 
-      // Edible ghosts outrank everything while the timer runs.
-      if (chase.length && game.frightTimer > 0.6) {
-        for (var e = 0; e < chase.length; e++) {
-          var eg = chase[e];
-          var ei = idx(wrapCol(tileOf(eg.x)), tileOf(eg.y));
-          if (pacDist[ei] !== INF && pacDist[ei] < game.frightTimer * 7) {
-            offer(ei, 300, roomFactor);
+  function reverseAll(b) {
+    for (var g = b + GHOSTS; g < b + last; g += G_SIZE) {
+      if (S[g + G_STATE] === NORMAL) S[g + G_REVERSE] = 1;
+    }
+  }
+
+  function movePac(b, want) {
+    var x = S[b], y = S[b + 1], dir = S[b + DIR];
+    var dot = dotAt[(y >> 3) * COLS + (x >> 3)];
+    var onDot = dot >= 0 && (S[b + PELLETS + (dot >> 5)] & (1 << (dot & 31))) !== 0;
+    var dist = (S[b + FRIGHT] > 0 ? spec.pacFright : onDot ? spec.pacDotSpeed : spec.pacSpeed) *
+               rules.BASE_SPEED;
+    if (want === dir && next[((y >> 3) * COLS + (x >> 3)) * 4 + dir] >= 0) {
+      x += DX[dir] * dist;                     // straight on: nothing to corner or bump into
+      S[b] = x < 0 ? x + WIDTH : x >= WIDTH ? x - WIDTH : x;
+      S[b + 1] = y + DY[dir] * dist;
+      return;
+    }
+    var steps = Math.ceil(dist), per = dist / steps;
+    for (var i = 0; i < steps; i++) {
+      var c = x >> 3, r = y >> 3, cx = c * TILE + 4, cy = r * TILE + 4, t4 = (r * COLS + c) * 4;
+      if (want !== dir) {
+        if (want === (dir ^ 2)) dir = want;
+        else if (next[t4 + want] >= 0) {
+          if (want & 1) { if (Math.abs(y - cy) <= 1.0) { y = cy; dir = want; } }
+          else if (Math.abs(x - cx) <= 1.0) { x = cx; dir = want; }
+        }
+      }
+      var nx = x + DX[dir] * per, ny = y + DY[dir] * per;
+      if (next[t4 + dir] < 0) {
+        if (dir === RIGHT && nx > cx) nx = cx;
+        else if (dir === LEFT && nx < cx) nx = cx;
+        else if (dir === UP && ny < cy) ny = cy;
+        else if (dir === (UP ^ 2) && ny > cy) ny = cy;
+      }
+      x = nx < 0 ? nx + WIDTH : nx >= WIDTH ? nx - WIDTH : nx;
+      y = ny;
+    }
+    S[b] = x; S[b + 1] = y; S[b + DIR] = dir;
+  }
+
+  function earn(b, points) { S[b + VALUE] += points * fade[S[b + AGE]]; }
+
+  function eat(b) {
+    var dot = dotAt[tileOf(b)], g;
+    if (dot < 0) return;
+    var w = b + PELLETS + (dot >> 5), bit = 1 << (dot & 31);
+    if (!(S[w] & bit)) return;
+    S[w] &= ~bit;
+    S[b + REMAIN]--;
+    var ate = ++S[b + ATE];
+    S[b + FORCE] = 0;
+    countForHouse(b);
+
+    if (dotInfo[dot].power) {
+      S[b + CHAIN] = 0;
+      if (spec.frightTime > 0) {
+        // Dear while there is still a level to use it in, free once it is only
+        // standing between him and the next one.
+        earn(b, 50 - WORTH.spend * Math.min(1, S[b + REMAIN] / 40));
+        S[b + FRIGHT] = spec.frightTime;
+        for (g = b + GHOSTS; g < b + last; g += G_SIZE) {
+          if (S[g + G_STATE] <= LEAVING) {
+            S[g + G_BLUE] = 1;
+            if (S[g + G_STATE] === NORMAL) S[g + G_REVERSE] = 1;
           }
         }
+      } else {
+        earn(b, 50);
+        reverseAll(b);
       }
+    } else {
+      earn(b, WORTH.dot);
+    }
 
-      for (var rr = 0; rr < ROWS; rr++) {
-        var row = dots[rr];
-        for (var cc = 0; cc < COLS; cc++) {
-          var d2 = row[cc];
-          if (!d2) continue;
-          if (d2 === 2) continue;                       // handled below
-          offer(idx(cc, rr), 10 * urgency, roomFactor);
+    if (ghosts > 4) {
+      for (var i = 4; i < ghosts; i++) {
+        g = b + GHOSTS + i * G_SIZE;
+        if (S[g + G_STATE] === WAITING && ate >= info[i].waitDots) {
+          S[g + 1] = (info[i].anchorY === undefined ? S[g + 1] : info[i].anchorY) +
+                     Math.sin(S[g + G_BOB]) * 3.5;
+          S[g + G_STATE] = NORMAL;
+          S[g + 2] = LEFT;
         }
       }
-      for (var k2 = 0; k2 < energisers.length; k2++) {
-        offer(energisers[k2], energiserValue(k2), roomFactor);
+    }
+    if (S[b + REMAIN] <= Math.floor(spec.elroy1Dots / 2)) S[b + ELROY] = 2;
+    else if (S[b + REMAIN] <= spec.elroy1Dots) S[b + ELROY] = 1;
+    if (ate === rules.FRUIT_AT[0] || ate === rules.FRUIT_AT[1]) S[b + FRUIT] = rules.FRUIT_TIME;
+  }
+
+  function countForHouse(b) {
+    var i, g;
+    if (S[b + HOUSE_N] >= 0) {
+      S[b + HOUSE_N]++;
+      for (i = 1; i < ghosts; i++) {
+        g = b + GHOSTS + i * G_SIZE;
+        if (S[g + G_STATE] === HOUSE && S[b + HOUSE_N] >= rules.HOUSE_LIMITS[info[i].name]) {
+          leaveHouse(g, i);
+          if (kind[i] === CLYDE) S[b + HOUSE_N] = -1;
+          break;
+        }
       }
-
-      if (game.fruit) offer(idx(13, 17), 120, roomFactor);
+      return;
     }
-
-    if (best === null) return escapeDirection(game, pac, c, r);
-
-    // Whatever the plan says, never step onto a tile a ghost is about to stand
-    // on. If the first move is contested, treat it as no plan at all.
-    if (!stepIsSafe(c, r, best)) {
-      if (second && stepIsSafe(c, r, second)) return second;
-      return escapeDirection(game, pac, c, r);
+    for (i = 1; i < ghosts; i++) {
+      g = b + GHOSTS + i * G_SIZE;
+      if (S[g + G_STATE] === HOUSE) { S[g + G_COUNT]++; break; }
     }
+    for (i = 1; i < ghosts; i++) {
+      g = b + GHOSTS + i * G_SIZE;
+      if (S[g + G_STATE] === HOUSE && S[g + G_COUNT] >= info[i].dotLimit) { leaveHouse(g, i); break; }
+    }
+  }
 
-    // Last check: play the choice out against ghosts that react to it, and
-    // override only if that gets him killed almost immediately.
-    var HZ = 8;
-    if (hunt.length && rollout(game, pac, best, hunt, HZ) < 4) {
-      var safest = null, safestSteps = -1;
-      for (var fi = 0; fi < DIRS.length; fi++) {
-        var fv = DIRV[DIRS[fi]];
-        if (!Maze.isWalkable(wrapCol(c + fv[0]), r + fv[1])) continue;
-        var lived = rollout(game, pac, DIRS[fi], hunt, HZ);
-        if (DIRS[fi] === best) lived += 0.5;               // tie goes to the plan
-        if (lived > safestSteps) { safestSteps = lived; safest = DIRS[fi]; }
+  function leaveHouse(g, i) {
+    // Bobbing is only worked out here, at the one moment it matters.
+    S[g + 1] = info[i].home.y + Math.sin(S[g + G_BOB]) * 3.5;
+    S[g + G_STATE] = LEAVING;
+    S[g + G_LEG] = 0;
+  }
+
+  /** The two scripted paths: out through the door, and back in as a pair of eyes. */
+  function moveScripted(g, i, dist) {
+    var out = S[g + G_STATE] === LEAVING, guard = 0;
+    while (dist > 1e-9 && guard++ < 100) {
+      var leg = S[g + G_LEG];
+      if (leg > 1) {
+        if (out) {
+          S[g + G_STATE] = NORMAL;
+          S[g + 2] = LEFT;
+          S[g + G_REVERSE] = 0;
+          S[g + G_RUN] = 0;
+        } else {
+          S[g + G_BOB] = 0;
+          S[g + G_COUNT] = info[i].dotLimit;
+          leaveHouse(g, i);
+        }
+        return;
       }
-      if (safest) return safest;
+      var tx = out || !leg ? rules.HOUSE_EXIT.x : info[i].home.x;
+      var ty = out ? (leg ? rules.HOUSE_EXIT.y : S[g + 1]) : (leg ? info[i].home.y : rules.HOUSE_MID.y);
+      var dx = tx - S[g], dy = ty - S[g + 1], len = Math.abs(dx) + Math.abs(dy);
+      if (len < 1e-6) { S[g + G_LEG]++; continue; }
+      var d = Math.min(dist, len);
+      S[g] += dx / len * d;
+      S[g + 1] += dy / len * d;
+      dist -= d;
+      S[g + 2] = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 1) : (dy > 0 ? 2 : 0);
+      if (d >= len - 1e-6) { S[g] = tx; S[g + 1] = ty; S[g + G_LEG]++; }
+    }
+  }
+
+  function ghostPace(b, g, i, state) {
+    if (state === EATEN) return rules.EATEN_SPEED;
+    if (state !== NORMAL) return rules.HOUSE_SPEED;
+    if (S[g + G_BLUE]) return spec.frightSpeed;
+    var c = S[g] >> 3;
+    if ((c <= 5 || c >= 22) && (S[g + 1] >> 3) === tunnelRow) return spec.tunnelSpeed;
+    if (kind[i] === BLINKY && S[b + ELROY] > 0) {
+      return S[b + ELROY] === 2 ? spec.elroy2Speed : spec.elroy1Speed;
+    }
+    return spec.ghostSpeed;
+  }
+
+  function moveGhost(b, g, i) {
+    var state = S[g + G_STATE];
+    if (state === HOUSE || state === WAITING) { S[g + G_BOB] += rules.TICK * 3.2; return; }
+    var dist = ghostPace(b, g, i, state) * rules.BASE_SPEED;
+    if (state === LEAVING || state === ENTERING) { moveScripted(g, i, dist); return; }
+
+    var x = S[g], y = S[g + 1], dir = S[g + 2];
+    if (S[g + G_REVERSE]) {
+      S[g + G_REVERSE] = 0;
+      dir ^= 2;
+    } else if (S[g + G_RUN] > dist) {
+      // Between tile centres there is nothing to decide: just keep going.
+      x += DX[dir] * dist;
+      S[g] = x < 0 ? x + WIDTH : x >= WIDTH ? x - WIDTH : x;
+      S[g + 1] = y + DY[dir] * dist;
+      S[g + G_RUN] -= dist;
+      return;
+    }
+    while (dist > 1e-9) {
+      var c = x >> 3, r = y >> 3;
+      var toCentre = dir & 1 ? (c * TILE + 4 - x) * DX[dir] : (r * TILE + 4 - y) * DY[dir];
+      if (toCentre < 1e-6 && toCentre > -1e-6) {
+        x = c * TILE + 4; y = r * TILE + 4;
+        S[g] = x; S[g + 1] = y;
+        dir = decide(b, g, i, state, dir, c, r);
+        toCentre = TILE;
+      } else if (toCentre < 0) {
+        toCentre += TILE;
+      }
+      var d = dist < toCentre ? dist : toCentre;
+      x += DX[dir] * d; y += DY[dir] * d;
+      dist -= d;
+      S[g + G_RUN] = state === EATEN ? 0 : toCentre - d;
+      if (x < 0) x += WIDTH; else if (x >= WIDTH) x -= WIDTH;
+      if (state === EATEN && (y >> 3) === 11 && ((x >> 3) === 13 || (x >> 3) === 14)) {
+        S[g] = rules.HOUSE_EXIT.x; S[g + 1] = rules.HOUSE_EXIT.y; S[g + 2] = dir;
+        S[g + G_STATE] = ENTERING;
+        S[g + G_BLUE] = 0;
+        S[g + G_LEG] = 0;
+        return;
+      }
+    }
+    S[g] = x; S[g + 1] = y; S[g + 2] = dir;
+  }
+
+  /* ---- what a ghost does at a junction --------------------------------- */
+
+  var tc = 0, tr = 0;                         // where the ghost being asked wants to go
+
+  function decide(b, g, i, state, dir, c, r) {
+    var t4 = (r * COLS + c) * 4, may = state === EATEN ? eyesMay : ghostMay;
+    var back = dir ^ 2, d, n = 0;
+    for (d = 0; d < 4; d++) if (d !== back && may[t4 + d]) n++;
+    if (!n) return back;
+
+    if (S[g + G_BLUE] && state !== EATEN) {
+      // The one thing that cannot be known in advance. Guess, but always make
+      // the same guess, so that thinking again does not change his mind.
+      n = ((t4 * 7 + i * 13) >>> 2) % n;
+      for (d = 0; d < 4; d++) if (d !== back && may[t4 + d] && n-- === 0) return d;
     }
 
-    // Deliberate imperfection for the bot opponent.
-    if (skill !== undefined && skill < 1 && second && Math.random() > skill) return second;
+    var flee = fleeing && state === NORMAL;
+    if (flee) {
+      var from = focus(b, g);
+      tc = S[from] >> 3; tr = S[from + 1] >> 3;
+    } else if (state === EATEN) {
+      if (focusMode === 2) focus(b, g);
+      tc = 13; tr = 11;
+    } else {
+      aim(b, g, i, c, r);
+    }
+
+    var nox = kind[i] === NOX, trail = b + TRAIL;
+    if (nox) {
+      S.copyWithin(trail, trail + 1, trail + 6);
+      S[trail + 5] = r * COLS + c;
+    }
+    var best = -1, bestD = 0;
+    for (d = 0; d < 4; d++) {
+      if (d === back || !may[t4 + d]) continue;
+      var ex = c + DX[d] - tc, ey = r + DY[d] - tr, dd = ex * ex + ey * ey;
+      if (nox && state === NORMAL && onTrail(trail, (r + DY[d]) * COLS + (c + DX[d] + COLS) % COLS)) dd += 9;
+      if (best < 0 || (flee ? dd > bestD : dd < bestD)) { best = d; bestD = dd; }
+    }
     return best;
   }
 
-  /** True if stepping this way does not walk straight into a ghost's next tile. */
-  function stepIsSafe(c, r, dir) {
-    var v = DIRV[dir];
-    var nc = wrapCol(c + v[0]), nr = r + v[1];
-    if (!inBounds(nr)) return false;
-    return threat[idx(nc, nr)] > 1;
+  function onTrail(trail, t) {
+    for (var k = 0; k < 6; k++) if (S[trail + k] === t) return true;
+    return false;
+  }
+
+  /** Offset of the player this ghost is after. */
+  function focus(b, g) {
+    if (focusMode === 0) return b;
+    if (focusMode === 1) return b + X2;
+    var ax = S[g] - S[b], ay = S[g + 1] - S[b + 1];
+    var bx = S[g] - S[b + X2], by = S[g + 1] - S[b + Y2];
+    var mine = ax * ax + ay * ay, his = bx * bx + by * by;
+    if (S[g + G_FOCUS] === rival.id) his *= 0.6;
+    else if (S[g + G_FOCUS] >= 0) mine *= 0.6;
+    var me = rival.id === 0 ? mine < his : mine <= his;
+    S[g + G_FOCUS] = me ? 1 - rival.id : rival.id;
+    return me ? b : b + X2;
+  }
+
+  function near2(ac, ar, bc, br) { return (ac - bc) * (ac - bc) + (ar - br) * (ar - br); }
+
+  function aim(b, g, i, gc, gr) {
+    var p = focus(b, g), k = kind[i];
+    var pc = S[p] >> 3, pr = S[p + 1] >> 3, pd = S[p + 2];
+
+    if (S[b + PHASE] % 2 === 0 && !(k === BLINKY && S[b + ELROY] > 0)) {
+      if (k < LUMO) { tc = info[i].scatter.c; tr = info[i].scatter.r; return; }
+      var loop = patrol[i], at = loop[S[g + G_PATROL] % loop.length];
+      if (near2(gc, gr, at[0], at[1]) <= 2) {
+        S[g + G_PATROL] = (S[g + G_PATROL] + 1) % loop.length;
+        at = loop[S[g + G_PATROL]];
+      }
+      tc = at[0]; tr = at[1];
+      return;
+    }
+
+    tc = pc; tr = pr;                         // Blinky, and everyone's fallback
+    if (k === PINKY) {
+      tc = pc + DX[pd] * 4 - (pd === UP ? 4 : 0);
+      tr = pr + DY[pd] * 4;
+    } else if (k === INKY) {
+      var red = b + GHOSTS;
+      tc = (pc + DX[pd] * 2 - (pd === UP ? 2 : 0)) * 2 - (S[red] >> 3);
+      tr = (pr + DY[pd] * 2) * 2 - (S[red + 1] >> 3);
+    } else if (k === CLYDE) {
+      if (near2(gc, gr, pc, pr) < 64) { tc = info[i].scatter.c; tr = info[i].scatter.r; }
+    } else if (k === LUMO) {
+      if (near2(gc, gr, pc, pr) > 16) aimAlong(pc, pr, pd);
+    } else if (k === VEXA) {
+      aimBeside(b, i, near2(gc, gr, pc, pr), pc, pr, pd);
+    } else if (k === GRIMM) {
+      aimAhead(pc, pr, pd, 14, 4);
+    } else if (k === NOX) {
+      var d = near2(gc, gr, pc, pr);
+      if (S[g + G_STALK]) { if (d >= 100) S[g + G_STALK] = 0; }
+      else if (d <= 16) S[g + G_STALK] = 1;
+      if (S[g + G_STALK]) { tc = COLS - 1 - pc; tr = ROWS - 1 - pr; return; }
+      var beat = Math.floor(S[b + CLOCK] / 2.5) % 3;
+      if (beat === 1) aimAhead(pc, pr, pd, 3, 99);
+      else if (beat === 2) { tc = pc - DX[pd] * 2; tr = pr - DY[pd] * 2; }
+    }
+  }
+
+  /** Lumo: five tiles down the corridor he is in, round single bends. */
+  function aimAlong(c, r, d) {
+    for (var n = 0; n < 5; n++) {
+      var t = r * COLS + c, on = next[t * 4 + d];
+      if (on < 0) {
+        var ways = 0, turn = d;
+        for (var k = 0; k < 4; k++) if (k !== (d ^ 2) && next[t * 4 + k] >= 0) { ways++; turn = k; }
+        if (ways !== 1) break;
+        d = turn;
+        on = next[t * 4 + d];
+      }
+      c = on % COLS; r = (on - c) / COLS;
+    }
+    tc = c; tr = r;
+  }
+
+  /** Grimm and Nox: straight ahead, stopping at a junction `from` tiles out. */
+  function aimAhead(c, r, d, limit, from) {
+    var t = r * COLS + c;
+    for (var n = 1; n <= limit; n++) {
+      var on = next[t * 4 + d];
+      if (on < 0) break;
+      t = on;
+      if (n >= from && exits[t] >= 3) break;
+    }
+    tc = t % COLS; tr = (t - tc) / COLS;
+  }
+
+  /** Vexa: whichever side the pack has left open, unless she is the nearest. */
+  function aimBeside(b, me, mine, pc, pr, pd) {
+    var i, g, s, best = -1, bc = pc, br = pr, pack = 0;
+    for (i = 0; i < ghosts; i++) {
+      g = b + GHOSTS + i * G_SIZE;
+      if (i === me || S[g + G_STATE] !== NORMAL || S[g + G_BLUE]) continue;
+      if (near2(S[g] >> 3, S[g + 1] >> 3, pc, pr) < mine) pack = 1;
+    }
+    if (!pack) return;
+    for (s = -1; s <= 1; s += 2) {
+      var c = pc - DY[pd] * 4 * s + DX[pd] * 2, r = pr + DX[pd] * 4 * s + DY[pd] * 2, room = Infinity;
+      for (i = 0; i < ghosts; i++) {
+        g = b + GHOSTS + i * G_SIZE;
+        if (i === me || S[g + G_STATE] !== NORMAL || S[g + G_BLUE]) continue;
+        room = Math.min(room, near2(c, r, S[g] >> 3, S[g + 1] >> 3));
+      }
+      if (room > best) { best = room; bc = c; br = r; }
+    }
+    tc = bc; tr = br;
+  }
+
+  /** The other player is a guess: straight on, round bends. */
+  function moveRival(b) {
+    var p = b + X2, d = S[p + 2], t4 = tileOf(p) * 4, pace = spec.pacSpeed * rules.BASE_SPEED;
+    if (next[t4 + d] < 0) {
+      var cx = (S[p] >> 3) * TILE + 4, cy = (S[p + 1] >> 3) * TILE + 4;
+      if ((cx - S[p]) * DX[d] + (cy - S[p + 1]) * DY[d] <= pace) {
+        S[p] = cx; S[p + 1] = cy;
+        for (var k = 0; k < 4; k++) if (k !== (d ^ 2) && next[t4 + k] >= 0) { S[p + 2] = k; return; }
+        S[p + 2] = d ^ 2;
+        return;
+      }
+    }
+    S[p] = (S[p] + DX[d] * pace + WIDTH) % WIDTH;
+    S[p + 1] += DY[d] * pace;
+  }
+
+  var ALIVE = 0, CAUGHT = 1, CLEARED = 2;
+
+  /** One tick, in the order Game.tick does things. */
+  function tick(b, want) {
+    var i, g;
+    if (S[b + AGE] > 0) {                      // the real game has already begun this tick
+      S[b + CLOCK] += clockStep;
+      modeTimers(b);
+    }
+    S[b + AGE]++;
+    movePac(b, want);
+    eat(b);
+    if (S[b + REMAIN] <= 0) return CLEARED;
+    if (rival && !(rivalMoved && S[b + AGE] === 1)) moveRival(b);
+    for (i = 0, g = b + GHOSTS; i < ghosts; i++, g += G_SIZE) moveGhost(b, g, i);
+
+    var x = S[b], y = S[b + 1];
+    if (S[b + FRUIT] > 0) {
+      if (Math.abs(x - rules.FRUIT_POS.x) < 7 && Math.abs(y - rules.FRUIT_POS.y) < 7) {
+        earn(b, rules.FRUIT_POINTS[spec.fruit] * WORTH.fruit);
+        S[b + FRUIT] = 0;
+      }
+    }
+    for (g = b + GHOSTS; g < b + last; g += G_SIZE) {
+      if (Math.abs(x - S[g]) > 6 || Math.abs(y - S[g + 1]) > 6) continue;
+      if (S[g + G_STATE] >= EATEN) continue;
+      if (S[g + G_BLUE]) {
+        S[b + CHAIN]++;
+        earn(b, 200 * Math.pow(2, Math.min(S[b + CHAIN], 4) - 1) * WORTH.ghost);
+        S[g + G_BLUE] = 0;
+        S[g + G_STATE] = EATEN;
+        S[b + CLOCK] += 0.9;
+      } else if (!harmless) {
+        return CAUGHT;
+      }
+    }
+    if (S[b + FRUIT] > 0) S[b + FRUIT] = Math.max(0, S[b + FRUIT] - rules.TICK);
+    S[b + FORCE] += rules.TICK;
+    if (S[b + FORCE] >= forceLimit) {
+      S[b + FORCE] = 0;
+      for (i = 1; i < ghosts; i++) {
+        g = b + GHOSTS + i * G_SIZE;
+        if (S[g + G_STATE] === HOUSE) { leaveHouse(g, i); break; }
+      }
+    }
+    return ALIVE;
+  }
+
+  /* ---- the search ------------------------------------------------------ */
+
+  var NODES = 12000;
+  var parent = new Int16Array(NODES), took = new Int8Array(NODES), at = new Int16Array(NODES);
+  var slot = new Int16Array(NODES), rank = new Float64Array(NODES), kept = new Int8Array(NODES);
+  var free = new Int16Array(SLOTS), layers = [], fade = new Float64Array(1200);
+  var seen = new Uint8Array(SIZE * 4);
+  var reach = [];
+  for (var f = 0; f < fade.length; f++) fade[f] = Math.exp(-f / FADE);
+
+  /** What a board is worth beyond what the route to it has already earned. */
+  function outlook(b) {
+    var here = cell[tileOf(b)], v = toEat(b, here), k, g;
+
+    // Blue ghosts within reach before they turn back.
+    if (S[b + FRIGHT] > 0) {
+      var ticks = S[b + FRIGHT] / rules.TICK, stride = TILE / (spec.pacFright * rules.BASE_SPEED), n = 0;
+      for (g = b + GHOSTS; g < b + last; g += G_SIZE) {
+        if (!S[g + G_BLUE] || S[g + G_STATE] !== NORMAL) continue;
+        var need = apart[here * cells + cell[(S[g + 1] >> 3) * COLS + (S[g] >> 3)]] * stride * 1.2;
+        if (need >= ticks) continue;
+        for (k = n++; k > 0 && reach[k - 1] > need; k--) reach[k] = reach[k - 1];
+        reach[k] = need;
+      }
+      for (k = 0; k < n; k++) {
+        v += 200 * Math.pow(2, Math.min(S[b + CHAIN] + k, 3)) * WORTH.ghost * 0.6 * (1 - reach[k] / ticks);
+      }
+    }
+    if (S[b + FRUIT] > 0) {
+      var stall = cell[(rules.FRUIT_POS.y >> 3) * COLS + (rules.FRUIT_POS.x >> 3)];
+      var far = apart[here * cells + stall] * TILE / (spec.pacSpeed * rules.BASE_SPEED);
+      var left = S[b + FRUIT] / rules.TICK;
+      if (far < left) v += rules.FRUIT_POINTS[spec.fruit] * WORTH.fruit * 0.6 * (1 - far / left);
+    }
+    return v;
+  }
+
+  var FEW = 24;                               // near enough the end to plan the finish
+  var few = 0, fewDots = new Uint8Array(FEW), todo = new Int16Array(FEW);
+
+  function onBoard(b, dot) { return S[b + PELLETS + (dot >> 5)] & (1 << (dot & 31)); }
+  /** Energisers are not food while there is anything else to eat. */
+  function saved(dot) { return dotInfo[dot].power && spec.frightTime > 0; }
+
+  /** Note down the last few dots, for `toEat`. */
+  function listFew(b) {
+    few = 0;
+    if (S[b + REMAIN] > FEW) return;
+    for (var dot = 0; dot < dots && few < FEW; dot++) if (onBoard(b, dot)) fewDots[few++] = dot;
   }
 
   /**
-   * Play the next few tiles out for real and see whether it survives.
-   *
-   * The flood only asks who reaches a tile first. This asks the harder
-   * question: if I commit this way, and the ghosts re-target me as I go -
-   * through their own decideGhost, reading my simulated position - am I still
-   * alive a few tiles later? That is the difference between a route that looks
-   * open and one that is about to be closed behind me.
-   *
-   * Pac-Man is stood at each simulated tile while the ghosts decide, then put
-   * back exactly where he was. Nothing else is touched.
-   *
-   * The stand-in Pac-Man used here is crude - straight on until blocked, then
-   * the turn that keeps most room - so this is only trusted over a short
-   * horizon. Letting it overrule the planner whenever it predicted any death
-   * inside eight tiles measured far worse than not having it at all; as a veto
-   * on imminent death it is worth about a tenth of a death per minute.
-   *
-   * @return {number} tiles survived, up to `steps`
+   * The eating still to come from a board: what is left, nearest first, each dot
+   * worth less the longer it takes to get to, and then the level itself. So
+   * eating something now always beats keeping it for later. Going by the
+   * distance to the next dot alone does not work: finishing off one corner makes
+   * the next dot further away, and he would sooner circle the last few for ever.
    */
-  function rollout(game, pac, dir, hunt, steps) {
-    var Maze = global.Maze;
-    var sx = pac.x, sy = pac.y, sdir = pac.dir;
-    var sims = [];
-    for (var i = 0; i < hunt.length; i++) sims.push(cloneGhost(hunt[i]));
-    var pc = wrapCol(tileOf(pac.x)), pr = tileOf(pac.y);
-    var cur = dir, survived = 0;
-    try {
-      for (var s = 1; s <= steps; s++) {
-        var v = DIRV[cur];
-        var nc = wrapCol(pc + v[0]), nr = pr + v[1];
-        if (!inBounds(nr) || !Maze.isWalkable(nc, nr)) {
-          var alt = null, altScore = -INF;
-          for (var k = 0; k < DIRS.length; k++) {
-            if (DIRS[k] === OPPOSITE[cur]) continue;
-            var w = DIRV[DIRS[k]];
-            var ac = wrapCol(pc + w[0]), ar = pr + w[1];
-            if (!inBounds(ar) || !Maze.isWalkable(ac, ar)) continue;
-            var near = INF;
-            for (var q = 0; q < sims.length; q++) {
-              var d0 = Math.abs(wrapCol(tileOf(sims[q].x)) - ac) +
-                       Math.abs(tileOf(sims[q].y) - ar);
-              if (d0 < near) near = d0;
-            }
-            if (near > altScore) { altScore = near; alt = DIRS[k]; }
-          }
-          if (!alt) break;                       // boxed in
-          cur = alt; v = DIRV[cur];
-          nc = wrapCol(pc + v[0]); nr = pr + v[1];
-        }
-        pc = nc; pr = nr;
-        pac.x = pc * TILE + 4; pac.y = pr * TILE + 4; pac.dir = cur;
-
-        for (var m = 0; m < sims.length; m++) {
-          var sim = sims[m];
-          game.decideGhost(sim);
-          var gv = DIRV[sim.dir];
-          if (!gv) continue;
-          var gc = wrapCol(tileOf(sim.x) + gv[0]), gr = tileOf(sim.y) + gv[1];
-          if (!inBounds(gr) || !Maze.isWalkableGhost(gc, gr, false)) continue;
-          sim.x = gc * TILE + 4; sim.y = gr * TILE + 4;
-          if (gc === pc && gr === pr) return survived;      // caught
-        }
-        survived = s;
+  function toEat(b, here) {
+    var pace = TILE / (spec.pacSpeed * rules.BASE_SPEED), v = 0, k, n = 0, dot;
+    if (!few) {
+      for (k = 0; k < dots; k++) {
+        dot = nearby[here * dots + k];
+        if (onBoard(b, dot) && !saved(dot)) break;
       }
-    } finally {
-      pac.x = sx; pac.y = sy; pac.dir = sdir;
+      return k < dots ? WORTH.dot * later(apart[here * cells + cell[dotInfo[dot].tile]] * pace) : 0;
     }
-    return survived;
+    for (k = 0; k < few; k++) if (onBoard(b, fewDots[k])) todo[n++] = fewDots[k];
+    for (var steps = 0; n > 0; n--) {
+      var pick = 0, least = 1e9;
+      for (k = 0; k < n; k++) {
+        var away = apart[here * cells + cell[dotInfo[todo[k]].tile]] + (saved(todo[k]) ? 1000 : 0);
+        if (away < least) { least = away; pick = k; }
+      }
+      steps += least % 1000;
+      here = cell[dotInfo[todo[pick]].tile];
+      todo[pick] = todo[n - 1];
+      v += WORTH.dot * later(steps * pace);
+    }
+    return v + WORTH.clear * later(steps * pace);
+  }
+  function later(ticks) { return fade[Math.min(fade.length - 1, ticks | 0)]; }
+
+  function byRank(a, b) { return rank[b] - rank[a]; }
+
+  // Slot 0 holds the real board as last read, slot 1 the one a search starts
+  // from; routes are played out in the rest.
+  var ROOT = STRIDE;
+  // The search in progress. There is only ever one, and it can be left half done.
+  var owner = null, effort = 0, how = null, prior = null;
+  var count = 0, freed = 0, layer = 0, place = 0;
+  var best = -1, bestRank = 0;                                    // routes that get there
+  var lateNode = -1, lateMove = -1, lateAge = -1, lateRank = 0;   // and the last to be caught
+
+  /**
+   * Set up a search from the board in ROOT.
+   * @param {object} who whose search this is
+   * @param {object} hard one of the efforts above
+   * @param {number[]} route the rest of the route being followed, one direction
+   *        code per tile
+   */
+  function begin(who, hard, route) {
+    var i;
+    owner = who; how = hard; prior = route;
+    count = 1; freed = 0; layer = 0; place = 0;
+    best = -1; bestRank = -Infinity;
+    lateNode = -1; lateMove = -1; lateAge = -1; lateRank = 0;
+    for (i = SLOTS - 1; i > 2; i--) free[freed++] = i;
+    for (i = 0; i < layers.length; i++) layers[i].length = 0;
+    if (!layers.length) layers.push([]);
+    S.copyWithin(2 * STRIDE, ROOT, ROOT + last);
+    listFew(ROOT);
+    parent[0] = -1; took[0] = -1; slot[0] = 2; kept[0] = 0; rank[0] = 0; at[0] = tileOf(ROOT);
+    layers[0].push(0);
   }
 
-  /** Run for the opening that buys the most time, avoiding dead ends. */
-  function escapeDirection(game, pac, c, r) {
-    var Maze = global.Maze;
-    var escape = null, escapeScore = -INF;
-    for (var k = 0; k < DIRS.length; k++) {
-      var v = DIRV[DIRS[k]];
-      var nc = wrapCol(c + v[0]), nr = r + v[1];
-      if (!inBounds(nr) || !Maze.isWalkable(nc, nr)) continue;
-      var ni = idx(nc, nr);
-      var margin = threat[ni] === INF ? 99 : threat[ni] - 1;
-      // Count how far we could still run this way before being boxed in.
-      flood([[nc, nr]], pacPassable, pacDist, null,
-            (function (t0) {
-              return function (ti, d) { return threat[ti] - (d + 1) > 0; };
-            })(margin));
-      var space = 0;
-      for (var si = 0; si < SIZE; si++) if (pacDist[si] !== INF) space++;
-      var sc = margin * 5 + Math.min(space, 40);
-      if (DIRS[k] === OPPOSITE[pac.dir]) sc -= 2;        // mild bias forward
-      if (sc > escapeScore) { escapeScore = sc; escape = DIRS[k]; }
+  /** Get on with it for about `limit` steps. @return {boolean} true once finished */
+  function work(limit) {
+    var stop = count + limit;
+    for (; layer < layers.length; layer++, place = 0) {
+      var nodes = layers[layer];
+      if (place === 0 && nodes.length > how.width) prune(nodes);
+      for (; place < nodes.length; place++) {
+        if (count >= stop) return false;
+        extend(nodes[place]);
+      }
     }
-    return escape;
+    return true;
   }
+
+  function prune(nodes) {
+    var keep = 0, i, node, mark;
+    nodes.sort(byRank);
+    for (i = 0; i < nodes.length; i++) {
+      node = nodes[i];
+      mark = at[node] * 4 + S[slot[node] * STRIDE + DIR];
+      // One board for each tile and heading. Two routes to the same spot are
+      // the same idea twice, and what saves him is having different ideas.
+      if ((keep < how.width && !seen[mark]) || kept[node] > 0) { seen[mark] = 1; nodes[keep++] = node; }
+      else free[freed++] = slot[node];
+    }
+    nodes.length = keep;
+    for (i = 0; i < keep; i++) seen[at[nodes[i]] * 4 + S[slot[nodes[i]] * STRIDE + DIR]] = 0;
+  }
+
+  /** Try every way on from one board, as far as the next tile. */
+  function extend(from) {
+    var base = slot[from] * STRIDE, tile = at[from], heading = S[base + DIR];
+    for (var d = 0; d < 4; d++) {
+      var back = d === (heading ^ 2);
+      if (back) {
+        if (S[base + TURNS] >= 2) continue;
+      } else {
+        if (next[tile * 4 + d] < 0) continue;
+        if (from === 0 && d !== heading && passedCentre(base, heading)) continue;
+      }
+      if (!freed || count >= NODES) continue;
+      var s = free[--freed], b = s * STRIDE;
+      S.copyWithin(b, base, base + last);
+      if (back) {
+        var rest = S[b + AGE] - S[b + TURNED];
+        earn(b, -WORTH.turn - WORTH.fidget * Math.max(0, 1 - rest / 150));
+        S[b + TURNED] = S[b + AGE];
+        S[b + TURNS]++;
+      }
+      var on = kept[from] >= 0 && prior[kept[from]] === d ? kept[from] + 1 : -1;
+      if (on > 0 && on <= 8) S[b + VALUE] += WORTH.stick;
+
+      var out = cross(b, d, tile);
+      if (out === CAUGHT) {
+        if (S[b + AGE] > lateAge || (S[b + AGE] === lateAge && S[b + VALUE] > lateRank)) {
+          lateNode = from; lateMove = d; lateAge = S[b + AGE]; lateRank = S[b + VALUE];
+        }
+        free[freed++] = s;
+        continue;
+      }
+      if (out === CLEARED) earn(b, WORTH.clear);
+      var id = count++;
+      parent[id] = from; took[id] = d; slot[id] = s; kept[id] = on;
+      at[id] = tileOf(b);
+      rank[id] = S[b + VALUE] + (out === CLEARED ? 0 : outlook(b) * fade[S[b + AGE]]);
+      if (out === CLEARED || S[b + AGE] >= how.ticks) {
+        if (rank[id] > bestRank) { bestRank = rank[id]; best = id; }
+        free[freed++] = s;
+      } else {
+        // Always a later layer, so that turning back is weighed and pruned
+        // like any other move even though it takes no time at all.
+        var due = Math.max(layer + 1, (S[b + AGE] / SLICE) | 0);
+        while (layers.length <= due) layers.push([]);
+        layers[due].push(id);
+      }
+    }
+    free[freed++] = slot[from];
+  }
+
+  /** Hold a direction until he is on another tile, or it is all over. */
+  function cross(b, d, tile) {
+    var out, guard = 0;
+    do { out = tick(b, d); } while (out === ALIVE && tileOf(b) === tile && guard++ < 40);
+    return out;
+  }
+
+  function passedCentre(b, heading) {
+    var off = heading & 1 ? ((S[b] >> 3) * TILE + 4 - S[b]) * DX[heading]
+                          : ((S[b + 1] >> 3) * TILE + 4 - S[b + 1]) * DY[heading];
+    return off < -1.0;
+  }
+
+  /**
+   * Finish the search, looking harder if it has found no way out.
+   * @return {number[]} direction codes, one per tile, starting with this one
+   */
+  function settle() {
+    work(Infinity);
+    while (best < 0 && how === EFFORT[effort] && effort < EFFORT.length - 1) {
+      begin(owner, EFFORT[++effort], prior);
+      work(Infinity);
+    }
+    var safe = best >= 0, route = [], i = safe ? best : lateNode;
+    if (!safe && lateNode >= 0) route.push(lateMove);
+    for (; i > 0; i = parent[i]) route.push(took[i]);
+    lastSearch.nodes = count; lastSearch.safe = safe; lastSearch.effort = effort;
+    return route.reverse();
+  }
+  var lastSearch = { nodes: 0, safe: true, effort: 0 };
+
+  /* ---- playing ---------------------------------------------------------- */
+
+  /** The direction it would take from here, or null if there is nowhere to go. */
+  function choose(game, pac) {
+    load(game, pac);
+    S.copyWithin(ROOT, 0, last);
+    effort = 0;
+    begin(null, EFFORT[0], []);
+    var route = settle();
+    return route.length ? NAMES[route[0]] : null;
+  }
+
+  /** Does someone of this skill look up on this tile? At 0.82, about 3 in 10 times. */
+  function glances(skill) { return Math.random() < 1 - (1 - skill) * 4; }
 
   /** Drive a player object; call once per tick. */
   function drive(game, pac, skill) {
-    var c = wrapCol(tileOf(pac.x)), r = tileOf(pac.y);
-    // Re-plan on every new tile, whenever the nearest hunter crosses into a
-    // closer band, and every few ticks regardless - a stale plan is what gets
-    // you cornered.
-    var near = 99;
-    for (var i = 0; i < game.ghosts.length; i++) {
-      var gh = game.ghosts[i];
-      if (gh.state !== 'normal' || gh.frightened) continue;
-      var d = Math.abs(gh.x - pac.x) + Math.abs(gh.y - pac.y);
-      if (d < near) near = d;
+    var t = (pac.y >> 3) * COLS + (pac.x >> 3), mind = pac.autoMind, casual = skill < 1;
+    if (!mind || pac.autoTile === null || pac.autoTile === undefined) {
+      mind = pac.autoMind = { route: [], clock: 0, turned: -1e4, stuck: 0 };
+      pac.autoTile = -1;
     }
-    var band = Math.min(6, Math.floor(near / 16));
-    var key = c + ',' + r + ':' + band;
-    pac.autoAge = (pac.autoAge || 0) + 1;
-    if (pac.autoTile === key && pac.autoAge < 4) return;
-    pac.autoTile = key;
-    pac.autoAge = 0;
-    var dir = choose(game, pac, skill);
-    if (dir) pac.want = dir;
+    mind.clock++;
+    if (pac.autoTile === t) {
+      mind.stuck = pac.moving ? 0 : mind.stuck + 1;
+      if (mind.stuck < 6) {
+        if (owner === mind) ponder();
+        return;
+      }
+      mind.stuck = 0;                          // something has stopped him dead: think again
+      mind.route = [];
+      owner = null;
+    }
+    pac.autoTile = t;
+
+    if (casual && mind.route.length > 1 && !glances(skill)) {
+      mind.route.shift();                      // carrying on without looking up
+      pac.want = NAMES[mind.route[0]];
+      return;
+    }
+
+    load(game, pac);
+    if (owner !== mind || !asExpected()) {
+      S.copyWithin(ROOT, 0, last);
+      S[ROOT + TURNED] = mind.turned - mind.clock;
+      effort = 0;
+      begin(mind, casual ? CASUAL : EFFORT[0], mind.route.slice(1));
+    }
+    mind.route = settle();
+    owner = null;
+    if (!mind.route.length) return;
+    pac.want = NAMES[mind.route[0]];
+    if (mind.route[0] === (CODE[pac.dir] ^ 2)) mind.turned = mind.clock;
+    if (!casual) lookAhead(mind);
   }
 
-  global.Autopilot = { choose: choose, drive: drive };
+  /** Work out the board he will be looking at on the next tile, and start on it now. */
+  function lookAhead(mind) {
+    S.copyWithin(ROOT, 0, last);
+    if (cross(ROOT, mind.route[0], tileOf(ROOT)) !== ALIVE) return;
+    // That is the end of a tick. He is asked again when the next has just begun.
+    S[ROOT + CLOCK] += clockStep;
+    modeTimers(ROOT);
+    S[ROOT + TURNED] = mind.turned - mind.clock - S[ROOT + AGE];
+    S[ROOT + AGE] = S[ROOT + VALUE] = S[ROOT + TURNS] = 0;
+    effort = 0;
+    begin(mind, EFFORT[0], mind.route.slice(1));
+  }
+
+  /** One tick's share of thinking about the next tile. */
+  function ponder() {
+    if (work(SHARE) && best < 0 && effort < EFFORT.length - 1) begin(owner, EFFORT[++effort], prior);
+  }
+
+  /**
+   * Has everything gone the way the search assumed? It always does, but for blue
+   * ghosts. Where one of those has wandered to only matters once it is about to
+   * turn back.
+   */
+  function asExpected() {
+    if (!same(0) || !same(PHASE) || S[FRIGHT] > 0 !== S[ROOT + FRIGHT] > 0) return false;
+    for (var g = GHOSTS; g < last; g += G_SIZE) {
+      var state = S[g + G_STATE];
+      if (!same(g + G_STATE) || !same(g + G_BLUE)) return false;
+      if (state === HOUSE || state === WAITING) continue;
+      if (S[g + G_BLUE] && S[FRIGHT] > 1.2) continue;
+      if (!same(g) || !same(g + 1) || !same(g + 2) || !same(g + G_REVERSE)) return false;
+    }
+    return same(1) && same(2);
+  }
+  function same(k) { return Math.abs(S[k] - S[ROOT + k]) < 1e-6; }
+
+  /**
+   * Run the simulator on its own: hold each direction in `wants` for one tick
+   * and report the board afterwards. This is how the tests check the simulator
+   * against the real thing.
+   */
+  function forecast(game, pac, wants) {
+    load(game, pac);
+    var out = ALIVE;
+    for (var i = 0; i < wants.length && out === ALIVE; i++) out = tick(0, CODE[wants[i]]);
+    return {
+      x: S[X], y: S[Y], dir: NAMES[S[DIR]], caught: out === CAUGHT, cleared: out === CLEARED,
+      dotsRemaining: S[REMAIN],
+      ghosts: info.slice(0, ghosts).map(function (gh, i) {
+        var g = GHOSTS + i * G_SIZE;
+        return { name: gh.name, x: S[g], y: S[g + 1], dir: NAMES[S[g + 2]],
+                 state: STATE_NAMES[S[g + G_STATE]], frightened: !!S[g + G_BLUE] };
+      })
+    };
+  }
+
+  global.Autopilot = { choose: choose, drive: drive, forecast: forecast, lastSearch: lastSearch };
 })(window);

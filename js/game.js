@@ -345,7 +345,7 @@
       if (self.pacArmed && self.state === 'playing') self.tryShoot();
     });
     this.canvas.addEventListener('pointermove', function (e) {
-      if (!swiping) return;
+      if (!swiping || self.autoPlay) return;   // hands off while the AI is driving
       var dx = e.clientX - sx, dy = e.clientY - sy;
       if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
       self.pac.want = Math.abs(dx) > Math.abs(dy)
@@ -454,6 +454,11 @@
     this.showPlayerOne = !!withTune;
     Sound.stopBackground();
     if (withTune) Sound.intro();
+    // The autopilot's first look at a board is its slowest, so it takes it now,
+    // while nothing is moving.
+    for (var i = 0; i < this.players.length; i++) {
+      if (this.players[i].auto && Auto) Auto.choose(this, this.players[i]);
+    }
   };
 
   /** Characters are hidden during the first half of a fresh game's start. */
@@ -461,6 +466,16 @@
     if (this.state === 'gameover') return false;
     return !(this.state === 'ready' && this.showPlayerOne &&
              this.stateTime < PLAYER_ONE_TIME);
+  };
+
+  /* The numbers the autopilot needs to simulate a board ahead of time. It reads
+     them from here so there is only ever one copy of each rule's constants. */
+  Game.prototype.RULES = {
+    TICK: TICK, BASE_SPEED: BASE_SPEED, EATEN_SPEED: 1.6, HOUSE_SPEED: 0.5,
+    FRUIT_POS: FRUIT_POS, FRUIT_POINTS: FRUIT_POINTS, FRUIT_AT: [70, 170], FRUIT_TIME: 9,
+    HOUSE_EXIT: HOUSE_EXIT, HOUSE_MID: HOUSE_MID,
+    HOUSE_LIMITS: { pinky: 7, inky: 17, clyde: 32 },
+    forceExitTime: function (level) { return level < 5 ? 4 : 3; }
   };
 
   /* ---- main loop --------------------------------------------------- */
@@ -545,6 +560,9 @@
       if (pl.auto && Auto) Auto.drive(this, pl, pl.skill);
       this.movePacman(pl);
       this.eatCheck(pl);
+      // That was the last dot. The level is won on the spot: a ghost arriving
+      // in the same instant must not send him back to a maze with nothing to eat.
+      if (this.state !== 'playing') return;
     }
     for (var i = 0; i < this.ghosts.length; i++) this.moveGhost(this.ghosts[i]);
     this.collisionCheck();
@@ -557,8 +575,7 @@
       if (this.popup.t <= 0) this.popup = null;
     }
     this.forceExitTimer += TICK;
-    var forceLimit = this.level < 5 ? 4 : 3;
-    if (this.forceExitTimer >= forceLimit) {
+    if (this.forceExitTimer >= this.RULES.forceExitTime(this.level)) {
       this.forceExitTimer = 0;
       this.releaseNextGhost();
     }
@@ -683,9 +700,9 @@
     if (this.dotsRemaining <= Math.floor(this.spec.elroy1Dots / 2)) this.elroyStage = 2;
     else if (this.dotsRemaining <= this.spec.elroy1Dots) this.elroyStage = 1;
 
-    if (this.dotsEaten === 70 || this.dotsEaten === 170) {
+    if (this.RULES.FRUIT_AT.indexOf(this.dotsEaten) >= 0) {
       this.fruit = this.spec.fruit;
-      this.fruitTimer = 9 + Math.random();
+      this.fruitTimer = this.RULES.FRUIT_TIME + Math.random();
     }
 
     if (this.dotsRemaining === 0) {
@@ -712,7 +729,8 @@
     }
     if (this.score > this.highScore) {
       this.highScore = this.score;
-      save('pacman.highscore', String(this.highScore));
+      // Shown in AI mode but not kept, or it would bury the player's own best.
+      if (!this.autoPlay) save('pacman.highscore', String(this.highScore));
     }
   };
 
@@ -721,7 +739,7 @@
   Game.prototype.countDotForHouse = function () {
     if (this.globalDotCounter >= 0) {
       this.globalDotCounter++;
-      var limits = { pinky: 7, inky: 17, clyde: 32 };
+      var limits = this.RULES.HOUSE_LIMITS;
       for (var i = 1; i < this.ghosts.length; i++) {
         var g = this.ghosts[i];
         if (g.state === 'house' && this.globalDotCounter >= limits[g.name]) {
@@ -759,8 +777,8 @@
     var pct;
     var c = wrapCol(tileOf(g.x)), r = tileOf(g.y);
     var inTunnel = r === Maze.TUNNEL_ROW && (c <= 5 || c >= 22);
-    if (g.state === 'eaten') pct = 1.6;
-    else if (g.state === 'entering' || g.state === 'house' || g.state === 'leaving') pct = 0.5;
+    if (g.state === 'eaten') pct = this.RULES.EATEN_SPEED;
+    else if (g.state === 'entering' || g.state === 'house' || g.state === 'leaving') pct = this.RULES.HOUSE_SPEED;
     else if (g.frightened) pct = this.spec.frightSpeed;
     else if (inTunnel) pct = this.spec.tunnelSpeed;
     else if (g.name === 'blinky' && this.elroyStage === 2) pct = this.spec.elroy2Speed;
@@ -947,9 +965,10 @@
     }
 
     // Fleeing ghosts run for whichever exit puts the most distance between
-    // them and Pac-Man, rather than closing on a target.
-    var flee = this.ghostsFlee && g.state === 'normal';
+    // them and Pac-Man, rather than closing on a target. They only flee the
+    // player with the shotgun; anyone else they hunt as usual.
     var fleeFrom = this.focusPac(g);
+    var flee = this.ghostsFlee && g.state === 'normal' && fleeFrom.armedOwner;
     var target = flee ? { c: wrapCol(tileOf(fleeFrom.x)), r: tileOf(fleeFrom.y) }
                       : this.ghostTarget(g);
     Extra.noteTile(g, c, r);

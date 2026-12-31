@@ -314,6 +314,13 @@
 
   var DEV_ROWS = ['level', 'speed', 'god', 'start', 'back'];
 
+  /* Every level from 21 on plays by the same table, so the list goes from there
+     straight to 256, the last one the arcade board could count to. It wraps, so
+     256 is one press left of 1. */
+  var DEV_LEVELS = [];
+  for (var lv = 1; lv <= 21; lv++) DEV_LEVELS.push(lv);
+  DEV_LEVELS.push(256);
+
   function openDev(game) {
     dev.index = 0;
     dev.unlocked = true;
@@ -324,8 +331,10 @@
 
   function devAdjust(step) {
     var k = DEV_ROWS[dev.index];
-    if (k === 'level') dev.level = Math.max(1, Math.min(21, dev.level + step));
-    else if (k === 'speed') dev.speed = Math.max(0.25, Math.min(3, +(dev.speed + step * 0.25).toFixed(2)));
+    if (k === 'level') {
+      var n = DEV_LEVELS.length;
+      dev.level = DEV_LEVELS[(DEV_LEVELS.indexOf(dev.level) + step + n) % n];
+    } else if (k === 'speed') dev.speed = Math.max(0.25, Math.min(3, +(dev.speed + step * 0.25).toFixed(2)));
     else if (k === 'god') dev.god = !dev.god;
     else return false;
     global.Sound.blip();
