@@ -421,7 +421,10 @@ export function join(v, vil) {
 export function alarm(vil, p, what, by) {
   const now = system.currentTick;
   const old = vil.alarm;
-  vil.alarm = { at: { x: p.x, y: p.y, z: p.z }, what, since: old && old.until > now ? old.since : now, until: now + 400, by };
+  const on = old && old.until > now;
+  // (how many of them there are, as far as whoever's crying can see)
+  const n = (by?.sees ?? []).filter((/** @type {any} */ s) => s.kind === "monster" && B.dist(s, p) < 16).length;
+  vil.alarm = { at: { x: p.x, y: p.y, z: p.z }, what, since: on ? old.since : now, until: now + 400, by, n: Math.max(1, n, on && flat(old.at, p) < 20 ? old.n ?? 1 : 1) };
 }
 /** Is there an alarm on? @param {Village | undefined} vil */
 export const alarmed = (vil) => (vil?.alarm && vil.alarm.until > system.currentTick ? vil.alarm : undefined);

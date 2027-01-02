@@ -67,18 +67,23 @@ export function pieces(steps, most = 6) {
   }
   return out;
 }
-/** The place made ready: what grows there cleared away, the ground levelled, stone under what would hang in the air. @param {Dimension} dim @param {{x: number, y: number, z: number, r: number}} at @param {{x0: number, x1: number, z0: number, z1: number, tall: number}} o in the plan's own measures @param {string} base @returns {Generator<number, Step[]>} */
-export function* ready(dim, at, o, base) {
+/** The place made ready: what grows there cleared away, the ground levelled, stone under what would hang in the air. @param {Dimension} dim @param {{x: number, y: number, z: number, r: number}} at @param {{x0: number, x1: number, z0: number, z1: number, tall: number}} o in the plan's own measures @param {string} base @param {Step[]} [plan] what's to stand there: whatever does already, stays @returns {Generator<number, Step[]>} */
+export function* ready(dim, at, o, base, plan = []) {
+  const kept = new Set();
   /** @type {Step[]} */
   const clear = [];
   /** @type {Step[]} */
   const fill = [];
   let n = 0;
+  for (const s of plan) {
+    for (const q of [s, s.and]) if (q?.id && B.idAt(dim, q) === q.id) kept.add(B.key(q));
+    if (++n % 80 === 0) yield 1;
+  }
   for (let y = o.tall; y >= 1; y--) for (let z = o.z0 - 1; z <= o.z1 + 1; z++) for (let x = o.x0 - 1; x <= o.x1 + 1; x++) {
     const [dx, dz] = Land.turn(at.r, x, z);
     const p = { x: at.x + dx, y: at.y + y, z: at.z + dz };
     const id = B.idAt(dim, p);
-    if (id && id !== AIR && natural(id)) clear.push(p);
+    if (id && id !== AIR && natural(id) && !kept.has(B.key(p))) clear.push(p);
     if (++n % 80 === 0) yield 1;
   }
   for (let z = o.z0; z <= o.z1; z++) for (let x = o.x0; x <= o.x1; x++) {
@@ -207,18 +212,20 @@ function* open(vil) {
   if (P.KINDS[w.kind]) {
     const q = P.KINDS[w.kind];
     box = Land.boxOf(w, q.w, q.d, 1);
-    const first = yield* ready(dim, w, { x0: 0, x1: q.w - 1, z0: 0, z1: q.d - 1, tall: q.tall }, p.base);
+    const all = P.stand(w, p);
+    const first = yield* ready(dim, w, { x0: 0, x1: q.w - 1, z0: 0, z1: q.d - 1, tall: q.tall }, p.base, all);
     const l = Land.land(vil);
     const step = P.doorstep(w);
     const way = l ? Land.lane(l, step.x, step.z) : [];
     const last = way.concat(way.some((s) => s.x === step.x && s.z === step.z) ? [] : [step]).map((s) => ({ x: s.x, y: s.y, z: s.z, id: p.path }));
-    units = [...pieces(first, 8), ...pieces(P.stand(w, p)), ...pieces(last, 4)];
+    units = [...pieces(first, 8), ...pieces(all), ...pieces(last, 4)];
   } else if (w.kind === "wall") {
     box = { x0: vil.wall.x0 - 3, x1: vil.wall.x1 + 3, z0: vil.wall.z0 - 3, z1: vil.wall.z1 + 3 };
+    const all = P.rampart(vil, p);
     /** @type {Step[]} */
     let first = [];
-    for (const [g, m] of /** @type {Array<[any, number]>} */ ([[P.gates(vil).main, 3], [P.gates(vil).back, 1]])) first = first.concat(yield* ready(dim, { x: g.at.x, y: g.at.y - 1, z: g.at.z, r: (m === 3 ? vil.wall.main : vil.wall.back)[0] }, { x0: -m, x1: m, z0: -2, z1: 2, tall: 7 }, p.base));
-    units = [...pieces(first, 8), ...P.rampart(vil, p).map((steps) => ({ steps, at: { x: steps[0].x, y: steps[0].y, z: steps[0].z } }))];
+    for (const [g, m] of /** @type {Array<[any, number]>} */ ([[P.gates(vil).main, 3], [P.gates(vil).back, 1]])) first = first.concat(yield* ready(dim, { x: g.at.x, y: g.at.y - 1, z: g.at.z, r: (m === 3 ? vil.wall.main : vil.wall.back)[0] }, { x0: -m, x1: m, z0: -2, z1: 2, tall: 7 }, p.base, all.flat()));
+    units = [...pieces(first, 8), ...all.map((steps) => ({ steps, at: { x: steps[0].x, y: steps[0].y, z: steps[0].z } }))];
   } else if (w.kind === "lamps") units = w.at.map((/** @type {number[]} */ s) => ({ steps: P.lamp(Vil.at(s), p), at: Vil.at(s) }));
   else if (w.kind === "mend") {
     const steps = structure(vil, w.what);
@@ -231,8 +238,21 @@ function* open(vil) {
     units = pieces(gone);
   } else if (w.kind === "golem") units = [{ steps: guardian(w), at: { x: w.x, y: w.y, z: w.z } }];
   const total = units.reduce((n, u) => n + u.steps.length, 0);
+  let laid = 0;
+  // (begun before the world was closed: they go on where they were)
+  if (w.done) {
+    let n = 0;
+    for (const u of units) {
+      if (u.steps.every((s) => stands(dim, s) === "done")) {
+        u.done = true;
+        laid += u.steps.length;
+      }
+      if (++n % 20 === 0) yield 1;
+    }
+  }
   w.total = total;
-  vil.site = { of: w, units, from: 0, total, laid: 0, rounds: 0, steps: units.flatMap((u) => u.steps), box };
+  w.done = laid;
+  vil.site = { of: w, units, from: 0, total, laid, rounds: 0, steps: units.flatMap((u) => u.steps), box };
   return vil.site;
 }
 /** All the blocks of something that's been built. @param {any} vil @param {number | string} what "wall", or which house @returns {Step[]} */
@@ -505,7 +525,10 @@ function finish(v, site) {
     line = "golemDone";
     Vil.chronicle(vil, `${by} put an iron guardian together.`);
   } else if (w.kind === "lamps") {
-    vil.lamps = (vil.lamps ?? []).concat(w.at.filter((/** @type {number[]} */ s) => B.idAt(dim, { x: s[0], y: s[1] + 3, z: s[2] }) === "minecraft:lantern"));
+    const lit = (/** @type {number[]} */ s) => B.idAt(dim, { x: s[0], y: s[1] + 3, z: s[2] }) === "minecraft:lantern";
+    vil.lamps = (vil.lamps ?? []).concat(w.at.filter(lit));
+    // (there's something about these places: not there again)
+    vil.noLamps = (vil.noLamps ?? []).concat(w.at.filter((/** @type {number[]} */ s) => !lit(s)));
     line = "workDone";
   } else line = "workDone";
   if (w.kind !== "golem" && w.kind !== "wall") Land.again(vil, { x0: b.x0 - 1, x1: b.x1 + 1, z0: b.z0 - 1, z1: b.z1 + 1 });
@@ -573,6 +596,7 @@ function* ponder(v) {
     if (l) {
       Body.setAct(v, "think");
       const ok = yield* settle(vil, l);
+      const name = vil.work?.name;
       yield 30;
       Body.setAct(v, "none");
       if (!ok) {
@@ -582,7 +606,7 @@ function* ponder(v) {
         return false;
       }
       Body.setAct(v, "point");
-      S.say(v, `Right. Next: ${vil.work.name}.`, { prio: 2 });
+      if (name) S.say(v, `Right. Next: ${name}.`, { prio: 2 });
       yield 40;
       Body.setAct(v, "none");
       Vil.release(vil, "ponder");

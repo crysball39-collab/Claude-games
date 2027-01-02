@@ -13,7 +13,7 @@ import * as Vil from "./villager_village.js";
 export const K = { none: 0, land: 1, tree: 2, path: 3, farm: 4, water: 5, built: 6, lava: 7 };
 /**
  * @typedef {{x0: number, z0: number, n: number, k: Uint8Array, h: Int16Array, trunk: Int16Array, far: Uint16Array, at: number, done: boolean, blind: number, busy: boolean}} Land
- * k: what each column is; h: the height of its ground (the block one stands on); trunk: where a tree stands in it (-999: none);
+ * k: what each column is; h: the height of its ground (the block one stands on); trunk: where a tree stands in it (-999: none), or how high the water in it reaches;
  * far: how many steps it is to a path; blind: how many columns couldn't be seen
  */
 /** @type {Map<string, Land>} */
@@ -21,7 +21,7 @@ const lands = new Map();
 const NONE = -999;
 const AIR = "minecraft:air";
 
-/** What's at one place: [what it is, how high its ground is, where its tree starts]. @param {Dimension} dim @param {number} x @param {number} z @param {string} path @returns {[number, number, number]} */
+/** What's at one place: [what it is, how high its ground is, where its tree starts or its water ends]. @param {Dimension} dim @param {number} x @param {number} z @param {string} path @returns {[number, number, number]} */
 function column(dim, x, z, path) {
   let top;
   try {
@@ -49,8 +49,9 @@ function column(dim, x, z, path) {
   }
   if (trunk !== y + 1) trunk = NONE;
   if (/water/.test(id)) {
+    const surface = y;
     while (/water|seagrass|kelp/.test(id) && y > top.y - 40) id = B.idAt(dim, { x, y: --y, z });
-    return [K.water, y, NONE];
+    return [K.water, y, surface];
   }
   if (D.blockInfo(id).kind === "lava") return [K.lava, y, NONE];
   if (crop || id === "minecraft:farmland") return [K.farm, y, NONE];
@@ -209,7 +210,7 @@ export function* plot(vil, l, w, d, door, o = {}) {
   yield 1;
   const trodden = sums(l, (k) => k === K.path);
   yield 1;
-  const trunks = sums(l, (_, i) => l.trunk[i] !== NONE);
+  const trunks = sums(l, (_, i) => l.k[i] === K.tree && l.trunk[i] !== NONE);
   yield 1;
   const mid = Vil.middle(vil);
   const wall = vil.wall;
@@ -274,7 +275,8 @@ export function lane(l, x, z) {
 }
 
 // ---------------------------------------------------------------- where the wall should run
-/** @typedef {{x0: number, x1: number, z0: number, z1: number, main: [number, number], back: [number, number], g: string, done?: boolean}} Wall */
+/** @typedef {{x0: number, x1: number, z0: number, z1: number, main: [number, number], back: [number, number], g: string, o?: string, done?: boolean}} Wall
+ * g: how high the ground is along it, o: and just outside it */
 /** Round a box, from its north-west corner: [x, z, side (0 north, 1 east, 2 south, 3 west), how far along]. @param {{x0: number, x1: number, z0: number, z1: number}} w @returns {Array<[number, number, number, number]>} */
 export function ring(w) {
   /** @type {Array<[number, number, number, number]>} */
@@ -363,25 +365,47 @@ export function* course(vil, l) {
   const main = gates[0];
   // (the other one's in another side: across from it, if that's as good)
   const back = gates.filter((g) => g.s !== main.s).sort((a, b) => a.c + ((a.s + main.s) % 2 ? 12 : 0) - b.c - ((b.s + main.s) % 2 ? 12 : 0))[0] ?? main;
-  const g = cells.map(([x, z]) => {
+  const g = cells.map(([x, z], i) => {
     const kind = kindAt(l, x, z);
-    return kind === K.built || kind === K.lava || kind === K.none ? "." : letter(heightAt(l, x, z) - vil.y + LOW);
+    let h = heightAt(l, x, z);
+    if (kind === K.built) {
+      // (a house in the way closes the gap by itself; over a low wall or a step of somebody's it goes on)
+      let low = Infinity;
+      for (let d = -4; d <= 4; d++) {
+        const [a, b] = cells[(i + d + cells.length) % cells.length];
+        const q = kindAt(l, a, b);
+        if (q !== K.built && q !== K.none && q !== K.lava) low = Math.min(low, heightAt(l, a, b));
+      }
+      if (!(h - low <= 2)) return ".";
+      h = Math.max(h, low);
+    }
+    return kind === K.lava || kind === K.none ? "." : letter(h - vil.y + LOW);
   }).join("");
-  return { ...w, main: [main.s, main.k], back: [back.s, back.k], g };
+  // (where the land outside is higher, it's to be higher too: nothing's to step over it from a slope)
+  const o = cells.map(([x, z]) => {
+    let h = -99;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+      if ((a && b) || (x + a >= w.x0 && x + a <= w.x1 && z + b >= w.z0 && z + b <= w.z1)) continue;
+      const kind = kindAt(l, x + a, z + b);
+      if (kind !== K.none && kind !== K.built) h = Math.max(h, kind === K.water ? l.trunk[index(l, x + a, z + b)] : heightAt(l, x + a, z + b));
+    }
+    return h === -99 ? "." : letter(h - vil.y + LOW);
+  }).join("");
+  return { ...w, main: [main.s, main.k], back: [back.s, back.k], g, o };
 }
 
 // ---------------------------------------------------------------- trees, and places for lamps
 /** Trees that could be felled: outside the houses' way, not in the middle of the village. @param {any} vil @param {Land} l @returns {Vector3[]} */
 export function trees(vil, l) {
   const out = [];
-  for (let i = 0; i < l.trunk.length; i++) if (l.trunk[i] !== NONE) out.push({ x: l.x0 + (i % l.n), y: l.trunk[i], z: l.z0 + Math.floor(i / l.n) });
+  for (let i = 0; i < l.trunk.length; i++) if (l.k[i] === K.tree && l.trunk[i] !== NONE) out.push({ x: l.x0 + (i % l.n), y: l.trunk[i], z: l.z0 + Math.floor(i / l.n) });
   return out;
 }
 /** Dark spots by the paths, well apart. @param {any} vil @param {Land} l @param {number} most @returns {Vector3[]} */
 export function dark(vil, l, most) {
   /** @type {Vector3[]} */
   const out = [];
-  const lit = (vil.lamps ?? []).map((/** @type {number[]} */ s) => Vil.at(s));
+  const lit = (vil.lamps ?? []).concat(vil.noLamps ?? []).map((/** @type {number[]} */ s) => Vil.at(s));
   const spots = [];
   for (let i = 0; i < l.k.length; i++) {
     const x = l.x0 + (i % l.n);

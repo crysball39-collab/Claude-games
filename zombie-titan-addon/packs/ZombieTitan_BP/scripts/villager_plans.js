@@ -325,6 +325,7 @@ export function rampart(vil, p) {
   const w = vil.wall;
   const cells = ring(w);
   const g = cells.map((_, i) => number(w.g[i] ?? "."));
+  const o = cells.map((_, i) => number(w.o?.[i] ?? "."));
   const n = cells.length;
   /** @type {Step[][]} */
   const out = [];
@@ -346,6 +347,7 @@ export function rampart(vil, p) {
     let top = g[i];
     for (let d = -2; d <= 2; d++) top = Math.max(top, g[(i + d + n) % n]);
     top += 3;
+    for (let d = -1; d <= 1; d++) top = Math.max(top, o[(i + d + n) % n] + 2);
     // (no posts crowded together by a corner or by the gatehouse)
     const edge = side % 2 ? Math.min(z - w.z0, w.z1 - z) : Math.min(x - w.x0, w.x1 - x);
     const post = corner || (k % 9 === 0 && edge > 4 && !near(i, main, 7));

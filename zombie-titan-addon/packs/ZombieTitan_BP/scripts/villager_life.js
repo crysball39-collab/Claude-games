@@ -225,6 +225,31 @@ export function spotNear(v, p, r0, r1) {
   return undefined;
 }
 
+/** Out of the water, by the nearest bank. @param {any} v @returns {Generator<number | undefined, any>} */
+function* getDry(v) {
+  const dim = v.entity.dimension;
+  const l = B.blockPos(v.entity.location);
+  /** @type {Vector3[]} */
+  const banks = [];
+  for (let r = 1; r < 14 && banks.length < 3; r++) for (let k = 0; k < 8 * r; k++) {
+    const side = Math.floor(k / (2 * r));
+    const along = (k % (2 * r)) - r;
+    const x = l.x + [along, r, -along, -r][side];
+    const z = l.z + [-r, along, r, -along][side];
+    for (const dy of [1, 2, 0, 3, -1]) {
+      const q = { x, y: l.y + dy, z };
+      if (Body.roomAt(dim, q) && !/water/.test(B.idAt(dim, q)) && !/water/.test(B.idAt(dim, { ...q, y: q.y - 1 }))) {
+        banks.push(q);
+        break;
+      }
+    }
+  }
+  banks.sort((a, b) => B.dist(a, l) - B.dist(b, l));
+  for (const q of banks.slice(0, 4)) if (yield* Body.goTo(v, { ...q, r: 0.7 }, { tries: 1, wet: true, straight: true })) return true;
+  return false;
+}
+want({ id: "get dry", score: (v) => (v.inWater && v.entity.isInWater ? 71 : 0), run: getDry, words: "getting out of the water", rest: 60 });
+
 /** Of an evening, and whenever there's something to hear: at the bell, with the others. @param {any} v @returns {Generator<number | undefined, any>} */
 function* gather(v) {
   const vil = v.vil;

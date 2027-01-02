@@ -700,8 +700,8 @@ function* site(vil, m) {
   const p = Build.palette(vil);
   const dim = world.getDimension(vil.dim);
   // (once there's a hole, the ground's left as it is)
-  const first = m.runs[0]?.n ? [] : yield* Build.ready(dim, m, { x0: 0, x1: q.w - 1, z0: 0, z1: q.d - 1, tall: q.tall }, p.base);
   const all = P.stand(m, p);
+  const first = m.runs[0]?.n ? [] : yield* Build.ready(dim, m, { x0: 0, x1: q.w - 1, z0: 0, z1: q.d - 1, tall: q.tall }, p.base, all);
   const posts = all.findIndex((s) => /_stairs$/.test(s.id ?? ""));
   const units = [...Build.pieces(first, 8), ...Build.pieces(all.slice(0, posts))];
   const early = units.length;

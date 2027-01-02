@@ -199,7 +199,9 @@ export function tick(v, now) {
       } else iy = Math.max(0, 0.3 - vel.y);
     }
   }
-  if (m || v.settle) {
+  // in over its head, or on its way up out of it: it swims
+  if (wet && !iy && ((m && m.to.y > loc.y + (v.held > 3 ? 0 : 0.4)) || /water/.test(B.idAt(e.dimension, { x: loc.x, y: loc.y + 1.5, z: loc.z })))) iy = Math.max(0, 0.13 - vel.y);
+  if (m || v.settle || iy) {
     const gain = ground ? PUSH.ground : 1;
     let ix = (want.x * gain - vel.x) * firm;
     let iz = (want.z * gain - vel.z) * firm;
@@ -218,7 +220,7 @@ export function tick(v, now) {
       }
     }
     // (once it's stopped, whoever bumps into it may push it)
-    v.settle = m ? 3 : v.settle - 1;
+    v.settle = m ? 3 : Math.max(0, (v.settle ?? 0) - 1);
   }
   turn(v, now, want, loc);
 }

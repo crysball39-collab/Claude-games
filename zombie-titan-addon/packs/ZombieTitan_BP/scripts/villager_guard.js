@@ -140,6 +140,37 @@ function mark(v, e) {
   }
   return Vil.monster({ e, type });
 }
+/** How many it takes for one of those. @type {Map<string, number>} */
+const TAKES = new Map();
+/** @param {Entity} e @param {string} type @param {string} [kind] */
+function takes(e, type, kind) {
+  if (kind === "giant") return 99;
+  let n = TAKES.get(type);
+  if (!n) {
+    let most = 20;
+    try {
+      most = e.getComponent("minecraft:health")?.effectiveMax ?? 20;
+    } catch {
+      /* three, then */
+    }
+    TAKES.set(type, (n = most > 90 ? 6 : most > 45 ? 4 : 3));
+  }
+  return n;
+}
+/** Does it leave the gate for something there? Only if it's at the gate as well. @param {any} o @param {Vector3} at */
+const bound = (o, at) => o.post === "gate" && onWatch(o) && !!gates(o.vil) && flat(gates(o.vil).main.at, at) > 16;
+/** Is it for this one to go? Not if there's enough of them at it, or nearer to it. @param {any} v @param {Vector3} at @param {number} n how many it takes @param {string} [id] what it is, if that's known */
+function called(v, at, n, id) {
+  const d = B.dist(at, v.entity.location);
+  if (d < 7) return true;
+  if (bound(v, at)) return false;
+  let k = 0;
+  for (const o of Vil.people.values()) {
+    if (o === v || o.job !== GUARD || !o.awake || !o.smart || o.vil !== v.vil || !Vil.here(o) || o.entity.dimension.id !== v.entity.dimension.id) continue;
+    if (o.foe ? o.foe.id === id || (!id && flat(o.foe.e.location, at) < 10) : !bound(o, at) && B.dist(o.entity.location, at) < d) k++;
+  }
+  return k < n;
+}
 /** Whom it goes for now: what's nearest, what's at it already, what nobody else has taken on. @param {any} v */
 function foe(v) {
   const now = system.currentTick;
@@ -156,6 +187,8 @@ function foe(v) {
     // (an enderman's left alone as long as it leaves them alone)
     if (s.type === "minecraft:enderman" && !mine) continue;
     if (vil && d > 9 && flat(at, vil) > vil.r + LEASH) continue;
+    // (there's enough of them at it)
+    if (!mine && v.foe?.id !== s.id && !called(v, at, takes(s.e, s.type, s.kind), s.id)) continue;
     // (out of a sword's reach up there)
     if (!bow && at.y - l.y > 4 && s.kind !== "giant") continue;
     let w = 30 - d + (mine ? 9 : 0) + (v.foe?.id === s.id ? 4 : 0);
@@ -180,11 +213,14 @@ function grudge(g, by, blows) {
   g.grudge = { e: by, id: by.id, until: now + 500, blows: Math.min(40, (old && old.id === by.id && now < old.until ? Math.max(0, old.blows) : 0) + blows) };
 }
 Life.crimes.push((victim, by) => {
-  for (const g of Vil.people.values()) {
-    if (g.job !== GUARD || !g.awake || !g.smart || g.busy || !Vil.here(g) || g.entity.dimension.id !== by.dimension.id) continue;
+  const at = by.location;
+  const near = [...Vil.people.values()].filter((g) => g.job === GUARD && g.awake && g.smart && !g.busy && Vil.here(g) && g.entity.dimension.id === by.dimension.id)
+    .map((g) => ({ g, d: B.dist(g.entity.location, at) })).sort((a, b) => a.d - b.d);
+  let n = 0;
+  for (const { g, d } of near) {
     const me = g === victim;
-    const d = B.dist(g.entity.location, by.location);
-    if (!me && (g.vil !== victim.vil || d > 36)) continue;
+    // (three of them will do to settle it)
+    if (!me && (g.vil !== victim.vil || d > 36 || bound(g, at) || ++n > 3)) continue;
     grudge(g, by, me ? 3 : 2);
     if (g.pose === 2) Body.getUp(g);
     if (me || d < 16) S.say(g, L.line(g, "struck", { who: M.keyOf(by) }), { prio: me ? 9 : 7, sound: "no" });
@@ -195,6 +231,12 @@ Life.bold.push((v, d, now) => {
   if (v.job !== GUARD) return false;
   if (M.doing(v, "fight")) return true;
   if (d.type === "minecraft:enderman" && !(v.hitBy?.type === d.type && now - v.hitBy.t < 300)) return true;
+  // (others have gone, or are nearer: it stays where it is, and keeps its eyes open)
+  if (d.told ? !called(v, d.at, 2 + (Vil.alarmed(v.vil)?.n ?? 1)) : !foe(v)) {
+    if (!d.told && v.vil && !Vil.alarmed(v.vil)) Vil.alarm(v.vil, d.at, d.type, v);
+    if (v.pose !== 2 && !v.move) Body.lookAt(v, d.at, 30, 2);
+    return true;
+  }
   // (they've just been there, and there was nothing)
   if (d.told && now - (v.looked ?? -999) < 200) return true;
   if (v.pose === 2) Body.getUp(v);
@@ -211,7 +253,7 @@ often.person.push((v, now) => {
   const a = Vil.alarmed(v.vil);
   const l = v.entity.location;
   // a cry for help: whoever's near enough comes, out of bed too
-  if (a && !v.danger && !M.doing(v, "fight") && now - (v.looked ?? -999) > 200 && B.dist(a.at, l) < 64 && a.by !== v) {
+  if (a && !v.danger && !M.doing(v, "fight") && now - (v.looked ?? -999) > 200 && B.dist(a.at, l) < 64 && a.by !== v && called(v, a.at, 2 + (a.n ?? 1))) {
     if (v.pose === 2) Body.getUp(v);
     v.danger = { type: a.what, kind: "monster", at: a.at, d: B.dist(a.at, l), t: now, told: true };
     M.start(v, "fight", fight(v), 96, () => `off to fight ${V.folk(a.what)}`);
@@ -524,10 +566,11 @@ function beats(vil) {
     const mz = (w.z0 + w.z1) >> 1;
     for (const x of [w.x0 + 3, mx, w.x1 - 3]) for (const z of [w.z0 + 3, mz, w.z1 - 3]) if (x !== mx || z !== mz) out.push({ x, y: NaN, z });
   }
-  vil.beats = out;
+  // (they guard the inside: what's beyond the wall is for the two at the gate to see)
+  vil.beats = w ? out.filter((p) => within(vil, p)) : out;
   vil.beatsAt = vil.scanned;
   vil.beatsWall = !!w;
-  return out;
+  return vil.beats;
 }
 want({
   id: "patrol", who: (v) => v.job === GUARD && v.vil, words: "making the rounds",
