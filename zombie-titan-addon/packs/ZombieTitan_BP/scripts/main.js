@@ -106,7 +106,8 @@ world.afterEvents.entitySpawn.subscribe(
 
 // the Players: deaths (theirs, and what they kill), hurts, the dragon
 world.afterEvents.entityDie.subscribe(
-  safe(({ deadEntity, damageSource }) => {
+  safe(({ deadEntity, damageSource: source }) => {
+    const damageSource = Sling.asShot(deadEntity, source);
     const type = deadEntity.typeId;
     if (type === Bot.TYPE) Bot.onDeath(deadEntity, damageSource);
     else if (type === "minecraft:player") People.personDied(/** @type {any} */ (deadEntity));
@@ -123,7 +124,8 @@ world.afterEvents.entityDie.subscribe(
   }),
 );
 world.afterEvents.entityHurt.subscribe(
-  safe(({ hurtEntity, damage, damageSource }) => {
+  safe(({ hurtEntity, damage, damageSource: source }) => {
+    const damageSource = Sling.asShot(hurtEntity, source);
     Bot.onHurt(hurtEntity, damageSource, damage);
     Radiation.onHurt(hurtEntity, damageSource);
     Golem.onAnyHurt(hurtEntity, damageSource.damagingEntity);
@@ -248,8 +250,9 @@ world.afterEvents.entityHurt.subscribe(
 );
 
 world.afterEvents.entityHurt.subscribe(
-  safe(({ hurtEntity, damage, damageSource }) => {
+  safe(({ hurtEntity, damage, damageSource: source }) => {
     const p = /** @type {import("@minecraft/server").Player} */ (hurtEntity);
+    const damageSource = Sling.asShot(p, source);
     if (damageSource.cause === "fall") FallGuard.onFall(p, damage);
     const back = Glowite.onPlayerHurt(p, damage, damageSource);
     Powers.onWearerHurt(p, damage - back, damageSource);
@@ -292,6 +295,20 @@ world.afterEvents.entityHitEntity.subscribe(
 );
 
 /**
+ * What it is to some of them to be hit by something that was shot.
+ * @param {import("@minecraft/server").Entity} hit @param {import("@minecraft/server").Entity | undefined} by @param {import("@minecraft/server").Vector3} at @param {string} type what it was
+ */
+function shotAt(hit, by, at, type) {
+  const id = hit.typeId;
+  if (id === "minecraft:player") SoulOfMisery.onStruck(/** @type {import("@minecraft/server").Player} */ (hit), by);
+  else if (id === Golem.FIST) Golem.onFistStruck(hit, by);
+  else if (id === Necrotitan.ORB) Necrotitan.onOrbStruck(hit, by);
+  else if (Magma.isShard(id)) Magma.onShardStruck(hit, by);
+  else if (Titan.isTitan(id) && by?.typeId === "minecraft:player") Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (by), at, type);
+}
+Sling.onStruck(shotAt);
+
+/**
  * @param {import("@minecraft/server").ProjectileHitBlockAfterEvent | import("@minecraft/server").ProjectileHitEntityAfterEvent} ev
  * @param {import("@minecraft/server").Entity} [hit]
  */
@@ -307,15 +324,12 @@ function projectileHit(ev, hit) {
   else if (type === Shroom.ARROW) Shroom.onArrowHit(ev.dimension, ev.location);
   else if (type === Radiation.SHOT) Radiation.onShotHit(ev.dimension, ev.location, hit);
   else if (type === Allies.SHOT) Allies.onShotHit(ev.dimension, ev.location, hit, ev.source);
-  else if (Sling.isShot(type)) Sling.onShotHit(ev, hit);
-  else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
-  if (hit?.typeId === "minecraft:player") SoulOfMisery.onStruck(hit, ev.source);
-  if (hit?.typeId === Golem.FIST) Golem.onFistStruck(hit, ev.source);
-  if (hit?.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hit, ev.source);
-  if (hit && Magma.isShard(hit.typeId)) Magma.onShardStruck(hit, ev.source);
-  if (hit && Titan.isTitan(hit.typeId) && ev.source?.typeId === "minecraft:player") {
-    Titan.onTitanShot(hit, /** @type {import("@minecraft/server").Player} */ (ev.source), ev.location, type);
-  }
+  else if (Sling.isShot(type)) {
+    // (it tells whom it's hit by itself, whether the game does or not)
+    Sling.onShotHit(ev, hit);
+    return;
+  } else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
+  if (hit) shotAt(hit, ev.source, ev.location, type);
 }
 world.afterEvents.projectileHitBlock.subscribe(safe((ev) => projectileHit(ev)));
 world.afterEvents.projectileHitEntity.subscribe(

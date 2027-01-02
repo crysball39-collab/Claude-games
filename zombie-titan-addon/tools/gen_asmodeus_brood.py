@@ -165,8 +165,18 @@ def astaroth():
     brain, skin = folded(GREY), hide(GREY, 317)
     g.bone("root")
     g.bone("body", "root", (0, 10, 0))
-    ring = lambda far, high, tilt, size, part: [box((-size[0] / 2, high - size[1] / 2, -far), size, old_iron, part, rotation=(tilt, 45 * k, 0), pivot=(0, high, 0)) for k in range(8)]  # noqa: E731
-    g.bone("bowl", "body", (0, 10, 0), cubes=ring(9.4, 10, 14, (8, 4, 1), "plate") + ring(8.6, 10, 44, (7, 3, 1), "plate_b") + ring(10, 11.4, 0, (9, 1, 2), "edge") + [box((-5, 3.6, -5), (10, 1, 10), old_iron, "floor"), box((-3, 2.6, -3), (6, 1, 6), old_iron)])
+
+    def ring(far, top, lean, size, part):
+        """Eight plates all round, leaning in at the bottom: the middle of each one's upper edge is `far` out and `top` high.
+        (They lean about the axis they stand round, which takes them down as well: reckon with that, or one can look in
+        between the bowl and its rim.)"""
+        w, h, d = size
+        y, z = top + far * math.sin(math.radians(lean)), -far * math.cos(math.radians(lean))        # that edge, before it leans
+        return [box((-w / 2, y - h, z - d / 2), size, old_iron, part, rotation=(lean, 45 * k, 0), pivot=(0, top, 0)) for k in range(8)]
+
+    # (each ring of it goes up into the one above, and the uppermost into the rim, which the brain sits in)
+    g.bone("bowl", "body", (0, 10, 0), cubes=ring(9.0, 11.9, 0, (9, 1, 2), "edge") + ring(9.5, 11.5, 14, (8, 6, 1), "plate") + ring(8.1, 6.0, 44, (7, 3, 1), "plate_b") + [
+        box((-6, 3.5, -3), (12, 1, 6), old_iron, "floor"), box((-3, 3.5, -6), (6, 1, 12), old_iron, "floor_b"), box((-4, 3.4, -4), (8, 1, 8), old_iron, "floor_c"), box((-3, 2.6, -3), (6, 1, 6), old_iron, "boss")])
     g.bone("brain", "body", (0, 11, 0), cubes=[
         box((-9, 11, -6), (18, 5, 13), brain), box((-7, 11, -8), (14, 5, 17), brain), box((-7, 16, -5), (14, 3, 11), brain), box((-5, 16, -6), (10, 3, 13), brain), box((-4, 19, -3), (8, 1, 7), brain)])
     g.bone("face", "brain", (0, 12, -8), cubes=[

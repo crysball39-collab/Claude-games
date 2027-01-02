@@ -17,6 +17,7 @@
 			"animations": {
 				"wield": "controller.animation.zt.slingshot.wield",
 				"first_person": "animation.zt.slingshot.first_person",
+				"first_person_draw": "animation.zt.slingshot.first_person_draw",
 				"third_person": "animation.zt.slingshot.third_person",
 				"pull": "animation.zt.slingshot.pull"
 			},

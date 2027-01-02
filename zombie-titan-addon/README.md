@@ -1,6 +1,6 @@
 # Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants, Osmatron, Gilded Netherite, Soul Magmatizm, Asmodeus, the Slingshot, Ghost Peppers
 
-**Version 1.20.0**
+**Version 1.20.1**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -85,7 +85,7 @@ the Piglin ships appear in the world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.20.0*).
+   start with the version number (*Version 1.20.1*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -152,7 +152,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.20.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.20.1*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -2773,6 +2773,15 @@ Development checks:
 
 ## Version history
 
+- **1.20.1** (repairs)
+  - Fixed: the **Slingshot** did no damage. Its shots now fly, land and hurt the way the glowing bullets do,
+    and no longer depend on the game to say what they hit.
+  - Fixed: the **Slingshot** was held upside down, and far too big. The game threw away its whole animation
+    file over one number that was written the wrong way; the check that runs before every release looks for
+    that now. You also get to see it drawn for the first time.
+  - Fixed: there was a **gap** between an **Astaroth's** brain and the black armor under it.
+  - Changed: the **voice** that yells Asmodeus's name as he's called up. It's a rock singer's now; the old
+    one sounded like a robot.
 - **1.20.0** (Asmodeus, the Slingshot and Ghost Peppers)
   - New: **Asmodeus, the Demonic Mastermind**: 250,000 health, three phases as in *RLCraft* (on his own,
     the Hellshield that his Astaroths keep up, and Rebuild, in which they heal him) and seven attacks:
@@ -3159,5 +3168,5 @@ reuse Minecraft's own sound files, pitched down.
 Asmodeus, his Astaroths, Trites, Grells and Grigori are a fan tribute to
 [Lycanites Mobs](https://gitlab.com/Lycanite/LycanitesMobs) by Lycanite, as they're met in *RLCraft*.
 Their models, textures, sounds and code are all new here. His theme is an original piece. The voice that
-yells his name was made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), a free
+yells his name was made with [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache 2.0), a free
 voice model.

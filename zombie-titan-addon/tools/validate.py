@@ -505,30 +505,44 @@ def main():
         bare = expr.replace("??", "")      # (the null-coalescing operator)
         return depth == 0 and bare.count("?") <= bare.count(":")
 
-    def channel_ok(ch):
-        if isinstance(ch, list):
-            return len(ch) == 3 and all(isinstance(v, (int, float)) or molang_ok(v) for v in ch)
-        if isinstance(ch, (int, float, str)):
-            return molang_ok(ch)
-        if isinstance(ch, dict):
-            for k, v in ch.items():
-                try:
-                    float(k)
-                except ValueError:
-                    return False
-                if isinstance(v, dict):
-                    if not all(channel_ok(v[x]) for x in ("pre", "post") if x in v):
-                        return False
-                elif not channel_ok(v):
-                    return False
-            return True
-        return False
+    # (as the game's own schema has it, persona_actor_animation: one thing in a file that isn't, and the game throws out all of it.
+    # A value may be a single one; but a key frame is always a list of three, or an object with such lists in it)
+    def value_ok(v):
+        return not isinstance(v, bool) and (isinstance(v, (int, float)) or (isinstance(v, str) and bool(v.strip()) and molang_ok(v)))
 
+    def three_ok(v):
+        return isinstance(v, list) and len(v) == 3 and all(value_ok(x) for x in v)
+
+    def channel_ok(ch):
+        if not isinstance(ch, dict):
+            return three_ok(ch) or value_ok(ch)
+        for k, v in ch.items():
+            if not re.fullmatch(r"\d+(\.\d+)?", k):
+                return False
+            if isinstance(v, dict):
+                if not v or set(v) - {"pre", "post", "lerp_mode"} or v.get("lerp_mode", "linear") not in ("linear", "catmullrom") or not all(three_ok(v[x]) for x in ("pre", "post") if x in v):
+                    return False
+            elif not three_ok(v):
+                return False
+        return bool(ch)
+
+    anim_keys = {"loop", "start_delay", "loop_delay", "anim_time_update", "blend_weight", "override_previous_animation", "bones", "particle_effects",
+                 "sound_effects", "timeline", "animation_length"}
     for p in glob.glob(os.path.join(RP, "animations", "*.json")):
         for name, a in load(p)["animations"].items():
+            if not name.startswith("animation.") or set(a) - anim_keys:
+                problem(f"{os.path.basename(p)}: {name} has what no animation has: {sorted(set(a) - anim_keys)}")
+            if a.get("loop", True) not in (True, False, "hold_on_last_frame"):
+                problem(f"{os.path.basename(p)}: {name} loops {a['loop']!r}")
+            for k in ("start_delay", "loop_delay", "anim_time_update", "blend_weight", "animation_length"):
+                if k in a and not value_ok(a[k]):
+                    problem(f"{os.path.basename(p)}: {name}'s {k} is malformed")
             for bone, chans in a.get("bones", {}).items():
                 for cname, ch in chans.items():
-                    if cname in ("rotation", "position", "scale") and not channel_ok(ch):
+                    if cname == "relative_to":
+                        if ch != {"rotation": "entity"}:
+                            problem(f"{os.path.basename(p)}: {name} {bone}.relative_to is malformed")
+                    elif cname not in ("rotation", "position", "scale") or not channel_ok(ch):
                         problem(f"{os.path.basename(p)}: {name} {bone}.{cname} is malformed")
             for t, v in a.get("timeline", {}).items():
                 float(t)

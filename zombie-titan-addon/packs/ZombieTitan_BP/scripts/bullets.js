@@ -199,7 +199,7 @@ function burst(b, at, hit) {
  * came from); the shield wears for it.
  * @param {Entity} t @param {Vector3} vel which way it's flying
  */
-function shielded(t, vel) {
+export function shielded(t, vel) {
   if (t.typeId !== "minecraft:player") return false;
   try {
     if (!t.isSneaking) return false;
@@ -229,7 +229,7 @@ function shielded(t, vel) {
 }
 
 /** Has this AI Player its shield up? (It takes blows by itself: see its damage sensor.) @param {Entity} t */
-function guarded(t) {
+export function guarded(t) {
   try {
     return t.typeId === "zt:player" && t.getProperty("zt:blocking") === true;
   } catch {

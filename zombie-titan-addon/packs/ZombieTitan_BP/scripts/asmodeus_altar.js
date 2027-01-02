@@ -48,7 +48,7 @@ const CALLED = { [OBSIDIAN]: "obsidian", [DIAMOND]: "a diamond block", [KEYHOLE]
 
 export const CFG = {
   // the key's in: when his face and the yell come, and when his theme starts and the arena with it
-  turning: 26, theme: 112,
+  turning: 26, theme: 130,
   // how fast the floor runs out (blocks a tick), and how long the arena stands before he comes
   front: 0.6, waiting: 70,
   // a layer of the walls every so many ticks, at the quickest

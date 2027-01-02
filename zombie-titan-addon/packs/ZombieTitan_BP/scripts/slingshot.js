@@ -3,13 +3,19 @@
 //                       being drawn, and shoots by itself the moment it is: there's no wrong way to do it on a touch screen
 //   Crouch           -> what it shoots, of what they've got with them (what's in the other hand goes first)
 // Copper Nuggets and Amethyst Shards fly far, Iron Nuggets not so far, and Gold Nuggets not far at all. Resin hardly hurts, but
-// whoever it hits is stuck in it (stuck.js). Each shot is a projectile of the game's; what it does is worked out here.
+// whoever it hits is stuck in it (stuck.js).
+//
+// Where a shot goes, whom it meets and what it does to them is all worked out here, a step a tick, as with the glowing bullets
+// (bullets.js). The game's own projectile flies along with it, for everyone to see. (In 1.20.0 it was left to that one, and to the
+// game's telling of what it had hit: and in a real world no shot did any harm.)
 //
 // Its own enchants (enchants.js): Force (it hits harder), Ricochet (a shot glances off so many blocks on its way), and Shatter
 // (where it ends it breaks into five splinters, which do half as much as what was shot).
 import { Direction, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
 import { foe } from "./allies.js";
 import { reaches } from "./arena_boss.js";
+import * as Bodies from "./bodies.js";
+import * as Bullets from "./bullets.js";
 import * as Enchants from "./enchants.js";
 import * as Stuck from "./stuck.js";
 import * as U from "./util.js";
@@ -18,6 +24,7 @@ import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Player} Player */
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
+/** @typedef {import("@minecraft/server").EntityDamageSource} EntityDamageSource */
 /** @typedef {Enchants.Levels} Levels */
 
 export const ITEM = "zt:slingshot";
@@ -25,7 +32,7 @@ const SHOT = "zt:sling_";
 const PLAYER = "minecraft:player";
 
 /**
- * What it shoots. damage: in half hearts; speed: blocks a tick (how it falls: gen_slingshot_data.py); far: how that's put in a word;
+ * What it shoots. damage: in half hearts; speed: blocks a tick; falls: how much faster each tick (the same in gen_slingshot_data.py); far: how that's put in a word;
  * flat: how far off it still hits what's aimed at, more or less (the AI Players go by it); stick: how long it holds whoever it hits (ticks)
  * @typedef {{ id: string, item: string, name: string, many: string, damage: number, speed: number, far: string, flat: number, stick?: number, falls: number,
  *   color: { red: number, green: number, blue: number } }} Ammo
@@ -50,6 +57,9 @@ export const CFG = {
   draw: 12,
   // each bounce takes something off its speed
   bounce: 0.8,
+  // and so does the air, each tick, and water (the same in gen_slingshot_data.py); and it doesn't fly for longer than this (ticks)
+  drag: { air: 0.99, water: 0.7 },
+  life: 200,
   // the splinters: how many, how fast (blocks a tick) and how far, how much of the damage, how wide they fly apart (degrees), how near one has to come
   shards: { n: 5, speed: 0.95, far: 7, share: 0.5, apart: [22, 58], drop: 3, r: 0.3 },
   // fewer left than this, and it says so
@@ -61,9 +71,16 @@ export const CFG = {
 const draws = new Map();
 /** What each player has chosen, and how they stood a tick ago. @type {Map<string, { pick: number, sneaking: boolean, holding: boolean }>} */
 const hands = new Map();
-/** by: who shot it; left: how many bounces it has still; way: how it was going; at: when it was loosed @typedef {{ by: Entity, ammo: Ammo, levels: Levels, left: number, speed: number, way: Vector3, at: number }} Shot */
-/** What's in the air, by the projectile's id. @type {Map<string, Shot>} */
+/** by: who shot it; left: how many bounces it has still; way: how it was loosed; at: when that was @typedef {{ by: Entity, ammo: Ammo, levels: Levels, left: number, speed: number, way: Vector3, at: number }} Shot */
+/**
+ * One in the air. pos: where it is; vel: how it's going (blocks a tick); e: the projectile that's seen; led: that doesn't fly by itself;
+ * lost: how long it's been gone (ticks); mount: what whoever shot it is riding
+ * @typedef {Shot & { dim: Dimension, pos: Vector3, vel: Vector3, e?: Entity, led: boolean, lost: number, mount?: string }} Flight
+ */
+/** What's in the air, by the projectile's id. @type {Map<string, Flight>} */
 const flying = new Map();
+/** Whom a shot has hurt just now: whose it was, and when. @type {Map<string, { by: string, at: number }>} */
+const struck = new Map();
 /** One that's gone to pieces. @typedef {{ shot: Shot, dim: Dimension, from: Vector3, shards: { dir: Vector3, end: number, done: boolean }[], t: number, hit: Set<string>, near: Entity[] }} Burst */
 /** @type {Set<Burst>} */
 const bursts = new Set();
@@ -337,29 +354,58 @@ function takenUp(p) {
 // =============================================================================
 // What flies
 // =============================================================================
+/** How many of them nobody could see. */
+let unseen = 0;
 /** One is on its way. @param {Dimension} dim @param {Vector3} from @param {Shot} shot */
 function launch(dim, from, shot) {
-  const e = dim.spawnEntity(SHOT + shot.ammo.id, from);
-  const c = e.getComponent("minecraft:projectile");
-  if (!c) {
-    e.remove();
-    return;
+  const vel = U.scale(shot.way, shot.speed);
+  /** @type {Flight} */
+  const f = { ...shot, dim, pos: from, vel, led: false, lost: 0, mount: ridden(shot.by) };
+  let id = `unseen ${unseen++}`;
+  try {
+    const e = dim.spawnEntity(SHOT + shot.ammo.id, from);
+    id = e.id;
+    f.e = e;
+    f.led = true;
+    const c = e.getComponent("minecraft:projectile");
+    if (c) {
+      if (U.isValid(shot.by)) c.owner = shot.by;
+      c.shoot(vel);
+      f.led = false;
+    }
+  } catch {
+    /* it flies all the same: nobody sees it, or else it's led along */
   }
-  if (U.isValid(shot.by)) c.owner = shot.by;
-  c.shoot(U.scale(shot.way, shot.speed));
-  flying.set(e.id, shot);
+  flying.set(id, f);
+}
+/** @param {Entity} by */
+function ridden(by) {
+  try {
+    return by.getComponent("minecraft:riding")?.entityRidingOn?.id;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Somebody shoots: a player, or one of the AI Players. @param {Entity} by @param {Ammo} ammo @param {Vector3} from @param {Vector3} way (one long) @param {Levels} levels */
 export function loose(by, ammo, from, way, levels) {
-  try {
-    launch(by.dimension, from, { by, ammo, levels, left: levels.ricochet ?? 0, speed: ammo.speed, way, at: system.currentTick });
-  } catch {
-    /* there's nothing loaded there */
-  }
+  launch(by.dimension, from, { by, ammo, levels, left: levels.ricochet ?? 0, speed: ammo.speed, way, at: system.currentTick });
   U.sound(by.dimension, "zt.slingshot.shoot", from, 1, U.rand(0.92, 1.1));
 }
 
+/** Some that it stops at though they don't live: a fist that's been thrown, a shard of Magmatizm's, a crystal. */
+const LIFELESS = new Set(["zt:iron_fist", "zt:magma_shard", "zt:soul_magma_shard", "minecraft:ender_crystal"]);
+/** Would it stop at them, whether it hurts them or not? @param {Flight} f @param {Entity} e */
+function inItsWay(f, e) {
+  if (!U.isValid(e) || e.id === f.by.id || e.id === f.mount || isShot(e.typeId)) return false;
+  if (LIFELESS.has(e.typeId)) return true;
+  try {
+    if (e.typeId === PLAYER) return /** @type {Player} */ (e).getGameMode() !== GameMode.Spectator;
+    return (e.getComponent("minecraft:health")?.currentValue ?? 0) > 0 && !e.matches({ families: ["inanimate"] });
+  } catch {
+    return false;
+  }
+}
 /** May it hurt them? @param {Entity} by @param {Entity} e */
 function mayHit(by, e) {
   if (!U.isValid(e) || e.id === by.id) return false;
@@ -372,62 +418,156 @@ const OUT = {
   [Direction.South]: { x: 0, y: 0, z: 1 }, [Direction.West]: { x: -1, y: 0, z: 0 }, [Direction.East]: { x: 1, y: 0, z: 0 },
 };
 
-/**
- * One of them has hit something.
- * @param {import("@minecraft/server").ProjectileHitBlockAfterEvent | import("@minecraft/server").ProjectileHitEntityAfterEvent} ev
- * @param {Entity} [hit] whom; none: a block
- */
-export function onShotHit(ev, hit) {
-  const shot = known(ev);
-  if (!shot) return;
-  const dim = ev.dimension;
-  const at = ev.location;
-  // (how it was going: the game says, but not always how fast)
-  const way = U.len(ev.hitVector) > 0.01 ? U.norm(ev.hitVector) : shot.way;
-  const { ammo, levels, by } = shot;
-  if (hit) {
-    if (mayHit(by, hit)) strike(shot, hit, ammo.damage + (levels.force ? Enchants.POWER.force[levels.force - 1].more : 0), way, ammo.stick);
-    lands(dim, at, ammo, 1);
-    // (they fly on, past whoever it was)
-    if (levels.shatter) shatter(shot, dim, at, way, hit);
-    return;
+/** What's at a place: nothing where the world isn't loaded, or ends. @param {Dimension} dim @param {Vector3} at */
+function blockAt(dim, at) {
+  try {
+    return dim.getBlock(at);
+  } catch {
+    return undefined;
   }
-  const out = "getBlockHit" in ev ? OUT[ev.getBlockHit().face] : undefined;
-  const off = out ?? { x: 0, y: 1, z: 0 };
+}
+/** The first wall on its way, if there's one. @param {Dimension} dim @param {Vector3} from @param {Vector3} way @param {number} far */
+function wallBefore(dim, from, way, far) {
+  try {
+    return dim.getBlockFromRay(from, way, { maxDistance: far, includeLiquidBlocks: false, includePassableBlocks: false });
+  } catch {
+    return undefined;
+  }
+}
+/** A tick's worth of its way. @param {Flight} f @returns {boolean} it's still flying */
+function fly(f) {
+  const { dim, pos, vel, ammo } = f;
+  const far = U.len(vel);
+  const way = U.norm(vel);
+  const here = blockAt(dim, pos);
+  // (out of the world's loaded part it's gone; over its top it may come down again)
+  if (!here && pos.y < dim.heightRange.max) return false;
+  const wall = wallBefore(dim, pos, way, far);
+  const at = wall && { x: wall.block.x + wall.faceLocation.x, y: wall.block.y + wall.faceLocation.y, z: wall.block.z + wall.faceLocation.z };
+  const met = Bodies.firstMet(dim, pos, way, at ? Math.min(far, U.len(U.sub(at, pos))) : far, (e) => inItsWay(f, e));
+  if (met) {
+    hits(f, met.e, U.add(pos, U.scale(way, met.far)), way);
+    return false;
+  }
+  if (wall && at) {
+    glances(f, at, OUT[wall.face] ?? { x: 0, y: 1, z: 0 }, way);
+    return false;
+  }
+  f.pos = U.add(pos, vel);
+  const slowed = U.scale(vel, here?.isLiquid ? CFG.drag.water : CFG.drag.air);
+  f.vel = { ...slowed, y: slowed.y - ammo.falls };
+  if (!U.isValid(f.e)) {
+    // (the one that's seen has gone, or there never was one: then there's a trail of chips)
+    if (f.lost++) U.particle(dim, "zt:sling_hit", f.pos, { color: ammo.color, size: 0.1 });
+  } else if (f.led) f.e?.teleport(f.pos);
+  return true;
+}
+/** @param {number} tick */
+function flight(tick) {
+  for (const [id, f] of [...flying]) {
+    if (f.at === tick) continue;
+    let on = false;
+    flying.delete(id);
+    try {
+      on = tick - f.at < CFG.life && fly(f);
+    } catch (err) {
+      U.trouble("a slingshot's shot", err);
+    }
+    if (on) flying.set(id, f);
+    else ended(f);
+  }
+}
+/** The one that was seen is taken away. @param {Flight} f */
+function ended(f) {
+  try {
+    if (U.isValid(f.e)) f.e?.remove();
+  } catch {
+    /* it's gone already */
+  }
+}
+
+/** Who else is to know whom one of them has hit (main.js). @type {(hit: Entity, by: Entity, at: Vector3, type: string) => void} */
+let tell = () => {};
+/** @param {typeof tell} fn */
+export const onStruck = (fn) => {
+  tell = fn;
+};
+/** It's hit somebody. @param {Shot & { dim: Dimension }} shot @param {Entity} e @param {Vector3} at @param {Vector3} way how it was going (one long) */
+function hits(shot, e, at, way) {
+  const { ammo, levels, by, dim } = shot;
+  if (mayHit(by, e)) strike(shot, e, ammo.damage + (levels.force ? Enchants.POWER.force[levels.force - 1].more : 0), way, ammo.stick);
+  lands(dim, at, ammo, 1);
+  // (they fly on, past whoever it was)
+  if (levels.shatter) shatter(shot, dim, at, way, e);
+  tell(e, by, at, SHOT + ammo.id);
+}
+/** It's hit a wall: it glances off it, if it may, or else that's the end of it. @param {Shot & { dim: Dimension }} shot @param {Vector3} at @param {Vector3} off which way the wall looks @param {Vector3} way */
+function glances(shot, at, off, way) {
+  const { ammo, levels, dim } = shot;
   const turned = U.norm(U.sub(way, U.scale(off, 2 * (way.x * off.x + way.y * off.y + way.z * off.z))));
   if (shot.left > 0) {
     lands(dim, at, ammo, 0.4);
     U.sound(dim, "zt.slingshot.ricochet", at, 1, U.rand(0.9, 1.15));
-    try {
-      launch(dim, U.add(at, U.add(U.scale(off, 0.2), U.scale(turned, 0.1))), { ...shot, left: shot.left - 1, speed: Math.max(0.7, shot.speed * CFG.bounce), way: turned, at: system.currentTick });
-      return;
-    } catch {
-      /* there's nothing loaded there: it ends here */
-    }
+    const { by, speed } = shot;
+    launch(dim, U.add(at, U.add(U.scale(off, 0.2), U.scale(turned, 0.1))), { by, ammo, levels, left: shot.left - 1, speed: Math.max(0.7, speed * CFG.bounce), way: turned, at: system.currentTick });
+    return;
   }
   lands(dim, at, ammo, 1);
   if (levels.shatter) shatter(shot, dim, U.add(at, U.scale(off, 0.15)), U.norm(U.add(turned, U.scale(off, 0.6))));
 }
 
-/** Which one was that? (It's gone by now, as likely as not.) @param {{ projectile: Entity, source?: Entity }} ev @returns {Shot | undefined} */
-function known({ projectile, source }) {
+/**
+ * The game says that one of them has hit somebody. As a rule that's known here by then, or it will be right away; but there are
+ * things that only the game knows to be in the way (a boat, a stand for armor).
+ * @param {import("@minecraft/server").ProjectileHitBlockAfterEvent | import("@minecraft/server").ProjectileHitEntityAfterEvent} ev
+ * @param {Entity} [hit] whom; none: a block (and where the walls are is known here)
+ */
+export function onShotHit(ev, hit) {
   let id = "";
   try {
-    id = projectile.id;
+    id = ev.projectile.id;
   } catch {
-    // the last one of its kind that they loosed
-    for (const [k, s] of flying) if (s.by.id === source?.id && projectile.typeId === SHOT + s.ammo.id) id = k;
+    /* it's gone: whatever it's hit will be found here */
   }
-  const shot = flying.get(id);
+  const f = flying.get(id);
+  if (!f || !hit || !U.isValid(hit) || hit.id === f.by.id || hit.id === f.mount) return;
+  // (not what the pack itself puts about that nobody's to run into: lights, clouds, flames)
+  if (hit.typeId.startsWith("zt:") && !inItsWay(f, hit)) return;
   flying.delete(id);
-  return shot;
+  ended(f);
+  hits(f, hit, ev.location, U.norm(f.vel));
+}
+
+/** Titans that nothing that's shot can hurt any more, once one of these is so (and their files have it that way for arrows). @type {Record<string, string[]>} */
+const HARDENED = { "zt:zombie_titan": ["zt:armed", "zt:enraged"], "zt:skeleton_titan": ["zt:enraged"], "zt:creeper_titan": ["zt:enraged"] };
+/** @param {Entity} e */
+function hardened(e) {
+  try {
+    return !!HARDENED[e.typeId]?.some((prop) => e.getProperty(prop) === true);
+  } catch {
+    return false;
+  }
 }
 
 /** @param {Shot} shot @param {Entity} e @param {number} amount @param {Vector3} way @param {number} [sticks] */
 function strike(shot, e, amount, way, sticks) {
-  U.hurt(e, amount, shot.by, "projectile");
+  if (hardened(e) || Bullets.shielded(e, way)) return;
+  // (as a blow of whoever shot it: that's what's sure to hurt. What it really was: asShot)
+  struck.set(e.id, { by: shot.by.id, at: system.currentTick });
+  U.hurt(e, amount, shot.by);
+  if (Bullets.guarded(e)) return;
   if (sticks) Stuck.stick(e, sticks);
   else U.knock(e, way.x, way.z, 0.25, 0.1);
+}
+/**
+ * What's hurt somebody, for whoever wants to know: if it was one of these shots, that's not a blow (a weapon that sets what it hits
+ * on fire has nothing to do with it), but something that was shot (and what helps against arrows helps against it).
+ * @param {Entity} e @param {EntityDamageSource} source @returns {EntityDamageSource}
+ */
+export function asShot(e, source) {
+  const s = struck.get(e.id);
+  if (!s || system.currentTick - s.at > 1 || source.cause !== "entityAttack" || source.damagingEntity?.id !== s.by) return source;
+  return { cause: /** @type {any} */ ("projectile"), damagingEntity: source.damagingEntity };
 }
 
 /** Chips of it fly. @param {Dimension} dim @param {Vector3} at @param {Ammo} ammo @param {number} size */
@@ -495,6 +635,7 @@ function splinters(b) {
 /** @param {number} tick */
 export function slingshotTick(tick) {
   for (const p of world.getAllPlayers()) handle(p);
+  if (flying.size) flight(tick);
   if (draws.size) drawing(tick);
   for (const b of bursts) {
     let going = false;
@@ -505,8 +646,7 @@ export function slingshotTick(tick) {
     }
     if (!going) bursts.delete(b);
   }
-  // (what's flown out of the world never hits anything)
-  if (tick % 100 === 0) for (const [id, s] of flying) if (tick - s.at > 400) flying.delete(id);
+  if (tick % 100 === 0) for (const [id, s] of struck) if (tick - s.at > 1) struck.delete(id);
   Stuck.stuckTick(tick);
 }
 

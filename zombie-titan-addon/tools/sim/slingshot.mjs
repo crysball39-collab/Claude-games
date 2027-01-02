@@ -3,7 +3,7 @@
 //   node tools/sim/run.mjs slingshot          ZT_TRACE=1
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { GameMode, ItemStack, Player, log, runTicks, setBlock, sim, system, world } from "@minecraft/server";
+import { Entity, GameMode, ItemStack, Player, log, runTicks, setBlock, sim, system, unloadedChunks, world } from "@minecraft/server";
 import { ui } from "@minecraft/server-ui";
 
 const warnings = [];
@@ -111,14 +111,21 @@ const landed = [];
   world.afterEvents.projectileHitBlock.subscribe((ev) => landed.push({ type: ev.projectile.typeId, at: { ...ev.location }, t: NOW() }));
 }
 /** Draws it, lets go, and waits till all of it's come down. */
-function shoot(x = 0, y = 0) {
+function shoot(x = 0, y = 0, hold = () => {}) {
   p.rotation = { x, y };
   use.press();
-  runTicks(S.CFG.draw);
+  for (let i = 0; i < S.CFG.draw; i++) hold(), runTicks(1);
+  hold();
   use.release();
-  for (let i = 0; i < 200 && (shots().length || S.state.bursts.size || i < 2); i++) runTicks(1);
+  for (let i = 0; i < 220 && (shots().length || S.state.flying.size || S.state.bursts.size || i < 2); i++) hold(), runTicks(1);
 }
 const mob = (type, at) => over.spawnEntity(type, at);
+/** Just as it is, with nothing of its own to do. */
+const spawn0 = (type, at) => {
+  const e = new Entity(over, type, at);
+  over.entities.push(e);
+  return e;
+};
 const hp = (e) => e.getComponent("minecraft:health").currentValue;
 const gone = (...list) => list.forEach((e) => (e.valid = false));
 /** What a shot does to somebody six blocks off. */
@@ -144,7 +151,8 @@ console.log("== what it is");
   const names = readFileSync(join(root, "packs/ZombieTitan_RP/texts/en_US.lang"), "utf8");
   check(names.includes("item.zt:slingshot.name=Slingshot\n") && S.AMMO.every((a) => names.includes(`entity.zt:sling_${a.id}.name=`)), "it has its name, and so have its shots");
   check(S.AMMO.every((a) => existsSync(join(root, `packs/ZombieTitan_RP/entity/sling_${a.id}.entity.json`)) && existsSync(join(root, `packs/ZombieTitan_BP/entities/sling_${a.id}.json`))), "each thing it shoots is a projectile of its own, with its own looks");
-  check(S.AMMO.every((a) => pack(`ZombieTitan_BP/entities/sling_${a.id}.json`)["minecraft:entity"].components["minecraft:projectile"].gravity === a.falls), "and falls as the script thinks it does");
+  const shot = (a) => pack(`ZombieTitan_BP/entities/sling_${a.id}.json`)["minecraft:entity"].components["minecraft:projectile"];
+  check(S.AMMO.every((a) => shot(a).gravity === a.falls && shot(a).inertia === S.CFG.drag.air && shot(a).liquid_inertia === S.CFG.drag.water), "and falls, and slows down, as the script has it");
 }
 
 console.log("== in the hand");
@@ -323,6 +331,336 @@ console.log("== how hard and how far");
   over.entities = over.entities.filter((e) => e !== q);
 }
 
+// (in 1.20.0 it was all left to the game's own projectile, and to what the game told of it: nobody was hurt by any shot in a real world)
+console.log("== whatever the game makes of its projectile");
+{
+  const spawn = over.spawnEntity;
+  const ray = over.getEntitiesFromRay;
+  const Projectile = Object.getPrototypeOf(spawn.call(over, "zt:sling_copper", { x: 50, y: 90, z: 50 }).getComponent("minecraft:projectile"));
+  over.entities.at(-1).valid = false;
+  const shootIt = Projectile.shoot;
+  const ways = {
+    "the game never says what it's hit": () => (sim.untold = true),
+    "damage by a projectile does none": () => (sim.harmless = new Set(["projectile"])),
+    "neither works": () => {
+      sim.untold = true;
+      sim.harmless = new Set(["projectile"]);
+    },
+    "it can't be made at all": () => (over.spawnEntity = (type, at, o) => {
+      if (S.isShot(type)) throw new Error("no such entity");
+      return spawn.call(over, type, at, o);
+    }),
+    "it can't be shot": () => (Projectile.shoot = () => {
+      throw new Error("no");
+    }),
+    "it's gone the moment it's loosed, and it says it's hit whoever shot it": () => (Projectile.shoot = function () {
+      const e = this.entity;
+      e.valid = false;
+      world.afterEvents.projectileHitEntity.fire({ projectile: e, dimension: over, location: { ...e.location }, hitVector: { x: 0, y: 0, z: 1 }, source: p, getEntityHit: () => ({ entity: p }) });
+    }),
+    "it's stopped by the block they stand on, or so it says": () => (Projectile.shoot = function () {
+      const e = this.entity;
+      e.valid = false;
+      world.afterEvents.projectileHitBlock.fire({ projectile: e, dimension: over, location: { ...e.location }, hitVector: { x: 0, y: 0, z: 1 }, source: p,
+        getBlockHit: () => ({ block: over.getBlock({ x: 0, y: 63, z: 0 }), face: "Up", faceLocation: { x: 0.5, y: 1, z: 0.5 } }) });
+    }),
+    "it can't be asked who's in the way": () => (over.getEntitiesFromRay = () => {
+      throw new Error("no");
+    }),
+    "nobody's ever in the way, it says": () => (over.getEntitiesFromRay = () => []),
+  };
+  for (const [what, so] of Object.entries(ways)) {
+    so();
+    const did = S.AMMO.map((a) => {
+      const { e, did: n } = struck("minecraft:cow", {}, a.id);
+      const held = Stuck.stuck(e);
+      gone(e);
+      return n === a.damage && held === (a.id === "resin") ? "" : `${a.id}: ${n}`;
+    }).filter(Boolean);
+    take({ ricochet: 2, shatter: 1, force: 3 }, ["copper", 1]);
+    log.sounds.length = 0;
+    shoot(20);
+    const bounces = log.sounds.filter((s) => s === "zt.slingshot.ricochet").length;
+    check(!did.length && bounces === 2 && log.sounds.includes("zt.slingshot.shatter") && !S.state.flying.size && !shots().length, `${what}: they're hurt all the same (${did.join(", ") || "each as it should"}), and it bounces and breaks`);
+    sim.untold = undefined;
+    sim.harmless = undefined;
+    over.spawnEntity = spawn;
+    over.getEntitiesFromRay = ray;
+    Projectile.shoot = shootIt;
+  }
+
+  // what's seen is where it is
+  take({}, ["copper", 1]);
+  p.rotation = { x: -25, y: 30 };
+  use.press();
+  runTicks(S.CFG.draw);
+  use.release();
+  let apart = 0;
+  let seen = 0;
+  for (let i = 0; i < 60; i++) {
+    runTicks(1);
+    for (const f of S.state.flying.values()) {
+      if (!f.e.valid) continue;
+      // (within a tick of each other: which of the two goes first is the game's business)
+      const d = [0, 1, -1].map((k) => U.len(U.sub(f.e.location, U.add(f.pos, U.scale(f.vel, k)))));
+      apart = Math.max(apart, Math.min(...d));
+      seen++;
+    }
+  }
+  check(seen > 40 && apart < 0.05, `the one that's seen flies just as the script has it (${apart.toFixed(3)} blocks apart at most, in ${seen} ticks)`);
+  for (let i = 0; i < 200 && S.state.flying.size; i++) runTicks(1);
+}
+
+console.log("== whom it meets");
+{
+  // everybody, great and small: aimed at their middle
+  const all = ["minecraft:chicken", "minecraft:silverfish", "minecraft:spider", "minecraft:enderman", "minecraft:creeper", "zt:trite", "zt:astaroth", "zt:grell", "zt:shroomy_crab", "zt:player", "zt:mini_shard",
+    "zt:dread_knight", "zt:dread_lich", "zt:necromancer"];
+  const great = ["zt:zombie_titan", "zt:skeleton_titan", "zt:creeper_titan", "zt:spider_titan", "zt:omegafish", "zt:ultima_iron_golem", "zt:necromancer_titan", "zt:osmatron", "zt:asmodeus", "zt:crabulon", "zt:magmatizm"];
+  const missed = [];
+  for (const [list, far] of [[all, 7], [great, 24]]) {
+    for (const type of list) {
+      take({}, ["amethyst", 1]);
+      const e = spawn0(type, { x: 0.5, y: 64, z: 0.5 + far });
+      // (born and grown, and not yet in a rage)
+      for (const [k, v] of Object.entries({ "zt:birth": false, "zt:armed": false, "zt:enraged": false })) if (k in e.props) e.setProperty(k, v);
+      const hurt = [];
+      const note = world.afterEvents.entityHurt.subscribe((ev) => ev.hurtEntity === e && ev.damageSource.damagingEntity === p && hurt.push(ev.damage));
+      const mid = 64 + Math.min(U.bodySize(e).h / 2, 12) - (64 + 1.52);
+      shoot(-Math.atan2(mid + 0.02 * (far / 2.6) ** 2, far) / U.DEG);
+      world.afterEvents.entityHurt.unsubscribe(note);
+      // (four of the titans block whatever a player does to them, as long as they aren't stunned: that's their files' business)
+      const blocked = e.events.filter((x) => /^zt:(bone|creeper|spider|omegafish)_block$/.test(x)).length;
+      trace(type, hurt, blocked);
+      if (hurt.length + blocked !== 1) missed.push(`${type} (${hurt.length}, ${blocked})`);
+      gone(e);
+      runTicks(1);
+    }
+  }
+  check(!missed.length, `each of ${all.length} sorts, from a silverfish up, and ${great.length} giants: hit once (${missed.join(", ") || "all of them"})`);
+
+  // the titans that no arrow hurts any more, once they're in a rage, aren't hurt by this either
+  const soft = ["zt:zombie_titan", "zt:skeleton_titan", "zt:creeper_titan"].filter((type) => {
+    take({}, ["amethyst", 1]);
+    const e = spawn0(type, { x: 0.5, y: 64, z: 24.5 });
+    e.setProperty("zt:birth", false);
+    e.setProperty("zt:enraged", true);
+    if ("zt:stunned" in e.props) e.setProperty("zt:stunned", true);
+    const was = hp(e);
+    shoot(-20);
+    gone(e);
+    return hp(e) < was;
+  });
+  check(!soft.length, `titans in a rage, whom no arrow hurts, it doesn't either (${soft.join(", ") || "none of 3"})`);
+
+  // and only them: somebody just beside its way isn't hit
+  const wide = [];
+  for (const x of [1.4, -0.6, 1.9, -1.1]) {
+    take({}, ["copper", 1]);
+    const e = mob("minecraft:zombie", { x: 0.5 + x, y: 64, z: 7.5 });
+    const was = hp(e);
+    shoot(2);
+    if (was !== hp(e)) wide.push(x);
+    gone(e);
+  }
+  check(wide.join() === "-0.6", `somebody it only just misses is hit, somebody a block beside its way isn't (${wide.join(", ")})`);
+
+  // at random: wherever they are, and it's aimed right
+  let hits = 0;
+  let none = 0;
+  const N = 60;
+  for (let i = 0; i < N; i++) {
+    take({}, ["copper", 1]);
+    const a = Math.random() * 360;
+    const d = 3 + Math.random() * 14;
+    const f = U.forward(a);
+    const e = mob("minecraft:zombie", { x: 0.5 + f.x * d, y: 64 + (i % 3 ? 0 : Math.random() * 4), z: 0.5 + f.z * d });
+    e.baseY = e.location.y;
+    const was = hp(e);
+    const up = (y) => -Math.atan2(y + 0.02 * (d / 2.6) ** 2, d) / U.DEG;
+    shoot(up(e.location.y + 0.95 - 65.52), a);
+    hits += was - hp(e) === 3;
+    const then = hp(e);
+    bag.setItem(3, new ItemStack(AMMO.copper.item, 1));
+    runTicks(10);
+    // (a block past the nearest corner of its head, measured across the way the shot goes: steep or flat)
+    const near = d - 0.45;
+    const top = e.location.y + 1.95 - 65.52 + 0.02 * (d / 2.6) ** 2;
+    shoot(-(Math.atan2(top, near) + Math.asin(1 / Math.hypot(top, near))) / U.DEG, a);
+    none += then === hp(e);
+    gone(e);
+  }
+  check(hits === N && none === N, `aimed right at somebody, ${hits} of ${N} hit, wherever they are; aimed over their heads, ${none} miss`);
+
+  // not its own shooter, nor what they ride
+  take({}, ["iron", 2]);
+  const horse = mob("minecraft:cow", { ...HERE });
+  p.components["minecraft:riding"] = { entityRidingOn: horse };
+  const [mine, its] = [hp(p), hp(horse)];
+  shoot(-90);
+  shoot(60);
+  check(hp(p) === mine && hp(horse) === its, "shot straight up, it comes down past whoever shot it; and it doesn't hit what they ride");
+  delete p.components["minecraft:riding"];
+  gone(horse);
+
+  // what only the game knows to be in its way
+  take({}, ["copper", 1]);
+  const boat = mob("minecraft:boat", { x: 0.5, y: 64, z: 6.5 });
+  const told = [];
+  for (let i = 0; i < 3; i++) runTicks(1);
+  p.rotation = { x: 12, y: 0 };
+  use.press();
+  runTicks(S.CFG.draw);
+  use.release();
+  runTicks(1);
+  S.onStruck((e, by, at, type) => told.push([e.typeId, by === p, type]));
+  const e = shots()[0];
+  world.afterEvents.projectileHitEntity.fire({ projectile: e, dimension: over, location: { ...boat.location }, hitVector: { x: 0, y: 0, z: 1 }, source: p, getEntityHit: () => ({ entity: boat }) });
+  check(told.join() === "minecraft:boat,true,zt:sling_copper" && !S.state.flying.size && !shots().length, "a boat stops it, if the game says so");
+
+  // a fist that's been thrown, a shard: they don't live, but it hits them, and whoever's business that is gets to know
+  told.length = 0;
+  for (const type of ["zt:iron_fist", "zt:magma_shard", "zt:soul_magma_shard", "zt:titan_orb"]) {
+    take({}, ["copper", 1]);
+    p.rotation = { x: 2, y: 0 };
+    use.press();
+    runTicks(S.CFG.draw);
+    use.release();
+    // (one that's nobody's is soon cleared away: then there's another)
+    let o = spawn0(type, { x: 0.5, y: 64, z: 8.5 });
+    for (let i = 0; i < 40 && S.state.flying.size; i++) {
+      if (!o.valid) o = spawn0(type, { x: 0.5, y: 64, z: 8.5 });
+      runTicks(1);
+    }
+    gone(o);
+    runTicks(1);
+  }
+  check(told.map((t) => t[0]).join() === "zt:iron_fist,zt:magma_shard,zt:soul_magma_shard,zt:titan_orb", `thrown fists, shards and orbs are hit, and that's told (${told.map((t) => t[0].slice(3)).join(", ")})`);
+  // but not what's only there to be looked at
+  told.length = 0;
+  take({}, ["copper", 1]);
+  const cloud = spawn0("zt:mushroom_cloud", { x: 0.5, y: 64, z: 5.5 });
+  const cow = mob("minecraft:cow", { x: 0.5, y: 64, z: 8.5 });
+  const was = hp(cow);
+  shoot(5);
+  check(told.join().startsWith("minecraft:cow") && hp(cow) === was - 3, "what's only there to be looked at doesn't stop it");
+  gone(cloud, cow);
+
+  // a raised shield
+  const q = joins({ x: 0.5, y: 64, z: 6.5 });
+  q.rotation = { x: 0, y: 180 };
+  q.getComponent("minecraft:equippable").setEquipment("Offhand", new ItemStack("minecraft:shield", 1));
+  take({}, ["resin", 9]);
+  q.isSneaking = true;
+  let had = hp(q);
+  shoot(3);
+  check(hp(q) === had && !Stuck.stuck(q), "a raised shield stops it, resin and all");
+  q.isSneaking = false;
+  shoot(3);
+  check(hp(q) === had - 1 && Stuck.stuck(q), "lowered, it doesn't");
+  q.valid = false;
+  Stuck.release(q.id);
+  over.entities = over.entities.filter((x) => x !== q);
+
+  // an AI Player with its shield up: it takes it, and nothing comes of it (held where it is: it has a mind of its own)
+  const bot = spawn0("zt:player", { x: 0.5, y: 64, z: 6.5 });
+  let up = true;
+  // (what it's dealt, not what it has left: it heals, as players do)
+  let dealt = 0;
+  const hears = world.afterEvents.entityHurt.subscribe((ev) => (dealt += ev.hurtEntity === bot ? ev.damage : 0));
+  const held = () => {
+    bot.location = { x: 0.5, y: 64, z: 6.5 };
+    bot.setProperty("zt:blocking", up);
+  };
+  had = hp(bot);
+  shoot(3, 0, held);
+  check(hp(bot) === had && !Stuck.stuck(bot), "an AI Player's shield stops it too");
+  up = false;
+  shoot(3, 0, held);
+  check(dealt === 1 && Stuck.stuck(bot), "lowered, it doesn't");
+  world.afterEvents.entityHurt.unsubscribe(hears);
+  Stuck.release(bot.id);
+  gone(bot);
+
+  // where nothing's loaded, it's gone
+  for (let x = -6; x < 7; x++) unloadedChunks.add(`${x},2`);
+  take({}, ["copper", 1]);
+  loosed.length = 0;
+  shoot(-10);
+  check(loosed.length === 1 && !shots().length && !S.state.flying.size, "where the world isn't loaded, that's the end of it, and nothing hangs in the air");
+  unloadedChunks.clear();
+  // in water it doesn't get far
+  for (let z = 2; z < 24; z++) for (let y = 64; y < 68; y++) setBlock(over, 0, y, z, "minecraft:water");
+  landed.length = 0;
+  log.particles.length = 0;
+  take({}, ["copper", 1]);
+  let last = 0;
+  p.rotation = { x: 0, y: 0 };
+  use.press();
+  runTicks(S.CFG.draw);
+  use.release();
+  for (let i = 0; i < 200 && (S.state.flying.size || i < 2); i++) {
+    runTicks(1);
+    for (const f of S.state.flying.values()) last = Math.max(last, f.pos.z);
+  }
+  check(last > 4 && last < 14, `in water it's soon slow: it gets ${last.toFixed(1)} blocks, not ${(24).toFixed(0)}`);
+  for (let z = 2; z < 24; z++) for (let y = 64; y < 68; y++) setBlock(over, 0, y, z, "minecraft:air");
+}
+
+console.log("== what it's taken for");
+{
+  // (it hurts as a blow does, for that's what's sure to; but nothing that comes of a blow comes of it)
+  take({}, ["copper", 9]);
+  const got = [];
+  const sub = world.afterEvents.entityHurt.subscribe((ev) => got.push([ev.damageSource.cause, S.asShot(ev.hurtEntity, ev.damageSource).cause]));
+  const e = mob("minecraft:cow", { x: 0.5, y: 64, z: 6.5 });
+  shoot(6);
+  check(got.join() === "entityAttack,projectile", `a shot's told as a shot (${got.join()})`);
+  got.length = 0;
+  runTicks(20);
+  e.applyDamage(1, { cause: "entityAttack", damagingEntity: p });
+  check(got.join() === "entityAttack,entityAttack", `and a blow as a blow (${got.join()})`);
+  world.afterEvents.entityHurt.unsubscribe(sub);
+  gone(e);
+  // what helps against arrows helps against it, and not what helps against blasts
+  const costs = (levels) => {
+    const q = joins({ x: 0.5, y: 64, z: 6.5 });
+    q.rotation = { x: 0, y: 180 };
+    const eq = q.getComponent("minecraft:equippable");
+    for (const [slot, piece] of [["Head", "helmet"], ["Chest", "chestplate"], ["Legs", "leggings"], ["Feet", "boots"]]) {
+      const it = new ItemStack(`minecraft:iron_${piece}`, 1);
+      E.write(it, levels);
+      eq.setEquipment(slot, it);
+    }
+    runTicks(12);
+    bag.setItem(3, new ItemStack(AMMO.amethyst.item, 1));
+    const had = hp(q);
+    shoot(3);
+    const lost = had - hp(q);
+    q.valid = false;
+    over.entities = over.entities.filter((x) => x !== q);
+    return lost;
+  };
+  take({}, ["amethyst", 1]);
+  const [plain, blasts, shots4] = [costs({}), costs({ elite_blast_protection: 4 }), costs({ elite_projectile_protection: 4 })];
+  check(plain > 1 && blasts === plain && Math.abs(shots4 - plain * 0.2) < 1e-6, `Elite Projectile Protection helps against it: ${plain.toFixed(2)} without, ${shots4.toFixed(2)} with all four at IV (and ${blasts.toFixed(2)} with Elite Blast Protection)`);
+
+  // somebody who's eaten a Ghost Pepper sets nobody on fire with it
+  const Pepper = await import("./scripts/pepper.js");
+  take({}, ["copper", 9]);
+  Pepper.onEat(p);
+  const a = mob("minecraft:cow", { x: 0.5, y: 64, z: 6.5 });
+  let lit = 0;
+  for (const o of [a]) o.setOnFire = () => (lit++, true);
+  shoot(6);
+  check(hp(a) < 10 && !lit, "spicy or not, it sets nobody alight");
+  runTicks(12);
+  a.applyDamage(1, { cause: "entityAttack", damagingEntity: p });
+  check(lit > 0, "(a blow does)");
+  Pepper.cool(p.id, true);
+  gone(a);
+}
+
 console.log("== resin");
 {
   log.particles.length = 0;
@@ -395,6 +733,31 @@ console.log("== Ricochet");
   check(hp(e) === was - 3, `off a wall, it gets somebody it was never aimed at (${was - hp(e)})`);
   gone(e);
   for (let y = 64; y < 70; y++) for (let x = -4; x < 30; x++) setBlock(over, x, y, 12, "minecraft:air");
+
+  // in a room, off its floor, its roof and all four walls: it comes off each as it ought to
+  const room = (id) => {
+    for (let x = -6; x <= 6; x++) for (let y = 64; y <= 72; y++) for (let z = -6; z <= 6; z++) if (Math.max(Math.abs(x), Math.abs(z)) === 6 || y === 72) setBlock(over, x, y, z, id);
+  };
+  room("minecraft:stone");
+  const sides = { floor: [70, 0], roof: [-70, 0], south: [0, 10], west: [0, 100], north: [0, 190], east: [0, 280] };
+  const wrong = Object.entries(sides).filter(([, [pitch, yaw]]) => {
+    take({ ricochet: 1 }, ["copper", 1]);
+    p.rotation = { x: pitch, y: yaw };
+    use.press();
+    runTicks(S.CFG.draw);
+    use.release();
+    const first = [...S.state.flying.values()][0];
+    for (let i = 0; i < 20 && [...S.state.flying.values()][0]?.left; i++) runTicks(1);
+    const then = [...S.state.flying.values()][0];
+    const to = first && then && { x: then.way.x - first.way.x, y: then.way.y - first.way.y, z: then.way.z - first.way.z };
+    for (let i = 0; i < 60 && S.state.flying.size; i++) runTicks(1);
+    // (what changes is the way it goes across the wall, and that alone; the fall on its way there aside)
+    const k = pitch ? "y" : yaw % 180 === 10 ? "z" : "x";
+    const others = ["x", "y", "z"].filter((o) => o !== k);
+    return !to || Math.abs(Math.abs(to[k]) - 2 * Math.abs(first.way[k])) > 0.1 || Math.sign(to[k]) === Math.sign(first.way[k]) || others.some((o) => Math.abs(to[o]) > 0.1);
+  });
+  check(!wrong.length, `in a room it comes off the floor, the roof and all four walls as it ought to (${wrong.map((w) => w[0]).join(", ") || "all six"})`);
+  room("minecraft:air");
 }
 
 console.log("== Shatter");

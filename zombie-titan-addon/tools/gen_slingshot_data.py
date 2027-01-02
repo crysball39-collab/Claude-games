@@ -55,7 +55,7 @@ def the_item():
         "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
         "textures": {"default": "textures/entity/zt_slingshot", "enchanted": "textures/misc/enchanted_item_glint"},
         "geometry": {"default": "geometry.zt.slingshot"},
-        "animations": {"wield": "controller.animation.zt.slingshot.wield", **{n: "animation.zt.slingshot." + n for n in ("first_person", "third_person", "pull")}},
+        "animations": {"wield": "controller.animation.zt.slingshot.wield", **{n: "animation.zt.slingshot." + n for n in ("first_person", "first_person_draw", "third_person", "pull")}},
         "scripts": {
             "initialize": ["v.pull = 0.0;"],
             "pre_animation": ["v.used = %s;" % used, "v.tapped = %s > 0.0 ? math.clamp(1.0 - %s / 0.6, 0.0, 1.0) : 0.0;" % (left, left), "v.pull = math.max(v.used, v.tapped);"],

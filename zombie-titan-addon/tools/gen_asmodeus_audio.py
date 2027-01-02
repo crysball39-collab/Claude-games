@@ -5,9 +5,10 @@
 
 The theme is an original piece, and every sound in it is made here: plucked strings (Karplus-Strong) through an
 amplifier that's turned up too far and the speaker it hangs on, drums, a church bell, a choir and an organ.
-The words are in tools/voice/asmodeus_shout.flac: said by a free voice model (Kokoro-82M, Apache 2.0), and drawn out and
-pitched up to a yell with the WORLD vocoder. It has three channels: the voice, one an octave below it, and one a fifth
-above that's mostly air. What makes a shout of them is done here.
+The words are in tools/voice/asmodeus_shout.flac: shouted by a free voice model (Qwen3-TTS 1.7B VoiceDesign, Apache 2.0) that
+was asked for a rock star yelling to a stadium, the best of 32 takes. What he said is left as he said it: nothing's drawn out
+or pitched up (that's what makes a voice sound like a robot's). It's only played a little slower, as a tape is, which makes
+a bigger man of him, and then put through what a singer's voice goes through: a microphone that's pushed, a hall, and a band.
 
     python3 tools/gen_asmodeus_audio.py
 """
@@ -342,41 +343,52 @@ def theme():
 # =============================================================================
 # The shout
 # =============================================================================
-def decode(path):
-    """A sound file's channels, at this file's rate."""
-    raw = subprocess.run([tool(), "-loglevel", "error", "-i", path, "-f", "f32le", "-ac", "3", "-ar", str(SR), "pipe:1"], check=True, stdout=subprocess.PIPE).stdout
-    return np.frombuffer(raw, dtype="<f4").reshape(-1, 3).astype(np.float64)
+def decode(path, rate):
+    """A sound file's only channel, at a rate."""
+    raw = subprocess.run([tool(), "-loglevel", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(rate), "pipe:1"], check=True, stdout=subprocess.PIPE).stdout
+    return np.frombuffer(raw, dtype="<f4").astype(np.float64)
 
 
-def shout(hard=4.0, band_=0.42, far=0.32):
-    """hard: how hard the voice is driven; band_: how loud the guitars and drums are; far: how much of the room there is."""
-    voice = decode(VOICE)
+def evened(x, fast=0.006, slow=0.11, much=0.55):
+    """Through a compressor: what's quiet comes up to what's loud."""
+    k = np.abs(x)
+    up, down = np.exp(-1 / (fast * SR)), np.exp(-1 / (slow * SR))
+    # (looked at a little at a time: it's as good as every sample, and a hundred times as quick)
+    step = 32
+    peaks = np.maximum.reduceat(k, np.arange(0, len(k), step))
+    up, down = up ** step, down ** step
+    env, level = np.zeros(len(peaks)), 0.0
+    for i, p in enumerate(peaks):
+        level = p + (level - p) * (up if p > level else down)
+        env[i] = level
+    env = np.interp(np.arange(len(x)), np.arange(len(peaks)) * step + step / 2, env)
+    return x * (np.maximum(env, 0.02) / env.max()) ** -much
+
+
+def shout(slow=0.87, rough=0.4, band_=0.38, far=0.22):
+    """slow: how fast he's played; rough: how much of the pushed microphone there is in it; band_: how loud the guitars and
+    drums are; far: how much of the room there is."""
+    voice = decode(VOICE, int(round(SR / slow)))              # (at the wrong rate: slower, and as much lower)
     words = len(voice)
     n = words + int(1.9 * SR)
-    voice = np.vstack([voice, np.zeros((n - words, 3))])
-    main_, under, over = voice.T
-    # (the words are in what's on top: it's kept clean, and only what's under it is driven hard)
-    grit = shaped(np.tanh(shaped(main_, lambda f: high(f, 140) * low(f, 4200, 2)) * hard), lambda f: high(f, 150) * low(f, 7000, 2) * peak(f, 2600, 0.8, 5))
-    bite = shaped(main_, lambda f: high(f, 3200, 2))
-    deep = shaped(np.tanh(under * 4.0), lambda f: high(f, 70) * low(f, 1100, 2))
-    air = shaped(np.tanh(over * 2.0), lambda f: high(f, 1500) * low(f, 8500, 2))
-    dry = grit * 0.55 + main_ * 0.75 + bite * 1.0 + deep * 0.30 + air * 0.12
-    # twice more, a little later each and at a slightly different pitch: a crowd of one
-    more = np.zeros(n)
-    for late, rate, g in ((0.013, 1.004, 0.26), (0.022, 0.996, 0.22)):
-        more += np.interp((np.arange(n) - late * SR) * rate, np.arange(n), dry, left=0, right=0) * g
-    said = dry + more
-    # the echo's only let in once it's all been said
-    after = np.clip((np.arange(n) - words + 0.25 * SR) / (0.2 * SR), 0.22, 1)
+    voice = np.concatenate([voice, np.zeros(n - words)])
+    voice /= np.abs(voice).max()
+    sung = evened(shaped(voice, lambda f: high(f, 95, 2) * peak(f, 210, 0.6, 2.0) * peak(f, 480, 0.6, -2.0) * peak(f, 3000, 0.7, 4.0) * peak(f, 7500, 0.7, 2.0)))
+    sung /= np.abs(sung).max()
+    # (only the middle of it is pushed, and it's mixed in under the clean one)
+    pushed = shaped(amp(shaped(sung, lambda f: high(f, 260, 2) * low(f, 3600, 2)), 2.6, 0.18), lambda f: high(f, 220, 2) * low(f, 5600, 2))
+    said = sung + pushed * rough
+    # the hall sends it back once, from its far end, and that's only heard once it's all been said
+    after = np.clip((np.arange(n) - words + 0.25 * SR) / (0.2 * SR), 0.16, 1)
     echo = np.zeros(n)
-    for k, g in ((1, 0.42), (2, 0.24), (3, 0.13), (4, 0.07)):
-        d = int(0.27 * SR * k)
-        echo[d:] += said[:-d] * g
+    for k, g in ((1, 0.34), (2, 0.15), (3, 0.06)):
+        d = int(0.31 * SR * k)
+        echo[d:] += shaped(said, lambda f: high(f, 250) * low(f, 3800 / k, 1))[:-d] * g
     echo *= after
-    # and what it's yelled over: guitars, and the drums that hit with them, on each of the two cries; they give way to the voice, and swell when it's over
-    loud = np.abs(main_[:words]) > 0.12
-    run = np.convolve(loud, np.ones(int(0.16 * SR)), "full")[:words]
-    starts = [int(np.argmax(loud))] + [int(g) for g in np.where((run[1:] > 0) & (run[:-1] == 0))[0] if g > 0.7 * SR][:1]
+    # and what it's yelled over: guitars, and the drums that hit with them, as he cries the name and once he's done (not in
+    # between: a crash on "the demonic" would drown it); they give way to the voice, and swell when it's over
+    loud = np.where(np.abs(voice[:words]) > 0.12)[0]
+    starts = [int(loud[0]), int(loud[-1] - 0.03 * SR)]
     band = np.zeros(n)
     kit = (kick(), snare(), cymbal(3.2, 8, 4300))
     for k, s in enumerate(starts):
@@ -386,11 +398,12 @@ def shout(hard=4.0, band_=0.42, far=0.32):
         for w, g in ((shaped(amp(chord, 7.0), speaker), 0.5), (kit[0], 0.9), (kit[1], 0.5), (kit[2], 0.28)):
             w = w[:n - s]
             band[s:s + len(w)] += w * g
-    level = np.sqrt(np.maximum(0, shaped(np.concatenate([main_ ** 2, np.zeros(SR)]), lambda f: low(f, 7, 2))[:n]))
-    band *= 1 - 0.72 * np.clip(level / (np.percentile(level[:words], 80) + 1e-9), 0, 1)
-    x = said + echo + band * band_
-    room = hall(np.concatenate([said + band * 0.5, np.zeros(SR)]), 1.6, 81)[0][:n]
-    x = np.tanh((x + room * far * np.maximum(after, 0.45)) * 0.62)
+    level = np.sqrt(np.maximum(0, shaped(np.concatenate([voice ** 2, np.zeros(SR)]), lambda f: low(f, 7, 2))[:n]))
+    band *= 1 - 0.74 * np.clip(level / (np.percentile(level[:words], 80) + 1e-9), 0, 1)
+    x = said * 0.9 + echo + band * band_
+    room = hall(np.concatenate([said + band * 0.5, np.zeros(SR)]), 1.7, 81)[0][:n]
+    x = x + room * far * np.maximum(after, 0.5)
+    x = np.tanh(x / np.abs(x).max() * 1.25)
     x *= np.minimum(1, (n - np.arange(n)) / (0.5 * SR))
     return x / np.abs(x).max() * 0.86
 

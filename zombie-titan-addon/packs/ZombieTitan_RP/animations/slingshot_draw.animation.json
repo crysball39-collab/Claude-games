@@ -1,45 +1,26 @@
 {
 	"format_version": "1.10.0",
 	"animations": {
-		"animation.zt.slingshot.first_person": {
+		"animation.zt.slingshot.first_person_draw": {
 			"loop": true,
 			"bones": {
 				"sling": {
 					"position": [
-						"4.06 + 3.15 * v.pull + (v.pull >= 1.0 ? math.sin(q.life_time * 1900.0) * 0.05 : 0.0)",
-						"-2.22 + 1.81 * v.pull",
-						"-0.03 + -4.81 * v.pull"
+						"3.15 * v.pull + (v.pull >= 1.0 ? math.sin(q.life_time * 1900.0) * 0.05 : 0.0)",
+						"1.81 * v.pull",
+						"-4.81 * v.pull"
 					],
 					"rotation": [
-						"79.7 + 32.8 * v.pull",
-						"50.3 + 3.3 * v.pull",
-						"-74.6 + 48.1 * v.pull"
-					],
-					"scale": 0.86
-				}
-			}
-		},
-		"animation.zt.slingshot.third_person": {
-			"loop": true,
-			"bones": {
-				"sling": {
-					"position": [
-						0.91,
-						-2.22,
-						-3.55
-					],
-					"rotation": [
-						81.4,
-						1.5,
-						-4.6
-					],
-					"scale": 0.86
+						"32.8 * v.pull",
+						"3.3 * v.pull",
+						"48.1 * v.pull"
+					]
 				}
 			}
 		},
 		"animation.zt.slingshot.pull": {
 			"loop": true,
-			"animation_length": 1.0,
+			"animation_length": 1.5,
 			"anim_time_update": "v.pull * (c.is_first_person ? 1.0 : 0.4)",
 			"bones": {
 				"band_left": {
@@ -392,113 +373,60 @@
 				},
 				"shot": {
 					"scale": {
-						"0.0": 0.0,
-						"0.1": 1.0,
-						"0.2": 1.0,
-						"0.3": 1.0,
-						"0.4": 1.0,
-						"0.5": 1.0,
-						"0.6": 1.0,
-						"0.7": 1.0,
-						"0.8": 1.0,
-						"0.9": 1.0,
-						"1.0": 1.0
-					}
-				}
-			}
-		},
-		"animation.zt.slingshot.draw": {
-			"animation_length": 0.6,
-			"loop": "hold_on_last_frame",
-			"bones": {
-				"rightArm": {
-					"rotation": {
 						"0.0": [
 							0,
 							0,
 							0
 						],
-						"0.12": [
-							"v.is_first_person ? 0 : (-62 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (-20 + q.target_y_rotation * 0.6)",
-							0
+						"0.1": [
+							1,
+							1,
+							1
 						],
-						"0.6": [
-							"v.is_first_person ? 0 : (-62 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (-20 + q.target_y_rotation * 0.6)",
-							0
-						]
-					}
-				},
-				"leftArm": {
-					"rotation": {
-						"0.0": [
-							0,
-							0,
-							0
+						"0.2": [
+							1,
+							1,
+							1
 						],
-						"0.12": [
-							"v.is_first_person ? 0 : (-98 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (38 + q.target_y_rotation * 0.6)",
-							0
-						],
-						"0.6": [
-							"v.is_first_person ? 0 : (-114 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (48 + q.target_y_rotation * 0.6)",
-							0
-						]
-					}
-				}
-			}
-		},
-		"animation.zt.slingshot.loose": {
-			"animation_length": 0.4,
-			"bones": {
-				"rightArm": {
-					"rotation": {
-						"0.0": [
-							"v.is_first_person ? 0 : (-62 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (-20 + q.target_y_rotation * 0.6)",
-							0
-						],
-						"0.06": [
-							"v.is_first_person ? 0 : (-71 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (-20 + q.target_y_rotation * 0.6)",
-							0
-						],
-						"0.16": [
-							"v.is_first_person ? 0 : (-62 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (-20 + q.target_y_rotation * 0.6)",
-							0
+						"0.3": [
+							1,
+							1,
+							1
 						],
 						"0.4": [
-							0,
-							0,
-							0
-						]
-					}
-				},
-				"leftArm": {
-					"rotation": {
-						"0.0": [
-							"v.is_first_person ? 0 : (-114 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (48 + q.target_y_rotation * 0.6)",
-							0
+							1,
+							1,
+							1
 						],
-						"0.08": [
-							"v.is_first_person ? 0 : (-62 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (8 + q.target_y_rotation * 0.6)",
-							"v.is_first_person ? 0 : (-14)"
+						"0.5": [
+							1,
+							1,
+							1
 						],
-						"0.18": [
-							"v.is_first_person ? 0 : (-50 + q.target_x_rotation)",
-							"v.is_first_person ? 0 : (6 + q.target_y_rotation * 0.6)",
-							"v.is_first_person ? 0 : (-12)"
+						"0.6": [
+							1,
+							1,
+							1
 						],
-						"0.4": [
-							0,
-							0,
-							0
+						"0.7": [
+							1,
+							1,
+							1
+						],
+						"0.8": [
+							1,
+							1,
+							1
+						],
+						"0.9": [
+							1,
+							1,
+							1
+						],
+						"1.0": [
+							1,
+							1,
+							1
 						]
 					}
 				}

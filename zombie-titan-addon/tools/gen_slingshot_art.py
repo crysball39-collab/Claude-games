@@ -210,9 +210,12 @@ def draw_animation():
             bones["band_" + side]["scale"][t] = [1, round(long / HANG, 3), 1]
         bones["pouch"]["position"][t] = [round(a - b, 2) for a, b in zip(at, REST)]
         bones["pouch"]["rotation"][t] = [round(-18 * (1 - min(1.0, u * 2.4)), 1), 0, 0]
-        bones["shot"]["scale"][t] = 1.0 if u > 0.05 else 0.0
-    # (not by its time: by how far it's drawn. To others not as far: the left hand has to get there)
-    return {"loop": True, "animation_length": 1.0, "anim_time_update": "v.pull * (c.is_first_person ? 1.0 : %s)" % REACH, "bones": bones}
+        # (a key frame is always a list of three, for its scale too: with a single number there the game throws out the whole
+        # file, and everything else that's in it: in 1.20.0 it was held just anyhow)
+        bones["shot"]["scale"][t] = [1, 1, 1] if u > 0.05 else [0, 0, 0]
+    # (not by its time: by how far it's drawn. To others not as far: the left hand has to get there. And it's longer than that, or
+    # it might begin again the moment it's drawn)
+    return {"loop": True, "animation_length": 1.5, "anim_time_update": "v.pull * (c.is_first_person ? 1.0 : %s)" % REACH, "bones": bones}
 
 
 # In the player's own view it stands at the lower right, and as it's drawn it comes to the middle, its fork just under what
@@ -226,27 +229,31 @@ FIST = holdpose.limb_end(holdpose.THIRD_ARM[0], holdpose.THIRD_ARM[1], 9.6, firs
 OTHERS = holdpose.hold(FIST, (FIST[0] + 0.5, FIST[1] + 15, FIST[2] + 30), GRIP, TOP, False, twist=0, scale=0.86)
 
 
-def both(a, b, shake=0.0):
-    """From one value to the other, as far as it's drawn; held there, it trembles a little."""
-    v = "%s + %s * v.pull" % (round(a, 2), round(b - a, 2))
+def onward(a, b, shake=0.0):
+    """What's to be added to the one value to come to the other, as far as it's drawn; held there, it trembles a little."""
+    v = "%s * v.pull" % round(b - a, 2)
     return v + (" + (v.pull >= 1.0 ? math.sin(q.life_time * 1900.0) * %s : 0.0)" % shake if shake else "")
 
 
 def animations():
     p = "animation.zt.slingshot."
     rest, drawn = OWN["rest"], OWN["drawn"]
-    dump(RP, "animations/slingshot.animation.json", {"format_version": "1.10.0", "animations": {
-        p + "first_person": {"loop": True, "bones": {"sling": {
-            "position": [both(a, b, 0.05 if k == 0 else 0) for k, (a, b) in enumerate(zip(rest["position"], drawn["position"]))],
-            "rotation": [both(a, b) for a, b in zip(rest["rotation"], drawn["rotation"])],
-            "scale": rest["scale"]}}},
-        p + "third_person": {"loop": True, "bones": {"sling": OTHERS}},
-        p + "pull": draw_animation(),
-        **bodies(),
-    }})
+    # how it's held has a file to itself, with nothing but numbers in it (as the staff's has): whatever else should ever be wrong
+    # with it, it's in the hand the right way up
+    dump(RP, "animations/slingshot_hold.animation.json", {"format_version": "1.10.0", "animations": {
+        p + "first_person": {"loop": True, "bones": {"sling": rest}},
+        p + "third_person": {"loop": True, "bones": {"sling": OTHERS}}}})
+    # what's added to that as it's drawn, and the pouch and its bands
+    dump(RP, "animations/slingshot_draw.animation.json", {"format_version": "1.10.0", "animations": {
+        p + "first_person_draw": {"loop": True, "bones": {"sling": {
+            "position": [onward(a, b, 0.05 if k == 0 else 0) for k, (a, b) in enumerate(zip(rest["position"], drawn["position"]))],
+            "rotation": [onward(a, b) for a, b in zip(rest["rotation"], drawn["rotation"])]}}},
+        p + "pull": draw_animation()}})
+    # and the player's own arms
+    dump(RP, "animations/slingshot_body.animation.json", {"format_version": "1.10.0", "animations": bodies()})
     dump(RP, "animation_controllers/slingshot.animation_controllers.json", {"format_version": "1.10.0", "animation_controllers": {
         "controller.animation.zt.slingshot.wield": {"initial_state": "first_person", "states": {
-            "first_person": {"animations": ["first_person"], "transitions": [{"third_person": "!c.is_first_person"}]},
+            "first_person": {"animations": ["first_person", "first_person_draw"], "transitions": [{"third_person": "!c.is_first_person"}]},
             "third_person": {"animations": ["third_person"], "transitions": [{"first_person": "c.is_first_person"}]}}}}})
 
 

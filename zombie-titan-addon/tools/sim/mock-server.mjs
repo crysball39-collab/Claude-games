@@ -465,6 +465,9 @@ const stoneTop = 64;
  *   mobs     hostile mobs chase and hit players (and Players), passive ones wander, the dragon flies
  *   portals  entities that stand in a portal go to the other dimension
  *   machines furnaces smelt, brewing stands brew, water poured on lava makes obsidian
+ * And what a real world has been seen to do, whatever the documentation says:
+ *   untold   nobody's told of what a slingshot's projectile has hit
+ *   harmless causes of damage that do none (a Set)
  */
 export const sim = { terrain: null, items: false, mobs: false, portals: false, machines: false,
   blockComponents: new Map(), itemComponents: new Map() };
@@ -1022,8 +1025,8 @@ for (const [id, def] of Object.entries(ENTITIES)) {
   SLUNG[id] = def.projectile;
   PROJECTILES.add(id);
 }
-/** The first solid block on the way from one point to another: which, which side of it that comes in by, and where. */
-function entered(from, to, solid) {
+/** The blocks on the way from one point to another, one after the other: which, which side of it that comes in by, and where. */
+function* crossed(from, to) {
   const crossings = [];
   for (const [k, low, high] of [["x", Direction.West, Direction.East], ["y", Direction.Down, Direction.Up], ["z", Direction.North, Direction.South]]) {
     const d = to[k] - from[k];
@@ -1035,8 +1038,13 @@ function entered(from, to, solid) {
   const cell = { x: Math.floor(from.x), y: Math.floor(from.y), z: Math.floor(from.z) };
   for (const { k, way, t, face } of crossings) {
     cell[k] += way;
-    if (solid(cell)) return { face, cell, at: { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t } };
+    yield { face, cell, at: { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t } };
   }
+}
+/** The first solid one of them. */
+function entered(from, to, solid) {
+  for (const c of crossed(from, to)) if (solid(c.cell)) return c;
+  const cell = { x: Math.floor(to.x), y: Math.floor(to.y), z: Math.floor(to.z) };
   return solid(cell) ? { face: Direction.Up, cell, at: { ...to } } : undefined;
 }
 /**
@@ -1060,7 +1068,7 @@ function arrowTick(dim, e) {
     if (came) {
       e.flying = false;
       if (slung) e.location = came.at;
-      world.afterEvents.projectileHitBlock.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner,
+      if (!slung || !sim.untold) world.afterEvents.projectileHitBlock.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner,
         getBlockHit: () => ({ block: dim.getBlock(came.cell), face: came.face, faceLocation: { x: came.at.x - came.cell.x, y: came.at.y - came.cell.y, z: came.at.z - came.cell.z } }) });
       e.valid = false;
       return;
@@ -1076,7 +1084,7 @@ function arrowTick(dim, e) {
         // (a shot a shield stops sets nothing alight)
         const hurt = dmg > 0 && t.applyDamage(dmg, { cause: "projectile", damagingEntity: owner, damagingProjectile: e });
         if (e.typeId === "minecraft:small_fireball" && hurt && !FIRE_PROOF.has(t.typeId)) t.onFire = Math.max(t.onFire ?? 0, 5);
-        world.afterEvents.projectileHitEntity.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner, getEntityHit: () => ({ entity: t }) });
+        if (!slung || !sim.untold) world.afterEvents.projectileHitEntity.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner, getEntityHit: () => ({ entity: t }) });
         e.valid = false;
         return;
       }
@@ -1222,7 +1230,7 @@ export class Entity {
   applyDamage(amount, opts) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("bad damage " + amount);
     const hp = this.components["minecraft:health"];
-    if (!hp) return false;
+    if (!hp || sim.harmless?.has(String(opts?.cause))) return false;
     // the pack's own entities: their damage sensors, read from their behaviour files
     if (ENTITIES[this.typeId]) {
       amount = sensed(this, amount, opts);
@@ -2443,19 +2451,50 @@ class Dimension {
   }
   getBlockFromRay(origin, dir, opts) {
     const l = Math.hypot(dir.x, dir.y, dir.z) || 1;
-    const u = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
-    for (let d = 0; d < (opts?.maxDistance ?? 64); d += 0.1) {
-      const p = { x: origin.x + u.x * d, y: origin.y + u.y * d, z: origin.z + u.z * d };
-      if (p.y < this.heightRange.min || p.y >= this.heightRange.max) return undefined;
-      const b = this.getBlock(p);
+    const far = (opts?.maxDistance ?? 64) / l;
+    const end = { x: origin.x + dir.x * far, y: origin.y + dir.y * far, z: origin.z + dir.z * far };
+    const first = { face: Direction.Up, cell: { x: Math.floor(origin.x), y: Math.floor(origin.y), z: Math.floor(origin.z) }, at: origin };
+    for (const c of (function* () {
+      yield first;
+      yield* crossed(origin, end);
+    })()) {
+      if (c.cell.y < this.heightRange.min || c.cell.y >= this.heightRange.max) return undefined;
+      const b = this.getBlock(c.cell);
       if (b.isAir) continue;
       if (b.isLiquid && !opts?.includeLiquidBlocks) continue;
       if (!b.isLiquid && !opts?.includePassableBlocks && PASSABLE.test(b.typeId)) continue;
       if (opts?.includeTypes && !opts.includeTypes.includes(b.typeId)) continue;
       if (opts?.excludeTypes && opts.excludeTypes.includes(b.typeId)) continue;
-      return { block: b, face: "Up", faceLocation: { x: p.x - b.location.x, y: p.y - b.location.y, z: p.z - b.location.z } };
+      return { block: b, face: c.face, faceLocation: { x: c.at.x - c.cell.x, y: c.at.y - c.cell.y, z: c.at.z - c.cell.z } };
     }
     return undefined;
+  }
+  /** Everyone whose body a line goes through, nearest first. */
+  getEntitiesFromRay(origin, dir, opts) {
+    const l = Math.hypot(dir.x, dir.y, dir.z);
+    if (!(l > 0)) throw new Error("a ray that goes nowhere");
+    if (chunkUnloaded(origin.x, origin.z)) throw new LocationInUnloadedChunkError("location is in an unloaded chunk");
+    const u = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
+    let far = opts?.maxDistance ?? 64;
+    const wall = opts?.ignoreBlockCollision ? undefined : this.getBlockFromRay(origin, dir, { ...opts, maxDistance: far });
+    if (wall) far = Math.hypot(wall.block.x + wall.faceLocation.x - origin.x, wall.block.y + wall.faceLocation.y - origin.y, wall.block.z + wall.faceLocation.z - origin.z);
+    const hits = [];
+    for (const e of this.entities) {
+      if (!e.valid) continue;
+      const { w, h } = bodyBox(e);
+      const at = e.location;
+      let [a, b] = [0, far];
+      for (const [o, d, low, high] of [[origin.x, u.x, at.x - w / 2, at.x + w / 2], [origin.y, u.y, at.y, at.y + h], [origin.z, u.z, at.z - w / 2, at.z + w / 2]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (o < low || o > high) b = -1;
+          continue;
+        }
+        a = Math.max(a, Math.min((low - o) / d, (high - o) / d));
+        b = Math.min(b, Math.max((low - o) / d, (high - o) / d));
+      }
+      if (a <= b) hits.push({ entity: e, distance: a });
+    }
+    return hits.sort((p, q) => p.distance - q.distance);
   }
   fillBlocks(vol, block, opts) {
     log.commands.push("fill");

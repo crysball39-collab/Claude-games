@@ -1,0 +1,41 @@
+{
+	"format_version": "1.10.0",
+	"animations": {
+		"animation.zt.slingshot.first_person": {
+			"loop": true,
+			"bones": {
+				"sling": {
+					"position": [
+						4.06,
+						-2.22,
+						-0.03
+					],
+					"rotation": [
+						79.7,
+						50.3,
+						-74.6
+					],
+					"scale": 0.86
+				}
+			}
+		},
+		"animation.zt.slingshot.third_person": {
+			"loop": true,
+			"bones": {
+				"sling": {
+					"position": [
+						0.91,
+						-2.22,
+						-3.55
+					],
+					"rotation": [
+						81.4,
+						1.5,
+						-4.6
+					],
+					"scale": 0.86
+				}
+			}
+		}
+	}
+}

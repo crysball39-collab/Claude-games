@@ -6,7 +6,8 @@
 			"states": {
 				"first_person": {
 					"animations": [
-						"first_person"
+						"first_person",
+						"first_person_draw"
 					],
 					"transitions": [
 						{

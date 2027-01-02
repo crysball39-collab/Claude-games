@@ -52,7 +52,8 @@ const scene = (name, fn) => {
 let dealt = {};
 world.afterEvents.entityHurt.subscribe((ev) => {
   if (ev.hurtEntity.typeId === "zt:player" || ev.damageSource.damagingEntity?.typeId !== "zt:player") return;
-  dealt[ev.damageSource.cause] = (dealt[ev.damageSource.cause] ?? 0) + ev.damage;
+  const { cause } = Sling.asShot(ev.hurtEntity, ev.damageSource);
+  dealt[cause] = (dealt[cause] ?? 0) + ev.damage;
   if (process.env.ZT_TRACE) process.stderr.write(`HIT ${system.currentTick} ${ev.damage.toFixed(1)} ${ev.damageSource.cause} on ${ev.hurtEntity.typeId}\n`);
 });
 const GEAR = [["iron_sword", 1], ["shield", 1], ["iron_helmet", 1], ["iron_chestplate", 1], ["iron_leggings", 1], ["iron_boots", 1], ["cooked_beef", 16]];
