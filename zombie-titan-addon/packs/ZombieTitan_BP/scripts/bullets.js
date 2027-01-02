@@ -36,7 +36,7 @@ const MONSTROUS = new Set([SPIT, ARROW, ORB, DREAD, LASER, SOUL_LASER]);
 const LIFE = 80;
 /** Things a bullet flies through. */
 const PASS = /^minecraft:(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|fern|large_fern|.*_flower|dandelion|poppy|.*_tulip|.*_sapling|.*_mushroom|vine|glow_lichen|.*torch|.*_carpet|snow_layer|light_block.*|seagrass|kelp|.*_button|.*pressure_plate|rail|.*_rail|redstone_wire|cave_vines.*|hanging_roots|.*_sign|.*_banner|(.*_)?candle|web)$|^zt:(soul_lava|spore_grass_plant|spore_mushroom|spore_crop|glowshroom_button|glowshroom_pressure_plate|dread_carpet)$/;
-const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|(soul_)?laser_bullet|(soul_)?light_beam|(soul_)?magma_shard|soul_splinter|soul_geyser|osma_rocket|osma_laser|blight_glob|blight_pool|blight_rocket|blight_beam|nuke_rocket|mushroom_cloud)$/;
+const SKIP = /^minecraft:(item|xp_orb|arrow|snowball|egg|ender_pearl|fireball|small_fireball|area_effect_cloud|armor_stand|painting|leash_knot|falling_block|tnt|minecart|boat|chest_boat|lightning_bolt)$|^zt:(spore_bullet|shroomy_bullet|spore_arrow|falling_shroom|crab_totem_display|supernova|everest_portal|radiation_spit|radioactive_shot|radioactive_arrow|blue_orb|dread_orb|soul_shot|soul_arrow|(soul_)?laser_bullet|(soul_)?light_beam|(soul_)?magma_shard|soul_splinter|soul_geyser|osma_rocket|osma_laser|blight_glob|blight_pool|blight_rocket|blight_beam|nuke_rocket|mushroom_cloud|bolt)$/;
 /** Hostile by family, but not to be shot unless they start it. */
 const NEUTRAL = new Set(["minecraft:enderman", "minecraft:zombie_pigman", "minecraft:piglin"]);
 
@@ -53,13 +53,13 @@ const live = new Map();
  * @param {number} speed blocks a tick @param {Entity | undefined} owner credited with what it hits
  * @param {number} damage
  * @param {{ onHit?: (hit: Entity) => void, pop?: string, bang?: string, blockable?: boolean, points?: boolean, hits?: (e: Entity) => boolean,
- *   big?: boolean, onBurst?: (at: Vector3, hit: Entity | undefined) => void, salvo?: Map<string, number> }} [extra]
+ *   big?: boolean, onBurst?: (at: Vector3, hit: Entity | undefined) => void, salvo?: Map<string, number>, through?: RegExp }} [extra]
  *   what more a hit does, the burst it makes and its sound, whether a raised shield stops it,
  *   whether it points the way it flies, whom it may hit (if not whomever its kind does), whether
  *   it's a big one (only a Dread Orb can be), what happens where it bursts on something, and, for those
  *   loosed right after each other, what they've done to whom between them. (For half a second after
  *   a blow the game only counts what the next one's harder by: so each is as hard as all before it
- *   and itself, and every one of them is felt.)
+ *   and itself, and every one of them is felt.) And what blocks it goes through that others don't (a guard's bolt, a gate's bars).
  */
 export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   let e;
@@ -85,7 +85,7 @@ export function fire(dim, type, at, dir, speed, owner, damage, extra = {}) {
   }
   live.set(e.id, {
     e, dim, type, damage, owner, ownerId: owner?.id, ownerType: owner?.typeId, onHit: extra.onHit, pop: extra.pop, bang: extra.bang, blockable: extra.blockable,
-    hits: extra.hits, wide: extra.big ? 0.45 : 0.2, onBurst: extra.onBurst, salvo: extra.salvo,
+    hits: extra.hits, wide: extra.big ? 0.45 : 0.2, onBurst: extra.onBurst, salvo: extra.salvo, through: extra.through,
     pos: { x: at.x, y: at.y, z: at.z }, vel: { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed }, until: system.currentTick + LIFE,
   });
   return e;
@@ -260,8 +260,8 @@ function strike(b, t) {
   }
 }
 
-/** Does the block at a point stop a bullet? (A half block does only in the half it fills.) @param {Dimension} dim @param {Vector3} p */
-function solidAt(dim, p) {
+/** Does the block at a point stop a bullet? (A half block does only in the half it fills.) @param {Dimension} dim @param {Vector3} p @param {RegExp} [through] what else this one goes through */
+function solidAt(dim, p, through) {
   let b;
   try {
     b = dim.getBlock(p);
@@ -269,7 +269,7 @@ function solidAt(dim, p) {
     b = undefined;
   }
   if (!b) return true;
-  if (PASS.test(b.typeId)) return false;
+  if (PASS.test(b.typeId) || through?.test(b.typeId)) return false;
   if (!b.typeId.endsWith("_slab")) return true;
   let top = false;
   try {
@@ -301,7 +301,7 @@ export function bulletTick(tick) {
     const steps = Math.max(1, Math.ceil(speed / 0.4));
     for (let k = 1; k <= steps && !stop; k++) {
       const p = { x: from.x + (b.vel.x * k) / steps, y: from.y + (b.vel.y * k) / steps, z: from.z + (b.vel.z * k) / steps };
-      if (solidAt(b.dim, p)) stop = p;
+      if (solidAt(b.dim, p, b.through)) stop = p;
     }
     const end = stop ?? to;
     // the first thing in the way

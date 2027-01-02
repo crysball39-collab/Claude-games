@@ -69,6 +69,13 @@ import * as Titan from "./titan.js";
 import * as Tower from "./tower.js";
 import * as Golem from "./ultima_golem.js";
 import * as Necrotitan from "./necromancer_titan.js";
+import * as Folk from "./villagers.js";
+import * as FolkUI from "./villager_ui.js";
+import "./villager_jobs.js";
+import "./villager_builder.js";
+import "./villager_guard.js";
+import { onAiReply as villagerReply } from "./villager_speech.js";
+import { onWeather } from "./villager_village.js";
 import { trouble } from "./util.js";
 
 /**
@@ -100,6 +107,7 @@ world.afterEvents.entitySpawn.subscribe(
     else if (Serpent.isSerpent(type)) Serpent.onSpawn(entity, cause);
     else if (Magma.KINDS.has(type)) Magma.onSpawn(entity, cause);
     else if (type === "minecraft:item") Totem.onItem(entity);
+    else if (type === "minecraft:villager_v2") Folk.onSpawn(entity);
     else if (type === "minecraft:eye_of_ender_signal") BotWorld.onEyeThrown(entity);
   }),
 );
@@ -121,6 +129,7 @@ world.afterEvents.entityDie.subscribe(
     Table.onKilled(deadEntity, damageSource);
     osmatronKilled(deadEntity, damageSource.damagingEntity);
     asmodeusKilled(deadEntity, damageSource.damagingEntity);
+    Folk.onDie(deadEntity, damageSource);
   }),
 );
 world.afterEvents.entityHurt.subscribe(
@@ -133,6 +142,7 @@ world.afterEvents.entityHurt.subscribe(
     Gilded.onHurt(hurtEntity, damageSource);
     Pepper.onHurt(hurtEntity, damageSource);
     SoulMagmatizm.onAnyHurt(hurtEntity, damageSource);
+    Folk.onHurt(hurtEntity, damageSource, damage);
     if (hurtEntity.typeId === Bot.TYPE) Powers.onWearerHurt(hurtEntity, damage, damageSource);
   }),
 );
@@ -188,12 +198,25 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe(
   }),
   { entityTypes: [Bot.TYPE] },
 );
-// what Players hear: blocks broken and placed, doors and chests, explosions
+// the villagers: one of the game's own events has gone off for one of them, somebody taps one, the weather turns
+world.afterEvents.dataDrivenEntityTrigger.subscribe(safe(({ entity, eventId }) => Folk.onEvent(entity, eventId)), { entityTypes: ["minecraft:villager_v2"] });
+world.beforeEvents.playerInteractWithEntity.subscribe(
+  safe((ev) => {
+    if (ev.target.typeId === "minecraft:villager_v2" && Folk.onTap(ev.player, ev.target)) ev.cancel = true;
+  }),
+);
+world.afterEvents.weatherChange.subscribe(
+  safe(({ dimension, newWeather }) => {
+    if (String(dimension) === "minecraft:overworld" || /** @type {any} */ (dimension)?.id === "minecraft:overworld") onWeather(newWeather);
+  }),
+);
+// what Players and villagers hear: blocks broken and placed, doors and chests, explosions
 world.afterEvents.playerPlaceBlock.subscribe(
   safe(({ block, dimension, player }) => {
     BotSkills.playerPlaced.add(BotSkills.placedKey(dimension, block.location));
     Shelter.changed(dimension.id, block.location);
     Sense.soundAt(Bot.live(), dimension, block.location, "place");
+    Folk.onSound(dimension, block.location, "place", player);
     if (block.typeId === Soul.BLOCK) Soul.placed(player, block);
     else Soul.disturbed(dimension, block.location);
     Trials.onPlaced(block, player);
@@ -208,6 +231,7 @@ world.afterEvents.playerInteractWithBlock.subscribe(
     if (beforeItemStack?.typeId === "minecraft:water_bucket") Soul.watered(block.dimension, block.location);
     const id = block.typeId;
     if (/door|gate|chest|barrel/.test(id)) Sense.soundAt(Bot.live(), block.dimension, block.location, /chest|barrel/.test(id) ? "chest" : "door");
+    if (/door|gate|bell/.test(id)) Folk.onSound(block.dimension, block.location, id === "minecraft:bell" ? "bell" : "door");
   }),
 );
 world.afterEvents.explosion.subscribe(
@@ -218,6 +242,7 @@ world.afterEvents.explosion.subscribe(
     const at = gone[0]?.location ?? ev.source?.location;
     if (at) {
       Sense.soundAt(Bot.live(), ev.dimension, at, "explosion");
+      Folk.onSound(ev.dimension, at, "boom");
       Soul.blasted(ev.dimension, at, () => gone.map((b) => b.location));
     }
   }),
@@ -357,6 +382,11 @@ function itemUsed({ source, itemStack }, begun) {
     if (now - (doorsUsedAt.get(source.id) ?? -99) < 10) return;
     doorsUsedAt.set(source.id, now);
     BotUI.openApi(source);
+  } else if (id === FolkUI.ITEM) {
+    const now = system.currentTick;
+    if (now - (doorsUsedAt.get(source.id) ?? -99) < 10) return;
+    doorsUsedAt.set(source.id, now);
+    FolkUI.openSettings(source);
   } else if (id === DF.ITEM) DF.onUse(source);
   else if (id === Obsidian.SWORD) Obsidian.onUse(source);
   else if (id === Everest.ITEM) Everest.onUse(source);
@@ -431,6 +461,7 @@ world.afterEvents.playerBreakBlock.subscribe(
     Soul.disturbed(dim, block.location);
     Sense.soundAt(Bot.live(), dim, block.location, "break", player);
     People.sawWork(player, brokenBlockPermutation.type.id, block.location, "break");
+    Folk.onBroken(dim, block.location, brokenBlockPermutation.type.id, player);
   }),
 );
 
@@ -499,16 +530,21 @@ world.afterEvents.playerLeave.subscribe(
 
 // /scriptevent zt:natural_spawns off|on   - turn natural titan spawns off or on
 // /scriptevent zt:nuke list|clear          - where the nukes went off; forget them (and their fallout)
+// /scriptevent zt:villagers smart|vanilla  - the villagers think for themselves, or go the game's own way
 // (zt:ai_reply and zt:ai_pong come from the Player AI Bridge pack)
 system.afterEvents.scriptEventReceive.subscribe(
   safe(({ id, message, sourceEntity }) => {
-    if (id === "zt:ai_reply") return Chat.onAiReply(message);
+    if (id === "zt:ai_reply") return villagerReply(message) ? undefined : Chat.onAiReply(message);
     if (id === "zt:ai_pong") {
       Chat.bridge.seen = system.currentTick;
       return;
     }
     if (id === "zt:nuke") {
       Nukes.command(message, sourceEntity?.typeId === "minecraft:player" ? /** @type {import("@minecraft/server").Player} */ (sourceEntity) : undefined);
+      return;
+    }
+    if (id === "zt:villagers") {
+      FolkUI.command(message, sourceEntity?.typeId === "minecraft:player" ? /** @type {import("@minecraft/server").Player} */ (sourceEntity) : undefined);
       return;
     }
     if (id !== "zt:natural_spawns") return;
@@ -543,6 +579,7 @@ const EACH_TICK = [
   ["Soul of Soul Fire", SoulOfSoulFire.soulOfSoulFireTick],
   ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],
   ["Asmodeus's altar", Altar.asmodeusAltarTick], ["Asmodeus's brood", Brood.broodTick], ["Devilstars", starsTick], ["Soul of Misery", SoulOfMisery.soulOfMiseryTick], ["the Slingshot", Sling.slingshotTick], ["Ghost Peppers", Pepper.pepperTick],
+  ["villagers", Folk.tick],
 ];
 system.runInterval(() => {
   const tick = system.currentTick;

@@ -79,6 +79,7 @@ DRAWN = (
     "gen_asmodeus_art.py", "gen_asmodeus_anims.py", "gen_asmodeus_brood.py", "gen_asmodeus_ui.py",
     "gen_gilded_art.py",
     "gen_slingshot_art.py", "gen_slingshot_audio.py",
+    "gen_villager_art.py",
 )
 AFTER = {
     "gen_necrotitan_anims.py": "gen_necrotitan_art.py",
@@ -120,6 +121,7 @@ DATA = (
     "gen_asmodeus_data.py",  # after the others of his and gen_osmatron_data.py: it borrows from them, and adds to the same files
     "gen_gilded_data.py",  # after every titan's: it adds a rule to their files, and to the same lists as the rest
     "gen_slingshot_data.py", "gen_pepper.py",  # they add to the same lists
+    "gen_villager_data.py",  # it adds to the same lists
 )
 GENERATORS = DRAWN + DATA
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")

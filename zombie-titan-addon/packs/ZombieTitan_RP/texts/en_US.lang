@@ -483,3 +483,12 @@ entity.zt:sling_resin.name=Resin
 tile.zt:ghost_pepper_plant.name=Ghost Pepper Plant
 item.zt:ghost_pepper.name=Ghost Pepper
 ## pepper end
+## villagers begin
+item.zt:villager_settings.name=Villager Settings
+entity.zt:bolt.name=Bolt
+tile.zt:recruiting_board.name=Recruiting Board
+action.interact.zt_talk=Talk
+entity.villager.zt_builder=Builder
+entity.villager.zt_guard=Guard
+entity.villager.zt_miner=Miner
+## villagers end

@@ -1,0 +1,162 @@
+{
+	"format_version": "1.8.0",
+	"render_controllers": {
+		"controller.render.zt.villager": {
+			"geometry": "Geometry.zt_smart",
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"arms": "v.crossed"
+				},
+				{
+					"rightArm": "!v.crossed"
+				},
+				{
+					"leftArm": "!v.crossed"
+				}
+			],
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.base"
+			]
+		},
+		"controller.render.zt.villager_clothes": {
+			"arrays": {
+				"textures": {
+					"Array.biomes": [
+						"Texture.plains",
+						"Texture.desert",
+						"Texture.jungle",
+						"Texture.savanna",
+						"Texture.snow",
+						"Texture.swamp",
+						"Texture.taiga"
+					],
+					"Array.professions": [
+						"Texture.unskilled",
+						"Texture.farmer",
+						"Texture.fisherman",
+						"Texture.shepherd",
+						"Texture.fletcher",
+						"Texture.librarian",
+						"Texture.cartographer",
+						"Texture.cleric",
+						"Texture.armorer",
+						"Texture.weapon_smith",
+						"Texture.tool_smith",
+						"Texture.butcher",
+						"Texture.leatherworker",
+						"Texture.stonemason",
+						"Texture.nitwit"
+					]
+				}
+			},
+			"geometry": "Geometry.zt_smart",
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"arms": "v.crossed"
+				},
+				{
+					"rightArm": "!v.crossed"
+				},
+				{
+					"leftArm": "!v.crossed"
+				}
+			],
+			"materials": [
+				{
+					"*": "variable.profession_index == 0 ? Material.default : Material.masked"
+				}
+			],
+			"textures": [
+				"Array.biomes[q.mark_variant]",
+				"Array.professions[variable.profession_index]"
+			]
+		},
+		"controller.render.zt.villager_level": {
+			"arrays": {
+				"textures": {
+					"Array.levels": [
+						"Texture.level_stone",
+						"Texture.level_iron",
+						"Texture.level_gold",
+						"Texture.level_emerald",
+						"Texture.level_diamond"
+					]
+				}
+			},
+			"rebuild_animation_matrices": true,
+			"geometry": "Geometry.zt_smart",
+			"part_visibility": [
+				{
+					"*": "variable.profession_index != 0 && variable.profession_index != 14"
+				},
+				{
+					"arms": false
+				},
+				{
+					"rightArm": false
+				},
+				{
+					"leftArm": false
+				}
+			],
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.levels[variable.level_index]"
+			]
+		},
+		"controller.render.zt.villager_gear": {
+			"arrays": {
+				"geometries": {
+					"Array.gear": [
+						"Geometry.zt_builder",
+						"Geometry.zt_guard",
+						"Geometry.zt_miner"
+					]
+				},
+				"textures": {
+					"Array.gear_skins": [
+						"Texture.zt_builder",
+						"Texture.zt_guard",
+						"Texture.zt_miner"
+					]
+				}
+			},
+			"rebuild_animation_matrices": true,
+			"geometry": "Array.gear[math.clamp(q.variant - 15, 0, 2)]",
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"rightArm": "!v.crossed"
+				},
+				{
+					"leftArm": "!v.crossed"
+				}
+			],
+			"materials": [
+				{
+					"*": "Material.gear"
+				}
+			],
+			"textures": [
+				"Array.gear_skins[math.clamp(q.variant - 15, 0, 2)]"
+			]
+		}
+	}
+}

@@ -1,0 +1,1419 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.villager.act": {
+			"initial_state": "none",
+			"states": {
+				"none": {
+					"transitions": [
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18
+				},
+				"hold": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_hold"
+					]
+				},
+				"table": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_table"
+					]
+				},
+				"hammer": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_hammer"
+					]
+				},
+				"sweep": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_sweep"
+					]
+				},
+				"carry": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_carry"
+					]
+				},
+				"fish": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_fish"
+					]
+				},
+				"aim": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_aim"
+					]
+				},
+				"eat": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_eat"
+					]
+				},
+				"think": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_think"
+					]
+				},
+				"wave": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_wave"
+					]
+				},
+				"cheer": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_cheer"
+					]
+				},
+				"cry": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_cry"
+					]
+				},
+				"point": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_point"
+					]
+				},
+				"talk": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_talk"
+					]
+				},
+				"cower": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_cower"
+					]
+				},
+				"dig": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_dig"
+					]
+				},
+				"read": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"pray": "v.act == 18"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_read"
+					]
+				},
+				"pray": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"mine": "v.act == 19"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_pray"
+					]
+				},
+				"mine": {
+					"transitions": [
+						{
+							"none": "v.act == 0"
+						},
+						{
+							"hold": "v.act == 1"
+						},
+						{
+							"table": "v.act == 2"
+						},
+						{
+							"hammer": "v.act == 3"
+						},
+						{
+							"sweep": "v.act == 4"
+						},
+						{
+							"carry": "v.act == 5"
+						},
+						{
+							"fish": "v.act == 6"
+						},
+						{
+							"aim": "v.act == 7"
+						},
+						{
+							"eat": "v.act == 8"
+						},
+						{
+							"think": "v.act == 9"
+						},
+						{
+							"wave": "v.act == 10"
+						},
+						{
+							"cheer": "v.act == 11"
+						},
+						{
+							"cry": "v.act == 12"
+						},
+						{
+							"point": "v.act == 13"
+						},
+						{
+							"talk": "v.act == 14"
+						},
+						{
+							"cower": "v.act == 15"
+						},
+						{
+							"dig": "v.act == 16"
+						},
+						{
+							"read": "v.act == 17"
+						},
+						{
+							"pray": "v.act == 18"
+						}
+					],
+					"blend_transition": 0.18,
+					"animations": [
+						"act_mine"
+					]
+				}
+			}
+		},
+		"controller.animation.zt.villager.pose": {
+			"initial_state": "stand",
+			"states": {
+				"stand": {
+					"transitions": [
+						{
+							"crouch": "v.pose == 1"
+						},
+						{
+							"sleep": "v.pose == 2"
+						},
+						{
+							"sit": "v.pose == 3"
+						},
+						{
+							"ride": "v.pose == 4"
+						}
+					],
+					"blend_transition": 0.2
+				},
+				"crouch": {
+					"transitions": [
+						{
+							"stand": "v.pose == 0"
+						},
+						{
+							"sleep": "v.pose == 2"
+						},
+						{
+							"sit": "v.pose == 3"
+						},
+						{
+							"ride": "v.pose == 4"
+						}
+					],
+					"blend_transition": 0.2,
+					"animations": [
+						"pose_crouch"
+					]
+				},
+				"sleep": {
+					"transitions": [
+						{
+							"stand": "v.pose == 0"
+						},
+						{
+							"crouch": "v.pose == 1"
+						},
+						{
+							"sit": "v.pose == 3"
+						},
+						{
+							"ride": "v.pose == 4"
+						}
+					],
+					"blend_transition": 0.2,
+					"animations": [
+						{
+							"pose_sleep": "!q.is_baby"
+						},
+						{
+							"pose_sleep_child": "q.is_baby"
+						}
+					]
+				},
+				"sit": {
+					"transitions": [
+						{
+							"stand": "v.pose == 0"
+						},
+						{
+							"crouch": "v.pose == 1"
+						},
+						{
+							"sleep": "v.pose == 2"
+						},
+						{
+							"ride": "v.pose == 4"
+						}
+					],
+					"blend_transition": 0.2,
+					"animations": [
+						{
+							"pose_sit": "!q.is_baby"
+						},
+						{
+							"pose_sit_child": "q.is_baby"
+						}
+					]
+				},
+				"ride": {
+					"transitions": [
+						{
+							"stand": "v.pose == 0"
+						},
+						{
+							"crouch": "v.pose == 1"
+						},
+						{
+							"sleep": "v.pose == 2"
+						},
+						{
+							"sit": "v.pose == 3"
+						}
+					],
+					"blend_transition": 0.2,
+					"animations": [
+						"pose_ride"
+					]
+				}
+			}
+		}
+	}
+}

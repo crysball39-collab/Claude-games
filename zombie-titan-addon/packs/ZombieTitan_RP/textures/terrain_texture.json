@@ -489,6 +489,18 @@
 		},
 		"zt_ghost_pepper_fruit": {
 			"textures": "textures/blocks/zt_ghost_pepper_fruit"
+		},
+		"zt_recruiting_board_side": {
+			"textures": "textures/blocks/zt_recruiting_board_side"
+		},
+		"zt_recruiting_board_front": {
+			"textures": "textures/blocks/zt_recruiting_board_front"
+		},
+		"zt_recruiting_board_top": {
+			"textures": "textures/blocks/zt_recruiting_board_top"
+		},
+		"zt_recruiting_board_ink": {
+			"textures": "textures/blocks/zt_recruiting_board_ink"
 		}
 	}
 }

@@ -1,0 +1,39 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:recruiting_board"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"SIS",
+			"SPS",
+			"SLS"
+		],
+		"key": {
+			"S": {
+				"item": "minecraft:stick"
+			},
+			"I": {
+				"item": "minecraft:iron_ingot"
+			},
+			"P": {
+				"item": "minecraft:paper"
+			},
+			"L": {
+				"tag": "minecraft:planks"
+			}
+		},
+		"unlock": [
+			{
+				"item": "minecraft:paper"
+			}
+		],
+		"result": {
+			"item": "zt:recruiting_board",
+			"count": 1
+		}
+	}
+}

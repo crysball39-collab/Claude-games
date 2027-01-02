@@ -262,6 +262,51 @@ def names_in(value):
 FILTER_FIELDS = {"test", "subject", "operator", "value", "domain", "all_of", "any_of", "none_of", "filters"}
 
 
+# the game's own files that are in the pack with something added to them (gen_villager_data.py), and the game's, that they're made from (tools/vanilla)
+GROWN = {"entities/villager_v2.json": "villager_v2.json", "entities/iron_golem.json": "iron_golem.json", "entity/villager_v2.entity.json": "villager_v2.entity.json"}
+
+
+def original(name):
+    """One of the game's own files (they have comments in them)."""
+    text = open(os.path.join(ROOT, "tools", "vanilla", name), encoding="utf-8-sig").read()
+    text = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', lambda m: m.group(1) or "", text, flags=re.S)
+    return json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+
+
+def lost(theirs, ours, path=""):
+    """What the game's file says that ours doesn't."""
+    if isinstance(theirs, dict) and isinstance(ours, dict):
+        return [x for k, v in theirs.items() for x in (lost(v, ours[k], path + "/" + k) if k in ours else [path + "/" + k])]
+    if isinstance(theirs, list) and isinstance(ours, list):
+        return [] if theirs == ours or theirs == ours[:len(theirs)] else [path]
+    return [] if theirs == ours else [path]
+
+
+def check_grown(vanilla):
+    """The game's villager and iron golem have things added to them, and nothing of theirs is changed or gone. And they're made from what the game has now: an old copy
+    of a file makes a mob that the game can't show any more (that's how the player went invisible in 1.13)."""
+    for ours, theirs in GROWN.items():
+        pack = BP if ours.startswith("entities/") else RP
+        game, own = original(theirs), load(os.path.join(pack, ours))
+        gone = lost(game, own)
+        if ours.startswith("entity/"):
+            # (1.8.0 had its controllers in a list of their own; from 1.10.0 on they're played by name, which is what lets the game's stand back while the script's play)
+            d = own["minecraft:client_entity"]["description"]
+            played = {name for x in d["scripts"]["animate"] for name in ([x] if isinstance(x, str) else x)}
+            asked = {c: w for x in d["render_controllers"] for c, w in (x.items() if isinstance(x, dict) else [(x, "1.0")])}
+            old = game["minecraft:client_entity"]["description"]
+            if own["format_version"] == "1.10.0" and all(any(d["animations"].get(n) == c for n in played) for x in old["animation_controllers"] for c in x.values()) \
+                    and all(c in asked for c in old["render_controllers"]):
+                gone = [g for g in gone if g not in ("/format_version", "/minecraft:client_entity/description/animation_controllers", "/minecraft:client_entity/description/render_controllers")]
+        for g in gone:
+            problem(f"{ours}: the game's own file has {g}, ours hasn't, or not the same")
+        if vanilla:
+            now = os.path.join(vanilla, "behavior_pack" if pack == BP else "resource_pack", ours)
+            if open(now, encoding="utf-8-sig").read() != open(os.path.join(ROOT, "tools", "vanilla", theirs), encoding="utf-8-sig").read():
+                problem(f"tools/vanilla/{theirs} isn't what bedrock-samples has now: take the new one, and build again")
+    print("  grown:", ", ".join(GROWN), "have all that the game's have")
+
+
 def check_mobs():
     """The game passes over a field its format doesn't know without a word, and the mob does something
     else than it was meant to: so every field has to be one that format knows. And an archer needs a
@@ -272,17 +317,21 @@ def check_mobs():
     shots = {d["minecraft:entity"]["description"]["identifier"] for d in docs.values() if "minecraft:projectile" in d["minecraft:entity"]["components"]}
     archers, checked = [], 0
     for name, d in docs.items():
-        if d["format_version"] != book["format"]:
-            problem(f"{name}: format {d['format_version']}, but known_fields.json is of {book['format']}")
         entity = d["minecraft:entity"]
         whole = entity["components"]
-        for where, comps in [("", whole)] + [(f" ({g})", c) for g, c in entity.get("component_groups", {}).items()]:
+        grown = GROWN.get(f"entities/{name}.json")
+        # (of the game's own mobs, only what's added to them is looked at: they're of a newer format, that knows all the older one does)
+        game = original(grown)["minecraft:entity"] if grown else {"components": {}, "component_groups": {}}
+        if not grown and d["format_version"] != book["format"]:
+            problem(f"{name}: format {d['format_version']}, but known_fields.json is of {book['format']}")
+        for where, comps in [("", {k: v for k, v in whole.items() if k not in game["components"]})] + [
+                (f" ({g})", c) for g, c in entity.get("component_groups", {}).items() if g not in game["component_groups"]]:
             for k, v in comps.items():
                 checked += 1
                 if k not in known:
                     problem(f"{name}{where}: format {book['format']} knows no component {k}")
                     continue
-                for f in sorted(set(names_in(v)) - known[k]):
+                for f in sorted(set(names_in(v)) - known[k] - ({"min", "max"} if "duration_range" in v else set())):
                     problem(f"{name}{where}: {k} has no field {f} in format {book['format']}")
             bow = comps.get("minecraft:behavior.ranged_attack")
             if bow is None:
@@ -305,10 +354,13 @@ ADDED_TO = {"manifest.json", "pack_icon.png", "blocks.json", "sounds.json", "sou
 
 
 def check_untouched(vanilla_rp):
-    """Nothing of the game's own is replaced. A pack's copy of one of the game's files stays as it was
-    when the game moves on: the pack once carried the player's (entity/player.entity.json), and after
-    the update to 1.26.70 players were invisible and nothing they held was in their hand."""
+    """Nothing of the game's own is replaced, but for its villager and iron golem (GROWN). A pack's copy of
+    one of the game's files stays as it was when the game moves on: the pack once carried the player's
+    (entity/player.entity.json), and after the update to 1.26.70 players were invisible and nothing they
+    held was in their hand."""
     def ident_ok(what, ident, where):
+        if os.path.relpath(where, RP).replace(os.sep, "/") in GROWN:
+            return          # (check_grown looks at it)
         if ident.startswith("minecraft:") or not re.search(r"(^|[.:_])zt([.:_]|$)", ident):
             problem(f"{os.path.relpath(where, RP)}: replaces the game's own {what} {ident}")
     for p in glob.glob(os.path.join(RP, "entity", "*.json")):
@@ -325,7 +377,7 @@ def check_untouched(vanilla_rp):
     for p in glob.glob(os.path.join(RP, "**", "*"), recursive=True):
         rel = os.path.relpath(p, RP).replace(os.sep, "/")
         if os.path.isfile(p):
-            if vanilla_rp and rel not in ADDED_TO and not rel.startswith("texts/") and os.path.exists(os.path.join(vanilla_rp, rel)):
+            if vanilla_rp and rel not in ADDED_TO and rel not in GROWN and not rel.startswith("texts/") and os.path.exists(os.path.join(vanilla_rp, rel)):
                 problem(f"{rel}: replaces the game's own file")
             # (it's been switched off: always 0 since 1.26.70)
             if p.endswith(".json") and re.search(r"\bq(uery)?\.is_first_person\b", open(p, encoding="utf-8").read()):
@@ -365,6 +417,7 @@ def main():
 
     print("fields")
     check_mobs()
+    check_grown(os.path.abspath(os.path.join(sys.argv[1], "..", "..")) if len(sys.argv) > 1 else None)
     # nobody's own weapon goes through them (the Dread Knight's sword did, once)
     import clearance
     for name, deep, bone, when, fine in clearance.check():
@@ -444,7 +497,8 @@ def main():
             if g not in geos and not known_vanilla(g):
                 problem(f"{ident}: geometry {g} missing")
         for name, a in d.get("animations", {}).items():
-            if a not in anims and a not in ctrls and not known_vanilla(a):
+            # (the game's own villager names an animation that the game doesn't have, and never plays it)
+            if a not in anims and a not in ctrls and not known_vanilla(a) and a != "animation.villager.get_in_bed_baby":
                 problem(f"{ident}: animation {a} missing")
         for entry in d.get("animation_controllers", []):
             for a in entry.values():
@@ -454,7 +508,7 @@ def main():
             if isinstance(rc, str) and rc not in rcs and not known_vanilla(rc):
                 problem(f"{ident}: render controller {rc} missing")
         egg = d.get("spawn_egg", {}).get("texture")
-        if egg and egg not in items_tex:
+        if egg and egg not in items_tex and not ident.startswith("minecraft:"):
             problem(f"{ident}: spawn egg texture {egg} missing from item_texture.json")
         # properties used by molang must exist on the behaviour entity
         used = set()
@@ -657,6 +711,8 @@ def main():
                "zt:enchants",
                # the chests of the Nether that have been looked at for a Gilded Upgrade Template (gilded.js)
                "zt:nether_chests",
+               # the villagers: their settings and the command's name, what each has on its mind, and what a village keeps
+               "zt:villagers", "zt:mind", "zt:village_",
                # script events to and from the Player AI Bridge pack
                "zt:ai_ping", "zt:ai_pong", "zt:ai_request", "zt:ai_reply"}
     dynamic |= {"zt:" + os.path.basename(p)[:-len(".mcstructure")] for p in glob.glob(os.path.join(BP, "structures", "zt", "*.mcstructure"))}
@@ -758,8 +814,10 @@ def main():
     for p in glob.glob(os.path.join(BP, "entities", "*.json")):
         comps = load(p)["minecraft:entity"]
         text = json.dumps(comps)
-        for table in set(re.findall(r'"(loot_tables/[^"]+)"', text)):
-            if not os.path.exists(os.path.join(BP, table)):
+        for table in set(re.findall(r'"((?:loot_tables|trading)/[^"]+)"', text)):
+            # (the game's own mobs have the game's own tables)
+            theirs = GROWN.get("entities/" + os.path.basename(p))
+            if not os.path.exists(os.path.join(BP, table)) and not (theirs and table in json.dumps(original(theirs))):
                 problem(f"{os.path.basename(p)}: {table} missing")
     for p in glob.glob(os.path.join(RP, "attachables", "*.json")):
         d = load(p)["minecraft:attachable"]["description"]

@@ -427,6 +427,9 @@
 		},
 		"zt_ghost_pepper": {
 			"textures": "textures/items/zt_ghost_pepper"
+		},
+		"zt_villager_settings": {
+			"textures": "textures/items/zt_villager_settings"
 		}
 	}
 }

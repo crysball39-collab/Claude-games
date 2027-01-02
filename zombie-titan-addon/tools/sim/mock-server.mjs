@@ -466,6 +466,7 @@ const stoneTop = 64;
  *   portals  entities that stand in a portal go to the other dimension
  *   machines furnaces smelt, brewing stands brew, water poured on lava makes obsidian
  * And what a real world has been seen to do, whatever the documentation says:
+ *   folk     villagers and iron golems have bodies, which scripts push about; the undead are after villagers too, and golems after monsters
  *   untold   nobody's told of what a slingshot's projectile has hit
  *   harmless causes of damage that do none (a Set)
  */
@@ -749,8 +750,15 @@ class Speed extends Component {
 class Health extends Component {
   constructor(owner, max) {
     super(owner);
-    this.max = max;
+    this.own = max;
     this.value = max;
+  }
+  /** (a group may give it more) */
+  get max() {
+    return groupNow(this.owner, "minecraft:health")?.max ?? this.own;
+  }
+  set max(v) {
+    this.own = v;
   }
   get currentValue() {
     return this.value;
@@ -938,6 +946,15 @@ export function componentNow(e, id) {
   for (const g of [...(e.groups ?? [])].reverse()) if (def.groups?.[g]?.[id]) return def.groups[g][id];
   return def.base?.[id];
 }
+/** The same, of its groups alone. */
+function groupNow(e, id) {
+  const def = e?.groups?.size ? ENTITIES[e.typeId] : undefined;
+  if (!def) return undefined;
+  for (const g of [...e.groups].reverse()) if (def.groups?.[g]?.[id]) return def.groups[g][id];
+  return undefined;
+}
+/** How much harm the blow does that a damage sensor is asked about, and what its health was. */
+let blow;
 /** The game's own mobs that fire doesn't hurt. */
 const FIREPROOF = new Set(["blaze", "ghast", "magma_cube", "strider", "wither", "wither_skeleton", "zombie_pigman", "ender_dragon", "warden", "shulker",
   "zoglin", "vex", "creaking", "npc", "ender_crystal"].map((n) => "minecraft:" + n));
@@ -980,6 +997,13 @@ function sensorFilter(f, self, other) {
   else if (f.test === "bool_property") result = !!subj && subj.props?.[f.domain] === (f.value ?? true);
   else if (f.test === "int_property") result = !!subj && subj.props?.[f.domain] === f.value;
   else if (f.test === "has_equipment") result = !!subj && f.domain === "hand" && inHand(subj) === f.value;
+  else if (f.test === "has_component") result = !!subj && subj.hasComponent(f.value);
+  else if (f.test === "is_variant") result = (subj?.getComponent("minecraft:variant")?.value ?? 0) === f.value;
+  else if (f.test === "is_mark_variant") result = (subj?.getComponent("minecraft:mark_variant")?.value ?? 0) === f.value;
+  else if (f.test === "is_skin_id") result = (subj?.getComponent("minecraft:skin_id")?.value ?? 0) === f.value;
+  else if (f.test === "is_difficulty") result = world.difficulty.toLowerCase() === f.value;
+  else if (f.test === "has_biome_tag") result = (sim.biomeTags ?? ["plains"]).includes(f.value);
+  else if (f.test === "has_damage") result = f.value === "fatal" && !!blow && blow.amount >= blow.health;
   else throw new Error("mock damage sensor: no filter test " + f.test);
   return (f.operator ?? "==") === "!=" ? !result : result;
 }
@@ -988,6 +1012,7 @@ function sensorFilter(f, self, other) {
  * match decides. Returns the damage dealt (0 when the trigger says it deals none).
  */
 function sensed(self, amount, opts) {
+  blow = { amount, health: self.components["minecraft:health"]?.currentValue ?? 0 };
   const cause = String(opts?.cause ?? "none").replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
   for (const t of ENTITIES[self.typeId]?.sensor ?? []) {
     if (t.cause && t.cause !== "all" && t.cause !== cause) continue;
@@ -1099,6 +1124,55 @@ function arrowTick(dim, e) {
   if (e.location.y < dim.heightRange.min) e.valid = false;
 }
 
+/** What else can be ridden (the pack's own, and the game's that it adds to, say so in their files), and how high up. */
+const RIDES = { "minecraft:minecart": 0.1, "minecraft:boat": 0.1, "minecraft:horse": 1.1 };
+/** Who's up on somebody. */
+class Seats extends Component {
+  get seatCount() {
+    return componentNow(this.owner, "minecraft:rideable")?.seat_count ?? 1;
+  }
+  getRiders() {
+    this.owner.riders = (this.owner.riders ?? []).filter((r) => r.valid && r.mount === this.owner);
+    return [...this.owner.riders];
+  }
+  addRider(r) {
+    if (!r?.valid) throw new Error("nobody to ride");
+    const wants = componentNow(this.owner, "minecraft:rideable")?.family_types;
+    if (r === this.owner || this.getRiders().length >= this.seatCount || (wants && !wants.some((f) => familiesOf(r).includes(f)))) return false;
+    if (r.mount?.valid) new Seats(r.mount).ejectRider(r);
+    r.mount = this.owner;
+    this.owner.riders.push(r);
+    return true;
+  }
+  ejectRider(r) {
+    if (r.mount === this.owner) r.mount = undefined;
+    this.getRiders();
+  }
+  ejectRiders() {
+    for (const r of this.getRiders()) this.ejectRider(r);
+  }
+}
+/** The game's animals that can be led. */
+const LEASHED = new Set(["cow", "mooshroom", "pig", "sheep", "chicken", "horse", "goat", "wolf", "cat", "rabbit"].map((n) => "minecraft:" + n));
+class Leash extends Component {
+  get isLeashed() {
+    return !!this.holder?.valid;
+  }
+  get leashHolder() {
+    return this.isLeashed ? this.holder : undefined;
+  }
+  get leashHolderEntityId() {
+    return this.leashHolder?.id;
+  }
+  leashTo(holder) {
+    if (!holder?.valid) throw new Error("nobody to hold the lead");
+    this.holder = holder;
+  }
+  unleash() {
+    this.holder = undefined;
+  }
+}
+
 export class Entity {
   constructor(dim, typeId, loc) {
     this.id = String(nextId++);
@@ -1123,7 +1197,7 @@ export class Entity {
     }
     if (ENTITIES[typeId]?.tameable) this.components["minecraft:tameable"] = new Tameable(this, ENTITIES[typeId].tameable);
     if (HEALTH[typeId] && typeId !== "minecraft:player") this.components["minecraft:equippable"] = new Equippable(this);
-    if (typeId === "minecraft:villager_v2" && !this.components["minecraft:variant"]) this.components["minecraft:variant"] = { value: 0 };
+    if (LEASHED.has(typeId)) this.components["minecraft:leashable"] = new Leash(this);
     this.tags = new Set();
     if (["zt:zombie_minion", "zt:skeleton_minion", "zt:creeper_minion", "zt:silverfish_minion", "zt:iron_golem_minion", "zt:necromancer_minion"].includes(typeId)) {
       this.components["minecraft:variant"] = { value: 0 };
@@ -1220,7 +1294,10 @@ export class Entity {
       const fams = familiesOf(this);
       return { getTypeFamilies: () => [...fams], hasTypeFamily: (f) => fams.includes(f) };
     }
-    if (id === "minecraft:variant" || id === "minecraft:mark_variant") return this.components[id] ?? componentNow(this, id);
+    if (id === "minecraft:variant" || id === "minecraft:mark_variant" || id === "minecraft:skin_id") return this.components[id] ?? componentNow(this, id);
+    if (id === "minecraft:is_baby") return componentNow(this, id) ?? this.components[id];
+    if (id === "minecraft:rideable" && !this.components[id]) return componentNow(this, id) || this.typeId in RIDES ? new Seats(this) : undefined;
+    if (id === "minecraft:riding" && !this.components[id]) return this.mount?.valid ? { entityRidingOn: this.mount } : undefined;
     if (id === "minecraft:fire_immune") return componentNow(this, id) || FIREPROOF.has(this.typeId) ? {} : undefined;
     return this.components[id];
   }
@@ -1639,7 +1716,7 @@ class Container {
 const FLYERS = new Set(["minecraft:blaze", "minecraft:ender_dragon", "minecraft:ghast", "minecraft:phantom", "minecraft:ender_crystal",
   "minecraft:bat", "minecraft:allay", "minecraft:vex"]);
 function bodyBox(e) {
-  const c = ENTITIES[e.typeId]?.collision;
+  const c = e.groups?.size ? componentNow(e, "minecraft:collision_box") : ENTITIES[e.typeId]?.collision;
   if (c) return { w: c.width, h: c.height };
   if (e.typeId === "minecraft:item" || e.typeId === "minecraft:xp_orb") return { w: 0.25, h: 0.25 };
   if (e.typeId === "minecraft:player") return { w: 0.6, h: 1.8 };
@@ -1709,8 +1786,20 @@ function stepBody(dim, e) {
   const landed = hitY && v.y < 0;
   if (hitY) v.y = 0;
   if (!flyer) v.y -= inWater || inLava ? 0.02 : e.typeId === "minecraft:item" ? 0.04 : 0.08;
-  const hitX = moveAxis(dim, e, "x", v.x);
-  const hitZ = moveAxis(dim, e, "z", v.z);
+  const from = { ...e.location };
+  let hitX = moveAxis(dim, e, "x", v.x);
+  let hitZ = moveAxis(dim, e, "z", v.z);
+  // up a block without a jump, for whoever's legs are long enough
+  const step = hitX || hitZ ? componentNow(e, "minecraft:variable_max_auto_step")?.base_value ?? 0 : 0;
+  if (step >= 1 && (e.physOnGround || landed)) {
+    const plain = { ...e.location };
+    e.location = { ...from };
+    moveAxis(dim, e, "y", 1);
+    const [x, z] = [moveAxis(dim, e, "x", v.x), moveAxis(dim, e, "z", v.z)];
+    moveAxis(dim, e, "y", from.y - e.location.y);
+    if (Math.hypot(e.location.x - from.x, e.location.z - from.z) > Math.hypot(plain.x - from.x, plain.z - from.z) + 1e-4) [hitX, hitZ] = [x, z];
+    else e.location = plain;
+  }
   if (hitX) v.x = 0;
   if (hitZ) v.z = 0;
   e.blockedSideways = hitX || hitZ;
@@ -1815,7 +1904,7 @@ function playerTargets(dim, e, range) {
   let best;
   let bestD = range;
   for (const t of dim.entities) {
-    if (!t.valid || t === e || !familiesOf(t).includes("player")) continue;
+    if (!t.valid || t === e || !(familiesOf(t).includes("player") || (sim.folk && PREY_ON.has(e.typeId) && /villager|iron_golem/.test(t.typeId)))) continue;
     if (t.typeId === "minecraft:player" && (t.gameMode === "Creative" || t.gameMode === "Spectator" || t.dead)) continue;
     const d = Math.hypot(t.location.x - e.location.x, t.location.y - e.location.y, t.location.z - e.location.z);
     if (d < bestD) {
@@ -1825,6 +1914,7 @@ function playerTargets(dim, e, range) {
   }
   return best;
 }
+const PREY_ON = new Set(["minecraft:zombie", "minecraft:husk", "minecraft:pillager", "minecraft:vindicator"]);
 /** Undead that burn in sunlight (a husk doesn't). */
 const SUN_BURNS = new Set(["minecraft:zombie", "minecraft:skeleton", "minecraft:stray", "minecraft:drowned", "minecraft:zombie_villager",
   "minecraft:zombie_villager_v2", "minecraft:phantom"]);
@@ -1919,6 +2009,8 @@ function mobTick(dim, e) {
   }
   if (ai.kind === "dragon") return dragonTick(dim, e);
   if (ai.kind === "passive") {
+    // (a smart villager's own ways are held back: villager_v2.json's zt:smart)
+    if (e.groups?.has("zt:smart")) return;
     if (tickCounter % 60 === 0) e.wander = { x: (Math.random() - 0.5) * 0.08, z: (Math.random() - 0.5) * 0.08 };
     if (e.wander) {
       e.velocity.x = e.wander.x;
@@ -2240,7 +2332,38 @@ function brewTick(c) {
   if (--ing.amount <= 0) c.slots[0] = undefined;
 }
 
-const BODIES = new Set(["zt:player"]);
+const BODIES = { has: (id) => id === "zt:player" || (sim.folk && (id === "minecraft:villager_v2" || id === "minecraft:iron_golem")) };
+/** Somebody up on somebody goes where they go. */
+function carried(e) {
+  const m = e.mount;
+  if (!m?.valid || m.dimension !== e.dimension) {
+    e.mount = undefined;
+    return false;
+  }
+  const seat = componentNow(m, "minecraft:rideable")?.seats?.[0]?.position ?? [0, RIDES[m.typeId] ?? 1, 0];
+  const yaw = (m.rotation.y * Math.PI) / 180;
+  e.location = { x: m.location.x - seat[0] * Math.cos(yaw) - seat[2] * Math.sin(yaw), y: m.location.y + seat[1], z: m.location.z - seat[0] * Math.sin(yaw) + seat[2] * Math.cos(yaw) };
+  e.velocity = { x: 0, y: 0, z: 0 };
+  return true;
+}
+/** Pulled along by its lead; too far, and it snaps. */
+function led(e) {
+  const leash = e.components["minecraft:leashable"];
+  const h = leash?.leashHolder;
+  if (!h) return;
+  const [dx, dy, dz] = [h.location.x - e.location.x, h.location.y - e.location.y, h.location.z - e.location.z];
+  const d = Math.hypot(dx, dy, dz);
+  if (d > 12 || h.dimension !== e.dimension) {
+    leash.unleash();
+    return;
+  }
+  if (d < 2.6) return;
+  e.wander = undefined;
+  const k = Math.min(0.22, 0.05 * d) / (Math.hypot(dx, dz) || 1);
+  e.velocity.x = dx * k;
+  e.velocity.z = dz * k;
+  if (e.blockedSideways && e.physOnGround) e.velocity.y = 0.42;
+}
 class Dimension {
   constructor(id) {
     this.id = id;
@@ -2251,10 +2374,12 @@ class Dimension {
     const people = this.entities.filter((e) => e.valid && (e.typeId === "zt:player" || e.typeId === "minecraft:player"));
     for (const e of [...this.entities]) {
       if (!e.valid || e.dimension !== this) continue;
+      if (e.mount && carried(e)) continue;
       // an animal standing far from everyone isn't ticked (as beyond the game's simulation distance)
       if (sim.mobs && e.physOnGround && MOB_AI[e.typeId]?.kind === "passive" && people.length &&
           !people.some((p) => Math.abs(p.location.x - e.location.x) < 72 && Math.abs(p.location.z - e.location.z) < 72)) continue;
       if (sim.mobs && MOB_AI[e.typeId]) mobTick(this, e);
+      if (e.components["minecraft:leashable"]?.holder) led(e);
       if (sim.portals) portalTick(this, e);
       if (e.dimension !== this) continue;
       if (BODIES.has(e.typeId) || (sim.items && e.typeId === "minecraft:item") || (sim.mobs && MOB_AI[e.typeId])) {
@@ -2367,10 +2492,9 @@ class Dimension {
       }
       return new Block(this, Math.floor(xz.x), stoneTop - 1, Math.floor(xz.z));
     }
-    for (let y = this.heightRange.max - 1; y >= (minHeight ?? this.heightRange.min); y--) {
-      const b = new Block(this, Math.floor(xz.x), y, Math.floor(xz.z));
-      if (!b.isAir) return b;
-    }
+    const x = Math.floor(xz.x);
+    const z = Math.floor(xz.z);
+    for (let y = this.heightRange.max - 1; y >= (minHeight ?? this.heightRange.min); y--) if (blockId(this, x, y, z) !== "minecraft:air") return new Block(this, x, y, z);
     return undefined;
   }
   getBlockBelow(l, opts) {
@@ -2605,6 +2729,7 @@ export const world = {
     playerBreakBlock: listeners(),
     itemUse: listeners(),
     explosion: listeners(),
+    playerInteractWithEntity: listeners(),
   },
   timeOfDay: 14000,
   difficulty: Difficulty.Normal,
@@ -2629,6 +2754,7 @@ export const world = {
     playerPlaceBlock: listeners(),
     dataDrivenEntityTrigger: listeners(),
     explosion: listeners(),
+    weatherChange: listeners(),
   },
   getDefaultSpawnLocation() {
     // as in the game, the height isn't known until the spawn chunk loads
@@ -2652,6 +2778,10 @@ export const world = {
   getAbsoluteTime() {
     return tickCounter + 100000;
   },
+  day: 0,
+  getDay() {
+    return this.day;
+  },
   getDifficulty() {
     return this.difficulty;
   },
@@ -2659,7 +2789,11 @@ export const world = {
     return worldDyn[k];
   },
   setDynamicProperty(k, v) {
+    if (typeof v === "string" && v.length > 32767) throw new Error(`dynamic property ${k} is too long: ${v.length}`);
     worldDyn[k] = v;
+  },
+  getDynamicPropertyIds() {
+    return Object.keys(worldDyn).filter((k) => worldDyn[k] !== undefined);
   },
   sendMessage(t) {
     log.messages.push(t);

@@ -240,9 +240,9 @@ check(Inv.has(bot, "minecraft:bone_meal") && Inv.count(bot, "minecraft:wheat_see
 
 console.log("villagers");
 const cleric = ow.spawnEntity("minecraft:villager_v2", { x: 40.5, y: 64, z: 0.5 });
-cleric.components["minecraft:variant"].value = 7;
+cleric.components["minecraft:variant"] = { value: 7 };
 const fletcher = ow.spawnEntity("minecraft:villager_v2", { x: 44.5, y: 64, z: 0.5 });
-fletcher.components["minecraft:variant"].value = 4;
+fletcher.components["minecraft:variant"] = { value: 4 };
 check(St.profession(cleric) === "cleric" && St.profession(fletcher) === "fletcher", "tells a cleric from a fletcher");
 check(!St.offers(cleric).some((o) => o.get[0] === "ender_pearl"), "a new cleric doesn't sell ender pearls yet");
 Inv.add(bot, new ItemStack("minecraft:stick", 64));
@@ -254,7 +254,7 @@ check(log.sounds.includes("mob.villager.haggle") && log.sounds.includes("mob.vil
 cleric.setDynamicProperty("zt:trades", 20);
 Inv.add(bot, new ItemStack("minecraft:emerald", 10));
 const fresh = ow.spawnEntity("minecraft:villager_v2", { x: 40.5, y: 64, z: 2.5 });
-fresh.components["minecraft:variant"].value = 7;
+fresh.components["minecraft:variant"] = { value: 7 };
 fresh.setDynamicProperty("zt:trades", 20);
 check(St.offers(fresh).some((o) => o.get[0] === "ender_pearl"), "a cleric at expert level offers ender pearls");
 r = run(bot, St.tradeFor(bot, ["minecraft:ender_pearl"]), 2000);

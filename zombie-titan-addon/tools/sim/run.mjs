@@ -52,6 +52,8 @@ cpSync(join(here, "..", "..", "packs", "ZombieTitan_BP", "scripts"), join(work, 
 cpSync(join(here, "realworld.mjs"), join(work, "realworld.mjs"));
 // a person who walks about in it, for the Players to follow and work for
 cpSync(join(here, "person.mjs"), join(work, "person.mjs"));
+// a village and its people
+cpSync(join(here, "village.mjs"), join(work, "village.mjs"));
 // how people talk to them, and what each phrase means
 cpSync(join(here, "phrases.txt"), join(work, "phrases.txt"));
 // the towers' templates, set down as the world generator does
@@ -110,7 +112,8 @@ for (const f of readdirSync(entitiesDir).filter((n) => n.endsWith(".json"))) {
     // (its component groups and what its events do with them: its family, its variants and its size go by those)
     groups: ent.component_groups ?? {},
     does: ent.events ?? {},
-    base: Object.fromEntries(["minecraft:type_family", "minecraft:variant", "minecraft:mark_variant", "minecraft:collision_box", "minecraft:fire_immune"].filter((c) => comps[c]).map((c) => [c, comps[c]])),
+    base: Object.fromEntries(["minecraft:type_family", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id", "minecraft:is_baby", "minecraft:collision_box", "minecraft:fire_immune",
+      "minecraft:variable_max_auto_step", "minecraft:rideable", "minecraft:health"].filter((c) => comps[c]).map((c) => [c, comps[c]])),
   };
 }
 writeFileSync(join(work, "entities.json"), JSON.stringify(entities));

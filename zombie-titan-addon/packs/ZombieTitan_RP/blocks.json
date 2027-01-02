@@ -263,5 +263,8 @@
 	},
 	"zt:ghost_pepper_plant": {
 		"sound": "roots"
+	},
+	"zt:recruiting_board": {
+		"sound": "wood"
 	}
 }

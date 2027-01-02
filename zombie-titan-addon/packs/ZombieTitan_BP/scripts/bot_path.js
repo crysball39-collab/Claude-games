@@ -135,11 +135,12 @@ const DIAG_B = [2, 3, 2, 3];
  *   that's known, saying roughly where the places that pass it are, if they're far)
  * @param {{mine?: (id: string) => number, blocks?: number, maxNodes?: number, protect?: (x: number, y: number, z: number, id: string) => boolean,
  *   maxDrop?: number, digDown?: boolean, avoidWater?: boolean, weight?: number, price?: number, portal?: boolean, blocked?: Set<string>, noLeap?: boolean,
- *   shun?: {x: number, y: number, z: number, r: number}[]}} o
+ *   shun?: {x: number, y: number, z: number, r: number}[], ground?: (id: string) => number}} o
  *   mine: ticks to break a block with its tools (Infinity: it can't); blocks: blocks it can place;
  *   weight: how much to trust the straight-line distance (above 1 is faster, a little less direct);
  *   portal: it may step into a portal (it means to go through); blocked: "x,y,z" of blocks it found it
- *   couldn't walk through though it took them for open; shun: what it goes well round if it can
+ *   couldn't walk through though it took them for open; shun: what it goes well round if it can; ground: what
+ *   walking on a kind of block (or through it) costs besides, in sixteenths of a block: villagers keep to the path
  * @returns {Generator<undefined, Route>}
  */
 export function* search(dim, start, goal, o = {}) {
@@ -184,6 +185,9 @@ function* run(me, dim, start, goal, o) {
   const flags = [0];
   /** cost of breaking one (0: it can't, or there's nothing to break) */
   const breaks = [0];
+  /** what walking on one costs besides, or through it */
+  const dear = [0, 0];
+  const priced = !!o.ground;
   const NOWHERE = 1;     // not loaded, or beyond the world
   ids.push("");
   flags.push(0);
@@ -214,6 +218,7 @@ function* run(me, dim, start, goal, o) {
     ids.push(id);
     flags.push(f);
     breaks.push(cost);
+    dear.push(o.ground ? o.ground(id) : 0);
     kinds.set(key, k);
     return k;
   };
@@ -249,6 +254,8 @@ function* run(me, dim, start, goal, o) {
     return k;
   };
   const f = (i) => flags[C[i] || load(i)];
+  /** What the ground at a place costs besides the walk: what it'd stand on, and what it'd stand in. */
+  const toll = (i) => (priced ? dear[C[i] || load(i)] + dear[C[i - DY] || load(i - DY)] : 0);
   // blocks it walked into that it took for open: solid this time (and broken if they're in the way)
   if (o.blocked) {
     for (const key of o.blocked) {
@@ -426,7 +433,7 @@ function* run(me, dim, start, goal, o) {
         if ((b0 & (FLOOR | WATER)) !== 0 || (a0 & (CLIMB | WATER)) !== 0) {
           // across (through a door if there is one); over water it swims, half out of it
           if ((a0 & WATER) !== 0 || ((b0 & FLOOR) === 0 && (b0 & WATER) !== 0 && (a0 & CLIMB) === 0)) consider(t, 34 + wet + door, SWIM);
-          else consider(t, 16 + door, WALK);
+          else consider(t, 16 + door + toll(t), WALK);
         } else if (door === 0) {
           // off the edge: down to the ground, or into water
           let k = 1;
@@ -450,7 +457,7 @@ function* run(me, dim, start, goal, o) {
               break;
             }
           }
-          if (land && (k <= maxDrop || deepWater)) consider(m, 20 + 8 * k, DOWN);
+          if (land && (k <= maxDrop || deepWater)) consider(m, 20 + 8 * k + (deepWater ? wet : toll(m)), DOWN);
           // or over the gap: a jump (off ground that's there already, not off its own bridge)
           if (!inWater && (under & FLOOR) !== 0 && (over & OPEN) !== 0 && (a0 & OPEN) !== 0 && (a1 & OPEN) !== 0 && !lava && !o.noLeap) {
             const t2 = t + d;
@@ -505,7 +512,7 @@ function* run(me, dim, start, goal, o) {
       if ((a0 & FLOOR) !== 0) {
         const e1 = a1;
         const e2 = f(t + DY + DY);
-        if ((e1 & ROOM) !== 0 && (e2 & ROOM) !== 0 && (over & ROOM) !== 0) consider(t + DY, inWater ? 40 : 34, UP);
+        if ((e1 & ROOM) !== 0 && (e2 & ROOM) !== 0 && (over & ROOM) !== 0) consider(t + DY, (inWater ? 40 : 34) + toll(t + DY), UP);
         else if (inWater) {
           if ((e1 & ROOM) !== 0 && (over & ROOM) !== 0 && (e2 & (ROOM | DOOR)) !== 0) consider(t + DY, 44, UP);
         } else if (mineTicks) {
@@ -538,10 +545,10 @@ function* run(me, dim, start, goal, o) {
         if ((f(t + DY) & OPEN) === 0) continue;
         if ((a0 & OPEN) !== 0) {
           const b0 = f(t - DY);
-          if ((b0 & FLOOR) !== 0) consider(t, 23, WALK);
-          else if ((b0 & OPEN) !== 0 && (f(t - DY - DY) & FLOOR) !== 0) consider(t - DY, 30, DOWN);
+          if ((b0 & FLOOR) !== 0) consider(t, 23 + toll(t), WALK);
+          else if ((b0 & OPEN) !== 0 && (f(t - DY - DY) & FLOOR) !== 0) consider(t - DY, 30 + toll(t - DY), DOWN);
         } else if ((a0 & FLOOR) !== 0 && onFloor && (over & OPEN) !== 0 && (f(t + DY + DY) & OPEN) !== 0 &&
-          (f(i + SIDES[p] + DY + DY) & f(i + SIDES[q] + DY + DY) & OPEN) !== 0) consider(t + DY, 38, UP);
+          (f(i + SIDES[p] + DY + DY) & f(i + SIDES[q] + DY + DY) & OPEN) !== 0) consider(t + DY, 38 + toll(t + DY), UP);
       }
     }
     // up and down: ladders, water, pillars, digging
@@ -607,9 +614,9 @@ function* run(me, dim, start, goal, o) {
   // ---------------------------------------------------------------- the same way, walked straight
   /**
    * Can a body walk straight from the middle of one block to the middle of another on the same
-   * level: nothing in its way, and ground under it all along?
+   * level: nothing in its way, and ground under it all along (none dearer than `most`)?
    */
-  const straight = (a, b) => {
+  const straight = (a, b, most) => {
     const base = (a >> 14) * DY;
     let x0 = a & 127;
     let z0 = (a >> 7) & 127;
@@ -629,6 +636,7 @@ function* run(me, dim, start, goal, o) {
       for (let z = lo; z <= hi; z++) {
         const i = base + (flip ? x * DZ + z : z * DZ + x);
         if ((f(i) & OPEN) === 0 || (f(i + DY) & OPEN) === 0 || (f(i - DY) & FLOOR) === 0) return false;
+        if (priced && toll(i) > most) return false;
       }
     }
     return true;
@@ -641,8 +649,10 @@ function* run(me, dim, start, goal, o) {
     let end = k;
     if (plain(k)) {
       const level = path[k].y;
+      let most = priced ? Math.max(toll(from), toll(NC[chain[k + 1]])) : 0;
       for (let j = k + 1; j < path.length && j < k + 24 && plain(j) && path[j].y === level; j++) {
-        if (straight(from, NC[chain[j + 1]])) end = j;
+        if (priced) most = Math.max(most, toll(NC[chain[j + 1]]));
+        if (straight(from, NC[chain[j + 1]], most)) end = j;
         else if (j - end > 3) break;
       }
     }
