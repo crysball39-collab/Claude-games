@@ -116,6 +116,7 @@ export const LINES = {
   // ---- looking out for them
   creeper_behind: { "*": ["CREEPER BEHIND YOU {n}!!", "{n} CREEPER!!", "{n} WATCH OUT creeper!"] },
   run_from: { "*": ["{n} RUN!! {x}!!", "RUN {n}, it's {x}!", "{x}!!! {n} get out of there"], competitive: ["{x}! {n} run, I'll... also run"], grumpy: ["{x}. great. RUN {n}"] },
+  wait_off: { "*": ["I'll wait for you over here {n}, that thing's too much for me", "{n} I'm staying back here till that's gone", "not going near that. I'm right here {n}"], competitive: ["{n} you can have that one. I'll wait here"], grumpy: ["that one's all yours, {n}. I'm waiting here"] },
   you_hurt: { "*": ["{n} you're low, eat something", "{n} you ok? you look hurt", "careful {n}, you're almost dead"] },
   have_food: { "*": ["{n}, take this and eat", "here {n}, eat", "food for you {n}, eat it"] },
   friend_died: { cheerful: ["noo {n} :("], chill: ["rip {n}", "f"], grumpy: ["told you {n}"], nerdy: ["{n} no. your stuff stays for 5 minutes"], competitive: ["rip {n}. I'm still alive btw"] },

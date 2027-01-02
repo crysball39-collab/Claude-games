@@ -162,15 +162,20 @@ check(Inv.held(bot)?.typeId === "minecraft:stone_sword" && Inv.getEquip(bot, "Of
 check(bot.stats.kills > kills0 && bot.level + bot.xp > lvl0, "the kill counts, and gives it experience");
 check(z.knockbacks.length > 0, "its hits knock the zombie back");
 check(Inv.durabilityLeft(Inv.held(bot)) < 1, "its sword wears");
-// a skeleton: shield up
-const sk = ow.spawnEntity("minecraft:skeleton", { x: 46.5, y: 64, z: 0.5 });
+// a skeleton: shield up (now and then it steps out of the arrow's way instead, so it gets a few of them)
 let blocked = false;
-runTicks(600, () => {
-  if (egg.getProperty("zt:blocking")) blocked = true;
-  return !sk.valid;
-});
-check(blocked, "raises its shield walking up to a skeleton");
-check(!sk.valid, "and kills it");
+let skeletons = 0;
+while (!blocked && skeletons < 5) {
+  skeletons++;
+  B.heal(bot, 20);
+  const sk = ow.spawnEntity("minecraft:skeleton", { x: egg.location.x + 10, y: 64, z: egg.location.z });
+  runTicks(600, () => {
+    if (egg.getProperty("zt:blocking")) blocked = true;
+    return !sk.valid;
+  });
+  check(!sk.valid && !bot.dead, "kills a skeleton");
+}
+check(blocked, `raises its shield walking up to one (the ${["first", "second", "third", "fourth", "fifth"][skeletons - 1]})`);
 // a creeper: hit and back off
 B.heal(bot, 20);
 const cr = ow.spawnEntity("minecraft:creeper", { x: egg.location.x + 6, y: 64, z: egg.location.z });

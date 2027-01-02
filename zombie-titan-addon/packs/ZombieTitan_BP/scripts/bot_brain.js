@@ -231,7 +231,7 @@ function flee(bot) {
   }, 60);
   if (dread.length) {
     const far = Math.max(...dread.map((s) => Sense.fearOf(bot, s))) + 8;
-    return { name: "flee", prio: PRIO.flee, gen: () => C.flee(bot, dread.map((s) => s.entity.location), Math.min(48, far)), ttl: 400 };
+    return { name: "flee", prio: PRIO.flee, gen: () => C.flee(bot, dread.map((s) => s.entity.location), Math.min(62, far)), ttl: 400 };
   }
   // a Lava Serpent rearing up, or its tail coming out of the lava: out of its reach, whatever else
   // it's doing (shooting at it, it sees to that by itself)

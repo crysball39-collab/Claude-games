@@ -155,10 +155,15 @@ function grell(m) {
     const r = v ? clamp(U.dist2D(l, c), G.near, G.far) : 5;
     const x = c.x + Math.cos(a) * r;
     const z = c.z + Math.sin(a) * r;
-    m.to = { x, y: over(dim, x, z, Math.max(c.y, Math.min(l.y, c.y + 8)), G.high + Math.sin(t / 15) * 0.5), z };
+    // (and not down before it's past the edge of what it's over)
+    const under = U.groundY(dim, l.x, l.z, l.y + 1, 8) ?? -1e9;
+    m.to = { x, y: Math.max(under + 1.6, over(dim, x, z, Math.max(c.y, Math.min(l.y, c.y + 8)), G.high + Math.sin(t / 15) * 0.5)), z };
+  }
+  if (t % 3 === 0) {
     // (a wall in its way: up it first)
-    const d = U.norm({ x: x - l.x, y: 0, z: z - l.z });
-    if (U.stops(dim, { x: l.x + d.x * 1.8, y: l.y, z: l.z + d.z * 1.8 })) m.to = { x: l.x, y: l.y + 3, z: l.z };
+    const d = U.dist2D(m.to, l);
+    const k = d > 0.1 ? 2.2 / d : 0;
+    if (U.stops(dim, { x: l.x + (m.to.x - l.x) * k, y: l.y, z: l.z + (m.to.z - l.z) * k }) || U.stops(dim, l)) m.to = { x: l.x, y: l.y + 3, z: l.z };
   }
   steer(m, m.to, v && U.dist2D(l, v.location) > G.far + 4 ? G.speed * 1.6 : G.speed);
   face(m, v);

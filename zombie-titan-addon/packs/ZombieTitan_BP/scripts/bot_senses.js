@@ -29,9 +29,10 @@ export const NEUTRAL = new Set(mc("enderman zombie_pigman zombified_piglin pigli
 /** Too much for anyone alone, and how far off to stay: run. */
 export const FEAR = new Map(/** @type {Array<[string, number]>} */ ([
   ...mc("warden wither ravager elder_guardian zt:figure zt:seek zt:rush zt:ambush").map((id) => [id, 24]),
-  ...mc("zt:crabulon zt:dread_lich zt:astaroth").map((id) => [id, 30]),
+  ...mc("zt:crabulon zt:dread_lich").map((id) => [id, 30]),
   ...mc("zt:magmatizm").map((id) => [id, 36]),
-  ...mc("zt:soul_magmatizm").map((id) => [id, 42]),
+  // (an Astaroth's stars fly 42 blocks)
+  ...mc("zt:soul_magmatizm zt:astaroth").map((id) => [id, 42]),
   ...mc("zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan zt:osmatron zt:asmodeus").map((id) => [id, 56]),
 ]));
 export const DREAD = new Set(FEAR.keys());

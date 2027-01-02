@@ -1,6 +1,6 @@
-# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants, Osmatron, Gilded Netherite, Soul Magmatizm
+# Titans: Zombie, Skeleton, Creeper and Spider Titans, the Omegafish, the Ultima Iron Golem, the Necromancer Titan, Dark Fists, Obsidian gear, Gum Gum Fruit, Doors, Players, Glowite, Crabulon, Nukes, Nuclear Bunkers, the Dungeon Tower, the Dread Tower, Lava Serpents, Soul Lava, Magmatizm, Nether Enchants, Osmatron, Gilded Netherite, Soul Magmatizm, Asmodeus, the Slingshot, Ghost Peppers
 
-**Version 1.19.0**
+**Version 1.20.0**
 
 A Minecraft Bedrock (Pocket Edition) add-on that brings the **Zombie Titan**, the
 **Skeleton Titan**, the **Creeper Titan**, the **Spider Titan** and the **Omegafish**
@@ -61,14 +61,23 @@ bar. Above them stand two greater ones: the **Ultima Iron Golem**, the iron gole
 - **Gilded Netherite**, a step above netherite and Glowite. A **Block Extractor** draws the gold for
   it out of gilded blackstone and gold ore, and the **Gilded Upgrade Template** lies on Piglin ships
   and in treasure bastions. Its weapons set what they hit on fire, and do **25 times** the damage to
-  titans and Osmatron
+  titans, Osmatron and Asmodeus
+- **Asmodeus, the Demonic Mastermind**, as he's known from *RLCraft*: 250,000 health, three phases and a
+  brood of demons. Osmatron drops the key and the keyhole for his altar; turn it, and with his face on
+  your screen, a yell and a theme of his own, his arena spreads out from it. He leaves the **Soul of
+  Misery**, the Soul of Blight's big sister
+- The **Slingshot**, for the first day: a stick, a string and a piece of leather in your inventory's own
+  crafting grid. It shoots copper, iron and gold nuggets, amethyst shards and sticky **resin**, and has
+  three enchants of its own: **Force**, **Ricochet** and **Shatter**
+- **Ghost Peppers**, blue and hot, on brown plants in the Nether's Soul Sand Valleys. Eat one, and for 30
+  seconds whoever you hit catches fire
 
 Made for the current Minecraft Bedrock (**26.71**) on Android. It works on 1.21.90 and newer and
 needs **no experimental toggles**. The Compact Obsidian block, the Glowite and
 Glowshroom blocks, the Shroom Fortress's blocks, the bunker blocks, soul lava, Soul Magma, the Nether
-Reinforced Enchantment Table, the blocks of the Osmatron Trials and the Block Extractor need 1.26.20
-or newer, Gilded Netherite gear and what Lava Serpents, Magmatizm, Soul Magmatizm and Osmatron drop
-1.26.30 or newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The two towers and
+Reinforced Enchantment Table, the blocks of the Osmatron Trials and of Asmodeus's altar and arena, the
+Ghost Pepper plant and the Block Extractor need 1.26.20 or newer, Gilded Netherite gear and what Lava
+Serpents, Magmatizm, Soul Magmatizm, Osmatron and Asmodeus drop 1.26.30 or newer, and the Glowshroom Door and the blast doors 1.26.40 or newer. The two towers and
 the Piglin ships appear in the world on 1.21.120 or newer.
 
 ## Installing on Android
@@ -76,7 +85,7 @@ the Piglin ships appear in the world on 1.21.120 or newer.
 1. Download **[`dist/ZombieTitan.mcaddon`](dist/ZombieTitan.mcaddon)**.
 2. Open **Files → Downloads** and tap `ZombieTitan.mcaddon`. Minecraft opens and
    imports two packs: *Zombie Titan BP* and *Zombie Titan RP*. Their descriptions
-   start with the version number (*Version 1.19.0*).
+   start with the version number (*Version 1.20.0*).
 3. Create a world, or edit one. Under **Behavior Packs**, activate
    **Zombie Titan BP**. Minecraft adds the resource pack with it.
 4. Play. Here is where everything is in the creative inventory:
@@ -117,13 +126,18 @@ the Piglin ships appear in the world on 1.21.120 or newer.
      Magma Goop, the Lava Serpent Head, the **Lava Totem** and the **Soul Lava Totem**: in the Items
      tab. The **Soul of Fire** and the **Soul of Soul Fire**: in the Equipment tab. **Soul Magma
      Blocks**: in the Nature tab.
-   - The **Nether Reinforced Enchantment Table** and the 25 **enchanted books**: in the Items tab,
-     the books with the game's own enchanted books.
+   - The **Nether Reinforced Enchantment Table** and the 33 **enchanted books**, the Slingshot's among
+     them: in the Items tab, the books with the game's own enchanted books.
    - The **Osmatronated Block Base**, the **Osmate Brick**, the **Osmatron Trials Keyhole** and the
      **Obsidian Brick**: in the Construction tab. The **Osmatron Trial Key**: in the Items tab.
      **Osmatron**: with the other spawn eggs. The **Soul of Blight**: in the Equipment tab.
    - **Gilded Netherite** weapons, tools and armor: in the Equipment tab. The **Block Extractor**,
      Gilded Nuggets, Gilded Ingots and the **Gilded Upgrade Template**: in the Items tab.
+   - **Asmodeus**, **Trite**, **Astaroth**, **Grell** and **Grigori**: with the other spawn eggs. The
+     **Asmodeus Keyhole**, Demonstone Tiles and Bricks and Demon Crystals: in the Construction tab. The
+     **Asmodeus Key**: in the Items tab. The **Soul of Misery**: in the Equipment tab.
+   - The **Slingshot**: in the Equipment tab. **Ghost Peppers**: in the Items tab, with the food. The
+     Ghost Pepper plant: in the Nature tab.
    - The **Dungeon Tower** and the **Dread Tower** aren't items: find them with `/locate
      structure zt:dungeon_tower` and `/locate structure zt:dread_tower` (see
      [The Dungeon Tower](#the-dungeon-tower) and [The Dread Tower](#the-dread-tower)). Nor are
@@ -138,7 +152,7 @@ If tapping the file does nothing, long-press it, choose **Open with**, and pick
   Storage**, delete the old *Zombie Titan BP* and *Zombie Titan RP*, and import
   again.
 - If the world still acts like the old version, check under **Behavior Packs**
-  that Zombie Titan BP is active and that its description says *Version 1.19.0*.
+  that Zombie Titan BP is active and that its description says *Version 1.20.0*.
 - If your own character is invisible, or things you hold float beside you, an old version of
   the resource pack is still active, or another pack brings its own copy of the player's
   file. Check under **Resource Packs** that only the new *Zombie Titan RP* is there.
@@ -1127,7 +1141,16 @@ as a player, so zombies, skeletons and creepers go after it.
     comes out of the lava. With no bow it keeps off. It won't set foot in soul lava either.
   - It knows what the pack's own swords, tools and armor are worth: Obsidian, Glowite and Gilded
     Netherite.
-  - It turns its back when Soul Magmatizm's eye is about to open.
+  - With no bow it shoots with a **[Slingshot](#the-slingshot)**: resin at whoever comes at it, so that
+    they're stuck before they get there, and the hardest ammo that carries far enough at the rest. If it
+    has a string and some leather on it and no bow, it makes one, and nuggets to go with it. Stuck in
+    resin itself, it jumps about till it's out.
+  - It doesn't shoot past a friend: with a player, a pet, a villager or a golem in the way, it holds its
+    fire.
+  - It eats a **[Ghost Pepper](#ghost-peppers)** before a fight that's worth one.
+  - It turns its back when Soul Magmatizm's eye is about to open. It fights Trites, Grells and Grigori,
+    and runs from Astaroths and **Asmodeus**. If you go up to one of those it's following you to, it
+    waits for you out of their reach, and comes back to you when they're gone.
 - **Uses blocks properly.** Crafting tables, furnaces, smokers and blast furnaces;
   chests (it stores things and takes them back out); the enchanting table (power from
   the bookshelves around it, levels and lapis); the anvil (repairs, combining, naming);
@@ -1762,7 +1785,7 @@ appears on the rune, and you get experience.
 
 | Floor | Their armor | Waves | Chest |
 |---|---|---|---|
-| **1. The Guardroom** | leather, stone weapons | 2 (3 undead each) | iron, food, arrows |
+| **1. The Guardroom** | leather, stone weapons | 2 (3 undead each) | iron, food, arrows, maybe a [Slingshot](#the-slingshot) book |
 | **2. The Crypt** | chainmail, stone and iron weapons | 2 (4 each) | golden apple, iron |
 | **3. The Armory** | iron, iron weapons, better bows | 3 (4 to 5) | enchanted iron gear, diamonds |
 | **4. The Library** | diamond, iron and diamond weapons | 3 (5 to 6) | diamonds, golden apples, enchanted diamond gear |
@@ -2145,7 +2168,8 @@ The Soul of Fire, and a good deal more.
 
 An enchanting table that the Nether has got into: a blackstone frame with glowing corners, soul
 fire in the cracks of its obsidian, a ring of runes on red cloth, and a book over it that opens when
-you come near and turns to you. It has eight enchants no other table knows.
+you come near and turns to you. It has eight enchants no other table knows,
+and gives the three of the **[Slingshot](#the-slingshot)** as well.
 
 ### Crafting (crafting table)
 
@@ -2183,7 +2207,8 @@ A plain book gives you that enchant as an **enchanted book**, to keep or to give
 
 ### Enchanted books, and the anvil
 
-There's a book of every enchant at every level: 25 of them. You find them
+There's a book of every enchant at every level: 25 of them (the Slingshot's eight are found
+[elsewhere](#its-enchants)). You find them
 
 - in the chests of the **Dungeon Tower's** upper three floors, the **Dread Tower** from the third
   floor up, the **Piglin ships** and the **Shroom Fortress**;
@@ -2326,6 +2351,7 @@ His legs give way one after another, his brain swells until it bursts, and in fr
 of him lies:
 
 - the **Soul of Blight**
+- an **Asmodeus Key** and an **Asmodeus Keyhole**, for [who comes after him](#asmodeus)
 - 4–8 netherite ingots and 24–48 diamonds
 - 24–48 blocks of iron and 24–48 blocks of redstone
 - 2–4 enchanted golden apples
@@ -2347,6 +2373,144 @@ of him lies:
 
 - It never wears out, and nothing burns it.
 - None of it harms players, villagers, golems, pets or allies, or breaks a block.
+
+## Asmodeus
+
+**Asmodeus, the Demonic Mastermind**, as he's known from *RLCraft*: a demon's brain as big as a house in
+a bowl of black iron, on four legs that are blades, and under it a gun. He's what comes after Osmatron,
+and there's nothing worse in this add-on.
+
+### The altar
+
+1. Beat **[Osmatron](#osmatron)**. He drops an **Asmodeus Key** and an **Asmodeus Keyhole**, every time.
+2. In the **Overworld**, under the open sky, stack **five blocks: obsidian, obsidian, the Asmodeus
+   Keyhole, obsidian, obsidian**.
+3. Leave **one block free** on each of the pillar's four sides, and build a post behind it on every side:
+   **three obsidian with a diamond block on top**. Seen from above (P: the pillar, D: a post):
+
+   | | | | | |
+   |---|---|---|---|---|
+   | | | D | | |
+   | | | | | |
+   | D | | P | | D |
+   | | | | | |
+   | | | D | | |
+
+That's 16 obsidian and 4 diamond blocks. Posts at the four corners will do as well. As you build, green
+flames show where blocks are still missing, and the keyhole says what's wrong if you tap it too early.
+
+### Calling him
+
+Tap the keyhole with the key in your hand. **It asks once whether you're sure**: tap again. Then
+
+1. **his picture comes down on your screen**, and a voice yells **"ASMODEUS! THE DEMONIC
+   MASTERMIND!"**;
+2. **his theme** starts, and with it **his arena spreads out from the altar**: a floor of dark stone
+   with a great green star alight in the middle, sixteen pillars 44 blocks high, and walls of 40 with
+   green fire along the top;
+3. about 20 seconds later he climbs out of the star.
+
+**Don't do it near anything you want to keep.** The arena is **125 blocks wide**, and everything that
+stood there is gone. There's no undoing it, and the key is used up. It has to be 142 blocks away from the
+middle of any other arena, Osmatron's too.
+
+The arena stays. About 20 seconds after his death the altar stands in the middle of it again, and another
+key calls another Asmodeus.
+
+### Asmodeus himself
+
+| | |
+|---|---|
+| Size | 47 blocks tall, 50 from blade to blade |
+| Health | 250,000 HP |
+| Damage | 110 is what his attacks are reckoned from. 15% more in his second phase, 35% more in his third |
+| XP | 120,000 to the player who kills him |
+
+He never walks. He turns on the spot, and leaps. Each phase he's faster, and rests less:
+
+- **Phase 1.** He fights alone, with six attacks.
+- **Phase 2: Hellshield**, from 60% of his health. Two **Astaroths** for each player come up, and while one
+  of them lives a green shield is round him and **nothing hurts him**. Kill them all, and the shield
+  bursts: he's **stunned**, and for 5 seconds everything does **4 times** the damage. Half a minute
+  later it's up again. He also spits his **Chaos Orb** from now on.
+- **Phase 3: Rebuild**, from 20%. He has no shield any more, but every Astaroth **heals him 125 a second** (up to
+  those 20%, and no further). Kill them first. He calls another every 40 seconds, and **Grells** rain acid
+  from above.
+
+| Attack | From | What he does | What to do |
+|---|---|---|---|
+| **Devil Gatling** | the start | Seven bursts, each into a red ring: 22 a hit. They **wither** you, and may take one of your good effects away | Run, and turn round when you see the ring (from phase 2 he aims ahead of you). Or get behind a giant pillar |
+| **Devilstar Stream** | the start | Ten rings of glowing stars, one after the other, all round him: 33 each, and they wither | Keep your distance and slip between them, or get behind a pillar |
+| **Demon Leap** | the start | He jumps to where he can get at you: 77 under him, 44 near him, and a ring runs out over the ground: 40 | Away from the red ring, and **jump** the other one |
+| **Blade Stab** | the start | A blade through whoever stands in the red ring: 60. Twice in his second phase, three times in his third | Keep running |
+| **Crushing Drop** | the start | He drops on whoever's under him: 77, and a ring: 40 | Out from under him, and jump the ring |
+| **Call of the Trites** | the start | He drums on the floor, and **Trites** come up out of it round you | Kill them: their bite withers |
+| **Chaos Orb** | phase 2 | It comes after you slowly and bursts: 66. Now and then it stops, and light breaks out of it on all sides: 33 | You're faster than it. Make it run into a giant pillar |
+
+- **Nothing he shoots goes through a giant pillar.** He doesn't break them, either.
+- **Grigori** come for whoever flies or glides, or sits high up.
+- Fire, lava, magic, withering, explosions and falls do nothing to him. He doesn't get better while
+  somebody fights him, but for what his Astaroths do.
+- **Dark Fists** do **5 times** the damage to him, and **20 times** while he's stunned. **[Gilded
+  Netherite](#gilded-netherite)** weapons do **25 times**.
+- In Peaceful he doesn't come.
+
+### His brood
+
+| | Health | What it does |
+|---|---|---|
+| **Trite** | 20 | A small brain on eight thin legs. It runs, climbs, leaps at you, and its bite withers |
+| **Astaroth** | 300 | Asmodeus in small: grey, and over three blocks tall. It throws three Devilstars at a time: take a step aside. Trites come out of it when it dies |
+| **Grell** | 60 | It floats round you and spits acid, which poisons. Keep moving |
+| **Grigori** | 30 | Small, red, four tusks. It goes for whoever flies, bites, and swoops away again |
+
+They only come with him, or out of their **spawn eggs**. He has one too: out of that he comes without an
+arena, and without its pillars to hide behind.
+
+### Death and loot
+
+His blades give way one after another, his brain swells until it bursts, and eight Trites jump out of it.
+In front of what's left of him lies:
+
+- the **Soul of Misery**
+- 8–14 netherite ingots, 3–6 Gilded Ingots and 40–80 diamonds
+- 4–7 enchanted golden apples
+- 32–64 obsidian, 32–64 Demonstone Bricks and 16–32 Demon Crystals
+- 120,000 XP for the player who killed him
+
+(Demonstone Bricks and Demonstone Tiles turn into each other at a crafting table, four for four. Demon
+Crystals glow.)
+
+### The Soul of Misery
+
+The [Soul of Blight](#the-soul-of-blight), and more:
+
+- **Carry it** on your hotbar or in your other hand, and **poison and wither can't get you**.
+- **Hold it** and it has six abilities: the Soul of Blight's four, half as hard again and more, and two
+  that only Asmodeus had. **Crouch** to switch, and **use** it (tap and hold, or right click) to cast:
+
+| Ability | What it does | Rest |
+|---|---|---|
+| **Devil Gatling** | two and a half seconds of fire where you look, up to 60 blocks: **90 damage** twice a second, and they wither | 4 seconds |
+| **Rocket Salvo** | eight rockets that find their own way to what's near where you look: **90 damage** each | 9 seconds |
+| **Misery Ray** | a beam for 3 seconds that goes **through** everything in its way, up to 52 blocks: **75 damage** twice a second, and they wither badly | 13 seconds |
+| **Mind Crush** | everything within 10 blocks of where you look is lifted up and thrown down: **200 damage** | 15 seconds |
+| **Devilstar Stream** | four rings of 16 stars, all round you: **60 damage** each, and they wither | 12 seconds |
+| **Hellshield** | for 7 seconds **nothing hurts you**, you get better (2 hearts a second), and whoever strikes you is thrown back | 30 seconds |
+
+- It never wears out, and nothing burns it.
+- None of it harms players, villagers, golems, pets or allies, or breaks a block.
+
+### His theme, and your own
+
+*Sign of Evil* (the music of DOOM's first boss level) and the version of it by *Light* belong to their
+makers, so they can't be in this add-on. What you hear is an **original piece in the same mood**: slow,
+heavy, with a bell, a choir and an organ. It loops until he's dead, and follows the **Music** slider in
+Minecraft's sound settings.
+
+If you have your own copy of another song, you can put it in for yourself: save it as an **Ogg Vorbis**
+file named `asmodeus_theme.ogg`, open `ZombieTitan.mcaddon` with a ZIP app (it's a ZIP file with another
+name), and replace `ZombieTitan_RP/sounds/zt/asmodeus_theme.ogg` with yours. Then import it again.
 
 ## Gilded Netherite
 
@@ -2427,8 +2591,8 @@ ingot for upgrades, so this pack brings its own menu.)
 
 Netherite's have 2,031 durability, Glowite's 2,800. The tools also mine faster than either.
 
-- **25 times the damage to titans and Osmatron.** A blow with the sword comes to about 275. That goes
-  for all seven titans, enraged or not. But you still have to get at them: while a titan is
+- **25 times the damage to titans, Osmatron and Asmodeus.** A blow with the sword comes to about 275. That
+  goes for all seven titans, enraged or not. But you still have to get at them: while a titan is
   shielded (the Zombie Titan's sword, the Skeleton Titan on its feet, the Soul Obelisks...) nothing
   hurts it, not even this. And it's only for blows with the weapon itself, not for arrows or a
   staff's magic.
@@ -2451,6 +2615,70 @@ That's 26 points in all, against Glowite's 22 and netherite's 20. It also has:
 
 All of it can be enchanted, survives lava and fire, and is repaired with Gilded Ingots at an anvil.
 Piglins don't take it for gold: wear a piece of the real thing among them.
+
+## The Slingshot
+
+A weapon for the first day: it takes **one stick, one string and one piece of leather**, in any order, and
+the **2×2 grid in your inventory** is enough.
+
+### Shooting
+
+- **Hold** to draw it (it takes **0.6 seconds**), and **let go** to shoot. Held, it stays drawn as long as
+  you like.
+- **Or just tap**: it draws and shoots by itself.
+- **Crouch** to switch to other ammo. What's in your **other hand** goes first.
+
+| Ammo | Damage | Range |
+|---|---|---|
+| **Copper Nugget** | 1.5 hearts | long |
+| **Iron Nugget** | 2 hearts | mid |
+| **Gold Nugget** | 2.5 hearts | low |
+| **Amethyst Shard** | 3 hearts | long |
+| **Resin Clump** | half a heart, and **stuck for 4 seconds** | mid |
+
+Shot level, they come down after about 24 (long), 16 (mid) and 10 blocks (low). Aim a little high and they
+go a good deal farther.
+
+**Stuck in resin**, a mob or a player can't walk off. Resin drips from them. They can still strike and
+shoot. A player who **jumps again and again** gets out in about a second and a half; holding the jump
+button down takes two seconds. Bosses and titans don't stick.
+
+A slingshot lasts for 250 shots, and is repaired with leather. Where players can't hurt each other (the
+world's setting), it doesn't hurt them either.
+
+### Its enchants
+
+| Enchant | What it does | Price (experience levels) |
+|---|---|---|
+| **Force I, II, III** | each shot does **half a heart, 1 heart or 1.5 hearts** more | 3, 6, 10 |
+| **Ricochet I to IV** | the shot **bounces off solid blocks**, once for each level, a little slower each time | 3, 6, 9, 13 |
+| **Shatter** | where it ends it breaks into **5 splinters**, which fly on up to 7 blocks and do **half the ammo's damage** | 12 |
+
+One slingshot can have all three. Get them
+
+- at an **ordinary Enchanting Table**: tap it with the slingshot in your hand, and this pack's menu opens.
+  You choose the enchant and its level, and pay the levels and 3 lapis lazuli per level of it. For
+  Unbreaking and Mending, choose *The table's own screen* there, or crouch while you tap;
+- at the **[Nether Reinforced Enchantment Table](#the-nether-reinforced-enchantment-table)**, in the same way;
+- as **enchanted books**: now and then on the Overworld's monsters (Pillagers, Vindicators and Witches have
+  them more often), and in the chests of the **Dungeon Tower's** first three floors. Hold the book and tap
+  an **anvil**.
+
+Resin's splinters stick too, for half as long. Splinters leave players' pets, villagers and golems alone.
+With Ricochet as well, it breaks up at its last bounce.
+
+## Ghost Peppers
+
+In the Nether's **Soul Sand Valleys** brown, thorny plants grow on the soul sand, with blue peppers that
+glow a little. They stand a few together, in about one chunk in four. They come with the land itself: in a
+world you've already been playing, look in a part of the Nether where nobody has been yet.
+
+- Break one (a tap does it) and it drops **1 or 2 Ghost Peppers**. They can't be planted.
+- A Ghost Pepper gives back **1 hunger** (one drumstick), and can be eaten on a full stomach.
+- It makes you **Spicy for 30 seconds**: **whoever you hit catches fire**, as with Fire Aspect, whatever's in
+  your hand. It's for blows, not for what you shoot. Another pepper starts the 30 seconds over, and milk
+  ends it.
+- What fire can't hurt (blazes, Magma Cubes...) isn't bothered.
 
 ## Building from source
 
@@ -2479,8 +2707,10 @@ serpents, `tools/gen_magmatizm_*.py` Magmatizm and what belongs to him, and
 `tools/gen_soul_magmatizm_*.py` the same for Soul Magmatizm. `tools/gen_enchants.py` makes the
 Nether Reinforced Enchantment Table and the enchanted books, `tools/gen_osmatron_*.py` the
 blocks and the key of the Osmatron Trials, Osmatron and the Soul of Blight, and
-`tools/gen_gilded_*.py` Gilded Netherite with its extractor. (The arena itself is drawn by
-`scripts/osmatron_trials.js`.)
+`tools/gen_gilded_*.py` Gilded Netherite with its extractor. `tools/gen_asmodeus_*.py` make Asmodeus,
+his altar's blocks, his brood, his picture, his theme and the Soul of Misery, `tools/gen_slingshot_*.py`
+the Slingshot, and `tools/gen_pepper.py` the Ghost Peppers. (The two arenas themselves are drawn by
+`scripts/osmatron_trials.js` and `scripts/asmodeus_altar.js`.)
 
 Development checks:
 
@@ -2527,6 +2757,11 @@ Development checks:
   what this page says; and `blight` the Soul of Blight. `gilded` covers the Block Extractor, the
   template, the smithing, and what the gear does to each of the giants; `soulmagmatizm` Soul Magma,
   the Soul Lava Totem, his eight attacks in the same way as Osmatron's, and the Soul of Soul Fire.
+  `asmodeusaltar` covers Asmodeus's altar, his announcement and his arena block by block; `asmodeus` his
+  three phases and seven attacks, each at whoever stands still and whoever does what this page says;
+  `brood` his Trites, Astaroths, Grells and Grigori; `misery` the Soul of Misery; `slingshot` its
+  drawing, its ammo, the resin and its enchants; `pepper` the Ghost Peppers, and where they grow; and
+  `botsling` what a Player makes of all that.
   Random numbers are seeded so runs repeat; set `ZT_SEED=<number>` to try others.
   The mock refuses blocks and block states the game would refuse, using Mojang's
   block lists in `tools/sim/vanilla-blocks.json` (made by
@@ -2537,6 +2772,33 @@ Development checks:
   poses to PNG.
 
 ## Version history
+
+- **1.20.0** (Asmodeus, the Slingshot and Ghost Peppers)
+  - New: **Asmodeus, the Demonic Mastermind**: 250,000 health, three phases as in *RLCraft* (on his own,
+    the Hellshield that his Astaroths keep up, and Rebuild, in which they heal him) and seven attacks:
+    Devil Gatling, Devilstar Stream, Demon Leap, Blade Stab, Crushing Drop, Call of the Trites and
+    Chaos Orb.
+  - New: his altar. Osmatron drops an **Asmodeus Key** and an **Asmodeus Keyhole**; the keyhole goes in
+    the middle of five blocks of obsidian, with four posts of obsidian and diamond round it. Turn the key
+    and his picture comes down on your screen, a voice yells his name, his theme starts, and his arena
+    spreads out from the altar.
+  - New: his brood, each with a spawn egg: **Trites**, **Astaroths**, **Grells** and **Grigori**.
+  - New: the **Soul of Misery**, which he drops: the Soul of Blight's four abilities, harder, and the
+    Devilstar Stream and the Hellshield.
+  - New: the **Slingshot**, from a stick, a string and a piece of leather in the inventory's own grid. It
+    shoots copper, iron and gold nuggets, amethyst shards and resin, which holds whoever it hits for 4
+    seconds.
+  - New: three enchants for it: **Force** I to III, **Ricochet** I to IV and **Shatter**, at an ordinary
+    enchanting table or as books.
+  - New: the **Ghost Pepper**, on brown plants in Soul Sand Valleys. Whoever eats one is **Spicy** for 30
+    seconds, and sets on fire whoever they hit.
+  - Changed: Players shoot with slingshots when they have no bow, and make them; they eat Ghost Peppers
+    before a hard fight, run from Asmodeus, and answer questions about all of it.
+  - Changed: Gilded weapons do 25 times the damage to Asmodeus too.
+  - Fixed: Osmatron's rockets flew through his giant pillars. They burst on them now, as they should.
+  - Fixed: Players shot at their foe with a friend standing in the way. They hold their fire now.
+  - Fixed: a Player that was following you to a giant ran up to its feet and away again, over and over. It
+    waits for you out of the giant's reach now.
 
 - **1.19.0** (Gilded Netherite and Soul Magmatizm)
   - New: the **Block Extractor**, from 1 redstone, 4 iron and 4 amethyst shards. Out of Gilded
@@ -2893,3 +3155,9 @@ The titans' stats, attacks and timings are based on
 [The Titans Mod](https://modrinth.com/mod/the-titans-mod) for Minecraft Java
 Edition. The models, textures, animations and code here are all new. The sounds
 reuse Minecraft's own sound files, pitched down.
+
+Asmodeus, his Astaroths, Trites, Grells and Grigori are a fan tribute to
+[Lycanites Mobs](https://gitlab.com/Lycanite/LycanitesMobs) by Lycanite, as they're met in *RLCraft*.
+Their models, textures, sounds and code are all new here. His theme is an original piece. The voice that
+yells his name was made with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), a free
+voice model.

@@ -430,6 +430,9 @@ export function* followTask(bot) {
   return true;
 }
 
+/** What's near somebody that it can't help them with (a giant, a Warden...), if it has seen that in the last half a minute. @param {any} bot @param {Vector3} at */
+const tooMuch = (bot, at) => Sense.seenWhere(bot, (s) => Sense.fearOf(bot, s) > 0 && B.dist(s.entity.location, at) < Sense.fearOf(bot, s) + 4, 600)[0];
+
 /** A moment of keeping with someone. @param {any} bot @param {any} p @param {any} st what it keeps in mind about them meanwhile @param {() => boolean} on is it still to? */
 function* keepWith(bot, p, st, on) {
   const now = system.currentTick;
@@ -442,6 +445,16 @@ function* keepWith(bot, p, st, on) {
   const to = ground(p);
   const d = B.flat(l, to);
   const far = B.dist(l, to);
+  // they're with something it runs from: it waits for them out of that one's reach, and has another look every half a minute
+  const dread = tooMuch(bot, to);
+  if (dread) {
+    st.farAt = undefined;
+    if (once("off|" + bot.name + "|" + dread.entity.id, now, 6000)) say(bot, line(bot, "wait_off", { n: p.name }), { reply: true, delay: 20 });
+    B.stop(bot);
+    B.lookAtEntity(bot, p, 20, 1);
+    yield* S.wait(10);
+    return;
+  }
   // left far behind, for a while
   if (far > 48) {
     st.farAt ??= now;

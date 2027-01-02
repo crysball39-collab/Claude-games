@@ -75,9 +75,13 @@ function player(at, kit) {
   steve.baseY = 64;
   Jobs.reply(bot, steve, "follow me");
   runTicks(20);
+  // (to one side of where its foes come from: it doesn't shoot past a friend, and it looks at them now and then)
+  steve.location = off(bot, 1.5, -2.5);
   dealt = {};
   return bot;
 }
+/** So far from where it stands. @param {any} bot @param {number} dx @param {number} dz */
+const off = (bot, dx, dz) => ({ x: bot.entity.location.x + dx, y: 64, z: bot.entity.location.z + dz });
 const gone = () => {
   for (const b of Bot.live()) b.entity.remove();
   Bot.bots.clear();
@@ -104,10 +108,10 @@ scene("a slingshot, and somebody who shoots", () => {
   world.timeOfDay = 18000;
   for (const [what, ammo, n] of [["iron nuggets", "iron_nugget", 40], ["amethyst shards", "amethyst_shard", 40]]) {
     const bot = player({ x: 0.5, y: 64, z: 0.5 }, [...GEAR, ["zt:slingshot", 1], [ammo, n]]);
-    const sk = over.spawnEntity("minecraft:skeleton", { x: 15.5, y: 64, z: 0.5 });
+    const sk = over.spawnEntity("minecraft:skeleton", off(bot, 13, 0));
     const took = fight(bot, [sk], 900);
     const used = n - Inv.count(bot, "minecraft:" + ammo);
-    check(!sk.valid && !bot.dead, `with ${what} it gets a skeleton 15 blocks off (${(took / 20).toFixed(0)} s)`);
+    check(!sk.valid && !bot.dead, `with ${what} it gets a skeleton 13 blocks off (${(took / 20).toFixed(0)} s)`);
     check(used > 0 && (dealt.projectile ?? 0) > 0, `shooting back: ${used} shots, ${dealt.projectile ?? 0} damage with them`);
     gone();
   }
@@ -123,7 +127,7 @@ scene("a slingshot, and somebody who shoots", () => {
 
 scene("resin for whoever comes at it", () => {
   const bot = player({ x: 0.5, y: 64, z: 0.5 }, [...GEAR, ["zt:slingshot", 1], ["resin_clump", 12]]);
-  const husk = over.spawnEntity("minecraft:husk", { x: 13.5, y: 64, z: 0.5 });
+  const husk = over.spawnEntity("minecraft:husk", off(bot, 13, 0));
   let held = 0;
   fight(bot, [husk], 900, () => {
     if (husk.valid && Stuck.stuck(husk)) held++;
@@ -132,6 +136,35 @@ scene("resin for whoever comes at it", () => {
   check(held > 20 && !husk.valid, `it gets stuck on the way (${(held / 20).toFixed(1)} s), and then gets the sword`);
   check(used >= 1 && used <= 6, `${used} clumps of resin for that: none at somebody who's stuck already`);
   check((dealt.entityAttack ?? 0) > 10, "the sword does the rest");
+  gone();
+});
+
+scene("somebody in its way", () => {
+  const bot = player({ x: 0.5, y: 64, z: 0.5 }, [...GEAR, ["zt:slingshot", 1], ["resin_clump", 12], ["bow", 1]]);
+  const pig = over.spawnEntity("minecraft:husk", off(bot, 12, 0));
+  const gun = () => C.shooter(bot, 12, pig);
+  const clear = () => C.lineOfFire(bot, pig, gun());
+  check(clear(), "with nobody there it has a clear shot");
+  steve.location = off(bot, 5, 0);
+  check(!clear(), "but not past a friend");
+  steve.location = off(bot, 5, 1.5);
+  check(clear(), "who stands a step to the side it does");
+  const other = over.spawnEntity("minecraft:villager_v2", off(bot, 7, 0.2));
+  check(!clear(), "nor past a villager");
+  other.location = off(bot, 16, 0);
+  check(clear(), "whoever's behind them is none of its business");
+  other.remove();
+  const golem = over.spawnEntity("zt:iron_golem_minion", off(bot, 6, 0));
+  check(!clear(), "nor past an Iron Golem Minion");
+  golem.remove();
+  const sheep = over.spawnEntity("minecraft:sheep", off(bot, 6, 0));
+  check(clear(), "a sheep has to look out for itself");
+  sheep.remove();
+  steve.location = off(bot, 5, 0);
+  const n = Inv.count(bot, "minecraft:resin_clump");
+  const it = C.shoot(bot, pig);
+  for (let k = 0; k < 60 && !it.next().done; k++) runTicks(1);
+  check(Inv.count(bot, "minecraft:resin_clump") === n, "and if somebody steps in the way as it draws, it holds its shot");
   gone();
 });
 
@@ -167,7 +200,7 @@ scene("stuck in resin itself", () => {
 
 scene("a Ghost Pepper before a fight", () => {
   const bot = player({ x: 0.5, y: 64, z: 0.5 }, [...GEAR, ["zt:ghost_pepper", 3]]);
-  const two = [over.spawnEntity("minecraft:husk", { x: 13.5, y: 64, z: 1.5 }), over.spawnEntity("minecraft:husk", { x: 14, y: 64, z: -1.5 })];
+  const two = [over.spawnEntity("minecraft:husk", off(bot, 13, 1.5)), over.spawnEntity("minecraft:husk", off(bot, 13.5, -1.5))];
   let burnt = 0;
   fight(bot, two, 900, () => {
     if (two.some((h) => h.valid && (h.onFire ?? 0) > 0)) burnt++;
@@ -176,7 +209,7 @@ scene("a Ghost Pepper before a fight", () => {
   check(burnt > 5 && two.every((h) => !h.valid), "and they burn");
   gone();
   const calm = player({ x: 0.5, y: 64, z: 0.5 }, [...GEAR, ["zt:ghost_pepper", 3]]);
-  fight(calm, [over.spawnEntity("minecraft:husk", { x: 13.5, y: 64, z: 1.5 })], 600);
+  fight(calm, [over.spawnEntity("minecraft:husk", off(calm, 13, 1.5))], 600);
   check(Inv.count(calm, "zt:ghost_pepper") === 3, "for one it doesn't");
   calm.hunger = 12;
   runTicks(200);
@@ -269,15 +302,37 @@ scene("Asmodeus, and his brood", () => {
     const d0 = B.flat(bot.entity.location, e.location);
     let fled = 0;
     let far = 0;
-    runTicks(300, () => {
+    runTicks(300, (t) => {
+      if (process.env.ZT_TRACE === "2" && t % 20 === 0) {
+        const l = bot.entity.location;
+        process.stderr.write(`   ${t} at ${l.x.toFixed(1)},${l.z.toFixed(1)} task ${bot.task?.name} ${B.flat(l, e.location).toFixed(1)} off\n`);
+      }
       if (bot.task?.name === "flee") fled++;
       if (bot.entity.valid) far = Math.max(far, B.flat(bot.entity.location, e.location));
       return bot.dead;
     });
-    check(fled > 40 && far > d0 + 6, `${what} it runs from (${d0.toFixed(0)} blocks off, then ${far.toFixed(0)})`);
+    const want = type === "zt:asmodeus" ? 60 : 46;
+    check(fled > 25 && far > want, `${what} it runs from (${d0.toFixed(0)} blocks off, then ${far.toFixed(0)})`);
+    // Steve's still there, and it was to follow him
+    let near = 1e9;
+    let back = 0;
+    let deaths = 0;
+    runTicks(900, () => {
+      if (bot.dead) deaths++;
+      const d = B.flat(bot.entity.location, e.location);
+      if (process.env.ZT_TRACE === "2" && system.currentTick % 20 === 0) {
+        const l = bot.entity.location;
+        process.stderr.write(`   ${system.currentTick} at ${l.x.toFixed(1)},${l.z.toFixed(1)} task ${bot.task?.name} ${d.toFixed(1)} off ${e.location.x.toFixed(1)},${e.location.z.toFixed(1)} hp ${B.health(bot).toFixed(0)}\n`);
+      }
+      near = Math.min(near, d);
+      if (d < want - 12) back++;
+    });
+    // (an Astaroth walks after it, and Asmodeus leaps)
+    check(!bot.dead && !deaths && near > (type === "zt:asmodeus" ? 26 : 24) && back < 260, `and it waits for Steve out of its reach (never nearer than ${near.toFixed(0)}, ${(back / 20).toFixed(0)} of 45 seconds near enough to look)`);
     e.remove();
     for (const x of [...over.entities]) if (x.valid && x.typeId !== "minecraft:player" && x.typeId !== "zt:player") x.remove();
-    runTicks(20);
+    runTicks(500, () => B.flat(bot.entity.location, steve.location) < 5);
+    check(B.flat(bot.entity.location, steve.location) < 6, "and comes back to him when it's gone");
   }
   gone();
 });

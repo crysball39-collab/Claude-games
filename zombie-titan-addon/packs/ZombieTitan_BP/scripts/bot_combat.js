@@ -339,7 +339,41 @@ export function* outOfReach(bot, t) {
   return true;
 }
 
-/** Would an arrow at t get there (or what its slingshot shoots): nothing in its way? @param {any} bot @param {Entity} t @param {Shooter} [gun] */
+/** Whom it wouldn't shoot for anything: people (but for those it's fighting), villagers, golems and pets. @param {any} bot @param {Entity} v */
+function spares(bot, v) {
+  if (bot.angry.has(v.id) || sparring(bot, v.id)) return false;
+  const kind = Sense.kindOf(v);
+  if (kind === "person") return true;
+  if (kind === "hostile" || kind === "dread" || kind === "thing") return false;
+  if (/villager|trader|golem|allay/.test(v.typeId)) return true;
+  try {
+    return !!v.getComponent("minecraft:is_tamed") || !!v.getComponent("minecraft:tameable")?.tamedToPlayerId;
+  } catch {
+    return false;
+  }
+}
+/** Does one of them stand between it and there? @param {any} bot @param {Entity} t whom it means to shoot @param {Vector3} eye @param {Vector3} to */
+function inTheWay(bot, t, eye, to) {
+  const len = B.dist(eye, to);
+  if (len < 1) return false;
+  const d = { x: (to.x - eye.x) / len, y: (to.y - eye.y) / len, z: (to.z - eye.z) / len };
+  let near = [];
+  try {
+    near = bot.entity.dimension.getEntities({ location: { x: (eye.x + to.x) / 2, y: (eye.y + to.y) / 2, z: (eye.z + to.z) / 2 }, maxDistance: len / 2 + 1,
+      excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"] });
+  } catch {
+    return false;
+  }
+  return near.some((v) => {
+    if (v.id === bot.entity.id || v.id === t.id) return false;
+    const c = centre(v);
+    const k = (c.x - eye.x) * d.x + (c.y - eye.y) * d.y + (c.z - eye.z) * d.z;
+    // (half a block to spare on either side: they move, and no shot goes quite where it should)
+    return k > 0 && k < len && Math.hypot(c.x - eye.x - d.x * k, c.z - eye.z - d.z * k) < 0.85 && Math.abs(c.y - eye.y - d.y * k) < 1.7 && spares(bot, v);
+  });
+}
+
+/** Would an arrow at t get there (or what its slingshot shoots): nothing in its way, and nobody? @param {any} bot @param {Entity} t @param {Shooter} [gun] */
 export function lineOfFire(bot, t, gun = BOW) {
   const eye = B.eye(bot);
   const to = centre(t);
@@ -360,7 +394,7 @@ export function lineOfFire(bot, t, gun = BOW) {
     last = k;
     if (!D.isPassable(B.idAt(dim, p))) return false;
   }
-  return true;
+  return !inTheWay(bot, t, eye, to);
 }
 
 /**
@@ -392,7 +426,7 @@ export function canShoot(bot, far = 0) {
 /**
  * Draw the bow (or its slingshot), aim (leading a moving target) and let go. True if it shot. Wary, it
  * lets the draw go when it sees something coming at it (to get its shield up), or when `stop` says
- * so; with `dodge` (which side it's going) it steps to the side while it draws.
+ * so, and it never shoots when somebody has stepped in the way; with `dodge` (which side it's going) it steps to the side while it draws.
  * @param {any} bot @param {Entity} t @param {{draw?: number, wary?: boolean, dodge?: {side: number}, stop?: () => boolean}} [o]
  */
 export function* shoot(bot, t, o = {}) {
@@ -425,9 +459,9 @@ export function* shoot(bot, t, o = {}) {
   while (alive(t) && B.shunned(bot, t.location)) yield;
   B.setUse(bot, 0);
   B.stop(bot);
-  if (!alive(t)) return false;
   const e = bot.entity;
   const eye = B.eye(bot);
+  if (!alive(t) || inTheWay(bot, t, eye, centre(t))) return false;
   let target = centre(t);
   let v = { x: 0, y: 0, z: 0 };
   try {
@@ -778,6 +812,8 @@ export function* fight(bot, t, o = {}) {
     noWay: 0, leave: false,
     // till when it's backing off from the lava (there's a Lava Serpent in it)
     back: -999,
+    // how often it's gone to eat a Ghost Pepper
+    peppers: 0,
   };
   /** @param {Entity} next */
   const turnTo = (next) => {
@@ -799,6 +835,8 @@ export function* fight(bot, t, o = {}) {
     return true;
   };
   let foes = battle ? foesNear(bot) : [];
+  /** A Ghost Pepper first, while there's still time to eat it? */
+  const spice = () => battle && !o.until && st.peppers < 2 && foes.every((f) => f.how !== "shoot" && f.how !== "boom" && f.e.isValid && B.dist(f.e.location, bot.entity.location) > 7) && peppery(bot, t, foes);
   const done = () => (bot.lastKill === first || !alive(t) ? "killed" : "gone");
   try {
     for (let i = 0; i < limit; i++) {
@@ -920,8 +958,8 @@ export function* fight(bot, t, o = {}) {
         } else if (bot.use === 3 && !bot.reflexUntil) B.setUse(bot, 0);
       }
 
-      // ---- a Ghost Pepper first, while there's still time to eat it
-      if (battle && !o.until && i % 5 === 0 && how !== "boom" && foes.every((f) => f.how !== "shoot" && B.dist(f.e.location, l) > 7) && peppery(bot, t, foes)) {
+      if (i % 2 === 0 && spice()) {
+        st.peppers++;
         if (yield* S.eat(bot, Pepper.ITEM)) armUp(bot);
         yield;
         continue;
@@ -1046,6 +1084,7 @@ export function* fight(bot, t, o = {}) {
             foes = battle ? foesNear(bot) : [];
             const m = bot.entity.location;
             if (o.leave && alive(t) && o.leave(t)) return (st.leave = true);
+            if (spice()) return true;
             if ((battle && q >= (bot.cornered ?? -1) && losing(bot, foes, o.fleeHp)) || foes.some((f) => f.e.id !== t.id && B.dist(f.e.location, m) < (f.how === "boom" ? 5 : 3.5))) return true;
             // near enough to go at it by itself
             return alive(t) && B.flat(m, t.location) < (how === "shoot" ? 12 : 6) && P.clearWay(bot.entity.dimension, m, t.location, { drop: 3 });
