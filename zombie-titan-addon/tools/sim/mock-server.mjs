@@ -466,6 +466,7 @@ const stoneTop = 64;
  *   portals  entities that stand in a portal go to the other dimension
  *   machines furnaces smelt, brewing stands brew, water poured on lava makes obsidian
  * And what a real world has been seen to do, whatever the documentation says:
+ *   shapes   slabs, stairs, paths, fields and beds aren't whole cubes to a body (and it walks up half a block), as in the game
  *   folk     villagers and iron golems have bodies, which scripts push about; the undead are after villagers too, and golems after monsters
  *   untold   nobody's told of what a slingshot's projectile has hit
  *   harmless causes of damage that do none (a Set)
@@ -1737,9 +1738,54 @@ function cellsTouching(dim, e, test) {
   }
   return false;
 }
+/** With sim.shapes, blocks that aren't whole cubes are as they are in the game: boxes in their own cell. */
+const shapes = new Map();
+const FULL = [[0, 0, 0, 1, 1, 1]];
+const SHAPES = {
+  path: [[0, 0, 0, 1, 15 / 16, 1]], bed: [[0, 0, 0, 1, 9 / 16, 1]], low: [[0, 0, 0, 1, 0.5, 1]], high: [[0, 0.5, 0, 1, 1, 1]],
+  // (which way they climb: east, west, south, north)
+  stairs: [[0.5, 0, 1, 1], [0, 0, 0.5, 1], [0, 0.5, 1, 1], [0, 0, 1, 0.5]].map(([x0, z0, x1, z1]) => [false, true].map((over) => [over ? [0, 0.5, 0, 1, 1, 1] : [0, 0, 0, 1, 0.5, 1], [x0, over ? 0 : 0.5, z0, x1, over ? 0.5 : 1, z1]])),
+};
+function shapeOf(id, perm) {
+  let k = shapes.get(id);
+  if (k === undefined) shapes.set(id, k = /_slab$/.test(id) && !/double/.test(id) ? "slab" : /_stairs$/.test(id) ? "stairs" : /:(grass_path|farmland)$/.test(id) ? "path" : id === "minecraft:bed" ? "bed" : "");
+  if (!k) return FULL;
+  if (k === "slab") return perm?.getState?.("minecraft:vertical_half") === "top" ? SHAPES.high : SHAPES.low;
+  if (k === "stairs") return SHAPES.stairs[perm?.getState?.("weirdo_direction") ?? 0][perm?.getState?.("upside_down_bit") ? 1 : 0];
+  return SHAPES[k];
+}
+/** The boxes of solid blocks a body at a place would be in. */
+function solidBoxes(dim, l, w, h) {
+  const out = [];
+  for (let x = Math.floor(l.x - w / 2 + 1e-7); x <= Math.floor(l.x + w / 2 - 1e-7); x++) for (let y = Math.floor(l.y + 1e-7); y <= Math.floor(l.y + h - 1e-7); y++) for (let z = Math.floor(l.z - w / 2 + 1e-7); z <= Math.floor(l.z + w / 2 - 1e-7); z++) {
+    const id = blockAt(dim, x, y, z);
+    const perm = blockPerm(x, y, z, dim);
+    if (!collides(id, perm, dim, x, y, z)) continue;
+    for (const b of shapeOf(id, perm)) {
+      const q = { x0: x + b[0], y0: y + b[1], z0: z + b[2], x1: x + b[3], y1: y + b[4], z1: z + b[5] };
+      if (l.x + w / 2 > q.x0 + 1e-7 && l.x - w / 2 < q.x1 - 1e-7 && l.y + h > q.y0 + 1e-7 && l.y < q.y1 - 1e-7 && l.z + w / 2 > q.z0 + 1e-7 && l.z - w / 2 < q.z1 - 1e-7) out.push(q);
+    }
+  }
+  return out;
+}
+function moveAxisIn(dim, e, axis, d) {
+  const { w, h } = bodyBox(e);
+  const p = { ...e.location };
+  p[axis] += d;
+  const l = e.location;
+  const within = (q) => l.x + w / 2 > q.x0 + 1e-4 && l.x - w / 2 < q.x1 - 1e-4 && l.z + w / 2 > q.z0 + 1e-4 && l.z - w / 2 < q.z1 - 1e-4 && l.y + h > q.y0 + 1e-4 && l.y < q.y1 - 1e-4;
+  const hit = solidBoxes(dim, p, w, h).filter((q) => !within(q));
+  for (const q of hit) {
+    if (axis === "y") p.y = d > 0 ? Math.min(p.y, q.y0 - h) : Math.max(p.y, q.y1);
+    else p[axis] = d > 0 ? Math.min(p[axis], q[axis + "0"] - w / 2) : Math.max(p[axis], q[axis + "1"] + w / 2);
+  }
+  e.location[axis] = p[axis];
+  return hit.length > 0;
+}
 /** Moves a body along one axis, stopping at solid blocks; true if it hit one. */
 function moveAxis(dim, e, axis, d) {
   if (!d) return false;
+  if (sim.shapes) return moveAxisIn(dim, e, axis, d);
   const { w, h } = bodyBox(e);
   const p = { ...e.location };
   p[axis] += d;
@@ -1790,11 +1836,11 @@ function stepBody(dim, e) {
   let hitX = moveAxis(dim, e, "x", v.x);
   let hitZ = moveAxis(dim, e, "z", v.z);
   // up a block without a jump, for whoever's legs are long enough
-  const step = hitX || hitZ ? componentNow(e, "minecraft:variable_max_auto_step")?.base_value ?? 0 : 0;
-  if (step >= 1 && (e.physOnGround || landed)) {
+  const step = hitX || hitZ ? componentNow(e, "minecraft:variable_max_auto_step")?.base_value ?? (sim.shapes ? 0.5625 : 0) : 0;
+  if ((step >= 1 || sim.shapes) && step && (e.physOnGround || landed)) {
     const plain = { ...e.location };
     e.location = { ...from };
-    moveAxis(dim, e, "y", 1);
+    moveAxis(dim, e, "y", Math.min(1, step));
     const [x, z] = [moveAxis(dim, e, "x", v.x), moveAxis(dim, e, "z", v.z)];
     moveAxis(dim, e, "y", from.y - e.location.y);
     if (Math.hypot(e.location.x - from.x, e.location.z - from.z) > Math.hypot(plain.x - from.x, plain.z - from.z) + 1e-4) [hitX, hitZ] = [x, z];
@@ -1807,7 +1853,8 @@ function stepBody(dim, e) {
   const under = { ...e.location, y: e.location.y - 0.01 };
   const saved = e.location;
   e.location = under;
-  const ground = cellsTouching(dim, e, (id, x, y, z) => y < saved.y && collides(id, blockPerm(x, y, z, dim), dim, x, y, z));
+  const { w, h } = bodyBox(e);
+  const ground = sim.shapes ? solidBoxes(dim, under, w, h).some((q) => q.y1 <= saved.y + 1e-4) : cellsTouching(dim, e, (id, x, y, z) => y < saved.y && collides(id, blockPerm(x, y, z, dim), dim, x, y, z));
   e.location = saved;
   e.physOnGround = landed || ground;
   if (!e.physOnGround && !inWater && e.location.y < y0) e.fallDist = (e.fallDist ?? 0) + (y0 - e.location.y);

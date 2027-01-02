@@ -43,6 +43,7 @@ function states(s, r) {
       o.direction = [2, 3, 0, 1][d(v)];
       o.occupied_bit = false;
     } else if (k === "face") o["minecraft:cardinal_direction"] = CARD[d(v)];
+    else if (k === "rail") o.rail_direction = d(v) & 1;
     else if (k === "axis") o.pillar_axis = v === "y" || !(r & 1) ? v : v === "x" ? "z" : "x";
     else if (k === "join") {
       for (const c of CARD) o["minecraft:connection_" + c] = false;
@@ -196,6 +197,32 @@ function barracks(q) {
   }
 }
 
+/** The pithead: a roof on posts over the way down into the mine, a bit of rail for the cart, and a chest for what's come up. The hole isn't in it (nor is the ground there): that's for the miners. @param {Draft} q */
+function minehead(q) {
+  const p = q.p;
+  const lies = (/** @type {string} */ a) => (/log|stem/.test(p.post) ? { axis: a } : undefined);
+  for (const z of [0, 1]) for (const x of [2, 3, 4]) q.one(x, 0, z, p.path);
+  // the posts and what lies across them, and a fence, so that nobody falls in
+  for (let y = 1; y <= 3; y++) for (const z of [1, 6]) for (const x of [1, 5]) q.one(x, y, z, p.post, lies("y"));
+  for (const z of [1, 6]) for (let x = 1; x <= 5; x++) q.one(x, 4, z, p.post, lies("x"));
+  for (const x of [1, 5]) for (let z = 2; z <= 5; z++) q.one(x, 4, z, p.post, lies("z"));
+  for (const x of [1, 5]) for (let z = 2; z <= 5; z++) q.one(x, 1, z, p.fence, { join: [N, S] });
+  for (const x of [2, 3, 4]) q.one(x, 1, 6, p.fence, { join: [E, W] });
+  // the roof
+  for (let i = 0; i < 3; i++) {
+    for (let z = 0; z <= 7; z++) q.one(i, 4 + i, z, p.roof, { climb: E });
+    for (let z = 7; z >= 0; z--) q.one(6 - i, 4 + i, z, p.roof, { climb: W });
+    if (i === 0) for (const z of [1, 6]) for (const x of [2, 3, 4]) q.one(x, 5, z, p.wall);
+  }
+  for (let z = 0; z <= 7; z++) q.one(3, 6, z, p.wall);
+  for (let z = 7; z >= 0; z--) q.one(3, 7, z, p.top, { "minecraft:vertical_half": "bottom" });
+  for (const z of [1, 6]) q.one(3, 3, z, mc("lantern"), { hanging: true });
+  q.one(0, 1, 3, mc("chest"), { face: W });
+  q.one(0, 1, 5, mc("cobblestone"), undefined, true);
+  q.one(0, 1, 6, mc("cobblestone"), undefined, true);
+  for (const z of [2, 3, 4]) q.one(6, 1, z, mc("rail"), { rail: N }, true);
+}
+
 /** What there is to build: how big it is, where its door is, its name, how many beds are in it, and how it's drawn. @type {Record<string, {w: number, d: number, door: number, tall: number, name: string, beds: number, draw: (q: Draft) => void}>} */
 export const KINDS = {
   cottage: {
@@ -216,6 +243,7 @@ export const KINDS = {
     },
   },
   barracks: { w: 13, d: 9, door: 6, tall: 7, name: "the barracks", beds: 7, draw: barracks },
+  minehead: { w: 7, d: 8, door: 3, tall: 7, name: "the mine", beds: 0, draw: minehead },
 };
 
 /** A plan as it's to stand in the world. @param {{kind: string, x: number, y: number, z: number, r: number}} at @param {Palette} p @returns {Step[]} */
@@ -234,6 +262,11 @@ function placed(steps, at) {
 }
 /** Where a house's beds are (their feet) once it stands. @param {{kind: string, x: number, y: number, z: number, r: number}} at @param {Palette} p @returns {Array<[number, number, number]>} */
 export const bedsOf = (at, p) => stand(at, p).filter((s) => s.id === p.bed).map((s) => [s.x, s.y, s.z]);
+/** A place in a plan as it lies in the world. @param {{x: number, y: number, z: number, r: number}} at @param {number} x @param {number} y @param {number} z */
+export function spot(at, x, y, z) {
+  const [dx, dz] = turn(at.r, x, z);
+  return { x: at.x + dx, y: at.y + y, z: at.z + dz };
+}
 /** Just before its door. @param {{kind: string, x: number, y: number, z: number, r: number}} at */
 export function doorstep(at) {
   const [x, z] = turn(at.r, KINDS[at.kind].door, -1);

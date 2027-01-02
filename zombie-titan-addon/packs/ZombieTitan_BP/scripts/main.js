@@ -74,6 +74,8 @@ import * as FolkUI from "./villager_ui.js";
 import "./villager_jobs.js";
 import "./villager_builder.js";
 import "./villager_guard.js";
+import "./villager_golem.js";
+import "./villager_miner.js";
 import { onAiReply as villagerReply } from "./villager_speech.js";
 import { onWeather } from "./villager_village.js";
 import { trouble } from "./util.js";

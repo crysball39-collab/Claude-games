@@ -82,6 +82,15 @@ const LINES = {
   hunt: ["Quiet now...", "There. Downwind of it.", "Sorry, old thing."],
   lead: ["Come along, now. That's it.", "This way. Good girl.", "Don't pull!"],
   found: ["Iron! Look at that!", "We've struck {what}!", "Oh, look at it shine.", "There you are, my beauty. {What}!"],
+  digHere: ["Here. I can feel it in my boots.", "This is the place. Listen to it. Hollow, and then solid.", "There's good stone under this. And under the stone... we'll see."],
+  down: ["Right. Down we go.", "Lamp, pick, lunch. Down I go.", "See you at sundown.", "Mind the third step."],
+  newWay: ["Let's try that way.", "This way. I've a feeling.", "There's nothing more in here. That way next."],
+  wet: ["Water! Stop it up, quick!", "It's dripping. We don't go any further that way."],
+  hot: ["Stop! It's glowing in there!", "It's as hot as an oven. Wall it up!"],
+  cave: ["It's hollow! Would you look at the size of that?", "There's a cave behind here. I don't like it. Close it up."],
+  wallThere: ["Somebody's built down here. Long ago. I'm not touching that.", "That's a wall. Who builds a wall down here?"],
+  hauled: ["That's a good day's digging.", "There. That's for the smith.", "My back. But look at it all!"],
+  cart: ["Mind your backs! Cart coming through!", "Roll along, you old thing."],
   foundGreen: ["Green! It's a green stone!", "Would you look at that. A green stone, as big as my thumb!"],
   houseDone: ["Finished! Who wants it?", "There. Four walls and a roof. Come and see!", "Done! And only one sore thumb."],
   wallDone: ["The wall's finished! Let them try now.", "That's the last stone. We can sleep at night."],
@@ -155,7 +164,8 @@ export function tell(v, m) {
     case "birth":
       return say([`There's a new baby ${when === "just now" ? "!" : "in the village. " + what + ", they've called it."}`, `${what} was born ${when}.`]);
     case "built":
-      return say([`They've finished ${m.w}${at}.`, `Have you seen ${m.w}${at}? It's finished.`]);
+      // (not "the barracks by the barracks")
+      return by ? say([`they've finished ${m.w}${at.includes(m.w ?? "") ? "" : at}.`]) : pick([`They've finished ${m.w}${at.includes(m.w ?? "") ? "" : at}.`, `Have you seen ${m.w}? ${/barracks|lamps/.test(m.w ?? "") ? "They're" : "It's"} finished.`]);
     case "found":
       return say([`${nameOf(m.s)} struck ${m.w} down in the mine ${when}.`, `There's ${m.w} under our feet! ${nameOf(m.s)} found it ${when}.`]);
     case "boom":

@@ -196,7 +196,7 @@ function sums(l, bad) {
 /**
  * The best place for something w wide and d deep, its front to a path: flat enough, nothing in the way, not too far out.
  * @param {any} vil @param {Land} l @param {number} w @param {number} d @param {number} door how far along its front the door is
- * @param {{far?: number, free?: any[]}} [o] free: boxes that are kept free @returns {Generator<number, {x: number, y: number, z: number, r: number} | undefined>}
+ * @param {{far?: number, free?: any[], out?: boolean}} [o] free: boxes that are kept free; out: outside the wall will do @returns {Generator<number, {x: number, y: number, z: number, r: number} | undefined>}
  */
 export function* plot(vil, l, w, d, door, o = {}) {
   const kept = o.free ?? [];
@@ -224,7 +224,7 @@ export function* plot(vil, l, w, d, door, o = {}) {
         if (++n % 300 === 0) yield 1;
         const at = { x, z, r };
         const b = boxOf(at, w, d);
-        if (wall && (b.x0 < wall.x0 + 3 || b.x1 > wall.x1 - 3 || b.z0 < wall.z0 + 3 || b.z1 > wall.z1 - 3)) continue;
+        if (wall && !o.out && (b.x0 < wall.x0 + 3 || b.x1 > wall.x1 - 3 || b.z0 < wall.z0 + 3 || b.z1 > wall.z1 - 3)) continue;
         if (bad(boxOf(at, w, d, 1)) || trodden(b)) continue;
         const cx = (b.x0 + b.x1) / 2;
         const cz = (b.z0 + b.z1) / 2;
@@ -298,6 +298,8 @@ export function* course(vil, l) {
   const add = (/** @type {number} */ x, /** @type {number} */ z, m = 3) => void (near({ x, z }) && (box = { x0: Math.min(box.x0, x - m), x1: Math.max(box.x1, x + m), z0: Math.min(box.z0, z - m), z1: Math.max(box.z1, z + m) }));
   for (const s of [...vil.beds, ...vil.sites, ...vil.bells, ...vil.doors, ...vil.gates]) add(s[0], s[2], 5);
   for (const h of vil.houses) {
+    // (a mine a good way off stays outside)
+    if ((h.kind === "minehead" || h.kind === "pit") && Math.hypot((h.x0 + h.x1) / 2 - mid.x, (h.z0 + h.z1) / 2 - mid.z) > 38) continue;
     add(h.x0, h.z0);
     add(h.x1, h.z1);
   }

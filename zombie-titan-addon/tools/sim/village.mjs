@@ -23,6 +23,7 @@ export function groundAt(x, z, o = {}) {
  */
 export function village(ow, o = {}) {
   sim.folk = true;
+  sim.shapes = true;
   const top = o.top ?? "minecraft:grass_block";
   const under = o.under ?? "minecraft:dirt";
   sim.terrain = (dim, x, y, z) => {

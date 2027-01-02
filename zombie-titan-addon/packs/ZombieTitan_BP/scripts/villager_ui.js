@@ -124,7 +124,7 @@ export function account(vil) {
   for (const v of grown) by.set(v.job, (by.get(v.job) ?? 0) + 1);
   const jobs = [...by].sort((a, b) => b[1] - a[1]).map(([j, n]) => `${n} ${n === 1 ? V.jobName(j) : many(V.jobName(j))}`).join(", ");
   const kids = people.length - grown.length;
-  const houses = vil.houses.filter((/** @type {any} */ h) => h.done);
+  const houses = vil.houses.filter((/** @type {any} */ h) => h.done && h.kind !== "minehead" && h.kind !== "pit");
   const s = vil.store;
   const out = [
     `§f${people.length} ${people.length === 1 ? "person lives" : "people live"} here:§r ${jobs || "nobody grown"}${kids ? `, ${kids} ${kids === 1 ? "child" : "children"}` : ""}.`,

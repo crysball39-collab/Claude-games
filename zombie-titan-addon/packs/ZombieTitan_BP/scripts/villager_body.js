@@ -388,7 +388,7 @@ export function* plan(v, goal, o = {}) {
   return route;
 }
 
-/** Where to go by first, if there's something in the way that's known of: a village's wall has gates (villager_guard.js). @type {{by?: (v: any, goal: any) => Vector3[] | undefined}} */
+/** Where to go by first, if there's something in the way that's known of: a village's wall has gates (villager_guard.js). @type {{by?: (v: any, goal: any, from?: Vector3) => Vector3[] | undefined}} */
 export const ways = {};
 
 /**

@@ -34,7 +34,7 @@ const flat = B.flat;
 const HOUSES = 9;
 /** The time a block takes. */
 const pace = () => (settings().fast ? 3 : 10 + rand(5));
-const palette = (/** @type {any} */ vil) => V.PALETTES[vil.biome] ?? V.PALETTES[0];
+export const palette = (/** @type {any} */ vil) => V.PALETTES[vil.biome] ?? V.PALETTES[0];
 
 // ---------------------------------------------------------------- how things stand with a block
 /** "done", "do", "leave" (something else is there now), or "blind" (can't be seen from here). @param {Dimension} dim @param {Step} s */
@@ -56,7 +56,7 @@ const palette0 = { path: "minecraft:grass_path" };
 const natural = (id) => V.ground(id) || V.litter(id) || /leaves|_log$|vine|mushroom|snow/.test(id);
 
 /** Blocks laid from one place, a few together. @param {Step[]} steps @param {number} [most] @returns {Unit[]} */
-function pieces(steps, most = 6) {
+export function pieces(steps, most = 6) {
   /** @type {Unit[]} */
   const out = [];
   /** @type {Unit | undefined} */
@@ -68,7 +68,7 @@ function pieces(steps, most = 6) {
   return out;
 }
 /** The place made ready: what grows there cleared away, the ground levelled, stone under what would hang in the air. @param {Dimension} dim @param {{x: number, y: number, z: number, r: number}} at @param {{x0: number, x1: number, z0: number, z1: number, tall: number}} o in the plan's own measures @param {string} base @returns {Generator<number, Step[]>} */
-function* ready(dim, at, o, base) {
+export function* ready(dim, at, o, base) {
   /** @type {Step[]} */
   const clear = [];
   /** @type {Step[]} */
@@ -107,8 +107,9 @@ function guardians(vil) {
 const guardiansWanted = (vil) => Math.min(3, 1 + Math.floor(Vil.folkOf(vil).length / 12) + (vil.wall?.done ? 1 : 0));
 /** A golem's iron. */
 const IRON = 8;
-/** Places kept free: the houses there are and what's being built. @param {any} vil */
-const free = (vil) => vil.houses.map((/** @type {any} */ h) => ({ x0: h.x0 - 2, x1: h.x1 + 2, z0: h.z0 - 2, z1: h.z1 + 2 }));
+/** Places kept free: the houses there are, what's being built, and the mine. @param {any} vil */
+export const free = (vil) => vil.houses.concat([vil.work, vil.mine].filter((w) => w && P.KINDS[w.kind]).map((w) => Land.boxOf(w, P.KINDS[w.kind].w, P.KINDS[w.kind].d)))
+  .map((/** @type {any} */ h) => ({ x0: h.x0 - 2, x1: h.x1 + 2, z0: h.z0 - 2, z1: h.z1 + 2 }));
 
 /** Something to build, most needed first; kept in vil.work. True if there's something. @param {any} vil @param {Land.Land} l @returns {Generator<number, boolean>} */
 function* settle(vil, l) {
@@ -246,7 +247,7 @@ function structure(vil, what) {
 const guardian = (w) => [[0, 0], [0, 1], [-1, 1], [1, 1]].map(([x, y]) => /** @type {Step} */ ({ x: w.x + x, y: w.y + y, z: w.z, id: "minecraft:iron_block" })).concat([{ x: w.x, y: w.y + 2, z: w.z, id: "minecraft:carved_pumpkin", states: { "minecraft:cardinal_direction": "south" } }]);
 
 /** The next piece for somebody: the first that nobody's at, or one near it that's handier. @param {any} v @param {any} site @returns {Unit | undefined} */
-function next(v, site) {
+export function next(v, site) {
   const now = system.currentTick;
   const l = v.entity.location;
   // (a house goes up row by row; along a wall each goes on where it is)
@@ -404,7 +405,7 @@ const eyeTo = (/** @type {any} */ v, /** @type {Vector3} */ p) => {
   return Math.hypot(p.x + 0.5 - l.x, p.y + 0.5 - l.y - Body.EYE, p.z + 0.5 - l.z);
 };
 /** One piece of it, block by block. How many it laid. @param {any} v @param {any} site @param {Unit} u @returns {Generator<number | undefined, number>} */
-function* piece(v, site, u) {
+export function* piece(v, site, u) {
   const vil = v.vil;
   const dim = v.entity.dimension;
   const now = system.currentTick;
@@ -419,7 +420,7 @@ function* piece(v, site, u) {
   }
   const far = first.inner ? 2.4 : 5.2;
   if (eyeTo(v, first) > far || inWay(v, first).some((e) => e.id === v.id)) {
-    const goal = first.inner ? { x: first.x, y: vil.work.y + 1, z: first.z, r: 1.5 } : { x: first.x, z: first.z, r: 2.6 };
+    const goal = first.inner ? { x: first.x, y: site.of.y + 1, z: first.z, r: 1.5 } : { x: first.x, z: first.z, r: 2.6 };
     yield* Body.goTo(v, goal, { tries: 1, near: true, speed: SPEED.walk, nodes: 1800, until: () => !first.inner && eyeTo(v, first) < 4.4 && flat(v.entity.location, H.mid(first)) > 1.4 });
   }
   // (out of its reach from where it can get to: it tries again from elsewhere, and in the end throws it up)
@@ -459,7 +460,7 @@ function* piece(v, site, u) {
     if (s.and) H.lay(v, s.and, s.and);
     n++;
     site.laid++;
-    if (vil.work) vil.work.done = Math.min(vil.work.total, site.laid);
+    site.of.done = Math.min(site.of.total, site.laid);
     yield pace();
   }
   u.done = true;

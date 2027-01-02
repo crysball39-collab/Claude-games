@@ -68,10 +68,9 @@ export function gates(vil) {
 /** @param {any} vil @param {{x: number, z: number}} p */
 const within = (vil, p) => p.x > vil.wall.x0 && p.x < vil.wall.x1 + 1 && p.z > vil.wall.z0 && p.z < vil.wall.z1 + 1;
 // whoever's going in or out goes by a gate
-Body.ways.by = (v, goal) => {
+Body.ways.by = (v, goal, l = v.entity.location) => {
   const g = gates(v.vil);
   if (!g) return undefined;
-  const l = v.entity.location;
   const inside = within(v.vil, l);
   if (inside === within(v.vil, goal)) return undefined;
   const far = (/** @type {any} */ q) => flat(q.at, l) + flat(q.at, goal);

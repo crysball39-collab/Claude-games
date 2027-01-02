@@ -49,7 +49,7 @@ export function* smash(v, p, ticks = 24) {
     Body.lookAt(v, m, 14, 2);
     Body.swing(v);
     noise(dim, "hit", id, p, 0.3);
-    yield 7;
+    yield Math.min(7, ticks - t);
   }
   return gone(dim, p);
 }
