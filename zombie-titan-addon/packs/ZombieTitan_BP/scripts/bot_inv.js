@@ -456,6 +456,6 @@ export const JUNK = [
 export function summary(bot, max = 12) {
   const tally = new Map();
   for (const { item } of stacks(bot)) tally.set(item.typeId, (tally.get(item.typeId) ?? 0) + item.amount);
-  const parts = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(([id, k]) => `${k} ${D.bare(id).replace(/_/g, " ")}`);
+  const parts = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(([id, k]) => `${k} ${D.bare(id).replace(/^zt:/, "").replace(/_/g, " ")}`);
   return parts.join(", ") || "nothing";
 }

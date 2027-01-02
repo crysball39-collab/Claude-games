@@ -54,6 +54,7 @@ export const SOURCES = {
   [m("ancient_debris")]: { blocks: list("ancient_debris"), y: 15, dim: "minecraft:nether" },
   [m("string")]: { blocks: list("web") },
   [m("end_stone")]: { blocks: list("end_stone"), dim: "minecraft:the_end" },
+  "zt:ghost_pepper": { blocks: list("zt:ghost_pepper_plant"), dim: "minecraft:nether" },
   [m("wheat_seeds")]: { blocks: list("short_grass", "tall_grass") },
 };
 /** Mobs that drop an item. */
@@ -106,7 +107,7 @@ export function doing(bot, what) {
   bot.doing = what;
 }
 /** "minecraft:iron_ingot" -> "iron ingot" @param {string} id */
-export const nice = (id) => D.bare(String(id)).replace(/_/g, " ");
+export const nice = (id) => D.bare(String(id)).replace(/^zt:/, "").replace(/_/g, " ");
 
 // ---------------------------------------------------------------- obtain
 /**
@@ -133,7 +134,7 @@ function* seeTo(bot, want, n, o) {
   // a better one of the same tool will do
   if (n === 1 && !o.exact && hasAsGood(bot, id)) return true;
   if (depth > 9 || timeUp(o)) return false;
-  const sub = { depth: depth + 1, deadline: o.deadline ?? system.currentTick + 36000, just: o.just };
+  const sub = { depth: depth + 1, deadline: o.deadline ?? system.currentTick + 36000, just: o.just, of: id };
   if (depth === 0) doing(bot, "getting " + some(n, id));
   if (yield* fromStash(bot, id, n)) return true;
   if (id === "planks") return yield* makePlanks(bot, n, sub);
@@ -171,7 +172,10 @@ function* seeTo(bot, want, n, o) {
   }
   if (id === m("obsidian")) return yield* getObsidian(bot, n, sub);
   const rec = D.recipeFor(id);
-  if (rec && !NO_CRAFT.has(id)) {
+  // (nuggets for something else come out of an ingot it has: it doesn't get one for them, and not when they're for the ingot)
+  const ingot = id.replace(/_nugget$/, "_ingot");
+  const loop = ingot !== id && depth > 0 && (o.of === ingot || !Inv.has(bot, ingot));
+  if (rec && !NO_CRAFT.has(id) && !loop) {
     if (yield* craftUp(bot, rec, n, sub)) return true;
   }
   if (SMELT_FROM[id]) {

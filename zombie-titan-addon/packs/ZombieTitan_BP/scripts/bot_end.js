@@ -243,14 +243,15 @@ function* breakCrystal(bot, c) {
   const dim = bot.entity.dimension;
   const at = { ...c.location };
   bot.skipCrystals ??= new Set();
-  if (C.canShoot(bot)) {
+  // (a slingshot doesn't get up there)
+  if (C.canShoot(bot, 40)) {
     G.doing(bot, "shooting the End crystals");
     const ok = yield* S.goTo(bot, { x: Math.floor(at.x), z: Math.floor(at.z), r: 12, test: (x, y, z) => {
       const d = Math.hypot(x - at.x, z - at.z);
       return d >= 10 && d <= 22 && y < at.y - 4;
     } }, { tries: 2, maxNodes: 2000 });
     if (ok && Sense.clearSight(dim, B.eye(bot), { x: at.x, y: at.y + 1, z: at.z })) {
-      for (let k = 0; k < 6 && c.isValid && C.canShoot(bot); k++) {
+      for (let k = 0; k < 6 && c.isValid && C.canShoot(bot, 40); k++) {
         yield* C.shoot(bot, c);
         yield* S.wait(10);
       }
@@ -272,7 +273,7 @@ function* breakCrystal(bot, c) {
   for (const p of S.findBlocks(dim, at, [m("iron_bars")], 2, 2).slice(0, 4)) {
     if (B.dist(B.eye(bot), p) < 4.5) yield* S.mineBlock(bot, p, { noCollect: true, pathing: true });
   }
-  if (C.canShoot(bot)) yield* C.shoot(bot, c, { draw: 12 });
+  if (C.canShoot(bot, B.dist(c.location, B.eye(bot)))) yield* C.shoot(bot, c, { draw: 12 });
   else {
     C.armUp(bot);
     for (let k = 0; k < 20 && c.isValid; k++) {
@@ -333,7 +334,8 @@ export function* dragonFight(bot) {
     }
     // wait by the fountain for it to land, shooting when it comes near
     if (B.flat(bot.entity.location, f) > 12) yield* S.goTo(bot, { x: f.x + 7, z: f.z, r: 4 }, { tries: 1, maxNodes: 1500 });
-    if (C.canShoot(bot) && B.dist(d.location, bot.entity.location) < 40) yield* C.shoot(bot, d);
+    const off = B.dist(d.location, bot.entity.location);
+    if (off < 40 && C.canShoot(bot, off + 3)) yield* C.shoot(bot, d);
     else {
       B.lookAtEntity(bot, d, 20, 2);
       yield* S.wait(20);

@@ -90,6 +90,13 @@ says("gilded", "guilded gildid gildded gilden gildet guilted");
 says("extractor", "extracter extracto extracktor exctractor extactor");
 says("osmatron", "osmotron osmatrom osmotrom osmatrn osmatren osmaton osmatorn osmatran ozmatron");
 says("blight", "blite blyte bligth blihgt");
+says("asmodeus", "asmodeous asmodius asmodus asmodues asmodeos asmodaeus asmodeuse asmodeu asmodeaus asmedeus asmadeus asmodes azmodeus osmodeus");
+says("misery", "mysery misary missery miserey");
+says("astaroth", "asteroth astaroh astorath astarot");
+says("grell", "grel"), says("trite", "tryte");
+says("slingshot", "slingshoot slinghot slingsot slingshit slingshott slinshot sligshot slingshots");
+says("pepper", "peper peppr papper pepers pepperz");
+says("ricochet", "richochet ricochete ricoshet richocet ricochette ricoche");
 says("serpent", "serpant serpint serpents sepent");
 says("nether", "neter nethr neather neither");
 says("village", "vilage villige villige villege");
@@ -295,6 +302,8 @@ const call = (id, ways) => {
   call("noteblock", "note block,noteblock");
   call("brick_block", "brick block");
   call("hay_block", "hay,hay bale,hay block");
+  call("zt:slingshot", "slingshot,sling shot,sling");
+  call("zt:ghost_pepper", "ghost pepper,blue pepper,pepper,spicy pepper");
   for (const x of ["gold", "diamond", "emerald", "lapis", "redstone"]) call(x + "_block", `${x} block,block of ${x}`);
 }
 /** Gear, by what it is (any material). */
@@ -410,7 +419,7 @@ for (const id of ("husk drowned stray bogged witch slime enderman blaze ghast wi
   "warden wither ender_dragon hoglin zoglin piglin shulker magma_cube breeze creaking cow pig sheep chicken rabbit wolf horse cat fox bee iron_golem snow_golem bat squid goat " +
   "zt:zombie_titan zt:skeleton_titan zt:creeper_titan zt:spider_titan zt:omegafish zt:necromancer_titan zt:ultima_iron_golem zt:crabulon zt:shroomy_crab zt:dread_lich zt:dread_knight " +
   "zt:necromancer zt:figure zt:seek zt:rush zt:ambush zt:shroom_zombie zt:shroom_skeleton zt:radiation_zombie zt:radioactive_skeleton zt:radioactive_creeper " +
-  "zt:lava_serpent zt:soul_lava_serpent zt:magmatizm zt:soul_magmatizm zt:mini_shard zt:soul_mini_shard zt:osmatron piglin_brute").split(" ")) {
+  "zt:lava_serpent zt:soul_lava_serpent zt:magmatizm zt:soul_magmatizm zt:mini_shard zt:soul_mini_shard zt:osmatron zt:asmodeus zt:trite zt:astaroth zt:grell zt:grigori piglin_brute").split(" ")) {
   mob(id, id.replace(/^zt:/, "").replace(/_/g, " "));
 }
 mob("villager_v2 villager wandering_trader", "villager,trader,wandering trader");
@@ -425,6 +434,7 @@ mob("zt:lava_serpent zt:soul_lava_serpent", "lava serpent,serpent,lava snake,lav
 mob("zt:soul_lava_serpent", "soul lava serpent,soul serpent,blue serpent,blue lava serpent,soul lava snake,soul snake");
 mob("zt:magmatizm", "magmatizm,magma boss,shard boss,lava boss");
 mob("zt:osmatron", "osmatron,brain boss,brain monster,brain titan,giant brain");
+mob("zt:asmodeus", "asmodeus,demonic mastermind,mastermind,demon boss,demon titan");
 mob("zt:soul_magmatizm", "soul magmatizm,blue magmatizm,soul magma boss,soul lava boss,soul shard boss,soul boss,blue magma boss");
 mob("zt:mini_shard zt:soul_mini_shard", "mini shard,shard minion,mini shard minion");
 mob("zt:soul_mini_shard", "soul mini shard,mini soul shard,blue mini shard,soul shard minion,soul shard");

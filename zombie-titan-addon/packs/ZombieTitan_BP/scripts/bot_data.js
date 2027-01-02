@@ -186,6 +186,7 @@ zrule("osmatronated_block_base|osmate_brick|osmatron_trials_keyhole|obsidian_bri
 // (nor Asmodeus's altar, or his arena; his green fire's no more in the way than any other)
 zrule("asmodeus_keyhole|demonstone_tile|demonstone_brick|demon_crystal", { h: -1, drop: null });
 zrule("hellfire", { h: 0, kind: "pass", drop: null });
+zrule("ghost_pepper_plant", { h: 0, kind: "pass", drop: ore("zt:ghost_pepper", 1, 2, false), natural: true });
 
 /** A block from a newer Minecraft that no rule names: plants and such are walked through, the rest is solid. */
 const PLANTISH = /(grass|fern|flower|blossom|bush|petals|sprout|roots$|lichen|sapling|propagule|seagrass|kelp|_coral$|coral_fan|pickle|moss_carpet|torch|_crop$|_stem$|_bud$|vine)/;
@@ -291,7 +292,7 @@ export function repairMaterial(id) {
   const own = (OWN_TOOL.exec(id) ?? OWN_ARMOR.exec(id))?.[1];
   if (own) return OWN_GEAR[own].mends;
   const m = /^minecraft:(wooden|stone|iron|golden|diamond|netherite|leather|chainmail)_/.exec(id);
-  if (!m) return id === "minecraft:shield" ? "planks" : id === "minecraft:elytra" ? "minecraft:phantom_membrane" : undefined;
+  if (!m) return id === "minecraft:shield" ? "planks" : id === "minecraft:elytra" ? "minecraft:phantom_membrane" : id === "zt:slingshot" ? "minecraft:leather" : undefined;
   return { wooden: "planks", stone: "stone_tool", iron: "minecraft:iron_ingot", golden: "minecraft:gold_ingot",
     diamond: "minecraft:diamond", netherite: "minecraft:netherite_ingot", leather: "minecraft:leather",
     chainmail: "minecraft:iron_ingot" }[m[1]];
@@ -345,9 +346,10 @@ export const FOOD = {
   rotten_flesh: [4, 0.1], cookie: [2, 0.1], melon_slice: [2, 0.3], sweet_berries: [2, 0.1], cooked_cod: [5, 0.6],
   cooked_salmon: [6, 0.8], cod: [2, 0.1], salmon: [2, 0.1], pumpkin_pie: [8, 0.3], beetroot: [1, 0.6], dried_kelp: [1, 0.3],
   cooked_rabbit: [5, 0.6], rabbit: [3, 0.3], mushroom_stew: [6, 0.6], beetroot_soup: [6, 0.6], rabbit_stew: [10, 0.6],
+  "zt:ghost_pepper": [2, 0.3],
 };
 /** Foods a Player only eats when there's nothing else (they make you ill, or are too precious). */
-export const BAD_FOOD = new Set(["rotten_flesh", "chicken", "golden_apple", "enchanted_golden_apple", "spider_eye", "pufferfish", "poisonous_potato"]);
+export const BAD_FOOD = new Set(["rotten_flesh", "chicken", "golden_apple", "enchanted_golden_apple", "spider_eye", "pufferfish", "poisonous_potato", "zt:ghost_pepper"]);
 
 /** Ticks of furnace fuel. */
 export const FUEL = {
@@ -435,6 +437,8 @@ recipe("flint_and_steel", 1, { iron_ingot: 1, flint: 1 });
 recipe("shield", 1, { planks: 6, iron_ingot: 1 }, true);
 recipe("bow", 1, { stick: 3, string: 3 }, true);
 recipe("arrow", 4, { flint: 1, stick: 1, feather: 1 }, true);
+recipe("zt:slingshot", 1, { stick: 1, string: 1, leather: 1 });
+for (const x of ["copper", "iron", "gold"]) recipe(x + "_nugget", 9, { [x + "_ingot"]: 1 });
 recipe("blaze_powder", 2, { blaze_rod: 1 });
 recipe("ender_eye", 1, { ender_pearl: 1, blaze_powder: 1 });
 recipe("paper", 3, { sugar_cane: 3 }, true);

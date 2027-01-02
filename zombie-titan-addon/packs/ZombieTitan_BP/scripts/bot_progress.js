@@ -10,6 +10,7 @@
 import { system, world } from "@minecraft/server";
 import * as B from "./bot_body.js";
 import * as Build from "./bot_build.js";
+import * as C from "./bot_combat.js";
 import * as D from "./bot_data.js";
 import * as End from "./bot_end.js";
 import * as G from "./bot_gather.js";
@@ -19,6 +20,7 @@ import * as S from "./bot_skills.js";
 import * as St from "./bot_stations.js";
 import * as W from "./bot_world.js";
 import * as Gilded from "./gilded.js";
+import * as Sling from "./slingshot.js";
 
 const m = D.mc;
 const OW = "minecraft:overworld";
@@ -116,6 +118,10 @@ export const STEPS = [
   // (while it's in the quarry its first tools came from, for the meat and the iron to come)
   { id: "furnace", say: "making a furnace", need: (b) => !hasOrHome(b, m("furnace")) && !oneNear(b, m("furnace")), go: (b) => G.obtain(b, m("furnace")) },
   { id: "food", up: true, say: "getting food", need: (b) => foodCount(b) < 5, go: (b) => G.getFood(b, 7, {}) },
+  // (with what it happens to have: it doesn't go hunting for it)
+  { id: "slingshot", up: true, say: "making a slingshot", need: (b) => !Inv.has(b, m("bow")) && !Inv.has(b, Sling.ITEM) && Inv.has(b, m("string")) && Inv.has(b, m("leather")), go: (b) => G.obtain(b, Sling.ITEM), cool: 6000 },
+  { id: "nuggets", up: true, say: "making ammo for its slingshot", need: (b) => Inv.has(b, Sling.ITEM) && !Inv.has(b, m("bow")) && !C.canShoot(b) &&
+    (Inv.has(b, m("copper_ingot")) || Inv.count(b, m("iron_ingot")) > 3), go: (b) => G.obtain(b, m(Inv.has(b, m("copper_ingot")) ? "copper_nugget" : "iron_nugget"), 9), cool: 2400 },
   { id: "torches", say: "making torches", need: (b) => Inv.count(b, m("torch")) < 8, go: (b) => G.obtain(b, m("torch"), 20), cool: 4800 },
   { id: "iron", say: "getting iron", need: (b) => G.pickTier(b) < 3, go: (b) => G.obtain(b, m("iron_pickaxe")) },
   { id: "iron_sword", say: "making an iron sword", need: (b) => swordTier(b) < 3, go: (b) => G.obtain(b, m("iron_sword")) },

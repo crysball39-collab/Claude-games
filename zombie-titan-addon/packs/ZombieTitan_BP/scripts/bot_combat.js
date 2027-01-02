@@ -4,7 +4,8 @@
 // only be hurt twice a second) and follows up as the mob is knocked back, or steps back when
 // several press it, jumps for critical hits, runs zigzag at a skeleton so its arrows go by,
 // raises its shield against shots, blasts and heavy blows, hits a creeper and is gone before it
-// goes off, shoots its bow at what it can't reach (and leads a moving target), pillars up out of
+// goes off, shoots its bow at what it can't reach (and leads a moving target; without one, a
+// slingshot), eats a Ghost Pepper before a fight that's worth it, pillars up out of
 // the reach of a crowd and hits it from up there, keeps back from the lava when there's a Lava
 // Serpent in it, and runs when a fight goes badly.
 import { system } from "@minecraft/server";
@@ -15,6 +16,12 @@ import * as P from "./bot_path.js";
 import * as Bullets from "./bullets.js";
 import * as Sense from "./bot_senses.js";
 import * as S from "./bot_skills.js";
+import * as Enchants from "./enchants.js";
+import { fireproof } from "./fires.js";
+import * as Pepper from "./pepper.js";
+import * as Sling from "./slingshot.js";
+import { stuck } from "./stuck.js";
+import { tooGreat } from "./stun.js";
 import * as U from "./util.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
@@ -25,9 +32,9 @@ export const REACH = 3;
 export const RANGED = new Set(["minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:pillager", "minecraft:blaze",
   "minecraft:ghast", "minecraft:witch", "minecraft:breeze", "minecraft:shulker", "minecraft:parched", "minecraft:evocation_illager",
   "zt:skeleton_minion", "zt:shroom_skeleton", "zt:radioactive_skeleton", "zt:armored_skeleton", "zt:dread_skeleton",
-  "zt:necromancer", "zt:necromancer_minion", "zt:lava_serpent", "zt:soul_lava_serpent"]);
+  "zt:necromancer", "zt:necromancer_minion", "zt:lava_serpent", "zt:soul_lava_serpent", "zt:grell"]);
 /** Mobs a sword can't reach: bow work. */
-export const FLYING = new Set(["minecraft:ghast", "minecraft:phantom", "minecraft:ender_dragon", "minecraft:ender_crystal"]);
+export const FLYING = new Set(["minecraft:ghast", "minecraft:phantom", "minecraft:ender_dragon", "minecraft:ender_crystal", "zt:grigori"]);
 const UNDEAD = /zombie|husk|drowned|skeleton|stray|wither|phantom|zoglin|bogged|zombified/;
 const ARTHROPOD = /spider|silverfish|endermite|bee$/;
 /** half width, height */
@@ -41,6 +48,7 @@ const SIZE = {
   "zt:dread_knight": [0.42, 2.5], "zt:necromancer": [0.35, 2.3], "zt:dread_lich": [0.45, 3.2], "zt:crabulon": [4.5, 6], "zt:shroomy_crab": [0.4, 0.55],
   "zt:spider_minion": [0.7, 0.9], "zt:silverfish_minion": [0.3, 0.4], "zt:iron_golem_minion": [0.7, 2.9],
   "zt:lava_serpent": [2.2, 3.1], "zt:soul_lava_serpent": [2.5, 3.5], "zt:mini_shard": [0.45, 1.5], "zt:soul_mini_shard": [0.5, 1.7],
+  "zt:trite": [0.65, 0.8], "zt:astaroth": [1.2, 3.4], "zt:grell": [0.6, 2], "zt:grigori": [0.45, 0.8],
 };
 /** How high up to aim at it, where that isn't its middle (a Lava Serpent's is under the lava). */
 const MARK = { "zt:lava_serpent": 2.5, "zt:soul_lava_serpent": 2.8 };
@@ -51,6 +59,7 @@ const BLOW = {
   "minecraft:zombie_pigman": 5, "minecraft:zombified_piglin": 5, "minecraft:piglin": 5,
   "zt:dread_knight": 11, "zt:zombie_minion": 5, "zt:dread_zombie": 4, "zt:radiation_zombie": 4, "zt:shroom_zombie": 4, "zt:iron_golem_minion": 12, "zt:necromancer": 6,
   "zt:lava_serpent": 8, "zt:soul_lava_serpent": 16, "zt:mini_shard": 4, "zt:soul_mini_shard": 9,
+  "zt:trite": 7, "zt:grell": 8, "zt:grigori": 6,
 };
 /** Experience a player gets for a kill. */
 export function killXp(typeId) {
@@ -205,9 +214,9 @@ export function hit(bot, t, now) {
 /**
  * Where to point to hit `to` with an arrow at `speed` blocks a tick: the pitch (degrees, up is
  * negative as for heads) that drops the arrow onto it, allowing for gravity and drag.
- * @param {Vector3} from @param {Vector3} to @param {number} speed
+ * @param {Vector3} from @param {Vector3} to @param {number} speed @param {number} [falls] how much faster it falls each tick
  */
-export function aim(from, to, speed = 3) {
+export function aim(from, to, speed = 3, falls = 0.05) {
   const dx = to.x - from.x;
   const dz = to.z - from.z;
   const dh = Math.hypot(dx, dz);
@@ -222,7 +231,7 @@ export function aim(from, to, speed = 3) {
       y += vy;
       if (x >= dh) return { y, t };
       vx *= 0.99;
-      vy = vy * 0.99 - 0.05;
+      vy = vy * 0.99 - falls;
       if (vx < 0.05) break;
     }
     return { y: -1e9, t: 200 };
@@ -330,12 +339,13 @@ export function* outOfReach(bot, t) {
   return true;
 }
 
-/** Would an arrow at t get there: nothing in its way? @param {any} bot @param {Entity} t */
-export function lineOfFire(bot, t) {
+/** Would an arrow at t get there (or what its slingshot shoots): nothing in its way? @param {any} bot @param {Entity} t @param {Shooter} [gun] */
+export function lineOfFire(bot, t, gun = BOW) {
   const eye = B.eye(bot);
   const to = centre(t);
   const len = B.dist(eye, to);
-  const a = aim(eye, to, 3);
+  const a = aim(eye, to, gun.speed, gun.falls);
+  const drop = gun.falls / (2 * gun.speed * gun.speed);
   if (!a.ok) return false;
   const dim = bot.entity.dimension;
   const h = Math.hypot(to.x - eye.x, to.z - eye.z) || 1;
@@ -343,7 +353,7 @@ export function lineOfFire(bot, t) {
   for (let d = 0.8; d < len - 0.6; d += 0.7) {
     // (the way an arrow goes: up a little, then down)
     const f = (d / len) * h;
-    const p = { x: Math.floor(eye.x + ((to.x - eye.x) / h) * f), y: Math.floor(eye.y - 0.1 + Math.tan(a.pitch) * f - 0.0028 * f * f),
+    const p = { x: Math.floor(eye.x + ((to.x - eye.x) / h) * f), y: Math.floor(eye.y - 0.1 + Math.tan(a.pitch) * f - drop * f * f),
       z: Math.floor(eye.z + ((to.z - eye.z) / h) * f) };
     const k = `${p.x},${p.y},${p.z}`;
     if (k === last) continue;
@@ -353,22 +363,44 @@ export function lineOfFire(bot, t) {
   return true;
 }
 
-/** Has it a bow and arrows? @param {any} bot */
-export function canShoot(bot) {
-  return Inv.has(bot, "minecraft:bow") && Inv.has(bot, "minecraft:arrow");
+/**
+ * What it shoots with: how fast that flies (blocks a tick) and how much faster it falls each tick, how long it's drawn (ticks), and how
+ * many it has; ammo: a slingshot's.
+ * @typedef {{ item: string, speed: number, falls: number, draw: number, rounds: number, ammo?: Sling.Ammo }} Shooter
+ */
+/** @type {Shooter} */
+const BOW = { item: "minecraft:bow", speed: 3, falls: 0.05, draw: 20, rounds: 0 };
+/**
+ * Its bow, if it has arrows; or else a slingshot, with what hits hardest of the ammo that gets so far. (Resin only holds them: that's for
+ * whoever's coming at it on foot, and isn't stuck yet.)
+ * @param {any} bot @param {number} [far] @param {Entity} [t] whom it means to shoot @returns {Shooter | undefined}
+ */
+export function shooter(bot, far = 0, t) {
+  const rounds = Inv.count(bot, "minecraft:arrow");
+  if (rounds && Inv.has(bot, "minecraft:bow")) return { ...BOW, rounds };
+  if (!Inv.has(bot, Sling.ITEM)) return undefined;
+  const has = Sling.AMMO.filter((a) => a.flat >= far && Inv.has(bot, a.item));
+  const hold = t && /^(?:melee|boom)$/.test(styleOf(t.typeId)) && !stuck(t) && !tooGreat(t) ? has.find((a) => a.stick) : undefined;
+  const ammo = hold ?? has.filter((a) => !a.stick).sort((a, b) => b.damage - a.damage)[0];
+  return ammo && { item: Sling.ITEM, speed: ammo.speed, falls: ammo.falls, draw: Sling.CFG.draw, rounds: Inv.count(bot, ammo.item), ammo };
+}
+/** Has it something to shoot with (that gets so far)? @param {any} bot @param {number} [far] */
+export function canShoot(bot, far = 0) {
+  return !!shooter(bot, far);
 }
 
 /**
- * Draw the bow, aim (leading a moving target) and loose an arrow. True if it shot. Wary, it
+ * Draw the bow (or its slingshot), aim (leading a moving target) and let go. True if it shot. Wary, it
  * lets the draw go when it sees something coming at it (to get its shield up), or when `stop` says
  * so; with `dodge` (which side it's going) it steps to the side while it draws.
  * @param {any} bot @param {Entity} t @param {{draw?: number, wary?: boolean, dodge?: {side: number}, stop?: () => boolean}} [o]
  */
 export function* shoot(bot, t, o = {}) {
-  if (!canShoot(bot) || !Inv.hold(bot, "minecraft:bow")) return false;
+  const gun = shooter(bot, B.dist(B.eye(bot), centre(t)), t);
+  if (!gun || !Inv.hold(bot, gun.item)) return false;
   B.stop(bot);
   B.setUse(bot, 2);
-  const draw = o.draw ?? 20;
+  const draw = gun.ammo ? gun.draw : o.draw ?? gun.draw;
   for (let i = 0; i < draw; i++) {
     if (!alive(t) || (o.wary && incoming(bot)) || o.stop?.()) {
       B.setUse(bot, 0);
@@ -403,17 +435,25 @@ export function* shoot(bot, t, o = {}) {
   } catch {
     /* ignore */
   }
-  let a = aim(eye, target, 3);
+  let a = aim(eye, target, gun.speed, gun.falls);
   // lead it: where it will be when the arrow gets there
   for (let k = 0; k < 2; k++) {
     target = { x: centre(t).x + v.x * a.ticks, y: centre(t).y + (FLYING.has(t.typeId) ? v.y * a.ticks : 0), z: centre(t).z + v.z * a.ticks };
-    a = aim(eye, target, 3);
+    a = aim(eye, target, gun.speed, gun.falls);
   }
   const yaw = Math.atan2(-(target.x - eye.x), target.z - eye.z);
   const dir = { x: -Math.sin(yaw) * Math.cos(a.pitch), y: Math.sin(a.pitch), z: Math.cos(yaw) * Math.cos(a.pitch) };
   const dim = e.dimension;
+  const from = { x: eye.x + dir.x * 0.8, y: eye.y - 0.1 + dir.y * 0.8, z: eye.z + dir.z * 0.8 };
+  if (gun.ammo) {
+    Sling.loose(e, gun.ammo, from, U.norm({ x: dir.x + U.rand(-0.008, 0.008), y: dir.y + U.rand(-0.008, 0.008), z: dir.z + U.rand(-0.008, 0.008) }), Enchants.read(Inv.held(bot)));
+    B.swing(bot);
+    Inv.take(bot, gun.ammo.item, 1);
+    if (Inv.wearHeld(bot, 1) === "broke") S.onToolBroke(bot, Sling.ITEM);
+    return true;
+  }
   try {
-    const arrow = dim.spawnEntity("minecraft:arrow", { x: eye.x + dir.x * 0.8, y: eye.y - 0.1 + dir.y * 0.8, z: eye.z + dir.z * 0.8 });
+    const arrow = dim.spawnEntity("minecraft:arrow", from);
     const p = arrow.getComponent("minecraft:projectile");
     if (p) {
       p.owner = e;
@@ -456,6 +496,10 @@ function hasShield(bot) {
 const styleOf = (id) => (Sense.CREEPERS.has(id) ? "boom" : FLYING.has(id) ? "fly" : RANGED.has(id) ? "shoot" : "melee");
 const halfOf = (id) => SIZE[id]?.[0] ?? 0.3;
 const blowOf = (id) => BLOW[id] ?? 3;
+
+/** Is this a fight worth a Ghost Pepper: several of them, or one that hits hard or takes a while, and that burns? @param {any} bot @param {Entity} t @param {Foe[]} foes */
+const peppery = (bot, t, foes) => Inv.has(bot, Pepper.ITEM) && !Pepper.spicy(bot.entity) && !bot.inWater && !fireproof(t) && !hot(bot, t.location) &&
+  (foes.length > 1 || blowOf(t.typeId) >= 6 || hpOf(t) > 30);
 
 /** Is there water there? @param {any} bot @param {Vector3} p */
 const wet = (bot, p) => /water/.test(B.idAt(bot.entity.dimension, p));
@@ -795,7 +839,7 @@ export function* fight(bot, t, o = {}) {
       }
       const underFire = now - Math.max(bot.shotAt ?? -1e9, bot.blockedAt ?? -1e9) < 100;
       // shot at by something it can't catch (across water) and can't shoot back at: out of there
-      if (battle && how === "shoot" && underFire && reach > REACH + 0.5 && now - st.gain > (bot.inWater ? 60 : 110) && !canShoot(bot)) {
+      if (battle && how === "shoot" && underFire && reach > REACH + 0.5 && now - st.gain > (bot.inWater ? 60 : 110) && !canShoot(bot, reach)) {
         // (not when it guards someone: it stays with them)
         if (bot.ward && now - bot.ward.at < 40) return "lost";
         bot.cautious = true;
@@ -876,6 +920,13 @@ export function* fight(bot, t, o = {}) {
         } else if (bot.use === 3 && !bot.reflexUntil) B.setUse(bot, 0);
       }
 
+      // ---- a Ghost Pepper first, while there's still time to eat it
+      if (battle && !o.until && i % 5 === 0 && how !== "boom" && foes.every((f) => f.how !== "shoot" && B.dist(f.e.location, l) > 7) && peppery(bot, t, foes)) {
+        if (yield* S.eat(bot, Pepper.ITEM)) armUp(bot);
+        yield;
+        continue;
+      }
+
       // ---- the bow: at what's out of a sword's reach, or still a way off
       const crowd = foes.some((f) => f.e.id !== t.id && f.how !== "shoot" && f.how !== "fly" && B.dist(f.e.location, l) < 6);
       const thrower = id === "minecraft:blaze" || id === "minecraft:ghast";
@@ -883,7 +934,7 @@ export function* fight(bot, t, o = {}) {
       // (a Lava Serpent, in the lava: with no bow, away from there; and with one, out of its reach
       // when it rears up, or its tail does)
       const molten = battle && how === "shoot" && reach > REACH && hot(bot, t.location);
-      if (molten && !canShoot(bot)) {
+      if (molten && !canShoot(bot, scorch(id))) {
         if (bot.ward && now - bot.ward.at < 40) return "lost";
         bot.cautious = true;
         bot.ignore.set(t.id, now + 300);
@@ -905,9 +956,10 @@ export function* fight(bot, t, o = {}) {
         yield;
         continue;
       }
-      if (reach > REACH && !o.until && canShoot(bot) && !(crowd && !thrower) && !st.lit.size &&
-          (how === "fly" || thrower || molten || o.bow || high || (reach > 5 && how === "boom") || (battle && how === "shoot" && reach > (bot.inWater ? 4 : 7)) ||
-            (battle && reach > 8 && how === "melee" && Inv.count(bot, "minecraft:arrow") >= 8))) {
+      const gun = reach > REACH && !o.until && !(crowd && !thrower) && !st.lit.size ? shooter(bot, reach, t) : undefined;
+      // (a slingshot's drawn sooner)
+      if (gun && (how === "fly" || thrower || molten || o.bow || high || (reach > 5 && how === "boom") || (battle && how === "shoot" && reach > (bot.inWater ? 4 : 7)) ||
+            (battle && how === "melee" && (gun.ammo ? reach > 5.5 : reach > 8 && gun.rounds >= 8)))) {
         // (its shield up to what they throw, and the bow in the seconds between)
         const shield = hasShield(bot);
         if (shield && how !== "melee" && (incoming(bot) || (thrower && now - Math.max(bot.blockedAt ?? -1e9, bot.shotAt ?? -1e9) < 14))) {
@@ -916,7 +968,7 @@ export function* fight(bot, t, o = {}) {
           yield;
           continue;
         }
-        if (lineOfFire(bot, t)) {
+        if (lineOfFire(bot, t, gun)) {
           if (yield* shoot(bot, t, { draw: thrower ? 16 : 20, wary: shield && how !== "melee", dodge: how !== "melee" && how !== "boom" ? st : undefined, stop: molten ? near : undefined })) st.shots++;
           armUp(bot);
           yield;

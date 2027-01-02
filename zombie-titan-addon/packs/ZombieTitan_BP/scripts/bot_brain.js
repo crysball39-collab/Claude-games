@@ -236,7 +236,7 @@ function flee(bot) {
   // a Lava Serpent rearing up, or its tail coming out of the lava: out of its reach, whatever else
   // it's doing (shooting at it, it sees to that by itself)
   const serpent = C.scorcher(bot);
-  if (serpent && !(bot.task?.name === "fight" && C.canShoot(bot))) return { name: "flee", prio: PRIO.flee, ttl: 100, gen: () => C.outOfReach(bot, serpent) };
+  if (serpent && !(bot.task?.name === "fight" && C.canShoot(bot, 17))) return { name: "flee", prio: PRIO.flee, ttl: 100, gen: () => C.outOfReach(bot, serpent) };
   const now = system.currentTick;
   const l = bot.entity.location;
   // someone who won't stop hitting it, and it won't hit back: out of their way
@@ -547,8 +547,8 @@ function ready(bot, name, now, every) {
 }
 /** What it keeps on it when it puts things away in its chest. @param {string} id @param {number} n */
 function keepOnMe(id, n) {
-  if (/_(sword|pickaxe|axe|shovel|hoe|helmet|chestplate|leggings|boots)$|bow$|shield|bucket|flint_and_steel|shears|ender_eye|ender_pearl|blaze_rod|blaze_powder|elytra|potion|totem/.test(id)) return true;
-  if (/torch|arrow|bed$|crafting_table|furnace/.test(id)) return true;
+  if (/_(sword|pickaxe|axe|shovel|hoe|helmet|chestplate|leggings|boots)$|bow$|slingshot$|shield|bucket|flint_and_steel|shears|ender_eye|ender_pearl|blaze_rod|blaze_powder|elytra|potion|totem/.test(id)) return true;
+  if (/torch|arrow|bed$|crafting_table|furnace|_nugget$|amethyst_shard|resin_clump|ghost_pepper$/.test(id)) return true;
   if (D.FOOD[D.bare(id)] && !D.BAD_FOOD.has(D.bare(id))) return true;
   if (id === m("cobblestone") || id === m("dirt") || id === m("netherrack")) return n <= 64;
   return false;

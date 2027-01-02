@@ -181,7 +181,7 @@ export function keeps(bot, id) {
   }
   const a = D.armorInfo(id);
   if (a) return Inv.getEquip(bot, D.ARMOR_EQUIP[a.slot])?.typeId === id ? 1 : 0;
-  if (/^minecraft:(shield|bow|bucket|water_bucket|flint_and_steel|elytra)$/.test(id)) return 1;
+  if (/^minecraft:(shield|bow|bucket|water_bucket|flint_and_steel|elytra)$|^zt:slingshot$/.test(id)) return 1;
   if (id === m("torch")) return Math.min(have, 4);
   if (id === m("arrow")) return Inv.has(bot, m("bow")) ? Math.min(have, 8) : 0;
   const food = D.FOOD[D.bare(id)];
@@ -207,16 +207,17 @@ function usual(id) {
   const b = D.bare(id);
   if (/^(cobblestone|cobbled_deepslate|stone|netherrack)$/.test(b)) return 32;
   if (/^(log|planks|dirt|sand|gravel|torch|arrow|redstone|glass|rail|glass_pane|stone_bricks)$|_planks$|_log$|_slab$|_stairs$/.test(b)) return 16;
+  if (/_nugget$/.test(b)) return 9;
   if (/^(coal|iron_ingot|raw_iron|copper_ingot|raw_copper|stick|lapis_lazuli|ladder|wheat_seeds|wheat|quartz|glowstone_dust|bone|gunpowder)$/.test(b)) return 8;
   if (/^(food|gold_ingot|raw_gold|leather|string|feather|flint|bread|beef|porkchop|mutton|chicken|potato|carrot)$|^cooked_|^baked_|_fence$/.test(b)) return 5;
   if (/^(diamond|emerald|wool|paper|book|sugar_cane|clay_ball|slime_ball)$|_wool$/.test(b)) return 3;
-  if (/^(ender_pearl|ender_eye|blaze_rod|apple)$/.test(b)) return 2;
+  if (/^(ender_pearl|ender_eye|blaze_rod|apple|zt:ghost_pepper)$/.test(b)) return 2;
   if (b === "obsidian") return 10;
   return 1;
 }
 /** @param {Thing} t @param {string} id */
 function howMany(t, id) {
-  const one = D.toolInfo(id).type !== "hand" || !!D.armorInfo(id) || /shield|bow$|bucket|shears|rod$|flint_and_steel|^minecraft:(bed|elytra)$/.test(id);
+  const one = D.toolInfo(id).type !== "hand" || !!D.armorInfo(id) || /shield|bow$|slingshot$|bucket|shears|rod$|flint_and_steel|^minecraft:(bed|elytra)$/.test(id);
   if (t.n) return one ? Math.min(t.n, 6) : t.n;
   if (t.one && usual(id) <= 5) return 1;
   return t.lots && !one ? Math.min(64, usual(id) * 3) : usual(id);
@@ -1351,10 +1352,13 @@ const FETCHES = new Set(["get", "give", "chest", "build", "place", "offer"]);
 /** What it says to what's about something that's only in this pack, if that's what it is. @param {Intent} it */
 function aboutOurs(it) {
   const raw = it.raw ?? "";
-  const [, says, ours] = OWN_FACTS.find(([re]) => re.test(raw)) ?? [];
+  // (as it was typed, or spelled as it should be)
+  const [, says, ours] = OWN_FACTS.find(([re]) => re.test(raw) || (!!it.what && re.test(it.what))) ?? [];
   if (!says || (it.act === "have" && !ours)) return "";
   if (ASKS.has(it.act)) return pick(says);
-  return ours && FETCHES.has(it.act) ? "can't get you that one. " + pick(says) : "";
+  // ("get me the asmodeus key" is no "get asmodeus!")
+  const fetch = FETCHES.has(it.act) || (it.act === "attack" && !/\b(?:kill|attack|fight|beat|slay|hit|smash)\b/.test(raw));
+  return ours && fetch ? "can't get you that one. " + pick(says) : "";
 }
 
 /**
@@ -1716,7 +1720,7 @@ function answer(bot, p, it) {
   }
 }
 /** "a creeper titan", "an omegafish" @param {string} w */
-const a = (w) => (/^(?:the |that|this|monsters|(?:crabulon|magmatizm|soul magmatizm|osmatron|seek|rush|ambush)$)/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
+const a = (w) => (/^(?:the |that|this|monsters|(?:crabulon|magmatizm|soul magmatizm|osmatron|asmodeus|seek|rush|ambush)$)/.test(w) ? w : (/^[aeiou]/.test(w) ? "an " : "a ") + w);
 
 /** The mob someone's looking at. @param {any} p @returns {Entity | undefined} */
 function lookedAt(p) {
@@ -2113,7 +2117,9 @@ const LAIRS = { crabulon: "in the shroom fortress, down in the glowshroom cavern
   wither: "you make it yourself, soul sand and 3 wither skeleton skulls", warden: "deep dark, way down. don't.", figure: "in the hotel's library, door 50", seek: "in the hotel, he chases you down the halls",
   rush: "in the hotel. closets are your friend", ambush: "in the hotel. closets are your friend", blaze: "nether fortress", "wither skeleton": "nether fortress", ghast: "all over the nether",
   "shroomy crab": "in the ponds of the glowshroom caverns", "lava serpent": "in the nether's lava oceans", "soul lava serpent": "in the nether's soul lava oceans. /locate biome zt:soul_lava_ocean",
-  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", "soul magmatizm": "in the nether. you call him: throw a soul lava totem in a big lake of soul lava, or in a lava ocean", "soul mini shard": "wherever soul magmatizm is", osmatron: "you call him yourself, with a pillar and a key. ask me how to start the osmatron trials", "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
+  magmatizm: "in the nether. you call him: throw a lava totem in a lava ocean", "mini shard": "wherever magmatizm is", "soul magmatizm": "in the nether. you call him: throw a soul lava totem in a big lake of soul lava, or in a lava ocean", "soul mini shard": "wherever soul magmatizm is", osmatron: "you call him yourself, with a pillar and a key. ask me how to start the osmatron trials",
+  asmodeus: "you call him yourself, with an altar and a key. ask me how to summon asmodeus", trite: "wherever asmodeus is", astaroth: "wherever asmodeus is, once he's hurt", grell: "wherever asmodeus is, near the end", grigori: "wherever asmodeus is. they go after whoever flies",
+  "piglin brute": "bastions, and the piglin ships on the lava oceans. /locate structure zt:piglin_ship" };
 /** Where someone, something or some place is. @param {any} bot @param {any} p @param {Intent} it */
 function where(bot, p, it) {
   const tellAt = (q, dim) => `${at3(q)} in the ${WORLDS[dim] ?? "?"}`;

@@ -20,7 +20,7 @@ const MASS = new Set(("wood iron gold copper netherite lapis redstone quartz coa
 /** "minecraft:iron_ingot" -> "iron" @param {string} id */
 export function called(id) {
   const b = D.bare(String(id));
-  return CALLED[b] ?? b.replace(/_/g, " ");
+  return CALLED[b] ?? b.replace(/^zt:/, "").replace(/_/g, " ");
 }
 /** @param {string} w */
 function many(w) {
@@ -170,6 +170,12 @@ export const TIPS = {
     "when light starts bouncing between his shards get behind a wall, there's a big beam coming. a bow helps, he floats around over the lava"],
   osmatron: ["get behind a giant pillar when he shoots, jump his claw and the rings, and leave red circles",
     "when he charges, have a pillar behind you. he runs into it and everything does 4x. dark fists 5x"],
+  asmodeus: ["get behind a giant pillar when his gun starts, slip between his stars and get out of the red ring. at 60% you have to kill his astaroths, then he's stunned and everything does 4x",
+    "bring a bow, he leaps all over the place. a gilded weapon does 25x, dark fists 5x and way more while he's stunned. and don't fly, his grigori go after you"],
+  trite: ["kill it quick, its bite withers you. they leap, so hit them as they come"],
+  astaroth: ["it's slow and throws 3 stars at a time. go sideways, get close and hit it. step back when it dies, little ones come out"],
+  grell: ["shoot it, it floats around you and spits acid. just don't stand still"],
+  grigori: ["it swoops at you and bites, hit it when it comes. they're after whoever flies"],
   "mini shard": ["two or three hits and it's gone. just don't let all of them get around you"],
   "soul magmatizm": ["like magmatizm, with twice the health. when his eye shuts, turn your back to him. whoever he looks in the face goes blind, and he heals",
     "get off the blue circles, stay 15 blocks back when his shards whirl around him, and break the splinters that stick in the ground, that hurts him"],
@@ -198,7 +204,22 @@ export const TIPS = {
  * so there's no fetching it either. @type {Array<[RegExp, string[], boolean?]>}
  */
 export const OWN_FACTS = [
-  [/\bkey ?holes?\b/, ["osmate bricks in the corners, gold ingots between them, and a tripwire hook in the middle"], true],
+  [/\basmodeus(?:'?s)? key ?holes?\b/, ["osmatron drops one, with the key. it's the 3rd block of the pillar in the middle of asmodeus's altar. ask me how to summon him"], true],
+  [/\basmodeus(?:'?s)? keys?\b/, ["osmatron drops it, and the keyhole with it. use it on the keyhole when asmodeus's altar stands. bring your best gear"], true],
+  [/\basmodeus(?:'?s)? (?:altar|pillars?|arena)\b|\b(?:summon|spawn|call|wake|start|get to|find) (?:up )?(?:the )?(?:asmodeus|demonic mastermind|mastermind|demon (?:boss|titan))\b/,
+    ["5 up in the middle: 2 obsidian, the asmodeus keyhole, 2 obsidian. leave a block free on all 4 sides, then 3 obsidian with a diamond block on top on each. then use the asmodeus key"], true],
+  [/\bdemon ?(?:stone|crystal)\w*/, ["asmodeus's arena is made of it. he drops some when you beat him, it's pretty"], true],
+  [/\bsoul of (?:the )?misery\b/, ["asmodeus drops it. a gatling, 8 rockets, a ray, a mind crush, rings of stars and a shield, crouch to switch. poison and wither can't get you while you carry it"], true],
+  [/\bsling ?shot\b.*\benchant|\benchant\w*\b.*\bsling ?shot/, ["force, ricochet and shatter, and unbreaking and mending. tap an enchanting table with the slingshot in your hand. monsters drop books of them too"], true],
+  [/\bforce (?:i{1,3}|[123]|enchant\w*|books?)\b|^(?:so )?(?:what|how)\b.*\b(?:is|does|about) (?:the )?force\b/, ["it's for slingshots. force 1 makes it do half a heart more, 2 a heart, 3 a heart and a half"], true],
+  [/\bricochet/, ["it's for slingshots. the shot bounces off blocks, once for each level, so 4 times with ricochet 4"], true],
+  [/\bshatter\b/, ["it's for slingshots. the shot breaks into 5 splinters when it hits something, and each does half the damage"], true],
+  [/\b(?:ammo|ammunition|nuggets?|shoots?|bullets?|load)\b.*\bsling ?shot|\bsling ?shot\b.*\b(?:ammo|ammunition|nuggets?|shoots?|bullets?)\b/, ["copper nuggets go far, iron hits harder, gold harder but not far. amethyst shards are the best. resin holds them for 4 seconds. crouch to switch"], true],
+  [/\bsling ?shot\b/, ["a stick, a string and a leather, you don't even need a table. hold to draw it, let go to shoot. it takes nuggets, amethyst shards or resin"]],
+  [/\b(?:ghost|blue|spicy) peppers?\b|\bpepper (?:plants?|bush\w*)\b/, ["they're blue, on brown plants on the soul sand in soul sand valleys, in the nether. eat one and whoever you hit catches fire, for 30 seconds"]],
+  [/\bspicy effect\b|^(?:so )?(?:what|why|how)\b.*\bspicy\b/, ["that's from a ghost pepper. for 30 seconds whoever you hit catches fire. milk stops it"], true],
+  [/\bresin\b/, ["keep jumping, every jump gets you out of it half a second sooner. it's only 4 seconds anyway"]],
+  [/\bkey ?holes?\b/, ["for osmatron's: osmate bricks in the corners, gold ingots between them, and a tripwire hook in the middle"], true],
   [/\bosmatron(?:'?s)? (?:trials? )?keys?\b/, ["magmatizm drops it, down in the nether. use it on the keyhole of the pillar and osmatron comes. bring good gear"], true],
   [/\bosmatronated\b|\b(?:block|osmatron|pillar) base\b/, ["osmate brick, redstone block, osmate brick on top. redstone block, magma goop, redstone block in the middle. 3 obsidian bricks at the bottom"], true],
   [/\bosmate\b/, ["nether bricks in the corners, redstone between them, an iron ingot in the middle. that makes 4 osmate bricks"], true],

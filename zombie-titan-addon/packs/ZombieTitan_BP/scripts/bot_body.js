@@ -6,6 +6,8 @@
 import { Difficulty, ItemStack, system, world } from "@minecraft/server";
 import * as D from "./bot_data.js";
 import * as Inv from "./bot_inv.js";
+import * as Pepper from "./pepper.js";
+import { stuck } from "./stuck.js";
 /** @typedef {import("@minecraft/server").Entity} Entity */
 /** @typedef {import("@minecraft/server").Vector3} Vector3 */
 /** @typedef {import("@minecraft/server").Dimension} Dimension */
@@ -251,8 +253,9 @@ export function bodyTick(bot, now) {
     if ((now + bot.phase) % 10 === 0) bot.pace = paceOf(e);
     // (over a gap as ever: any faster, and it would come down beyond where it means to)
     speed *= m.leap ? Math.min(1, bot.pace ?? 1) : bot.pace ?? 1;
-    // (behind its shield it walks slowly)
+    // (behind its shield it walks slowly; and stuck in resin not at all)
     if (bot.slow || bot.use === 3) speed = Math.min(speed, SPEED.slow);
+    if (stuck(e)) speed = 0;
     if (d > m.tol) {
       // stopping there: just the step that's left (in the air and in water it takes longer to stop)
       const fast = m.go ? speed : onGround ? Math.min(speed, d) : inWater ? Math.min(speed, d * 0.6) : Math.min(speed, 0.3 * Math.sqrt(d));
@@ -696,6 +699,8 @@ export function nourish(bot, id) {
       e.addEffect("absorption", 2400, { amplifier: 3 });
       e.addEffect("resistance", 6000, { amplifier: 0 });
       e.addEffect("fire_resistance", 6000, { amplifier: 0 });
+    } else if (id === Pepper.ITEM) {
+      Pepper.onEat(e);
     } else if (id === "minecraft:rotten_flesh" && Math.random() < 0.8) {
       e.addEffect("hunger", 600, { amplifier: 0 });
     }
