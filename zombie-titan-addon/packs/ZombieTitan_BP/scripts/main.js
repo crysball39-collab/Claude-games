@@ -50,6 +50,7 @@ import * as Nukes from "./nukes.js";
 import * as Obsidian from "./obsidian.js";
 import { onKilled as osmatronKilled } from "./osmatron.js";
 import * as Trials from "./osmatron_trials.js";
+import * as Pepper from "./pepper.js";
 import * as Radiation from "./radiation.js";
 import * as Serum from "./serum.js";
 import * as Shelter from "./shelter.js";
@@ -128,6 +129,7 @@ world.afterEvents.entityHurt.subscribe(
     Golem.onAnyHurt(hurtEntity, damageSource.damagingEntity);
     Powers.onHurt(hurtEntity, damage, damageSource);
     Gilded.onHurt(hurtEntity, damageSource);
+    Pepper.onHurt(hurtEntity, damageSource);
     SoulMagmatizm.onAnyHurt(hurtEntity, damageSource);
     if (hurtEntity.typeId === Bot.TYPE) Powers.onWearerHurt(hurtEntity, damage, damageSource);
   }),
@@ -269,6 +271,7 @@ world.afterEvents.entityDie.subscribe(
     SoulOfBlight.onPlayerDeath(p.id);
     SoulOfMisery.onPlayerDeath(p.id);
     Sling.onPlayerDeath(p.id);
+    Pepper.cool(p.id, true);
     Fires.putOut(p.id);
     Powers.forget(p.id);
   }),
@@ -388,6 +391,8 @@ world.afterEvents.itemCompleteUse.subscribe(
   safe(({ source, itemStack }) => {
     if (itemStack?.typeId === Gum.FRUIT) Gum.onEat(source);
     else if (itemStack?.typeId === Shroom.BERRIES) Shroom.onEat(source);
+    else if (itemStack?.typeId === Pepper.ITEM) Pepper.onEat(source);
+    else if (itemStack?.typeId === "minecraft:milk_bucket") Pepper.cool(source.id);
   }),
 );
 
@@ -470,6 +475,7 @@ world.afterEvents.playerLeave.subscribe(
     SoulOfBlight.forgetPlayer(playerId);
     SoulOfMisery.forgetPlayer(playerId);
     Sling.forget(playerId);
+    Pepper.cool(playerId, true);
     Trials.forget(playerId);
     Altar.forget(playerId);
     Totem.forgetPlayer(playerId);
@@ -522,7 +528,7 @@ const EACH_TICK = [
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
   ["Soul of Soul Fire", SoulOfSoulFire.soulOfSoulFireTick],
   ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],
-  ["Asmodeus's altar", Altar.asmodeusAltarTick], ["Asmodeus's brood", Brood.broodTick], ["Devilstars", starsTick], ["Soul of Misery", SoulOfMisery.soulOfMiseryTick], ["the Slingshot", Sling.slingshotTick],
+  ["Asmodeus's altar", Altar.asmodeusAltarTick], ["Asmodeus's brood", Brood.broodTick], ["Devilstars", starsTick], ["Soul of Misery", SoulOfMisery.soulOfMiseryTick], ["the Slingshot", Sling.slingshotTick], ["Ghost Peppers", Pepper.pepperTick],
 ];
 system.runInterval(() => {
   const tick = system.currentTick;

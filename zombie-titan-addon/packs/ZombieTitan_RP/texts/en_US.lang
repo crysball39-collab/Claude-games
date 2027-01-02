@@ -479,3 +479,7 @@ entity.zt:sling_gold.name=Gold Nugget
 entity.zt:sling_amethyst.name=Amethyst Shard
 entity.zt:sling_resin.name=Resin
 ## slingshot end
+## pepper begin
+tile.zt:ghost_pepper_plant.name=Ghost Pepper Plant
+item.zt:ghost_pepper.name=Ghost Pepper
+## pepper end

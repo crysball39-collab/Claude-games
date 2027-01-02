@@ -483,6 +483,12 @@
 		},
 		"zt_extractor_core_lit": {
 			"textures": "textures/blocks/zt_extractor_core_lit"
+		},
+		"zt_ghost_pepper_plant": {
+			"textures": "textures/blocks/zt_ghost_pepper_plant"
+		},
+		"zt_ghost_pepper_fruit": {
+			"textures": "textures/blocks/zt_ghost_pepper_fruit"
 		}
 	}
 }

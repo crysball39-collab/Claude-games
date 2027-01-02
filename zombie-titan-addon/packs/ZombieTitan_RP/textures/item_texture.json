@@ -424,6 +424,9 @@
 		},
 		"zt_book_shatter": {
 			"textures": "textures/items/zt_book_shatter"
+		},
+		"zt_ghost_pepper": {
+			"textures": "textures/items/zt_ghost_pepper"
 		}
 	}
 }

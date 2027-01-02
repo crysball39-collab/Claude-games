@@ -1,0 +1,61 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:ghost_pepper_plant",
+			"menu_category": {
+				"category": "nature"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "geometry.zt.ghost_pepper_plant",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_ghost_pepper_plant",
+					"render_method": "alpha_test",
+					"face_dimming": false,
+					"ambient_occlusion": 0
+				},
+				"fruit": {
+					"texture": "zt_ghost_pepper_fruit",
+					"render_method": "alpha_test",
+					"face_dimming": false,
+					"ambient_occlusion": 0
+				}
+			},
+			"minecraft:collision_box": false,
+			"minecraft:selection_box": {
+				"origin": [
+					-6,
+					0,
+					-6
+				],
+				"size": [
+					12,
+					15,
+					12
+				]
+			},
+			"minecraft:light_dampening": 0,
+			"minecraft:light_emission": 5,
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 0
+			},
+			"minecraft:placement_filter": {
+				"conditions": [
+					{
+						"allowed_faces": [
+							"up"
+						],
+						"block_filter": [
+							"minecraft:soul_sand",
+							"minecraft:soul_soil"
+						]
+					}
+				]
+			},
+			"minecraft:map_color": "#6e4022",
+			"minecraft:loot": "loot_tables/blocks/ghost_pepper_plant.json"
+		}
+	}
+}

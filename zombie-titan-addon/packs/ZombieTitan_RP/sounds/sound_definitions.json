@@ -11280,6 +11280,50 @@
 					"pitch": 1.1
 				}
 			]
+		},
+		"zt.pepper.eat": {
+			"category": "player",
+			"max_distance": 16.0,
+			"sounds": [
+				{
+					"name": "sounds/random/fizz",
+					"volume": 0.5,
+					"pitch": 0.8
+				}
+			]
+		},
+		"zt.pepper.ablaze": {
+			"category": "player",
+			"max_distance": 20.0,
+			"sounds": [
+				{
+					"name": "sounds/mob/ghast/fireball4",
+					"volume": 0.45,
+					"pitch": 1.25
+				}
+			]
+		},
+		"zt.pepper.hit": {
+			"category": "player",
+			"max_distance": 20.0,
+			"sounds": [
+				{
+					"name": "sounds/fire/ignite",
+					"volume": 0.7,
+					"pitch": 1.2
+				}
+			]
+		},
+		"zt.pepper.cool": {
+			"category": "player",
+			"max_distance": 12.0,
+			"sounds": [
+				{
+					"name": "sounds/random/fizz",
+					"volume": 0.35,
+					"pitch": 1.5
+				}
+			]
 		}
 	}
 }

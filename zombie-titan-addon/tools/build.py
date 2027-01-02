@@ -119,7 +119,7 @@ DATA = (
     "gen_asmodeus_blocks.py",  # after gen_osmatron_blocks.py: it borrows from it, and adds to the same files
     "gen_asmodeus_data.py",  # after the others of his and gen_osmatron_data.py: it borrows from them, and adds to the same files
     "gen_gilded_data.py",  # after every titan's: it adds a rule to their files, and to the same lists as the rest
-    "gen_slingshot_data.py",  # it adds to the same lists
+    "gen_slingshot_data.py", "gen_pepper.py",  # they add to the same lists
 )
 GENERATORS = DRAWN + DATA
 SKIP = re.compile(r"(^|/)(\.|__pycache__|Thumbs\.db$)")

@@ -456,13 +456,23 @@ export function lore(lines) {
   }
   return out.slice(0, LORE.most);
 }
+/** When each player was last told something there. @type {Map<string, number>} */
+const toldAt = new Map();
 /** @param {Player} player @param {string} text */
 export function actionbar(player, text) {
   try {
     player.onScreenDisplay.setActionBar(wrap(text));
+    toldAt.set(player.id, nowTick());
   } catch {
     /* ignore */
   }
+}
+/** Something that's told over and over, like the seconds that are left of an effect: only if nothing else has been told there just now. @param {Player} player @param {string} text */
+export function aside(player, text) {
+  const at = toldAt.get(player.id) ?? -99;
+  if (nowTick() - at < 40) return;
+  actionbar(player, text);
+  toldAt.set(player.id, at);
 }
 
 // ---------------------------------------------------------------- terrain

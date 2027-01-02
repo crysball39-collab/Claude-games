@@ -260,5 +260,8 @@
 	},
 	"zt:block_extractor": {
 		"sound": "metal"
+	},
+	"zt:ghost_pepper_plant": {
+		"sound": "roots"
 	}
 }

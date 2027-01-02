@@ -727,9 +727,13 @@ def main():
         features[ident] = body
         if os.path.basename(p) != ident.split(":")[1] + ".json":
             problem(f"features/{os.path.basename(p)} should be named after its identifier {ident}")
-        for ref in set(re.findall(r'"(zt:[a-z_]+)"', json.dumps(body))) - {ident}:
+        # (a feature that scatters another names that one too)
+        for ref in set(re.findall(r'"(zt:[a-z_]+)"', json.dumps(body))) - {ident, body.get("places_feature")}:
             if ref not in block_ids:
                 problem(f"features/{os.path.basename(p)}: unknown block {ref}")
+    for ident, body in features.items():
+        if body.get("places_feature", ident) not in features:
+            problem(f"features/{ident}: places unknown feature {body['places_feature']}")
     for p in glob.glob(os.path.join(BP, "feature_rules", "*.json")):
         body = load(p)["minecraft:feature_rules"]
         ident = body["description"]["identifier"]
