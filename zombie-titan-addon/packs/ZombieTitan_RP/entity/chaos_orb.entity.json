@@ -1,0 +1,32 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:chaos_orb",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/asmodeus/chaos_orb"
+			},
+			"geometry": {
+				"default": "geometry.zt.blue_orb"
+			},
+			"scripts": {
+				"scale": "14.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"spin"
+				]
+			},
+			"animations": {
+				"spin": "animation.zt.blue_orb.spin"
+			},
+			"render_controllers": [
+				"controller.render.zt.chaos_orb"
+			]
+		}
+	}
+}

@@ -29,6 +29,7 @@ from gen_hotel_art import BAR_H, BAR_W, FRAME_H, FRAME_W, HX0, HY0, K, bar_back 
 from gen_magmatizm_art import lay, noise, tones  # noqa: E402
 from gen_tower_art import out  # noqa: E402
 from geobuild import Geo, geometry_file  # noqa: E402
+import legs  # noqa: E402
 from texlib import Canvas, box_faces, fbm, to_image  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -71,16 +72,19 @@ class Face:
 
 class Model:
     """Boxes, each with the way it's to be painted. Those of one name share their part of the texture, which is
-    painted as the first of them lies. The texture's laid out at the end, the tallest parts first."""
+    painted as the first of them lies. The texture's laid out at the end, the tallest parts first. gap: so much room
+    is left between them there, and filled with the colours next to it: so that none shows in another's edges."""
 
-    def __init__(self, ident, *bounds, wide=128):
+    def __init__(self, ident, *bounds, wide=128, gap=0):
         self.g = Geo(ident, wide, None, *bounds)
+        self.g.gap = gap
         self.parts = {}                                     # name: (size, origin, how)
         self.cubes = []
         self.done = False
 
     def box(self, origin, size, how, name=None, mirror=False, **k):
         name = name or "b%d" % len(self.parts)
+        assert all(float(q).is_integer() for q in size), ("the game rounds a box's size down when it looks for its place in the texture", name, size)
         if name in self.parts:
             assert self.parts[name][0] == tuple(size), name
         else:
@@ -104,12 +108,21 @@ class Model:
     def draw(self, *look):
         self.pack()
         c = Canvas(self.g.tw * S, self.g.th * S, CLEAR)
+        taken = np.zeros(c.a.shape[:2], bool)
         for name, (size, origin, how) in self.parts.items():
             (u, v), _ = self.g.parts[name]
             for side, rect in box_faces(u, v, *size).items():
                 rx, ry, rw, rh = (int(round(q * S)) for q in rect)
                 if rw > 0 and rh > 0:
                     c.a[ry:ry + rh, rx:rx + rw] = how(Face(side, size, origin, rw, rh), *look)
+                    taken[ry:ry + rh, rx:rx + rw] = True
+        if self.g.gap:
+            for _ in range(2 * S):
+                for way, axis in ((1, 1), (-1, 1), (1, 0), (-1, 0)):
+                    near, there = np.roll(c.a, way, axis), np.roll(taken, way, axis)
+                    new = there & ~taken & (near[..., 3] > 0)
+                    c.a[new] = near[new]
+                    taken |= new
         return c
 
 
@@ -169,22 +182,23 @@ def shine(f, col, where, glow, seed=5, deep=1.0):
 
 
 # ---------------------------------------------------------------- the brain
-def _waves():
-    rng, made = np.random.default_rng(4), []
+def waves(seed, long):
+    """What a labyrinth of folds is made of: a dozen waves of about that length, each its own way."""
+    rng, made = np.random.default_rng(seed), []
     for _ in range(12):
         d = rng.normal(size=3)
-        made.append((d / np.linalg.norm(d) * 2 * math.pi / (5.3 * rng.uniform(0.88, 1.15)), rng.uniform(0, 2 * math.pi)))
+        made.append((d / np.linalg.norm(d) * 2 * math.pi / (long * rng.uniform(0.88, 1.15)), rng.uniform(0, 2 * math.pi)))
     return made
 
 
-WAVES = _waves()
+WAVES = waves(4, 5.3)
 LIGHT = np.array((-0.42, 0.78, -0.46))
 
 
-def folds(f, sx=0.0):
+def folds(f, sx=0.0, of=WAVES):
     """The labyrinth of a brain's folds: how far each place is from the nearest furrow, and how it's lit there."""
     x, total, grad = f.x + sx, 0, [0, 0, 0]
-    for k, phase in WAVES:
+    for k, phase in of:
         a = k[0] * x + k[1] * f.y + k[2] * f.z + phase
         s = np.sin(a)
         total = total + np.cos(a)
@@ -536,14 +550,8 @@ EYE = (4.9, 26.6, -14.0)
 
 
 def reach(hip, foot):
-    """How a leg at his right has to bend to stand there: (its turn at the hip, the lift of its thigh, the bend of its knee), in degrees."""
-    dx, dy, dz = (b - a for a, b in zip(hip, foot))
-    d = math.hypot(dx, dz) - COXA
-    far, l2 = math.hypot(d, dy), math.hypot(*TIP)
-    far = min(far, THIGH + l2 - 0.05)
-    lift = math.atan2(dy, d) + math.acos(max(-1, min(1, (THIGH ** 2 + far ** 2 - l2 ** 2) / (2 * THIGH * far))))
-    shin = math.atan2(dy - THIGH * math.sin(lift), d - THIGH * math.cos(lift)) - math.atan2(TIP[1], TIP[0])
-    return math.degrees(math.atan2(dz, -dx)), math.degrees(lift), math.degrees(shin - lift)
+    """How a leg at his right has to bend to stand there."""
+    return legs.reach(hip, foot, COXA, THIGH, TIP)
 
 
 def leg(m, name, hip, foot, left):

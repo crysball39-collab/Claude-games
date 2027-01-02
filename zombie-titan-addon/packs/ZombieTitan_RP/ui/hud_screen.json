@@ -2,7 +2,7 @@
 	"namespace": "hud",
 
 	// Every boss bar goes through this panel. A bar whose name contains "Zombie Titan",
-	// "Skeleton Titan", "Creeper Titan", "Spider Titan", "Omegafish", "Ultima Iron Golem", "Necromancer Titan", "Crabulon", "Necromancer", "Dread Lich", "Magmatizm", "Soul Magmatizm" or "Osmatron" (the
+	// "Skeleton Titan", "Creeper Titan", "Spider Titan", "Omegafish", "Ultima Iron Golem", "Necromancer Titan", "Crabulon", "Necromancer", "Dread Lich", "Magmatizm", "Soul Magmatizm", "Osmatron" or "Asmodeus" (the
 	// minecraft:boss names in the behaviour files), "The Figure" (its danger meter), "Seek" (the chase's progress) or "Breaker
 	// Switches" (door 100's switches found) gets its own bar;
 	// all others keep the vanilla look. The panel is 36 tall (vanilla: 20) so a second boss bar
@@ -45,7 +45,7 @@
 						},
 						{
 							"binding_type": "view",
-							"source_property_name": "(((#bossName - 'Zombie Titan') = #bossName) and ((#bossName - 'Skeleton Titan') = #bossName) and ((#bossName - 'Creeper Titan') = #bossName) and ((#bossName - 'Spider Titan') = #bossName) and ((#bossName - 'Omegafish') = #bossName) and ((#bossName - 'Ultima Iron Golem') = #bossName) and ((#bossName - 'Crabulon') = #bossName) and ((#bossName - 'Necromancer') = #bossName) and ((#bossName - 'Dread Lich') = #bossName) and ((#bossName - 'Magmatizm') = #bossName) and ((#bossName - 'Osmatron') = #bossName) and ((#bossName - 'The Figure') = #bossName) and ((#bossName - 'Seek') = #bossName) and ((#bossName - 'Breaker Switches') = #bossName))",
+							"source_property_name": "(((#bossName - 'Zombie Titan') = #bossName) and ((#bossName - 'Skeleton Titan') = #bossName) and ((#bossName - 'Creeper Titan') = #bossName) and ((#bossName - 'Spider Titan') = #bossName) and ((#bossName - 'Omegafish') = #bossName) and ((#bossName - 'Ultima Iron Golem') = #bossName) and ((#bossName - 'Crabulon') = #bossName) and ((#bossName - 'Necromancer') = #bossName) and ((#bossName - 'Dread Lich') = #bossName) and ((#bossName - 'Magmatizm') = #bossName) and ((#bossName - 'Osmatron') = #bossName) and ((#bossName - 'Asmodeus') = #bossName) and ((#bossName - 'The Figure') = #bossName) and ((#bossName - 'Seek') = #bossName) and ((#bossName - 'Breaker Switches') = #bossName))",
 							"target_property_name": "#visible"
 						}
 					]
@@ -89,6 +89,9 @@
 			},
 			{
 				"zt_osmatron_bar@hud.zt_osmatron_bar": {}
+			},
+			{
+				"zt_asmodeus_bar@hud.zt_asmodeus_bar": {}
 			},
 			{
 				"zt_figure_bar@hud.zt_figure_bar": {}
@@ -907,6 +910,193 @@
 				"source_property_name": "(not ((#bossName - 'Osmatron') = #bossName))",
 				"target_property_name": "#visible"
 			}
+		]
+	},
+	"zt_asmodeus_bar": {
+		"type": "panel",
+		"size": [
+			200,
+			34
+		],
+		"anchor_from": "top_middle",
+		"anchor_to": "top_middle",
+		"controls": [
+			{
+				"asmodeus_name@hud.boss_name_panel": {}
+			},
+			{
+				"asmodeus_frame_panel": {
+					"type": "panel",
+					"size": [
+						200,
+						26
+					],
+					"offset": [
+						0,
+						8
+					],
+					"anchor_from": "top_middle",
+					"anchor_to": "top_middle",
+					"controls": [
+						{
+							"asmodeus_back": {
+								"type": "image",
+								"texture": "textures/ui/zt/asmodeus_bar_back",
+								"size": [
+									182,
+									6
+								],
+								"offset": [
+									0,
+									13
+								],
+								"anchor_from": "top_middle",
+								"anchor_to": "top_middle",
+								"layer": 1
+							}
+						},
+						{
+							"asmodeus_fill": {
+								"type": "image",
+								"texture": "textures/ui/zt/asmodeus_bar_fill",
+								"size": [
+									182,
+									6
+								],
+								"offset": [
+									0,
+									13
+								],
+								"anchor_from": "top_middle",
+								"anchor_to": "top_middle",
+								"layer": 2,
+								"clip_direction": "left",
+								"clip_pixelperfect": false,
+								"bindings": [
+									{
+										"binding_name": "#progress_percentage",
+										"binding_name_override": "#clip_ratio",
+										"binding_type": "collection",
+										"binding_collection_name": "boss_bars"
+									}
+								]
+							}
+						},
+						{
+							"asmodeus_frame": {
+								"type": "image",
+								"texture": "textures/ui/zt/asmodeus_bar_frame",
+								"size": [
+									200,
+									26
+								],
+								"anchor_from": "top_middle",
+								"anchor_to": "top_middle",
+								"layer": 3
+							}
+						}
+					]
+				}
+			}
+		],
+		"bindings": [
+			{
+				"binding_type": "collection",
+				"binding_collection_name": "boss_bars",
+				"binding_name": "#bossName"
+			},
+			{
+				"binding_type": "view",
+				"source_property_name": "(not ((#bossName - 'Asmodeus') = #bossName))",
+				"target_property_name": "#visible"
+			}
+		]
+	},
+	// Asmodeus's picture: it comes down over the title that names him when his key's been turned. It's part of the game's own title
+	// (and fades with it), takes no room there, and only shows while that title's text has his name in it.
+	"hud_title_text": {
+		"modifications": [
+			{
+				"array_name": "controls",
+				"operation": "insert_front",
+				"value": [
+					{
+						"zt_asmodeus_icon_place@hud.zt_asmodeus_icon_place": {}
+					}
+				]
+			}
+		]
+	},
+	"zt_asmodeus_icon_place": {
+		"type": "panel",
+		"size": [
+			"100%",
+			0
+		],
+		"controls": [
+			{
+				"zt_asmodeus_icon_box": {
+					"type": "panel",
+					"size": [
+						76,
+						76
+					],
+					"anchor_from": "top_middle",
+					"anchor_to": "bottom_middle",
+					"offset": [
+						0,
+						4
+					],
+					"controls": [
+						{
+							"zt_asmodeus_icon": {
+								"type": "image",
+								"texture": "textures/ui/zt/asmodeus_icon",
+								"size": "@hud.zt_asmodeus_icon_comes_down",
+								"layer": 30
+							}
+						}
+					],
+					"bindings": [
+						{
+							"binding_name": "#hud_title_text_string",
+							"binding_type": "global"
+						},
+						{
+							"binding_type": "view",
+							"source_property_name": "(not ((#hud_title_text_string - 'ASMODEUS') = #hud_title_text_string))",
+							"target_property_name": "#visible"
+						}
+					]
+				}
+			}
+		]
+	},
+	"zt_asmodeus_icon_comes_down": {
+		"anim_type": "size",
+		"easing": "in_cubic",
+		"duration": 0.3,
+		"from": [
+			240,
+			240
+		],
+		"to": [
+			68,
+			68
+		],
+		"next": "@hud.zt_asmodeus_icon_grows"
+	},
+	"zt_asmodeus_icon_grows": {
+		"anim_type": "size",
+		"easing": "linear",
+		"duration": 6,
+		"from": [
+			68,
+			68
+		],
+		"to": [
+			80,
+			80
 		]
 	},
 	"zt_figure_bar": {

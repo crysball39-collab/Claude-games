@@ -77,21 +77,21 @@ export const CFG = {
 /**
  * What a floor's chest holds: `sure`, and `rolls` more out of `some`. Each is
  * [item, least, most, weight, enchantments]. A nether_book is one of the enchanted books of the Nether
- * Reinforced Enchantment Table (enchants.js), any of them, at the best of level `best`.
+ * Reinforced Enchantment Table (enchants.js), any of them, at the best of level `best`; a sling_book one of the Slingshot's.
  * @type {Array<{ rolls: [number, number], sure: any[][], some: any[][] }>}
  */
 export const LOOT = [
   { rolls: [5, 7], sure: [["iron_ingot", 3, 6]], some: [
     ["bread", 2, 5, 10], ["cooked_beef", 2, 4, 9], ["arrow", 8, 16, 10], ["coal", 4, 9, 7], ["iron_ingot", 1, 3, 8], ["gold_ingot", 1, 3, 5],
-    ["experience_bottle", 1, 3, 5], ["shield", 1, 1, 4], ["iron_sword", 1, 1, 3], ["iron_helmet", 1, 1, 3], ["iron_boots", 1, 1, 3]] },
+    ["experience_bottle", 1, 3, 5], ["shield", 1, 1, 4], ["iron_sword", 1, 1, 3], ["iron_helmet", 1, 1, 3], ["iron_boots", 1, 1, 3], ["sling_book", 1, 1, 5, { best: 2 }]] },
   { rolls: [5, 7], sure: [["golden_apple", 1, 1], ["iron_ingot", 3, 6]], some: [
     ["cooked_beef", 3, 6, 8], ["golden_carrot", 3, 6, 7], ["arrow", 12, 24, 9], ["gold_ingot", 3, 6, 7], ["experience_bottle", 2, 5, 8],
     ["bone", 4, 8, 5], ["ender_pearl", 1, 2, 5], ["diamond", 1, 1, 3], ["bow", 1, 1, 4, { power: 1 }], ["iron_leggings", 1, 1, 4, { protection: 1 }],
-    ["iron_chestplate", 1, 1, 3, { protection: 1 }]] },
+    ["iron_chestplate", 1, 1, 3, { protection: 1 }], ["sling_book", 1, 1, 5, { best: 3 }]] },
   { rolls: [5, 7], sure: [["iron_sword", 1, 1, 0, { sharpness: 2, unbreaking: 1 }], ["iron_ingot", 5, 9]], some: [
     ["cooked_beef", 4, 8, 7], ["golden_apple", 1, 1, 6], ["arrow", 16, 32, 7], ["gold_ingot", 4, 8, 6], ["experience_bottle", 3, 6, 9], ["diamond", 1, 2, 7],
     ["iron_block", 1, 2, 4], ["bow", 1, 1, 5, { power: 2, unbreaking: 1 }], ["iron_chestplate", 1, 1, 5, { protection: 2 }],
-    ["iron_helmet", 1, 1, 4, { protection: 2, unbreaking: 1 }], ["iron_pickaxe", 1, 1, 4, { efficiency: 3 }], ["nether_book", 1, 1, 4, { best: 1 }]] },
+    ["iron_helmet", 1, 1, 4, { protection: 2, unbreaking: 1 }], ["iron_pickaxe", 1, 1, 4, { efficiency: 3 }], ["nether_book", 1, 1, 4, { best: 1 }], ["sling_book", 1, 1, 5, { best: 4 }]] },
   { rolls: [5, 8], sure: [["diamond", 2, 4], ["golden_apple", 1, 2]], some: [
     ["golden_carrot", 5, 10, 7], ["experience_bottle", 5, 10, 10], ["ender_pearl", 2, 4, 7], ["lapis_lazuli", 6, 14, 7], ["emerald", 3, 8, 6], ["book", 3, 6, 5],
     ["diamond", 1, 2, 6], ["iron_block", 1, 3, 4], ["diamond_sword", 1, 1, 4, { sharpness: 2 }], ["diamond_helmet", 1, 1, 4, { protection: 2 }],
@@ -547,6 +547,7 @@ function stackOf([name, lo, hi, , enchants]) {
   try {
     // (a book of the Nether Reinforced Enchantment Table's: any, up to a level)
     if (name === "nether_book") return Enchants.found(enchants.best);
+    if (name === "sling_book") return Enchants.found(enchants.best, Enchants.SLING);
     const it = new ItemStack("minecraft:" + name, U.randInt(lo, hi));
     if (enchants) {
       const comp = it.getComponent("minecraft:enchantable");

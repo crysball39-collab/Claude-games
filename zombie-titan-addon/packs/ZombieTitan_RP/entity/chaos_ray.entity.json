@@ -1,0 +1,31 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:chaos_ray",
+			"materials": {
+				"default": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/asmodeus/chaos_ray"
+			},
+			"geometry": {
+				"default": "geometry.zt.light_beam"
+			},
+			"scripts": {
+				"scale": "4.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"shine"
+				]
+			},
+			"animations": {
+				"shine": "animation.zt.light_beam.shine"
+			},
+			"render_controllers": [
+				"controller.render.zt.asmodeus_plain"
+			]
+		}
+	}
+}

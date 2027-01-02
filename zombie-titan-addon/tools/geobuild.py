@@ -22,6 +22,7 @@ class Geo:
         self.parts = {}
         self.bones = []
         self._x = self._y = self._row = 0
+        self.gap = 0                                        # (room to leave between the parts in the texture)
 
     # -- texture parts ------------------------------------------------------------------------
     def part(self, name, w, h, d):
@@ -36,8 +37,8 @@ class Geo:
         if (self._th is not None and self._y + rh > self._th) or rw > self.tw:
             raise ValueError(f"{self.ident}: no room for part {name} ({rw} x {rh})")
         self.parts[name] = ((self._x, self._y), (w, h, d))
-        self._x += rw
-        self._row = max(self._row, rh)
+        self._x += rw + self.gap
+        self._row = max(self._row, rh + self.gap)
 
     @property
     def th(self):

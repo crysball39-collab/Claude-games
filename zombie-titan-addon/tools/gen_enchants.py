@@ -33,7 +33,9 @@ ROMAN = ("", "I", "II", "III", "IV")
 ENCHANTS = {
     "soul_aspect": ("Soul Aspect", 2), "electrical": ("Electrical", 2), "elite_protection": ("Elite Protection", 4),
     "elite_fire_protection": ("Elite Fire Protection", 4), "elite_blast_protection": ("Elite Blast Protection", 4),
-    "elite_projectile_protection": ("Elite Projectile Protection", 4), "lava_walker": ("Lava Walker", 2), "agile": ("Agile", 3)}
+    "elite_projectile_protection": ("Elite Projectile Protection", 4), "lava_walker": ("Lava Walker", 2), "agile": ("Agile", 3),
+    # the Slingshot's own (slingshot.js)
+    "force": ("Force", 3), "ricochet": ("Ricochet", 4), "shatter": ("Shatter", 1)}
 
 # what the table's made of
 OBSIDIAN = ((8, 6, 14), (20, 14, 32), (46, 34, 66))
@@ -332,6 +334,9 @@ SIGNS = {
     "elite_projectile_protection": ("##+++##", "#..a..#", "#..a..#", "#a.a.a#", ".#aaa#.", "..#a#..", "...#..."),
     "lava_walker": (".+##...", ".+##...", ".+##...", ".+###+.", ".#####-", "lhlllhl", "llhlll."),
     "agile": (".w.##+.", "ww.##+.", "www##+.", ".ww##+.", "..w###+", "...####", "...----"),
+    "force": ("...+...", "..+#+..", ".+#-#+.", "+#-+-#+", "..+#+..", ".+#-#+.", "+#-.-#+"),
+    "ricochet": (".....ww", ".....ww", "#...#..", ".#.#...", "..+....", "-------", "-.-.-.-"),
+    "shatter": ("#..+..#", ".#...#.", "...w...", "+.www.+", "...w...", ".#...#.", "#..+..#"),
 }
 # each one's leather, and its sign: its color, lighter, darker
 LOOKS = {
@@ -343,6 +348,9 @@ LOOKS = {
     "elite_projectile_protection": ((92, 18, 30), (238, 180, 70), (255, 232, 152), (112, 34, 30)),
     "lava_walker": ((52, 30, 30), (150, 118, 160), (200, 170, 208), (92, 66, 104)),
     "agile": ((22, 74, 40), (120, 214, 88), (206, 250, 150), (54, 136, 52)),
+    "force": ((74, 46, 24), (240, 88, 54), (255, 190, 140), (150, 40, 24)),
+    "ricochet": ((74, 46, 24), (98, 204, 240), (214, 248, 255), (176, 132, 78)),
+    "shatter": ((74, 46, 24), (200, 126, 252), (238, 206, 255), (120, 64, 172)),
 }
 OTHERS = {"w": (240, 255, 255), "f": (255, 128, 30), "h": (255, 236, 140), "a": (236, 236, 240), "l": (255, 106, 20)}
 
@@ -580,7 +588,7 @@ SOUNDS = {
 NAMES = {
     "tile.zt:nether_enchanting_table.name": "Nether Reinforced Enchantment Table",
     "entity.zt:nether_book.name": "Enchantment Table's Book",
-    **{"item.zt:enchanted_book_%s_%d.name" % (k, n): "Enchanted Book (%s %s)" % (name, ROMAN[n]) for k, (name, top) in ENCHANTS.items() for n in range(1, top + 1)},
+    **{"item.zt:enchanted_book_%s_%d.name" % (k, n): "Enchanted Book (%s)" % (name + (" " + ROMAN[n] if top > 1 else "")) for k, (name, top) in ENCHANTS.items() for n in range(1, top + 1)},
 }
 
 

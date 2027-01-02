@@ -312,7 +312,7 @@ function ask(p, dim, at, t) {
   const to = /** @type {string} */ (gilded(t.item.typeId));
   const worn = WORN.test(to);
   const lines = worn ? [...BETTER[kind(t.item)], "tougher against big hits, and harder to knock back"]
-    : [...BETTER[kind(t.item)], `${CFG.titans} times the damage to titans and Osmatron`, "sets what it hits on fire", "3,000 durability (2,031)"];
+    : [...BETTER[kind(t.item)], `${CFG.titans} times the damage to titans, Osmatron and Asmodeus`, "sets what it hits on fire", "3,000 durability (2,031)"];
   menu(p, "Gilded Netherite", `§r${named(t.item)} §8» §6${plain(to)}§r\n\n${lines.map((l) => `§7- ${l}`).join("\n")}\n\n§rIt keeps its name, its enchantments and its wear.${worn ? " §cAn armor trim doesn't come along.§r" : ""}\n\n`
     + (free(p) ? "§7(in Creative it costs nothing)" : "§7It takes 1 Gilded Upgrade Template and 1 Gilded Ingot."), [
     { text: "Gild it", icon: picture(to), then: () => gild(p, dim, at, t) },

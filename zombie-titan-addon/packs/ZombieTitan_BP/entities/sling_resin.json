@@ -1,0 +1,50 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:sling_resin",
+			"is_spawnable": false,
+			"is_summonable": true
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"projectile",
+					"sling_shot"
+				]
+			},
+			"minecraft:collision_box": {
+				"width": 0.2,
+				"height": 0.2
+			},
+			"minecraft:physics": {},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": true
+			},
+			"minecraft:projectile": {
+				"on_hit": {
+					"remove_on_hit": {}
+				},
+				"power": 1.6,
+				"gravity": 0.05,
+				"inertia": 0.99,
+				"liquid_inertia": 0.7,
+				"anchor": 1,
+				"offset": [
+					0,
+					-0.1,
+					0
+				]
+			},
+			"minecraft:conditional_bandwidth_optimization": {
+				"default_values": {
+					"max_optimized_distance": 80.0,
+					"max_dropped_ticks": 7,
+					"use_motion_prediction_hints": true
+				}
+			}
+		},
+		"events": {}
+	}
+}

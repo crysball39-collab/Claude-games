@@ -34,6 +34,7 @@ export const log = { sounds: [], particles: [], particleAt: [], messages: [], co
 
 export const GameMode = { Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator" };
 export const Difficulty = { Peaceful: "Peaceful", Easy: "Easy", Normal: "Normal", Hard: "Hard" };
+export const Direction = { Down: "Down", East: "East", North: "North", South: "South", Up: "Up", West: "West" };
 export const EquipmentSlot = { Mainhand: "Mainhand", Offhand: "Offhand", Head: "Head", Chest: "Chest", Legs: "Legs", Feet: "Feet" };
 export const ItemLockMode = { inventory: "inventory", none: "none", slot: "slot" };
 export const EasingType = { InOutSine: "InOutSine", Linear: "Linear", OutQuad: "OutQuad" };
@@ -660,7 +661,8 @@ class Block {
     // (the pack's soul lava is a block like any other, as far as the game knows)
     return /^minecraft:(flowing_)?(water|lava)$/.test(this.typeId);
   }
-  get isSolid() {
+  /** (the simulator's own: the game's blocks don't say) */
+  get _solid() {
     return !this.isAir && !/carpet|barrier|light_block|candle|lantern|chain/.test(this.typeId);
   }
   getComponent(id) {
@@ -1013,6 +1015,30 @@ const PROJECTILES = new Set(["zt:proto_ball", "zt:titan_arrow", "zt:growth_serum
   "minecraft:small_fireball", "zt:spore_arrow", "zt:radioactive_shot", "zt:soul_shot"]);
 /** Projectiles that fly straight and fade: how much they hurt (a Shroom Skeleton's arrow: nothing, it's swapped for a bullet). */
 const STRAIGHT = { "minecraft:small_fireball": 5, "zt:spore_arrow": 0, "zt:radioactive_shot": 0, "zt:soul_shot": 0 };
+/** A slingshot's shots: how they fall is said in their files, and what they do is the script's business. @type {Record<string, { gravity: number, inertia: number }>} */
+const SLUNG = {};
+for (const [id, def] of Object.entries(ENTITIES)) {
+  if (!def.families.includes("sling_shot")) continue;
+  SLUNG[id] = def.projectile;
+  PROJECTILES.add(id);
+}
+/** The first solid block on the way from one point to another: which, which side of it that comes in by, and where. */
+function entered(from, to, solid) {
+  const crossings = [];
+  for (const [k, low, high] of [["x", Direction.West, Direction.East], ["y", Direction.Down, Direction.Up], ["z", Direction.North, Direction.South]]) {
+    const d = to[k] - from[k];
+    const [a, b] = [Math.floor(from[k]), Math.floor(to[k])];
+    const way = Math.sign(d);
+    for (let c = a; c !== b; c += way) crossings.push({ k, way, t: (c + (way > 0 ? 1 : 0) - from[k]) / d, face: way > 0 ? low : high });
+  }
+  crossings.sort((p, q) => p.t - q.t);
+  const cell = { x: Math.floor(from.x), y: Math.floor(from.y), z: Math.floor(from.z) };
+  for (const { k, way, t, face } of crossings) {
+    cell[k] += way;
+    if (solid(cell)) return { face, cell, at: { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t } };
+  }
+  return solid(cell) ? { face: Direction.Up, cell, at: { ...to } } : undefined;
+}
 /**
  * Arrows (the Player tests): they fly, drop, stick in blocks and hurt what they hit. A blaze's
  * fireball flies straight (no gravity), burns what it hits for 5, sets it alight, and is gone.
@@ -1020,6 +1046,7 @@ const STRAIGHT = { "minecraft:small_fireball": 5, "zt:spore_arrow": 0, "zt:radio
 function arrowTick(dim, e) {
   const v = e.velocity;
   const fireball = e.typeId in STRAIGHT;
+  const slung = SLUNG[e.typeId];
   if (fireball && tickCounter - (e.spawnTick ?? tickCounter) > 100) {
     e.valid = false;
     return;
@@ -1027,11 +1054,14 @@ function arrowTick(dim, e) {
   const steps = Math.max(1, Math.ceil(Math.hypot(v.x, v.y, v.z) / 0.5));
   const owner = e.components["minecraft:projectile"]?.owner;
   for (let k = 0; k < steps; k++) {
+    const was = e.location;
     e.location = { x: e.location.x + v.x / steps, y: e.location.y + v.y / steps, z: e.location.z + v.z / steps };
-    const id = blockAt(dim, e.location.x, e.location.y, e.location.z);
-    if (collides(id, blockPerm(e.location.x, e.location.y, e.location.z, dim), dim, Math.floor(e.location.x), Math.floor(e.location.y), Math.floor(e.location.z))) {
+    const came = entered(was, e.location, (c) => collides(blockAt(dim, c.x, c.y, c.z), blockPerm(c.x, c.y, c.z, dim), dim, c.x, c.y, c.z));
+    if (came) {
       e.flying = false;
-      world.afterEvents.projectileHitBlock.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner, getBlockHit: () => ({}) });
+      if (slung) e.location = came.at;
+      world.afterEvents.projectileHitBlock.fire({ projectile: e, dimension: dim, location: { ...e.location }, hitVector: { ...v }, source: owner,
+        getBlockHit: () => ({ block: dim.getBlock(came.cell), face: came.face, faceLocation: { x: came.at.x - came.cell.x, y: came.at.y - came.cell.y, z: came.at.z - came.cell.z } }) });
       e.valid = false;
       return;
     }
@@ -1042,7 +1072,7 @@ function arrowTick(dim, e) {
       const l = t.location;
       if (Math.abs(e.location.x - l.x) <= w / 2 + 0.3 && Math.abs(e.location.z - l.z) <= w / 2 + 0.3 && e.location.y >= l.y - 0.3 && e.location.y <= l.y + h + 0.3) {
         e.flying = false;
-        const dmg = fireball ? STRAIGHT[e.typeId] : e.mobDmg ?? Math.ceil(Math.hypot(v.x, v.y, v.z) * 2);
+        const dmg = slung ? 0 : fireball ? STRAIGHT[e.typeId] : e.mobDmg ?? Math.ceil(Math.hypot(v.x, v.y, v.z) * 2);
         // (a shot a shield stops sets nothing alight)
         const hurt = dmg > 0 && t.applyDamage(dmg, { cause: "projectile", damagingEntity: owner, damagingProjectile: e });
         if (e.typeId === "minecraft:small_fireball" && hurt && !FIRE_PROOF.has(t.typeId)) t.onFire = Math.max(t.onFire ?? 0, 5);
@@ -1052,7 +1082,8 @@ function arrowTick(dim, e) {
       }
     }
   }
-  if (!fireball) {
+  if (slung) for (const k of ["x", "y", "z"]) v[k] = v[k] * slung.inertia - (k === "y" ? slung.gravity : 0);
+  else if (!fireball) {
     v.x *= 0.99;
     v.z *= 0.99;
     v.y = v.y * 0.99 - 0.05;
@@ -1101,7 +1132,7 @@ export class Entity {
     if (this.physOnGround !== undefined) return this.physOnGround;
     const l = this.location;
     if (Math.abs(l.y - Math.round(l.y)) > 0.01) return false;
-    return new Block(this.dimension, Math.floor(l.x), Math.round(l.y) - 1, Math.floor(l.z)).isSolid;
+    return new Block(this.dimension, Math.floor(l.x), Math.round(l.y) - 1, Math.floor(l.z))._solid;
   }
   getRotation() {
     return { ...this.rotation };
@@ -1740,6 +1771,8 @@ const MOB_AI = {
   "minecraft:wither_skeleton": { kind: "melee", speed: 0.12, dmg: 8, reach: 2 },
   "zt:mini_shard": { kind: "melee", speed: 0.185, dmg: 4, reach: 1.7 },
   "zt:soul_mini_shard": { kind: "melee", speed: 0.225, dmg: 7, reach: 1.8 },
+  "zt:trite": { kind: "melee", speed: 0.225, dmg: 6, reach: 1.5, leaps: true },
+  "zt:astaroth": { kind: "melee", speed: 0.127, dmg: 12, reach: 2.6 },
   "minecraft:cow": { kind: "passive" },
   "minecraft:pig": { kind: "passive" },
   "minecraft:sheep": { kind: "passive" },
@@ -2221,7 +2254,7 @@ class Dimension {
         continue;
       }
       const arrow = e.flying && ((sim.mobs && (e.typeId === "minecraft:arrow" || e.typeId === "minecraft:ender_pearl" || e.typeId === "minecraft:small_fireball")) ||
-        e.typeId === "zt:spore_arrow" || e.typeId === "zt:radioactive_shot" || e.typeId === "zt:soul_shot");
+        e.typeId === "zt:spore_arrow" || e.typeId === "zt:radioactive_shot" || e.typeId === "zt:soul_shot" || e.typeId in SLUNG);
       if (!arrow) {
         e.location.x += e.velocity.x;
         e.location.y += e.velocity.y;
@@ -2547,6 +2580,7 @@ export const world = {
     itemUse: listeners(),
     itemStartUse: listeners(),
     itemReleaseUse: listeners(),
+    itemStopUse: listeners(),
     itemCompleteUse: listeners(),
     playerBreakBlock: listeners(),
     playerSpawn: listeners(),

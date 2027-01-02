@@ -1,0 +1,64 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:chaos_orb",
+			"is_spawnable": false,
+			"is_summonable": true
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"chaos_orb",
+					"zt_ally",
+					"inanimate"
+				]
+			},
+			"minecraft:collision_box": {
+				"width": 1.0,
+				"height": 1.0
+			},
+			"minecraft:physics": {
+				"has_gravity": false,
+				"has_collision": false
+			},
+			"minecraft:pushable": {
+				"is_pushable": false,
+				"is_pushable_by_piston": false
+			},
+			"minecraft:knockback_resistance": {
+				"value": 1.0
+			},
+			"minecraft:fire_immune": {},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"cause": "all",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:timer": {
+				"looping": false,
+				"time": 24,
+				"time_down_event": {
+					"event": "zt:fade"
+				}
+			}
+		},
+		"events": {
+			"zt:fade": {
+				"add": {
+					"component_groups": [
+						"zt:fade"
+					]
+				}
+			}
+		},
+		"component_groups": {
+			"zt:fade": {
+				"minecraft:instant_despawn": {}
+			}
+		}
+	}
+}

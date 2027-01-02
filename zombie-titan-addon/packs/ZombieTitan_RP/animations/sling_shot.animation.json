@@ -1,0 +1,29 @@
+{
+	"format_version": "1.10.0",
+	"animations": {
+		"animation.zt.sling_shot.point": {
+			"loop": true,
+			"bones": {
+				"shot": {
+					"rotation": [
+						"-q.target_x_rotation",
+						"-q.target_y_rotation",
+						"q.life_time * 800"
+					]
+				}
+			}
+		},
+		"animation.zt.sling_shot.tumble": {
+			"loop": true,
+			"bones": {
+				"shot": {
+					"rotation": [
+						"q.life_time * 900",
+						"q.life_time * 520",
+						0
+					]
+				}
+			}
+		}
+	}
+}

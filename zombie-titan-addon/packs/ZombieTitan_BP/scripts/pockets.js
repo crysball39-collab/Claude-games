@@ -94,7 +94,7 @@ const METAL = { wooden: "wood", golden: "gold" };
 export function picture(id) {
   const book = Enchants.bookOf(id);
   if (book) return `textures/items/zt_book_${book.id}`;
-  const own = /^zt:((?:glowite|obsidian|hazmat|gilded)_\w+|everest|dark_fists)$/.exec(id);
+  const own = /^zt:((?:glowite|obsidian|hazmat|gilded)_\w+|everest|dark_fists|slingshot)$/.exec(id);
   if (own) return `textures/items/zt_${own[1]}`;
   const m = /^minecraft:(?:(wooden|stone|copper|iron|golden|diamond|netherite|leather|chainmail|turtle)_)?(sword|pickaxe|axe|shovel|hoe|spear|helmet|chestplate|leggings|boots|bow|crossbow|trident|mace|book)$/.exec(id);
   if (!m) return undefined;

@@ -1,0 +1,29 @@
+{
+	"format_version": "1.20.10",
+	"minecraft:recipe_shaped": {
+		"description": {
+			"identifier": "zt:demonstone_tile"
+		},
+		"tags": [
+			"crafting_table"
+		],
+		"pattern": [
+			"BB",
+			"BB"
+		],
+		"key": {
+			"B": {
+				"item": "zt:demonstone_brick"
+			}
+		},
+		"unlock": [
+			{
+				"item": "zt:demonstone_brick"
+			}
+		],
+		"result": {
+			"item": "zt:demonstone_tile",
+			"count": 4
+		}
+	}
+}

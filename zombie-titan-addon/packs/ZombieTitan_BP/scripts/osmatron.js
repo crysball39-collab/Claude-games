@@ -16,6 +16,7 @@
 //
 // Nothing he shoots goes through a giant pillar. In each phase he's faster than in the one before, and his animations with him.
 import { system } from "@minecraft/server";
+import { afflict, along, announce, burn, call, choose, clamp, floor, glide, hit, inHisArena, near, put, reachFor, reaches, remove, tickRings, ward, within } from "./arena_boss.js";
 import { ARRIVE, BRAIN, CRUSH, DEATH, FEET, GUN, GUNS, HIP, IMPALE, LASER, LENS, LENS_OUT, MUZZLE, POD, QUAKE, RAIN, RAM, ROAR, ROCKETS, SHIFT, STORM, STUN, SWEEP, TUBE, TURN, WALK } from "./osmatron_shape.js";
 import * as Trials from "./osmatron_trials.js";
 import * as C from "./titan_common.js";
@@ -89,8 +90,6 @@ const STEADY = new Set([ANIM.STUN, ANIM.ARRIVE, ANIM.SHIFT, ANIM.CRUSH, ANIM.STO
 /** The rockets he fires of the twelve there's room for, by phase: every one, or not. */
 const SALVO = [[0, 1, 4, 5, 8, 9], [0, 1, 2, 4, 5, 6, 8, 9, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]];
 
-const clamp = (/** @type {number} */ x, /** @type {number} */ lo, /** @type {number} */ hi) => Math.max(lo, Math.min(hi, x));
-const near = (/** @type {number} */ to, /** @type {number} */ from, /** @type {number} */ most) => from + clamp(to - from, -most, most);
 /** @param {any} s */
 const baseDamage = (s) => CFG.baseAttack * CFG.harder[s.phase];
 /** How fast he is. @param {any} s @returns {number} */
@@ -99,73 +98,8 @@ const pace = (s) => CFG.pace[s.phase];
 // =============================================================================
 // what he shares among what he does
 // =============================================================================
-/** @param {Entity} e @param {any} s @param {Entity} v @param {number} much @param {Vector3} [from] thrown away from there @param {number} [h] @param {number} [up] */
-function hit(e, s, v, much, from, h = 1, up = 0.5) {
-  U.hurt(v, baseDamage(s) * much, e);
-  if (!from) return;
-  const away = U.sub(v.location, from);
-  U.knock(v, away.x, away.z, h, up);
-}
-/** Everybody within so far of a place, on the ground there or not far over it. @param {Entity} e @param {any} s @param {Vector3} at @param {number} r @param {number} [high] */
-function within(e, s, at, r, high = 5) {
-  return C.victims(e, s, at, r + 14).filter((v) => {
-    const size = U.bodySize(v);
-    const y = v.location.y - at.y;
-    return U.dist2D(v.location, at) <= r + size.r && y <= high && y >= -2 - size.h;
-  });
-}
-/** The ground at a place, near his own height. @param {Entity} e @param {Vector3} p */
-function floor(e, p) {
-  const y = e.location.y;
-  return { x: p.x, y: U.groundY(e.dimension, p.x, p.z, Math.max(y, p.y) + 7, 40) ?? y, z: p.z };
-}
 /** A place on his upper half: so far ahead, up, and to its right. @param {Entity} e @param {any} s @param {number} ahead @param {number} up @param {number} right */
 const onTop = (e, s, ahead, up, right = 0) => U.offsetFrom(e.location, s.yaw + s.turn, ahead, right, up + (SUNK[s.anim] ?? 0));
-/** How far something he shoots from a place gets before a block stops it. @param {Dimension} dim @param {Vector3} from @param {Vector3} dir @param {number} far */
-function reaches(dim, from, dir, far) {
-  try {
-    const b = dim.getBlockFromRay(from, dir, { maxDistance: far, includeLiquidBlocks: false, includePassableBlocks: false });
-    if (b) return Math.min(far, U.len(U.sub({ x: b.block.x + b.faceLocation.x, y: b.block.y + b.faceLocation.y, z: b.block.z + b.faceLocation.z }, from)));
-  } catch {
-    /* it isn't loaded: as far as it goes */
-  }
-  return far;
-}
-/** @param {Entity} e @param {string} id @param {boolean | number} value */
-function put(e, id, value) {
-  try {
-    e.setProperty(id, value);
-  } catch {
-    /* gone */
-  }
-}
-/** @param {Entity} e @param {Vector3} to */
-function glide(e, to) {
-  try {
-    const v = U.sub(to, e.location);
-    e.clearVelocity();
-    e.applyImpulse(v);
-  } catch {
-    /* gone */
-  }
-}
-/** @param {Entity | undefined} e */
-function remove(e) {
-  try {
-    if (U.isValid(e)) e.remove();
-  } catch {
-    /* ignore */
-  }
-}
-/** @param {Entity} e @param {boolean} on nothing hurts him */
-function ward(e, on) {
-  try {
-    e.triggerEvent(on ? "zt:ward" : "zt:unward");
-  } catch {
-    /* ignore */
-  }
-}
-
 /** What each attack's called, and what's to be done about it. @type {Record<number, [string, string]>} */
 const NAMES = {
   [ANIM.IMPALE]: ["Claw Impale", "get out of the ring"],
@@ -179,10 +113,6 @@ const NAMES = {
   [ANIM.CRUSH]: ["Mind Crush", "get out of the circle"],
   [ANIM.STORM]: ["ANNIHILATION", "get behind a giant pillar, now"],
 };
-/** @param {Entity} e @param {string} text */
-function call(e, text) {
-  for (const p of e.dimension.getPlayers({ location: e.location, maxDistance: 110 })) U.actionbar(p, text);
-}
 /** He starts on something. (exported for tests) @param {Entity} e @param {any} s @param {number} act */
 export function begin(e, s, act) {
   C.startAnim(e, s, act);
@@ -191,12 +121,8 @@ export function begin(e, s, act) {
   s.minds = undefined;
   s.claws = [];
   const name = NAMES[act];
-  if (!name) return;
-  s.last = act;
-  s.used[act] = system.currentTick;
-  // (its name the first times; the worst of them always)
-  s.told[act] = (s.told[act] ?? 0) + 1;
-  if (s.told[act] <= 2 || act === ANIM.STORM) call(e, `§c§l${name[0]} §r§8» §7${name[1]}`);
+  // (the worst of them's always said)
+  if (name) announce(e, s, act, name, act === ANIM.STORM);
 }
 
 // =============================================================================
@@ -258,17 +184,6 @@ function shortOf(e, target, short) {
 // =============================================================================
 // his claws and his weight
 // =============================================================================
-/** Where one of his front claws would come down for somebody: as near to them as it reaches. @param {Entity} e @param {any} s @param {number} side 1: the right one @param {Vector3} l */
-function reachFor(e, s, side, l) {
-  const [, , z] = IMPALE.body;
-  const hip = U.offsetFrom(e.location, s.yaw, HIP[0] - z, side * HIP[1]);
-  const far = clamp(U.dist2D(hip, l), IMPALE.near, IMPALE.far);
-  const round = side * clamp(side * U.wrapDeg(U.yawTo(hip, l) - s.yaw), IMPALE.inner, IMPALE.outer);
-  const low = side > 0 ? "r" : "l";
-  C.prop(e, s, "zt:far_" + low, Math.round(far * 10) / 10);
-  C.prop(e, s, "zt:swing_" + low, Math.round(round * 2) / 2);
-  return U.offsetFrom(hip, s.yaw + round, far);
-}
 /** @param {Entity} e @param {any} s @param {Entity | undefined} target */
 function impale(e, s, target) {
   const dim = e.dimension;
@@ -276,7 +191,7 @@ function impale(e, s, target) {
   for (let k = 0; k <= s.phase; k++) {
     const at = IMPALE.hits[k];
     const side = k % 2 ? -1 : 1;
-    if (target && s.t >= at - 28 && s.prevT < at - IMPALE.lock) s.claws[k] = floor(e, reachFor(e, s, side, target.location));
+    if (target && s.t >= at - 28 && s.prevT < at - IMPALE.lock) s.claws[k] = floor(e, reachFor(e, s, side, target.location, HIP, IMPALE));
     const claw = s.claws[k];
     if (!claw) continue;
     if (C.crossed(s, at - IMPALE.lock)) {
@@ -356,32 +271,6 @@ function quake(e, s) {
     U.quake(dim, loc, 90, 2.6, 0.6);
   }
 }
-/** Is somebody on the ground (and so in the way of what runs over it)? @param {Entity} v */
-function grounded(v) {
-  try {
-    return v.isOnGround;
-  } catch {
-    return true;
-  }
-}
-/** The rings that run out from under him: jump them. @param {Entity} e @param {any} s */
-function tickRings(e, s) {
-  const { speed, to, much } = HITS.ring;
-  for (const ring of [...s.rings]) {
-    const from = ring.r;
-    ring.r += speed;
-    if (ring.r > to) s.rings.splice(s.rings.indexOf(ring), 1);
-    if (Math.floor(ring.r / 4) > Math.floor(from / 4)) U.particle(ring.dim, "zt:osma_front", { x: ring.at.x, y: ring.at.y + 0.2, z: ring.at.z }, { radius: ring.r });
-    if (Math.floor(ring.r / 9) > Math.floor(from / 9)) U.particle(ring.dim, "zt:shockwave", ring.at, { radius: ring.r });
-    for (const v of C.victims(e, s, ring.at, ring.r + 3)) {
-      const d = U.dist2D(v.location, ring.at);
-      if (ring.hit.has(v.id) || d < from - 0.6 || d > ring.r + 0.4 || Math.abs(v.location.y - ring.at.y) > 4 || !grounded(v)) continue;
-      ring.hit.add(v.id);
-      hit(e, s, v, much, ring.at, 0.7, 0.8);
-    }
-  }
-}
-
 // =============================================================================
 // his guns, his rockets and his cannon
 // =============================================================================
@@ -419,30 +308,8 @@ function shoot(e, s, much) {
     if (n % 8 < 4) U.particle(dim, "zt:osma_dust", about, { size: 1.6 });
     if (n % 8 === 2) U.sound(dim, "zt.osmatron.impact", tip, 1.4, U.rand(0.8, 1.1));
   }
-  if (n % 5 < 2) burnAlong(e, s, from, tip, HITS.guns.r, 12, much, false);
+  if (n % 5 < 2) for (const v of along(e, s, from, tip, HITS.guns.r, 12)) hit(e, s, v, much);
 }
-/** Whoever's in the last part of what comes from him to a place. @param {Entity} e @param {any} s @param {Vector3} from @param {Vector3} tip @param {number} wide @param {number} last @param {number} much @param {boolean} fire */
-function burnAlong(e, s, from, tip, wide, last, much, fire) {
-  const d = U.sub(from, tip);
-  const long = Math.min(last, U.len(d));
-  const back = U.add(tip, U.scale(U.norm(d), long));
-  for (const v of C.victims(e, s, U.scale(U.add(tip, back), 0.5), long / 2 + 4)) {
-    const size = U.bodySize(v);
-    const l = v.location;
-    if (U.distToSegment({ x: l.x, y: l.y + Math.min(size.h, 5) / 2, z: l.z }, back, tip) > wide + Math.max(size.r, Math.min(size.h, 5) / 3)) continue;
-    hit(e, s, v, much);
-    if (fire) burn(v, 4);
-  }
-}
-/** @param {Entity} v @param {number} seconds */
-function burn(v, seconds) {
-  try {
-    v.setOnFire(seconds, true);
-  } catch {
-    /* it doesn't burn */
-  }
-}
-
 /** Something of his on its way through the air, on a bow: from a to b by way of over c. @param {any} s @param {Dimension} dim @param {"rocket" | "glob"} kind @param {Vector3} a @param {Vector3} c @param {Vector3} b @param {number} long */
 function launch(s, dim, kind, a, c, b, long) {
   try {
@@ -476,7 +343,7 @@ function tickFlights(e, s) {
     const at = bow(f, u);
     let end = u >= 1;
     // what's in its way on its way down stops it: a roof does
-    if (!end && u > 0.55 && f.dim.getBlock(at)?.isSolid) end = true;
+    if (!end && u > 0.55 && U.stops(f.dim, at)) end = true;
     if (!end && U.isValid(f.e)) {
       glide(f.e, at);
       head(f, u);
@@ -601,7 +468,12 @@ function laser(e, s, target) {
     U.sound(dim, "zt.osmatron.beaming", from, 3, U.rand(0.95, 1.05));
     U.sound(dim, "zt.osmatron.sizzle", tip, 2, U.rand(0.8, 1.1));
   }
-  if (tick % 5 === 0) burnAlong(e, s, from, tip, HITS.laser.r, 60, HITS.laser.much, true);
+  if (tick % 5 === 0) {
+    for (const v of along(e, s, from, tip, HITS.laser.r, 60)) {
+      hit(e, s, v, HITS.laser.much);
+      burn(v, 4);
+    }
+  }
   ignite(e, s, tip);
 }
 /** The ground's on fire where it's been. @param {Entity} e @param {any} s @param {Vector3} tip */
@@ -757,12 +629,8 @@ function splash(e, s, dim, at) {
 }
 /** @param {Entity} v @param {number} ticks */
 function sicken(v, ticks) {
-  try {
-    v.addEffect("poison", ticks, { amplifier: 1 });
-    v.addEffect("slowness", Math.min(ticks, 50), { amplifier: 1 });
-  } catch {
-    /* it doesn't feel it */
-  }
+  afflict(v, "poison", ticks, 1);
+  afflict(v, "slowness", Math.min(ticks, 50), 1);
 }
 /** @param {Entity} e @param {any} s */
 function tickPools(e, s) {
@@ -1040,11 +908,11 @@ function shifting(e, s) {
 // =============================================================================
 // what he does next
 // =============================================================================
-/** What he can do, from which phase on, and how much he likes to (d: how far off they are, off: how far from straight ahead). @type {{ act: number, from: number, like: (d: number, off: number, e: Entity, s: any) => number }[]} */
+/** What he can do. @type {import("./arena_boss.js").Move[]} */
 const MOVES = [
-  { act: ANIM.IMPALE, from: 0, like: (d, off) => (d < 42 && off < 95 ? 3 : 0) },
-  { act: ANIM.SWEEP, from: 0, like: (d, off) => (d > 15 && d < 44 && off < 100 ? 2.6 : 0) },
-  { act: ANIM.QUAKE, from: 0, like: (d) => (d < 16 ? 6 : d < 58 ? 1.8 : 0) },
+  { act: ANIM.IMPALE, from: 0, ground: true, like: (d, off) => (d < 42 && off < 95 ? 3 : 0) },
+  { act: ANIM.SWEEP, from: 0, ground: true, like: (d, off) => (d > 15 && d < 44 && off < 100 ? 2.6 : 0) },
+  { act: ANIM.QUAKE, from: 0, ground: true, like: (d) => (d < 16 ? 6 : d < 58 ? 1.8 : 0) },
   { act: ANIM.GUNS, from: 0, like: (d, off) => (d > 17 && off < 105 ? 3 : 0) },
   { act: ANIM.ROCKETS, from: 0, like: (d) => (d > 12 ? 3 : 0.6) },
   { act: ANIM.LASER, from: 1, like: (d, off) => (d > 17 && off < 105 ? 3.4 : 0) },
@@ -1063,18 +931,14 @@ function chooseAttack(e, s, target, d, dy, off) {
     begin(e, s, ANIM.STORM);
     return true;
   }
-  // (never the same twice running, and rather what he hasn't done for a while)
-  const can = MOVES.filter((m) => m.from <= s.phase && m.act !== s.last).map((m) => ({
-    act: m.act, like: m.like(d, off, e, s) * clamp((now - (s.used[m.act] ?? -999)) / 300, 0.15, 1.4) * (dy > 12 && m.act < ANIM.GUNS ? 0 : 1) }));
-  let k = Math.random() * can.reduce((sum, m) => sum + m.like, 0);
-  if (k <= 0) return false;
-  const next = can.find((m) => (k -= m.like) <= 0) ?? can[can.length - 1];
-  if (next.act === ANIM.RAM && off > 9) {
+  const next = choose(e, s, MOVES, d, dy, off);
+  if (next === undefined) return false;
+  if (next === ANIM.RAM && off > 9) {
     // (he turns to them first, on his feet: walk)
     s.wants = now + 70;
     return false;
   }
-  begin(e, s, next.act);
+  begin(e, s, next);
   return true;
 }
 
@@ -1168,7 +1032,7 @@ function everyTick(e, s, target) {
   look(e, s, target);
   if (s.ray && s.anim !== ANIM.LASER && s.anim !== ANIM.STORM) quench(s);
   tickFlights(e, s);
-  tickRings(e, s);
+  tickRings(e, s, HITS.ring, "zt:osma_front");
   tickPools(e, s);
   tickFires(e, s, tick);
 }
@@ -1217,21 +1081,13 @@ function onAttackEnd(e, s, ended) {
   if (ended === ANIM.SHIFT) s.stormAt = system.currentTick + 200;
 }
 
-/** Whom he goes for before anybody else: whoever's in his arena with him. @param {Entity} e @param {any} s @returns {Entity | undefined} */
-function prefers(e, s) {
-  const a = s.arena;
-  if (!a) return undefined;
-  const in_ = e.dimension.getPlayers({ location: Trials.middle(a), maxDistance: 100 }).filter((p) => U.isVulnerablePlayer(p) && Trials.arenaAt(e.dimension, p.location) === a);
-  // (whoever he's after already, as long as nobody's much nearer)
-  const far = (/** @type {Entity} */ v) => U.dist2D(v.location, e.location) - (v.id === s.target?.id ? 12 : 0);
-  return in_.sort((x, y) => far(x) - far(y))[0];
-}
-
 // =============================================================================
 // his end: his legs give way one after the other, his brain swells and swells, and bursts
 // =============================================================================
-const LOOT = /** @type {Array<[string, number, number]>} */ ([
+export const LOOT = /** @type {Array<[string, number, number]>} */ ([
   ["zt:soul_of_blight", 1, 1],
+  ["zt:asmodeus_key", 1, 1],
+  ["zt:asmodeus_keyhole", 1, 1],
   ["zt:osmate_brick", 32, 64],
   ["minecraft:netherite_ingot", 4, 8],
   ["minecraft:diamond", 24, 48],
@@ -1338,7 +1194,8 @@ export const OSMATRON = {
   lasts,
   /** @param {any} s @param {number} ended */
   rests: (s, ended) => (ended === ANIM.ARRIVE ? 16 : ended === ANIM.STUN ? 10 : U.randInt(CFG.rest[s.phase][0], CFG.rest[s.phase][1])),
-  prefers,
+  /** @param {Entity} e @param {any} s */
+  prefers: (e, s) => inHisArena(e, s, Trials),
   chooseAttack,
   runAttack,
   walk,

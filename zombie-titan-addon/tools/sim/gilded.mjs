@@ -352,8 +352,8 @@ console.log("== what it does");
   pig.remove();
 
   // the giants
-  const LIST = ["zombie_titan", "skeleton_titan", "creeper_titan", "spider_titan", "omegafish", "ultima_iron_golem", "necromancer_titan", "osmatron"];
-  check(Titan.TITAN_IDS.length === LIST.length && LIST.every((n) => Titan.TITAN_IDS.includes("zt:" + n)), "the eight giants there are");
+  const LIST = ["zombie_titan", "skeleton_titan", "creeper_titan", "spider_titan", "omegafish", "ultima_iron_golem", "necromancer_titan", "osmatron", "asmodeus"];
+  check(Titan.TITAN_IDS.length === LIST.length && LIST.every((n) => Titan.TITAN_IDS.includes("zt:" + n)), "the nine giants there are");
   for (const n of LIST) {
     const e = over.spawnEntity("zt:" + n, { x: 30, y: 64, z: 30 });
     // (open to a blow, whatever that takes with each)

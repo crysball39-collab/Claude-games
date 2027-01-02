@@ -2,10 +2,13 @@
 // and the Glowshroom Biome, the Shroom Fortress, Crabulon and Everest, the nukes and their
 // fallout, bunkers, the Dungeon Tower and the Dread Tower, and the staffs their masters leave;
 // what's new in the Nether: soul lava, the Obsidian Piglin ships, the Lava Serpent and Magmatizm;
-// the Osmatron Trials, Osmatron, and the soul he leaves; and Gilded Netherite, with the extractor its
-// gold comes from.
+// the Osmatron Trials, Osmatron, and the soul he leaves; Asmodeus, his altar, his brood and his soul; and
+// Gilded Netherite, with the extractor its gold comes from.
 import { system, world } from "@minecraft/server";
 import * as Allies from "./allies.js";
+import { onKilled as asmodeusKilled } from "./asmodeus.js";
+import * as Altar from "./asmodeus_altar.js";
+import * as Brood from "./asmodeus_brood.js";
 import * as Bot from "./bot.js";
 import * as Chat from "./bot_chat.js";
 import * as People from "./bot_people.js";
@@ -15,6 +18,7 @@ import * as BotUI from "./bot_ui.js";
 import * as BotWorld from "./bot_world.js";
 import * as Crabulon from "./crabulon.js";
 import * as DF from "./darkfists.js";
+import { starsTick } from "./devilstars.js";
 import * as Doors from "./doors_common.js";
 import * as Dread from "./dread.js";
 import * as Lich from "./dread_lich.js";
@@ -50,11 +54,13 @@ import * as Radiation from "./radiation.js";
 import * as Serum from "./serum.js";
 import * as Shelter from "./shelter.js";
 import * as Shroom from "./shroom.js";
+import * as Sling from "./slingshot.js";
 import * as Soul from "./soul_lava.js";
 import * as SoulMagma from "./soul_magma.js";
 import * as SoulMagmatizm from "./soul_magmatizm.js";
 import * as SoulOfBlight from "./soul_of_blight.js";
 import * as SoulOfFire from "./soul_of_fire.js";
+import * as SoulOfMisery from "./soul_of_misery.js";
 import * as SoulOfSoulFire from "./soul_of_soul_fire.js";
 import * as Staff from "./staff.js";
 import * as Stun from "./stun.js";
@@ -112,6 +118,7 @@ world.afterEvents.entityDie.subscribe(
     Radiation.onDeath(deadEntity, damageSource);
     Table.onKilled(deadEntity, damageSource);
     osmatronKilled(deadEntity, damageSource.damagingEntity);
+    asmodeusKilled(deadEntity, damageSource.damagingEntity);
   }),
 );
 world.afterEvents.entityHurt.subscribe(
@@ -157,6 +164,15 @@ world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity, damageSource }) => Magma.onDied(deadEntity, damageSource)),
   { entityTypes: [...Magma.KINDS.keys()] },
 );
+// Asmodeus's brood
+world.afterEvents.entityHurt.subscribe(
+  safe(({ hurtEntity, damageSource }) => Brood.onHurt(hurtEntity, damageSource.damagingEntity)),
+  { entityTypes: [Brood.GRELL, Brood.GRIGORI] },
+);
+world.afterEvents.entityDie.subscribe(
+  safe(({ deadEntity }) => Brood.onDied(deadEntity)),
+  { entityTypes: [Brood.TRITE, Brood.ASTAROTH, Brood.GRELL, Brood.GRIGORI] },
+);
 // (the Ultima Iron Golem holds nothing against the dead)
 world.afterEvents.entityDie.subscribe(
   safe(({ deadEntity }) => Golem.forgive(deadEntity.id)),
@@ -177,6 +193,7 @@ world.afterEvents.playerPlaceBlock.subscribe(
     if (block.typeId === Soul.BLOCK) Soul.placed(player, block);
     else Soul.disturbed(dimension, block.location);
     Trials.onPlaced(block, player);
+    Altar.onPlaced(block, player);
     Gilded.onPlaced(block);
     People.sawWork(player, block.typeId, block.location, "place");
   }),
@@ -250,6 +267,8 @@ world.afterEvents.entityDie.subscribe(
     SoulOfFire.onPlayerDeath(p.id);
     SoulOfSoulFire.onPlayerDeath(p.id);
     SoulOfBlight.onPlayerDeath(p.id);
+    SoulOfMisery.onPlayerDeath(p.id);
+    Sling.onPlayerDeath(p.id);
     Fires.putOut(p.id);
     Powers.forget(p.id);
   }),
@@ -258,6 +277,7 @@ world.afterEvents.entityDie.subscribe(
 
 world.afterEvents.entityHitEntity.subscribe(
   safe(({ damagingEntity, hitEntity }) => {
+    if (hitEntity.typeId === "minecraft:player") SoulOfMisery.onStruck(hitEntity, damagingEntity);
     if (Titan.isTitan(hitEntity.typeId) && damagingEntity.typeId === "minecraft:player") {
       Titan.onPlayerHitTitan(/** @type {import("@minecraft/server").Player} */ (damagingEntity), hitEntity);
     } else if (hitEntity.typeId === Golem.FIST) Golem.onFistStruck(hitEntity, damagingEntity);
@@ -284,7 +304,9 @@ function projectileHit(ev, hit) {
   else if (type === Shroom.ARROW) Shroom.onArrowHit(ev.dimension, ev.location);
   else if (type === Radiation.SHOT) Radiation.onShotHit(ev.dimension, ev.location, hit);
   else if (type === Allies.SHOT) Allies.onShotHit(ev.dimension, ev.location, hit, ev.source);
+  else if (Sling.isShot(type)) Sling.onShotHit(ev, hit);
   else Titan.onProjectileHit(ev.projectile, ev.dimension, ev.location);
+  if (hit?.typeId === "minecraft:player") SoulOfMisery.onStruck(hit, ev.source);
   if (hit?.typeId === Golem.FIST) Golem.onFistStruck(hit, ev.source);
   if (hit?.typeId === Necrotitan.ORB) Necrotitan.onOrbStruck(hit, ev.source);
   if (hit && Magma.isShard(hit.typeId)) Magma.onShardStruck(hit, ev.source);
@@ -310,8 +332,8 @@ const doorsUsedAt = new Map();
 const HOTEL_ITEMS = new Set(["zt:lighter", "zt:flashlight", "zt:crucifix", "zt:skeleton_key", "zt:herb_of_viridis", "zt:room_key",
   "zt:electrical_key", "zt:breaker_switch"]);
 
-/** @param {import("@minecraft/server").ItemUseAfterEvent | import("@minecraft/server").ItemStartUseAfterEvent} ev */
-function itemUsed({ source, itemStack }) {
+/** @param {import("@minecraft/server").ItemUseAfterEvent | import("@minecraft/server").ItemStartUseAfterEvent} ev @param {boolean} begun they go on using it, till they let go */
+function itemUsed({ source, itemStack }, begun) {
   const id = itemStack?.typeId;
   if (id === "zt:player_api") {
     const now = system.currentTick;
@@ -326,6 +348,8 @@ function itemUsed({ source, itemStack }) {
   else if (id === SoulOfFire.ITEM) SoulOfFire.onUse(source);
   else if (id === SoulOfSoulFire.ITEM) SoulOfSoulFire.onUse(source);
   else if (id === SoulOfBlight.ITEM) SoulOfBlight.onUse(source);
+  else if (id === SoulOfMisery.ITEM) SoulOfMisery.onUse(source);
+  else if (id === Sling.ITEM) Sling.onUse(source, begun);
   else if (Totem.isTotem(id)) Totem.onUse(source);
   else if (id === "minecraft:bucket") Soul.bucketUsed(source);
   else if (bookOf(id)) Table.onBookUsed(source, /** @type {string} */ (id));
@@ -348,10 +372,16 @@ function itemUsed({ source, itemStack }) {
     else Library.onItemUse(source, id);
   }
 }
-world.afterEvents.itemUse.subscribe(safe(itemUsed));
-world.afterEvents.itemStartUse.subscribe(safe(itemUsed));
-// a bow drawn and let go, a trident thrown
-world.afterEvents.itemReleaseUse.subscribe(safe((ev) => Powers.onLetGo(ev)));
+world.afterEvents.itemUse.subscribe(safe((ev) => itemUsed(ev, false)));
+world.afterEvents.itemStartUse.subscribe(safe((ev) => itemUsed(ev, true)));
+// a bow drawn and let go, a trident thrown; a slingshot
+world.afterEvents.itemReleaseUse.subscribe(
+  safe((ev) => {
+    Powers.onLetGo(ev);
+    Sling.onLetGo(ev.source);
+  }),
+);
+world.afterEvents.itemStopUse.subscribe(safe(({ source }) => Sling.onLetGo(source)));
 
 // eating the Gum Gum Fruit, or Shroom Berries
 world.afterEvents.itemCompleteUse.subscribe(
@@ -365,6 +395,7 @@ world.afterEvents.itemCompleteUse.subscribe(
 // Block Extractor, a smithing table for whoever has something to gild, and the treasure chests of bastions
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Glow.beforeInteract(ev)));
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Table.atAnvil(ev)));
+world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Table.atTable(ev)));
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Gilded.atExtractor(ev)));
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Gilded.atSmithing(ev)));
 world.beforeEvents.playerInteractWithBlock.subscribe(safe((ev) => Gilded.atChest(ev)));
@@ -387,6 +418,7 @@ world.afterEvents.playerBreakBlock.subscribe(
 world.afterEvents.playerSpawn.subscribe(
   safe(({ player, initialSpawn }) => {
     Gum.onSpawn(player);
+    Altar.onSpawn(player);
     Doors.onPlayerSpawn(player, initialSpawn);
     Crabulon.restore(player);
     // (once the Players about have loaded in too)
@@ -436,7 +468,10 @@ world.afterEvents.playerLeave.subscribe(
     SoulOfFire.forgetPlayer(playerId);
     SoulOfSoulFire.forgetPlayer(playerId);
     SoulOfBlight.forgetPlayer(playerId);
+    SoulOfMisery.forgetPlayer(playerId);
+    Sling.forget(playerId);
     Trials.forget(playerId);
+    Altar.forget(playerId);
     Totem.forgetPlayer(playerId);
     doorsUsedAt.delete(playerId);
   }),
@@ -487,6 +522,7 @@ const EACH_TICK = [
   ["Lava Serpents", Serpent.serpentTick], ["Lava Totem", Totem.totemTick], ["Magmatizm", Magma.magmatizmTick], ["Soul of Fire", SoulOfFire.soulOfFireTick],
   ["Soul of Soul Fire", SoulOfSoulFire.soulOfSoulFireTick],
   ["Osmatron Trials", Trials.osmatronTrialsTick], ["Soul of Blight", SoulOfBlight.soulOfBlightTick],
+  ["Asmodeus's altar", Altar.asmodeusAltarTick], ["Asmodeus's brood", Brood.broodTick], ["Devilstars", starsTick], ["Soul of Misery", SoulOfMisery.soulOfMiseryTick], ["the Slingshot", Sling.slingshotTick],
 ];
 system.runInterval(() => {
   const tick = system.currentTick;

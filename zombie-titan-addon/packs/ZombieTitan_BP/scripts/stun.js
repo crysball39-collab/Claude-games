@@ -27,7 +27,7 @@ export function stunned(e) {
 }
 
 /** @param {Entity} e */
-function tooGreat(e) {
+export function tooGreat(e) {
   try {
     return TOO_GREAT.some((f) => e.matches({ families: [f] }));
   } catch {
@@ -59,7 +59,7 @@ export function stun(e, ticks) {
 }
 
 /** It stays where it is, unless it's falling. @param {Entity} e */
-function still(e) {
+export function still(e) {
   try {
     const falling = !e.isOnGround && !e.isInWater && e.getVelocity().y < 0 && !FLIES.has(e.typeId);
     if (!falling) e.clearVelocity();

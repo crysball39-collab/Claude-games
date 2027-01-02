@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 // the dragon; botfight and botblaze its fights, botnether those by the Nether's lava; botreal a life in
 // a world like the game's; botai the AI bridge)
 const TESTS = ["smoke", "skeleton", "creeper", "spider", "omegafish", "golem", "necrotitan", "items", "gumgum", "library", "seek", "library@1.21.90", "seek@1.21.90",
-  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm", "soulmagmatizm", "enchants", "osmatron", "blight", "gilded"];
+  "library@1.26.20", "floor1", "floor1@1.21.90", "bot", "botwords", "botpeople", "botsurvive", "botpath", "botstations", "botai", "botcraft", "botend", "botfight", "botblaze", "botnether", "botreal", "glowite", "crabs", "crabulon", "everest", "nukes", "bunker", "tower", "staff", "dread", "dreaded", "nether", "serpent", "magmatizm", "soulmagmatizm", "enchants", "osmatron", "blight", "gilded", "asmodeusaltar", "asmodeus", "brood", "misery", "slingshot"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "zt-sim-"));
@@ -101,6 +101,7 @@ for (const f of readdirSync(entitiesDir).filter((n) => n.endsWith(".json"))) {
     health: comps["minecraft:health"]?.max ?? comps["minecraft:health"]?.value,
     collision: comps["minecraft:collision_box"],
     sensor: [comps["minecraft:damage_sensor"]?.triggers ?? []].flat(),
+    projectile: comps["minecraft:projectile"],
     inventory: comps["minecraft:inventory"]?.inventory_size,
     // (a mob that can be tamed, and the components each event gives)
     tameable: comps["minecraft:tameable"],

@@ -183,6 +183,9 @@ zrule("shroomy_crab_spawner", { h: 5, tool: "pickaxe", drop: null });
 zrule("(reinforced_)?(bunker_metal|bunker_tiling|blast_door)|dungeon_rune|dungeon_gate", { h: -1, drop: null });
 // (nor do they dig their way out of the Osmatron Trials, or take apart a pillar somebody's built)
 zrule("osmatronated_block_base|osmate_brick|osmatron_trials_keyhole|obsidian_brick", { h: -1, drop: null });
+// (nor Asmodeus's altar, or his arena; his green fire's no more in the way than any other)
+zrule("asmodeus_keyhole|demonstone_tile|demonstone_brick|demon_crystal", { h: -1, drop: null });
+zrule("hellfire", { h: 0, kind: "pass", drop: null });
 
 /** A block from a newer Minecraft that no rule names: plants and such are walked through, the rest is solid. */
 const PLANTISH = /(grass|fern|flower|blossom|bush|petals|sprout|roots$|lichen|sapling|propagule|seagrass|kelp|_coral$|coral_fan|pickle|moss_carpet|torch|_crop$|_stem$|_bud$|vine)/;

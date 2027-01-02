@@ -194,6 +194,16 @@ export function bodySize(e) {
       return { r: 8, h: 49 };
     case "zt:osmatron":
       return { r: 12, h: 34 };
+    case "zt:asmodeus":
+      return { r: 13, h: 46 };
+    case "zt:trite":
+      return { r: 0.6, h: 0.8 };
+    case "zt:astaroth":
+      return { r: 1.2, h: 3.4 };
+    case "zt:grell":
+      return { r: 0.6, h: 2 };
+    case "zt:grigori":
+      return { r: 0.5, h: 0.8 };
     case "zt:titan_orb":
       return { r: 2.5, h: 5 };
     case "zt:soul_obelisk":
@@ -583,6 +593,16 @@ export function freeSpot(dim, mid, r0, r1, opts = {}) {
     }
   }
   return undefined;
+}
+
+/** Is there something at a place that stops what flies: a wall, a roof, a tree, but not a flower? @param {Dimension} dim @param {Vector3} at */
+export function stops(dim, at) {
+  try {
+    const b = dim.getBlock({ x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(at.z) });
+    return !!b && !b.isAir && !b.isLiquid && !THIN.test(b.typeId) && !/fire$|web$|vine|hanging/.test(b.typeId);
+  } catch {
+    return false;
+  }
 }
 
 /** Is there a clear line between two points? @param {Dimension} dim @param {Vector3} a @param {Vector3} b */

@@ -27,6 +27,7 @@ export const HARD_BLOCKS = new Set([
   "minecraft:end_portal_frame", "minecraft:ender_chest", "minecraft:barrier", "zt:compact_obsidian",
   "zt:bunker_metal", "zt:bunker_tiling", "zt:blast_door", "zt:reinforced_bunker_metal", "zt:reinforced_bunker_tiling",
   "zt:reinforced_blast_door", "zt:obsidian_brick", "zt:osmate_brick", "zt:osmatronated_block_base", "zt:osmatron_trials_keyhole",
+  "zt:asmodeus_keyhole", "zt:demonstone_tile", "zt:demonstone_brick", "zt:demon_crystal",
 ]);
 
 /** Mobs titans hunt when no player is around. */

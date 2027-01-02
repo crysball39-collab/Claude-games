@@ -2,13 +2,14 @@
 // heals, picks a target, walks toward it and starts or plays an attack; the
 // attacks themselves come from its type (zombie_titan.js, skeleton_titan.js,
 // creeper_titan.js, spider_titan.js, omegafish.js, ultima_golem.js,
-// necromancer_titan.js, osmatron.js). Titans have sides: the Ultima Iron Golem is on nobody's but
+// necromancer_titan.js, osmatron.js, asmodeus.js). Titans have sides: the Ultima Iron Golem is on nobody's but
 // its golems', and fights the rest. The Necromancer Titan can call a dead one back.
-// Osmatron, the boss of the Osmatron Trials, is run here as well, though he isn't born and
-// walks and hurries in his own way (arrive, walk, pace, lasts, rests, prefers).
+// Osmatron, the boss of the Osmatron Trials, and Asmodeus are run here as well, though they aren't
+// born and walk and hurry in their own way (arrive, walk, pace, lasts, rests, prefers: arena_boss.js).
 // Also here: the rise-from-the-ground birth, death -> corpse, loot, natural
 // night spawns and the Growth Serum turning mobs into titans.
 import { Difficulty, system, world } from "@minecraft/server";
+import { ASMODEUS } from "./asmodeus.js";
 import { CREEPER_TITAN } from "./creeper_titan.js";
 import * as Gilded from "./gilded.js";
 import { NECROMANCER_TITAN } from "./necromancer_titan.js";
@@ -35,6 +36,7 @@ export const TYPES = {
   [ULTIMA_GOLEM.id]: ULTIMA_GOLEM,
   [NECROMANCER_TITAN.id]: NECROMANCER_TITAN,
   [OSMATRON.id]: OSMATRON,
+  [ASMODEUS.id]: ASMODEUS,
 };
 export const TITAN_IDS = Object.keys(TYPES);
 export const CORPSE_IDS = TITAN_IDS.map((id) => TYPES[id].corpse);

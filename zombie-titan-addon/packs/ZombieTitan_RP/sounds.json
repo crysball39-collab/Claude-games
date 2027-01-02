@@ -687,6 +687,70 @@
 						"volume": 0.0
 					}
 				}
+			},
+			"zt:asmodeus": {
+				"volume": 1.0,
+				"pitch": [
+					0.94,
+					1.06
+				],
+				"events": {
+					"ambient": "zt.asmodeus.ambient",
+					"hurt": "zt.asmodeus.hurt",
+					"death": {
+						"sound": "",
+						"volume": 0.0
+					}
+				}
+			},
+			"zt:trite": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.15
+				],
+				"events": {
+					"ambient": "zt.trite.ambient",
+					"hurt": "zt.trite.hurt",
+					"death": "zt.trite.death"
+				}
+			},
+			"zt:astaroth": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.1
+				],
+				"events": {
+					"ambient": "zt.astaroth.ambient",
+					"hurt": "zt.astaroth.hurt",
+					"death": "zt.astaroth.death",
+					"step": "zt.astaroth.step"
+				}
+			},
+			"zt:grell": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.1
+				],
+				"events": {
+					"ambient": "zt.grell.ambient",
+					"hurt": "zt.grell.hurt",
+					"death": "zt.grell.death"
+				}
+			},
+			"zt:grigori": {
+				"volume": 1.0,
+				"pitch": [
+					0.9,
+					1.1
+				],
+				"events": {
+					"ambient": "zt.grigori.ambient",
+					"hurt": "zt.grigori.hurt",
+					"death": "zt.grigori.death"
+				}
 			}
 		}
 	}

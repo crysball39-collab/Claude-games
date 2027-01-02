@@ -1,0 +1,25 @@
+{
+	"format_version": "1.10.0",
+	"animation_controllers": {
+		"controller.animation.zt.asmodeus": {
+			"initial_state": "begin",
+			"states": {
+				"begin": {"transitions":[{"arrive":"v.act == 13"},{"stand":"1.0"}]},
+				"stand": {"animations":["idle"],"transitions":[{"gatling":"v.act == 1"},{"stream":"v.act == 2"},{"leap":"v.act == 3"},{"stab":"v.act == 4"},{"call":"v.act == 5"},{"slam":"v.act == 6"},{"orb":"v.act == 7"},{"stun":"v.act == 8"},{"roar":"v.act == 11"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"right":"v.act == 0 && v.go == 2"},{"left":"v.act == 0 && v.go == 3"}],"blend_transition":0.3},
+				"right": {"animations":["turn_right"],"transitions":[{"gatling":"v.act == 1"},{"stream":"v.act == 2"},{"leap":"v.act == 3"},{"stab":"v.act == 4"},{"call":"v.act == 5"},{"slam":"v.act == 6"},{"orb":"v.act == 7"},{"stun":"v.act == 8"},{"roar":"v.act == 11"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"stand":"v.act == 0 && v.go == 0"},{"left":"v.act == 0 && v.go == 3"}],"blend_transition":0.3},
+				"left": {"animations":["turn_left"],"transitions":[{"gatling":"v.act == 1"},{"stream":"v.act == 2"},{"leap":"v.act == 3"},{"stab":"v.act == 4"},{"call":"v.act == 5"},{"slam":"v.act == 6"},{"orb":"v.act == 7"},{"stun":"v.act == 8"},{"roar":"v.act == 11"},{"arrive":"v.act == 13"},{"shift":"v.act == 15"},{"stand":"v.act == 0 && v.go == 0"},{"right":"v.act == 0 && v.go == 2"}],"blend_transition":0.3},
+				"gatling": {"animations":["gatling"],"transitions":[{"stand":"v.act != 1"}],"blend_transition":0.0},
+				"stream": {"animations":["stream"],"transitions":[{"stand":"v.act != 2"}],"blend_transition":0.25},
+				"leap": {"animations":["leap"],"transitions":[{"stand":"v.act != 3"}],"blend_transition":0.1},
+				"stab": {"animations":[{"stab1":"v.phase == 0"},{"stab2":"v.phase == 1"},{"stab3":"v.phase == 2"}],"transitions":[{"stand":"v.act != 4"}],"blend_transition":0.25},
+				"call": {"animations":["call"],"transitions":[{"stand":"v.act != 5"}],"blend_transition":0.25},
+				"slam": {"animations":["slam"],"transitions":[{"stand":"v.act != 6"}],"blend_transition":0.25},
+				"orb": {"animations":["orb"],"transitions":[{"stand":"v.act != 7"}],"blend_transition":0.25},
+				"stun": {"animations":["stun"],"transitions":[{"stand":"v.act != 8"}],"blend_transition":0.15},
+				"roar": {"animations":["roar"],"transitions":[{"stand":"v.act != 11"}],"blend_transition":0.25},
+				"arrive": {"animations":["arrive"],"transitions":[{"stand":"v.act != 13"}],"blend_transition":0.0},
+				"shift": {"animations":["shift"],"transitions":[{"stand":"v.act != 15"}],"blend_transition":0.25}
+			}
+		}
+	}
+}

@@ -391,6 +391,39 @@
 		},
 		"zt_soul_of_soul_fire": {
 			"textures": "textures/items/zt_soul_of_soul_fire"
+		},
+		"zt_asmodeus_key": {
+			"textures": "textures/items/zt_asmodeus_key"
+		},
+		"zt_asmodeus_egg": {
+			"textures": "textures/items/zt_asmodeus_egg"
+		},
+		"zt_soul_of_misery": {
+			"textures": "textures/items/zt_soul_of_misery"
+		},
+		"zt_trite_egg": {
+			"textures": "textures/items/zt_trite_egg"
+		},
+		"zt_astaroth_egg": {
+			"textures": "textures/items/zt_astaroth_egg"
+		},
+		"zt_grell_egg": {
+			"textures": "textures/items/zt_grell_egg"
+		},
+		"zt_grigori_egg": {
+			"textures": "textures/items/zt_grigori_egg"
+		},
+		"zt_slingshot": {
+			"textures": "textures/items/zt_slingshot"
+		},
+		"zt_book_force": {
+			"textures": "textures/items/zt_book_force"
+		},
+		"zt_book_ricochet": {
+			"textures": "textures/items/zt_book_ricochet"
+		},
+		"zt_book_shatter": {
+			"textures": "textures/items/zt_book_shatter"
 		}
 	}
 }

@@ -98,7 +98,7 @@ console.log("== what they are");
       if (T.PRICE[id].length !== E.ENCHANTS[id].max || T.price(id, l) !== T.PRICE[id][l - 1]) wrong.push(type + ": price");
     }
   }
-  check(books === 25 && !wrong.length, `twenty-five books, each with its name, its icon, its shimmer and its price (${books}${wrong.length ? "; " + wrong.slice(0, 4).join(", ") : ""})`);
+  check(books === 33 && !wrong.length, `thirty-three books, each with its name, its icon, its shimmer and its price (${books}${wrong.length ? "; " + wrong.slice(0, 4).join(", ") : ""})`);
   check(["zt:enchanted_book_soul_aspect_3", "zt:enchanted_book_agile_0", "zt:enchanted_book_x_1", "minecraft:enchanted_book", "zt:book_star", undefined].every((t) => !E.bookOf(t)), "and nothing else is taken for one");
   const goes = (id) => E.IDS.filter((e) => E.fits(e, new ItemStack(id, 1))).map((e) => E.ENCHANTS[e].name).join(", ");
   const blades = "Soul Aspect, Electrical";
@@ -284,7 +284,7 @@ console.log("== enchanting at it");
   bag.setItem(5, new ItemStack("minecraft:lapis_lazuli", 64));
   ({ seen } = await through(TABLE, "Lava Walker", "Lava Walker II"));
   const got = Array.from({ length: bag.size }, (_, i) => bag.getItem(i)).find((i) => i?.typeId === "zt:enchanted_book_lava_walker_2");
-  check(buttons(seen[0]).length === 9 && !!got && held().amount === 2, "a plain book takes any of them, one book at a time");
+  check(buttons(seen[0]).length === E.IDS.length + 1 && !!got && held().amount === 2, "a plain book takes any of them, one book at a time");
 
   // things change while a menu's open
   clear();
@@ -759,14 +759,16 @@ console.log("== where they're found");
   }
   check(!tally.bad && !tally[4] && tally[1] > tally[2] && tally[2] > tally[3] && tally[3] > 100, "the higher, the rarer: " + JSON.stringify(tally));
   check(E.bookOf(E.found(2, ["lava_walker"]).typeId).id === "lava_walker", "or one of a kind");
-  const chest = (kind, floor, n = 60) => Array.from({ length: n }, () => Tower.treasure(floor, kind)).filter((items) => items.some((it) => E.bookOf(it.typeId))).length / n;
+  // (the Slingshot's own are another matter: slingshot.mjs)
+  const ours = (type) => !!E.bookOf(type) && !E.SLING.includes(E.bookOf(type).id);
+  const chest = (kind, floor, n = 60) => Array.from({ length: n }, () => Tower.treasure(floor, kind)).filter((items) => items.some((it) => ours(it.typeId))).length / n;
   const some = [2, 3, 4].map((f) => chest(undefined, f));
   check(some.every((v) => v > 0.1) && chest(undefined, 0) === 0, "the Dungeon Tower's upper floors have them: " + some.map((v) => Math.round(v * 100) + "%").join(", "));
   const kill = (type, by = p) => {
     const e = spawn(type, 1, 1);
     const at = log.items.length;
     e.applyDamage(1000, { cause: "entityAttack", damagingEntity: by });
-    return log.items.slice(at).filter(([id]) => E.bookOf(id)).length;
+    return log.items.slice(at).filter(([id]) => ours(id)).length;
   };
   hold(new ItemStack("minecraft:iron_sword", 1));
   let n = 0;

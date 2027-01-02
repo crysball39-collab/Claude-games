@@ -1,0 +1,33 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:asmodeus_corpse",
+			"materials": {
+				"default": "entity_emissive_alpha",
+				"halo": "entity_beam_additive"
+			},
+			"textures": {
+				"default": "textures/entity/asmodeus/asmodeus_2",
+				"burnt": "textures/entity/asmodeus/asmodeus_3"
+			},
+			"geometry": {
+				"default": "geometry.zt.asmodeus"
+			},
+			"scripts": {
+				"scale": "16.0",
+				"should_update_bones_and_effects_offscreen": "1.0",
+				"should_update_effects_offscreen": "1.0",
+				"animate": [
+					"death"
+				]
+			},
+			"animations": {
+				"death": "animation.zt.asmodeus.death"
+			},
+			"render_controllers": [
+				"controller.render.zt.asmodeus_corpse"
+			]
+		}
+	}
+}

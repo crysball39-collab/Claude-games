@@ -1,0 +1,42 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:attachable": {
+		"description": {
+			"identifier": "zt:slingshot",
+			"materials": {
+				"default": "entity_alphatest",
+				"enchanted": "entity_alphatest_glint"
+			},
+			"textures": {
+				"default": "textures/entity/zt_slingshot",
+				"enchanted": "textures/misc/enchanted_item_glint"
+			},
+			"geometry": {
+				"default": "geometry.zt.slingshot"
+			},
+			"animations": {
+				"wield": "controller.animation.zt.slingshot.wield",
+				"first_person": "animation.zt.slingshot.first_person",
+				"third_person": "animation.zt.slingshot.third_person",
+				"pull": "animation.zt.slingshot.pull"
+			},
+			"scripts": {
+				"initialize": [
+					"v.pull = 0.0;"
+				],
+				"pre_animation": [
+					"v.used = q.main_hand_item_use_duration > 0.0 ? math.clamp((q.main_hand_item_max_duration - (q.main_hand_item_use_duration - q.frame_alpha + 1.0)) / 12.0, 0.0, 1.0) : 0.0;",
+					"v.tapped = q.cooldown_time_remaining('zt_sling_pull') > 0.0 ? math.clamp(1.0 - q.cooldown_time_remaining('zt_sling_pull') / 0.6, 0.0, 1.0) : 0.0;",
+					"v.pull = math.max(v.used, v.tapped);"
+				],
+				"animate": [
+					"wield",
+					"pull"
+				]
+			},
+			"render_controllers": [
+				"controller.render.item_default"
+			]
+		}
+	}
+}

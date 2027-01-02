@@ -1,0 +1,32 @@
+{
+	"format_version": "1.10.0",
+	"minecraft:client_entity": {
+		"description": {
+			"identifier": "zt:sling_amethyst",
+			"materials": {
+				"default": "entity_alphatest"
+			},
+			"textures": {
+				"default": "textures/entity/zt_sling_amethyst"
+			},
+			"geometry": {
+				"default": "geometry.zt.sling_splinter"
+			},
+			"scripts": {
+				"animate": [
+					"controller"
+				]
+			},
+			"animations": {
+				"spin": "animation.zt.sling_shot.point",
+				"controller": "controller.animation.zt.spore_bullet"
+			},
+			"particle_effects": {
+				"trail": "zt:sling_sparkle"
+			},
+			"render_controllers": [
+				"controller.render.zt.glowite_default"
+			]
+		}
+	}
+}

@@ -7,7 +7,8 @@
 // The arena's a list of boxes, worked out once (plan) and laid a few at a time, tick by tick. Each arena is written
 // down in the world, with how far it's got: one that was being built as the world was left is begun again (what's
 // there already is only laid once more). While it's built, and while he's fought, a ticking area keeps it loaded.
-import { BlockVolume, EquipmentSlot, GameMode, system, world } from "@minecraft/server";
+import { EquipmentSlot, GameMode, system, world } from "@minecraft/server";
+import { AIR, Areas, WAIT, fill, people as peopleAbout, plots, rects, shape, steps, sure, tooNear } from "./arena.js";
 import * as U from "./util.js";
 
 /** @typedef {import("@minecraft/server").Block} Block */
@@ -20,7 +21,7 @@ import * as U from "./util.js";
  * on his way), "fight", or "still"; his entity; which of its giant pillars he's broken; and whether the small one in its middle is gone.
  * @typedef {{ x: number, y: number, z: number, at: string, him?: string, down: number[], bare?: boolean }} Arena
  */
-/** Some columns, from x0, z0 to x1, z1. @typedef {[number, number, number, number]} Rect */
+/** @typedef {import("./arena.js").Rect} Rect */
 
 export const BASE = "zt:osmatronated_block_base";
 export const OSMATE = "zt:osmate_brick";
@@ -31,7 +32,6 @@ export const OSMATRON = "zt:osmatron";
 /** The pillar, from the ground up. */
 export const PILLAR = [BASE, OSMATE, KEYHOLE, OBSIDIAN];
 const NAMES = ["Osmatronated Block Base", "Osmate Brick", "Osmatron Trials Keyhole", "Obsidian Brick"];
-const AIR = "minecraft:air";
 const OVERWORLD = "minecraft:overworld";
 const ARENAS = "zt:osmatron_arenas";
 
@@ -45,7 +45,8 @@ export const CFG = {
   // what's asked twice about: somewhere new, everything goes. The second turn has to come within this long
   sure: 300,
   // how near another arena may be, and how near this one's middle a pillar has to be to be its own
-  apart: 150, own: 46,
+  // (and how near one of another kind may be, along one side or the other)
+  apart: 150, own: 46, other: 142,
   // how far off its people may be for it to go on, and how far off they're told
   near: 170, told: 200,
 };
@@ -83,32 +84,6 @@ export function paving(x, z) {
   return PILLARS.some((p) => Math.hypot(x - p.x, z - p.z) < 7) ? OBSIDIAN : OSMATE;
 }
 
-/** The columns that are in a shape, as few boxes. @param {(x: number, z: number) => boolean} has @param {number} x0 @param {number} z0 @param {number} x1 @param {number} z1 */
-function rects(has, x0, z0, x1, z1) {
-  /** @type {Rect[]} */
-  const done = [];
-  /** @type {Map<string, Rect>} */
-  let open = new Map();
-  for (let z = z0; z <= z1 + 1; z++) {
-    /** @type {Map<string, Rect>} */
-    const next = new Map();
-    for (let x = x0; z <= z1 && x <= x1; x++) {
-      if (!has(x, z)) continue;
-      const a = x;
-      while (x < x1 && has(x + 1, z)) x++;
-      const as = a + " " + x;
-      const r = open.get(as);
-      if (r) r[3] = z;
-      open.delete(as);
-      next.set(as, r ?? [a, z, x, z]);
-    }
-    done.push(...open.values());
-    open = next;
-  }
-  return done;
-}
-/** @param {(x: number, z: number) => boolean} has @param {number} r */
-const shape = (has, r) => rects(has, -r, -r, r, r);
 /** @param {number} r */
 const disc = (r) => shape((x, z) => Math.hypot(x, z) < r, Math.ceil(r));
 
@@ -195,6 +170,7 @@ export function arenas() {
   known = list;
   return list;
 }
+plots.push(arenas);
 function save() {
   try {
     world.setDynamicProperty(ARENAS, JSON.stringify(arenas()));
@@ -231,11 +207,8 @@ export function standing(a) {
 // =============================================================================
 const KEEP = { blockFilter: { excludeTypes: PILLAR } };
 const ONLY = { blockFilter: { includeTypes: PILLAR } };
-/** @param {Dimension} dim @param {{ x: number, z: number }} o @param {Rect} r @param {number} y0 @param {number} y1 @param {string} id @param {any} [opts] */
-function fill(dim, o, r, y0, y1, id, opts) {
-  if (y1 < y0) return;
-  dim.fillBlocks(new BlockVolume({ x: o.x + r[0], y: y0, z: o.z + r[1] }, { x: o.x + r[2], y: y1, z: o.z + r[3] }), id, opts);
-}
+/** The way out by its gates. @type {import("./arena.js").Gates} */
+const GATES = { gate: SIZE.gate, door: SIZE.door, wall: [57, 62], steps: SIZE.steps, tread: OSMATE, stone: OBSIDIAN };
 
 /** One of the floor's tiles: what's over it goes, it's laid, and under the walls it reaches down to the ground. @param {Dimension} dim @param {Arena} a @param {number[]} tile */
 function lay(dim, a, [tx, tz]) {
@@ -266,44 +239,6 @@ function lay(dim, a, [tx, tz]) {
   if (edge) for (const r of within((r) => r >= 56.5)) fill(dim, a, r, Math.max(dim.heightRange.min, low), a.y - 2, OBSIDIAN);
 }
 
-/** Would water (or lava) that stands higher than the floor run in by the way out of a gate? @param {Dimension} dim @param {Arena} a @param {number} dx @param {number} dz */
-function wet(dim, a, dx, dz) {
-  for (let k = 63; k < 64 + SIZE.steps; k++) {
-    for (const w of [-SIZE.gate - 1, 0, SIZE.gate + 1]) {
-      const at = { x: a.x + dx * k + dz * w, y: a.y + 24, z: a.z + dz * k + dx * w };
-      const top = dim.getBlockBelow(at, { maxDistance: 26, includePassableBlocks: false, includeLiquidBlocks: true });
-      if (top?.isLiquid && top.location.y >= a.y) return true;
-    }
-  }
-  return false;
-}
-/** Steps from a gate down (or up) to the ground outside; or it's closed. @param {Dimension} dim @param {Arena} a @param {number} dx @param {number} dz */
-function steps(dim, a, dx, dz) {
-  if (wet(dim, a, dx, dz)) {
-    const g = SIZE.gate;
-    /** @type {Rect} */
-    const way = [Math.min(dx * 57, dx * 62) || -g, Math.min(dz * 57, dz * 62) || -g, Math.max(dx * 57, dx * 62) || g, Math.max(dz * 57, dz * 62) || g];
-    fill(dim, a, way, a.y, a.y + SIZE.door - 1, OBSIDIAN);
-    return;
-  }
-  let y = a.y - 1;
-  for (let k = 63; k < 63 + SIZE.steps; k++) {
-    const x = a.x + dx * k;
-    const z = a.z + dz * k;
-    const ground = dim.getBlockBelow({ x, y: y + 14, z }, { maxDistance: 40, includePassableBlocks: false, includeLiquidBlocks: true })?.location.y ?? y - 20;
-    const to = Math.max(y - 1, Math.min(y + 1, ground));
-    const w = SIZE.gate;
-    /** @type {Rect} */
-    const row = dx ? [dx * k, -w, dx * k, w] : [-w, dz * k, w, dz * k];
-    fill(dim, a, row, Math.max(ground, to - 12) + 1, to - 1, OBSIDIAN);
-    fill(dim, a, row, to, to, OSMATE);
-    fill(dim, a, row, to + 1, to + SIZE.door, AIR);
-    if (to === ground && to === y) return;
-    y = to;
-  }
-}
-
-const WAIT = "wait";
 /** Everything there is to do, step by step (a step that comes on something that isn't loaded is tried again). @param {Dimension} dim @param {Arena} a @param {Work} w @returns {Generator<string | undefined, void, void>} */
 function* building(dim, a, w) {
   const { tiles, walls, pillar, inside } = plan();
@@ -336,23 +271,10 @@ function* building(dim, a, w) {
     }
   }
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    while (!(yield* sure(() => steps(dim, a, dx, dz)))) yield WAIT;
+    while (!(yield* sure(() => steps(dim, a, dx, dz, GATES)))) yield WAIT;
     yield;
   }
 }
-/** Does a step; false: it isn't loaded there. @param {() => void} fn @returns {Generator<string | undefined, boolean, void>} */
-// eslint-disable-next-line require-yield
-function* sure(fn) {
-  try {
-    fn();
-    return true;
-  } catch (err) {
-    if (!/unloaded|LocationInUnloaded|UnloadedChunks/i.test(String(err))) U.trouble("the arena", err);
-    else return false;
-    return true;
-  }
-}
-
 /**
  * An arena being built, or brought back: how long that's gone on, how far out the floor's got, how high the walls are, and whoever was out in
  * the open where it's coming (the floor takes those along who are lower down than it).
@@ -360,8 +282,8 @@ function* sure(fn) {
  */
 /** @type {Map<Arena, Work>} */
 const works = new Map();
-/** Ticking areas that are there now. @type {Set<string>} */
-const held = new Set();
+const areas = new Areas("zt_osmatron", 62 + SIZE.steps);
+const held = areas.held;
 /** For tests. */
 export const states = () => ({ works, held, falls, asked });
 
@@ -372,7 +294,7 @@ function begin(dim, a) {
   w.go = building(dim, a, w);
   works.set(a, w);
   seen.add(a);
-  hold(dim, a);
+  areas.hold(dim, a);
   for (const p of people(dim, a, SIZE.wall + 10)) {
     p.addEffect("slow_falling", 300, { amplifier: 0, showParticles: false });
     try {
@@ -382,38 +304,13 @@ function begin(dim, a) {
     }
   }
 }
-/** The players about it, the AI ones as well. @param {Dimension} dim @param {Arena} a @param {number} far @returns {Entity[]} */
-function people(dim, a, far) {
-  return [...dim.getPlayers(), ...dim.getEntities({ type: "zt:player" })].filter((p) => U.isValid(p) && fromMiddle(a, p.location) < far);
-}
+/** The players about it, the AI ones as well. @param {Dimension} dim @param {Arena} a @param {number} far */
+const people = (dim, a, far) => peopleAbout(dim, middle(a), far);
 
-/** What its ticking area's called (without a minus: a command's no place for one in a name). @param {{ x: number, z: number }} a */
-export const areaName = (a) => `zt_osmatron_${a.x}_${a.z}`.replace(/-/g, "m");
+/** What its ticking area's called. @param {{ x: number, z: number }} a */
+export const areaName = (a) => areas.name(a);
 /** The arenas that have been looked after since the world was opened. @type {Set<Arena>} */
 const seen = new Set();
-/** Keeps it loaded, all of it, whoever's where. @param {Dimension} dim @param {Arena} a */
-function hold(dim, a) {
-  const name = areaName(a);
-  if (held.has(name)) return;
-  held.add(name);
-  const far = 62 + SIZE.steps;
-  try {
-    dim.runCommand(`tickingarea add ${a.x - far} 0 ${a.z - far} ${a.x + far} 0 ${a.z + far} ${name}`);
-  } catch {
-    /* there are ten of them already: whoever's in it keeps most of it loaded */
-  }
-}
-/** @param {Dimension} dim @param {Arena} a */
-function release(dim, a) {
-  const name = areaName(a);
-  held.delete(name);
-  try {
-    dim.runCommand(`tickingarea remove ${name}`);
-  } catch {
-    /* it wasn't there */
-  }
-}
-
 /** A tick of an arena that's being built. @param {Dimension} dim @param {Work} w */
 function work(dim, w) {
   const { a } = w;
@@ -620,6 +517,7 @@ export function mayBegin(dim, foot) {
   const own = arenas().find((a) => fromMiddle(a, foot) < CFG.own && Math.abs(a.y - foot.y) < 2);
   if (own) return own.at === "still" ? { own } : { no: "§7The Trials are under way already" };
   if (arenas().some((a) => fromMiddle(a, foot) < CFG.apart)) return { no: "§7There's an arena of his too near this place" };
+  if (tooNear(foot, CFG.other)) return { no: "§7There's another arena too near this place" };
   if (foot.y - 1 - SIZE.skirt < dim.heightRange.min || foot.y + SIZE.rim >= dim.heightRange.max) return { no: "§7His arena doesn't fit in here: try nearer sea level" };
   const top = dim.getTopmostBlock({ x: foot.x, z: foot.z })?.location.y ?? foot.y;
   if (top > foot.y + PILLAR.length) return { no: "§7The pillar has to stand under the open sky" };
@@ -733,20 +631,20 @@ function keep(dim, a) {
   // (one that was kept loaded as the world was left still is, needed or not)
   if (!seen.has(a)) {
     seen.add(a);
-    release(dim, a);
+    areas.release(dim, a);
   }
   const near = people(dim, a, CFG.near).length > 0;
   if (!near) {
-    if (!works.has(a) && held.has(areaName(a))) release(dim, a);
+    if (!works.has(a) && areas.has(a)) areas.release(dim, a);
     return;
   }
   if (a.at === "still") {
     // (the world was left before its pillar stood again)
     if (a.bare && !waiting.has(a)) waiting.set(a, system.currentTick + 60);
-    if (held.has(areaName(a)) && !waiting.has(a) && !falls.some((f) => f.a === a)) release(dim, a);
+    if (areas.has(a) && !waiting.has(a) && !falls.some((f) => f.a === a)) areas.release(dim, a);
     return;
   }
-  hold(dim, a);
+  areas.hold(dim, a);
   if (works.has(a)) return;
   if (a.at === "floor") {
     begin(dim, a);

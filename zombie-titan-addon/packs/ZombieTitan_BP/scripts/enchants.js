@@ -1,4 +1,4 @@
-// The enchants of the Nether Reinforced Enchantment Table: what each of them is, what it goes on, and
+// The enchants of the Nether Reinforced Enchantment Table, and the Slingshot's own: what each of them is, what it goes on, and
 // how a thing carries it. The game lets no pack add to its own enchantments, so these are written on
 // the item itself, twice: under its name, where anyone can read them (its lore), and in a note that
 // only scripts see (a dynamic property). If an anvil or anything else loses the one, the other tells.
@@ -7,10 +7,10 @@
 // Unbreaking I along with ours (it's reinforced, after all); and when a grindstone takes the game's
 // enchantments off a thing, ours go with them.
 //
-// What they do: enchant_powers.js. The table, the books and the anvil: enchant_table.js.
+// What they do: enchant_powers.js (the Slingshot's: slingshot.js). The table, the books and the anvil: enchant_table.js.
 import { EnchantmentTypes, ItemStack } from "@minecraft/server";
 
-/** What sort of thing something is, to an enchant. @typedef {"blade" | "bow" | "head" | "chest" | "legs" | "feet"} Sort */
+/** What sort of thing something is, to an enchant. @typedef {"blade" | "bow" | "sling" | "head" | "chest" | "legs" | "feet"} Sort */
 /** What a thing carries: each enchant's id, and its level. @typedef {Record<string, number>} Levels */
 /**
  * name: as it's written; max: its highest level; on: what it goes on; color: its name's, and ink: on a menu's pale buttons;
@@ -38,6 +38,8 @@ export const POWER = {
   lava_walker: [{ reach: 3 }, { reach: 4 }],
   // how much faster
   agile: [{ faster: 0.2 }, { faster: 0.4 }, { faster: 0.6 }],
+  // how much harder a slingshot's shot hits (in half hearts)
+  force: [{ more: 1 }, { more: 2 }, { more: 3 }],
 };
 
 const percent = (/** @type {number} */ n) => `${Math.round(n * 100)}%`;
@@ -72,9 +74,23 @@ export const ENCHANTS = {
     name: "Agile", max: 3, on: ["feet"], color: "§a", ink: "§2", brief: "Makes you faster",
     what: (l) => `You walk, sprint, sneak and swim ${percent(POWER.agile[l - 1].faster)} faster`,
   },
+  force: {
+    name: "Force", max: 3, on: ["sling"], color: "§c", ink: "§4", brief: "Shots hit harder",
+    what: (l) => `Each shot does ${["half a heart", "1 heart", "1.5 hearts"][POWER.force[l - 1].more - 1]} more damage`,
+  },
+  ricochet: {
+    name: "Ricochet", max: 4, on: ["sling"], color: "§3", ink: "§1", brief: "Shots bounce off blocks",
+    what: (l) => `A shot bounces off solid blocks ${["once", "twice", "3 times", "4 times"][l - 1]}`,
+  },
+  shatter: {
+    name: "Shatter", max: 1, on: ["sling"], color: "§d", ink: "§5", brief: "Shots break into 5 splinters",
+    what: () => "Where a shot ends it breaks into 5 splinters, which fly on and do half as much damage as the ammo",
+  },
 };
-/** Their ids. */
+/** Their ids; the Slingshot's own; and the rest, which turn up in the Nether. */
 export const IDS = Object.keys(ENCHANTS);
+export const SLING = IDS.filter((id) => ENCHANTS[id].on.includes("sling"));
+const NETHER = IDS.filter((id) => !SLING.includes(id));
 
 // ---------------------------------------------------------------- what they're called
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
@@ -86,15 +102,15 @@ export function roman(n) {
 export function title(id) {
   return id.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 }
-/** "Soul Aspect II". @param {string} id @param {number} level */
-export const label = (id, level) => `${ENCHANTS[id].name} ${roman(level)}`;
+/** "Soul Aspect II"; what has one level only goes without: "Shatter". @param {string} id @param {number} level */
+export const label = (id, level) => (ENCHANTS[id].max > 1 ? `${ENCHANTS[id].name} ${roman(level)}` : ENCHANTS[id].name);
 /** The same, in its color. @param {string} id @param {number} level */
 export const colored = (id, level) => ENCHANTS[id].color + label(id, level);
 /** All of them on a thing, in a row. @param {Levels} levels @param {string} [between] */
 export const listed = (levels, between = "§7, ") => IDS.filter((id) => levels[id]).map((id) => colored(id, levels[id])).join(between);
 
 /** How it's told what a sort of thing is. @type {Record<Sort, string>} */
-export const SORTS = { blade: "a sword, an axe, a mace, a trident or a spear", bow: "a bow or a crossbow", head: "a helmet", chest: "a chestplate", legs: "leggings", feet: "boots" };
+export const SORTS = { blade: "a sword, an axe, a mace, a trident or a spear", bow: "a bow or a crossbow", sling: "a slingshot", head: "a helmet", chest: "a chestplate", legs: "leggings", feet: "boots" };
 /** What an enchant goes on, in words. @param {string} id */
 export function goesOn(id) {
   const on = ENCHANTS[id].on;
@@ -115,8 +131,8 @@ export function bookOf(type) {
 
 /** How often a level turns up in what's found: the higher, the rarer. */
 const TURNS_UP = [0, 6, 3, 2, 1];
-/** A book found somewhere, with any of them. @param {number} best the highest level it may be @param {string[]} [ids] which of them @returns {ItemStack} */
-export function found(best, ids = IDS) {
+/** A book found somewhere, with any of them. @param {number} best the highest level it may be @param {string[]} [ids] which of them (the Slingshot's aren't found in the Nether) @returns {ItemStack} */
+export function found(best, ids = NETHER) {
   const id = ids[Math.floor(Math.random() * ids.length)];
   const top = Math.min(best, ENCHANTS[id].max);
   let r = Math.random() * TURNS_UP.slice(1, top + 1).reduce((a, b) => a + b, 0);
@@ -127,7 +143,7 @@ export function found(best, ids = IDS) {
 
 // ---------------------------------------------------------------- what goes on what
 /** @type {[RegExp, Sort][]} */
-const BY_NAME = [[/_boots$/, "feet"], [/_leggings$/, "legs"], [/_chestplate$/, "chest"], [/_helmet$/, "head"], [/[:_](cross)?bow$/, "bow"],
+const BY_NAME = [[/_boots$/, "feet"], [/_leggings$/, "legs"], [/_chestplate$/, "chest"], [/_helmet$/, "head"], [/[:_](cross)?bow$/, "bow"], [/[:_]slingshot$/, "sling"],
   [/_sword$|_axe$|_spear$|[:_](mace|trident)$/, "blade"]];
 /** The game's names for where an enchantment goes. @type {Record<string, Sort>} */
 const BY_SLOT = { ArmorFeet: "feet", ArmorLegs: "legs", ArmorTorso: "chest", ArmorHead: "head", Bow: "bow", Crossbow: "bow", Sword: "blade", Axe: "blade", Spear: "blade", MeleeSpear: "blade" };
@@ -164,9 +180,11 @@ const NOTE = "zt:enchants";
 const LINES = new Map(IDS.map((id) => [ENCHANTS[id].name, id]));
 /** One of our lines? @param {string} line @returns {{ id: string, level: number } | undefined} */
 function parse(line) {
-  const m = /^(.+) (I|II|III|IV|V)$/.exec(line.replace(/§./g, "").trim());
+  const m = /^(.+?)(?: (I|II|III|IV|V))?$/.exec(line.replace(/§./g, "").trim());
   const id = m && LINES.get(m[1]);
-  return id ? { id, level: Math.min(ROMAN.indexOf(m[2]), ENCHANTS[id].max) } : undefined;
+  // (only what has one level goes without)
+  if (!id || (!m[2] && ENCHANTS[id].max > 1)) return undefined;
+  return { id, level: m[2] ? Math.min(ROMAN.indexOf(m[2]), ENCHANTS[id].max) : 1 };
 }
 
 /** @param {ItemStack} item @returns {string[]} */

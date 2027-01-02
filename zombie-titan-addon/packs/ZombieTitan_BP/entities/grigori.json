@@ -1,0 +1,99 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:grigori",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"spawn_category": "monster"
+		},
+		"component_groups": {
+			"zt:his": {
+				"minecraft:persistent": {}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"grigori",
+					"asmodeus_brood",
+					"zt_ally",
+					"monster",
+					"mob"
+				]
+			},
+			"minecraft:health": {
+				"value": 30,
+				"max": 30
+			},
+			"minecraft:collision_box": {
+				"width": 0.9,
+				"height": 0.8
+			},
+			"minecraft:physics": {
+				"has_gravity": false
+			},
+			"minecraft:pushable": {
+				"is_pushable": true,
+				"is_pushable_by_piston": true
+			},
+			"minecraft:nameable": {},
+			"minecraft:breathable": {
+				"breathes_air": true,
+				"breathes_water": true,
+				"total_supply": 15,
+				"suffocate_time": 0
+			},
+			"minecraft:despawn": {
+				"despawn_from_distance": {}
+			},
+			"minecraft:experience_reward": {
+				"on_death": "query.last_hit_by_player ? 8 : 0"
+			},
+			"minecraft:loot": {
+				"table": "loot_tables/entities/grigori.json"
+			},
+			"minecraft:conditional_bandwidth_optimization": {},
+			"minecraft:mob_effect_immunity": {
+				"mob_effects": [
+					"wither"
+				]
+			},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "other",
+								"value": "zt_ally"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "wither",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:movement": {
+				"value": 0.0
+			},
+			"minecraft:movement.basic": {}
+		},
+		"events": {
+			"zt:his": {
+				"add": {
+					"component_groups": [
+						"zt:his"
+					]
+				}
+			}
+		}
+	}
+}

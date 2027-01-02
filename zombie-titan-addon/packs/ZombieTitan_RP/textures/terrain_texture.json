@@ -445,6 +445,30 @@
 		"zt_osmatron_trials_keyhole_top_on": {
 			"textures": "textures/blocks/zt_osmatron_trials_keyhole_top_on"
 		},
+		"zt_demonstone_tile": {
+			"textures": "textures/blocks/zt_demonstone_tile"
+		},
+		"zt_demonstone_brick": {
+			"textures": "textures/blocks/zt_demonstone_brick"
+		},
+		"zt_demon_crystal": {
+			"textures": "textures/blocks/zt_demon_crystal"
+		},
+		"zt_hellfire": {
+			"textures": "textures/blocks/zt_hellfire"
+		},
+		"zt_asmodeus_keyhole_side": {
+			"textures": "textures/blocks/zt_asmodeus_keyhole_side"
+		},
+		"zt_asmodeus_keyhole_side_on": {
+			"textures": "textures/blocks/zt_asmodeus_keyhole_side_on"
+		},
+		"zt_asmodeus_keyhole_top": {
+			"textures": "textures/blocks/zt_asmodeus_keyhole_top"
+		},
+		"zt_asmodeus_keyhole_top_on": {
+			"textures": "textures/blocks/zt_asmodeus_keyhole_top_on"
+		},
 		"zt_extractor_iron": {
 			"textures": "textures/blocks/zt_extractor_iron"
 		},

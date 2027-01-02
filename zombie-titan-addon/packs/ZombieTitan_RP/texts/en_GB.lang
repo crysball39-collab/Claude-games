@@ -402,6 +402,14 @@ item.zt:enchanted_book_lava_walker_2.name=Enchanted Book (Lava Walker II)
 item.zt:enchanted_book_agile_1.name=Enchanted Book (Agile I)
 item.zt:enchanted_book_agile_2.name=Enchanted Book (Agile II)
 item.zt:enchanted_book_agile_3.name=Enchanted Book (Agile III)
+item.zt:enchanted_book_force_1.name=Enchanted Book (Force I)
+item.zt:enchanted_book_force_2.name=Enchanted Book (Force II)
+item.zt:enchanted_book_force_3.name=Enchanted Book (Force III)
+item.zt:enchanted_book_ricochet_1.name=Enchanted Book (Ricochet I)
+item.zt:enchanted_book_ricochet_2.name=Enchanted Book (Ricochet II)
+item.zt:enchanted_book_ricochet_3.name=Enchanted Book (Ricochet III)
+item.zt:enchanted_book_ricochet_4.name=Enchanted Book (Ricochet IV)
+item.zt:enchanted_book_shatter_1.name=Enchanted Book (Shatter)
 ## enchants end
 ## osmatron_blocks begin
 tile.zt:osmatronated_block_base.name=Osmatronated Block Base
@@ -422,6 +430,30 @@ entity.zt:blight_beam.name=Blight Ray
 item.spawn_egg.entity.zt:osmatron.name=Spawn Osmatron
 item.zt:soul_of_blight.name=Soul of Blight
 ## osmatron end
+## asmodeus_blocks begin
+tile.zt:asmodeus_keyhole.name=Asmodeus Keyhole
+tile.zt:demonstone_tile.name=Demonstone Tile
+tile.zt:demonstone_brick.name=Demonstone Brick
+tile.zt:demon_crystal.name=Demon Crystal
+tile.zt:hellfire.name=Hellfire
+item.zt:asmodeus_key.name=Asmodeus Key
+## asmodeus_blocks end
+## asmodeus begin
+entity.zt:asmodeus.name=Asmodeus
+entity.zt:asmodeus_corpse.name=Fallen Asmodeus
+entity.zt:chaos_orb.name=Chaos Orb
+entity.zt:chaos_ray.name=Chaos Ray
+entity.zt:trite.name=Trite
+entity.zt:astaroth.name=Astaroth
+entity.zt:grell.name=Grell
+entity.zt:grigori.name=Grigori
+item.spawn_egg.entity.zt:asmodeus.name=Spawn Asmodeus
+item.spawn_egg.entity.zt:trite.name=Spawn Trite
+item.spawn_egg.entity.zt:astaroth.name=Spawn Astaroth
+item.spawn_egg.entity.zt:grell.name=Spawn Grell
+item.spawn_egg.entity.zt:grigori.name=Spawn Grigori
+item.zt:soul_of_misery.name=Soul of Misery
+## asmodeus end
 ## gilded begin
 tile.zt:block_extractor.name=Block Extractor
 entity.zt:extractor_load.name=Block in an Extractor
@@ -439,3 +471,11 @@ item.zt:gilded_netherite_chestplate.name=Gilded Netherite Chestplate
 item.zt:gilded_netherite_leggings.name=Gilded Netherite Leggings
 item.zt:gilded_netherite_boots.name=Gilded Netherite Boots
 ## gilded end
+## slingshot begin
+item.zt:slingshot.name=Slingshot
+entity.zt:sling_copper.name=Copper Nugget
+entity.zt:sling_iron.name=Iron Nugget
+entity.zt:sling_gold.name=Gold Nugget
+entity.zt:sling_amethyst.name=Amethyst Shard
+entity.zt:sling_resin.name=Resin
+## slingshot end

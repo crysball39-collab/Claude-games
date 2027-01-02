@@ -3,7 +3,8 @@
 // and lapis lazuli. A plain book takes any of the enchants too, and what's in a book goes on a thing at
 // the game's own anvils. The game's screen there knows nothing of these books, so whoever taps an anvil
 // with one in hand, or with one in their bag and something it goes on, gets this pack's menu instead;
-// crouching, or on the next tap after that, it's the anvil's own.
+// crouching, or on the next tap after that, it's the anvil's own. And so it goes with an ordinary enchanting table
+// for whoever taps it with a Slingshot in hand: its own enchants needn't wait for the Nether.
 //
 // The open book that hangs over a table is a mob (zt:nether_book): the table sees to it that it's there.
 import { BlockPermutation, ItemStack, system, world } from "@minecraft/server";
@@ -20,6 +21,7 @@ import * as U from "./util.js";
 /** @typedef {Enchants.Levels} Levels */
 /** @typedef {Pockets.Thing} Thing */
 /** @typedef {Pockets.Choice} Choice */
+/** The table it's done at. plain: an ordinary one, which only does this to slingshots @typedef {{ dim: Dimension, at: Vector3, plain?: boolean }} Place */
 
 const { bag, busy, count, free, hand, menu, named, near, now, put, same, spend, things } = Pockets;
 /** @param {ItemStack} item */
@@ -35,6 +37,7 @@ const PLAIN = "minecraft:book";
 export const PRICE = {
   soul_aspect: [8, 16], electrical: [10, 20], elite_protection: [6, 12, 18, 25], elite_fire_protection: [5, 10, 15, 20],
   elite_blast_protection: [5, 10, 15, 20], elite_projectile_protection: [5, 10, 15, 20], lava_walker: [10, 18], agile: [6, 12, 20],
+  force: [3, 6, 10], ricochet: [3, 6, 9, 13], shatter: [12],
 };
 export const CFG = {
   // lapis lazuli for each level; the least levels anything costs; what a book costs at an anvil, of all that
@@ -47,6 +50,11 @@ export const CFG = {
   drops: /** @type {Record<string, [number, number]>} */ ({
     "minecraft:blaze": [0.03, 2], "minecraft:wither_skeleton": [0.05, 2], "minecraft:ghast": [0.08, 3], "minecraft:magma_cube": [0.01, 1],
     "minecraft:piglin_brute": [0.1, 3], "minecraft:hoglin": [0.02, 1], "minecraft:zoglin": [0.04, 2],
+  }),
+  // and the Slingshot's, for which nobody has to go to the Nether
+  slings: /** @type {Record<string, [number, number]>} */ ({
+    ...Object.fromEntries(["zombie", "zombie_villager", "zombie_villager_v2", "husk", "drowned", "skeleton", "stray", "bogged", "spider", "cave_spider", "creeper"].map((n) => [`minecraft:${n}`, [0.015, 2]])),
+    "minecraft:pillager": [0.05, 3], "minecraft:vindicator": [0.05, 3], "minecraft:witch": [0.06, 4],
   }),
 };
 
@@ -66,21 +74,40 @@ const purse = (p) => (free(p) ? "§7(in Creative it costs nothing)" : `§7You ha
 /** Somebody tapped a table. @param {Player} p @param {Block} block */
 export function open(p, block) {
   if (busy(p)) return;
-  const at = { ...block.location };
-  const dim = block.dimension;
-  U.sound(dim, "item.book.page_turn", at, 0.8, U.rand(0.8, 1));
+  const here = { dim: block.dimension, at: { ...block.location } };
+  U.sound(here.dim, "item.book.page_turn", here.at, 0.8, U.rand(0.8, 1));
   const held = things(p, willDo)[0];
-  if (held?.slot === p.selectedSlotIndex) choose(p, dim, at, held);
-  else pick(p, dim, at);
+  if (held?.slot === p.selectedSlotIndex) choose(p, here, held);
+  else pick(p, here);
 }
 
-/** What to enchant. @param {Player} p @param {Dimension} dim @param {Vector3} at */
-function pick(p, dim, at) {
+/** Somebody's about to use a block: an ordinary enchanting table, with a slingshot in hand? Its own screen knows nothing of what goes on one. @param {import("@minecraft/server").PlayerInteractWithBlockBeforeEvent} ev */
+export function atTable(ev) {
+  const { block, player: p } = ev;
+  if (block.typeId !== "minecraft:enchanting_table" || p.isSneaking || Enchants.sortOf(ev.itemStack) !== "sling") return;
+  if (system.currentTick < (passed.get(p.id) ?? 0)) return;
+  ev.cancel = true;
+  if (busy(p)) return;
+  const here = { dim: block.dimension, at: { ...block.location }, plain: true };
+  system.run(() => {
+    try {
+      const held = things(p, willDo)[0];
+      if (held?.slot === p.selectedSlotIndex && Enchants.sortOf(held.item) === "sling") choose(p, here, held);
+    } catch (err) {
+      U.trouble("an enchanting table", err);
+    }
+  });
+}
+/** Till when a tap on an ordinary table opens its own screen. @type {Map<string, number>} */
+const passed = new Map();
+
+/** What to enchant. @param {Player} p @param {Place} here */
+function pick(p, here) {
   const all = things(p, willDo).slice(0, 24);
-  menu(p, NAME, all.length ? `What do you want to enchant?\n${purse(p)}` : "Bring something to enchant: a sword, an axe, a mace, a trident, a spear, a bow, a crossbow, a piece of armor, or a plain book.\n\n"
+  menu(p, NAME, all.length ? `What do you want to enchant?\n${purse(p)}` : "Bring something to enchant: a sword, an axe, a mace, a trident, a spear, a bow, a crossbow, a slingshot, a piece of armor, or a plain book.\n\n"
     + "It takes experience levels and lapis lazuli.", [
-    ...all.map((t) => ({ text: named(t.item) + tally(t.item), icon: picture(t.item), then: () => choose(p, dim, at, t) })),
-    { text: "What can it do?", icon: "textures/items/zt_book_soul_aspect", then: () => explain(p, () => pick(p, dim, at)) },
+    ...all.map((t) => ({ text: named(t.item) + tally(t.item), icon: picture(t.item), then: () => choose(p, here, t) })),
+    { text: "What can it do?", icon: "textures/items/zt_book_soul_aspect", then: () => explain(p, () => pick(p, here)) },
   ]);
 }
 /** What it has on it already, on a button. @param {ItemStack} item */
@@ -94,27 +121,33 @@ function tally(item) {
 function explain(p, back) {
   const parts = Enchants.IDS.map((id) => {
     const e = Enchants.ENCHANTS[id];
-    return `${e.color}${e.name} I${e.max > 1 ? ` to ${Enchants.roman(e.max)}` : ""}§r (${Enchants.goesOn(id)})\n§7${Enchants.roman(e.max)}: ${e.what(e.max)}.`;
+    return `${e.color}${e.name}${e.max > 1 ? ` I to ${Enchants.roman(e.max)}` : ""}§r (${Enchants.goesOn(id)})\n§7${e.max > 1 ? `${Enchants.roman(e.max)}: ` : ""}${e.what(e.max)}.`;
   });
   menu(p, NAME, `${parts.join("\n\n")}\n\n§rTheir books go on a thing at an anvil: hold the book and tap it.`, [{ text: "Back", then: back }]);
 }
 
-/** With what. @param {Player} p @param {Dimension} dim @param {Vector3} at @param {Thing} t */
-function choose(p, dim, at, t) {
+/** With what. @param {Player} p @param {Place} here @param {Thing} t */
+function choose(p, here, t) {
   const has = Enchants.read(t.item);
   const name = named(t.item);
   const held = Enchants.listed(has);
-  menu(p, NAME, `§r${name}${held ? `: ${held}` : ""}\n${purse(p)}`, [
+  menu(p, here.plain ? "Enchanting Table" : NAME, `§r${name}${held ? `: ${held}` : ""}\n${purse(p)}`, [
     ...Enchants.IDS.filter((id) => takes(id, t.item)).map((id) => {
       const e = Enchants.ENCHANTS[id];
-      return { text: `${e.ink}${e.name}\n§8${(has[id] ?? 0) >= e.max ? "It has the highest already" : e.brief}`, icon: `textures/items/zt_book_${id}`, then: () => level(p, dim, at, t, id) };
+      return { text: `${e.ink}${e.name}\n§8${(has[id] ?? 0) >= e.max ? "It has the highest already" : e.brief}`, icon: `textures/items/zt_book_${id}`, then: () => level(p, here, t, id) };
     }),
-    { text: "Something else...", then: () => pick(p, dim, at) },
-  ]);
+    here.plain ? { text: "The table's own screen\n§8For Unbreaking and Mending", icon: "textures/items/book_enchanted", then: () => leaveTable(p) } : { text: "Something else...", then: () => pick(p, here) },
+  ], here.plain ? () => leaveTable(p) : undefined);
 }
 
-/** How high. @param {Player} p @param {Dimension} dim @param {Vector3} at @param {Thing} t @param {string} id */
-function level(p, dim, at, t, id) {
+/** @param {Player} p */
+function leaveTable(p) {
+  passed.set(p.id, system.currentTick + CFG.pass);
+  U.actionbar(p, "§7Tap the table again for its own screen");
+}
+
+/** How high. @param {Player} p @param {Place} here @param {Thing} t @param {string} id */
+function level(p, here, t, id) {
   const e = Enchants.ENCHANTS[id];
   const has = Enchants.read(t.item);
   const old = has[id] ?? 0;
@@ -124,13 +157,13 @@ function level(p, dim, at, t, id) {
   for (let l = old + 1; l <= e.max; l++) {
     const [xp, lapis] = [price(id, l, old), CFG.lapis * (l - old)];
     const cost = free(p) ? "" : p.level < xp ? `\n§4Needs ${xp} levels` : count(p, LAPIS) < lapis ? `\n§4Needs ${lapis} lapis lazuli` : `\n§8${xp} levels, ${lapis} lapis lazuli`;
-    lines.push(`${e.color}${Enchants.roman(l)}§7: ${e.what(l)}.`);
-    choices.push({ text: `${e.ink}${Enchants.label(id, l)}${cost}`, icon: `textures/items/zt_book_${id}`, then: () => enchant(p, dim, at, t, id, l) });
+    lines.push(`${e.color}${e.max > 1 ? `${Enchants.roman(l)}§7: ` : "§7"}${e.what(l)}.`);
+    choices.push({ text: `${e.ink}${Enchants.label(id, l)}${cost}`, icon: `textures/items/zt_book_${id}`, then: () => enchant(p, here, t, id, l) });
   }
   if (!choices.length) lines.push(`§7It has ${Enchants.colored(id, old)}§7 already: there's no higher one.`);
   const goes = t.item.typeId === PLAIN ? [] : gone(id, t.item);
   if (goes.length && choices.length) lines.push(`§cIt takes the place of ${goes.join(" and ")}.`);
-  choices.push({ text: "Back", then: () => choose(p, dim, at, t) });
+  choices.push({ text: "Back", then: () => choose(p, here, t) });
   menu(p, e.name, `${lines.join("\n")}\n\n${purse(p)}`, choices);
 }
 /** What an enchant takes the place of, on a thing. @param {string} id @param {ItemStack} item */
@@ -144,10 +177,10 @@ function gone(id, item) {
   return [...theirs.map((o) => Enchants.label(o, has[o])), ...Enchants.displaces(id, item).filter((w) => !brought.includes(w)).map((w) => `${Enchants.title(w)} ${Enchants.roman(own[w])}`)];
 }
 
-/** It's done, if all's as it was when they chose. @param {Player} p @param {Dimension} dim @param {Vector3} at @param {Thing} t @param {string} id @param {number} l */
-function enchant(p, dim, at, t, id, l) {
+/** It's done, if all's as it was when they chose. @param {Player} p @param {Place} here @param {Thing} t @param {string} id @param {number} l */
+function enchant(p, { dim, at }, t, id, l) {
   const item = now(p, t);
-  if (!near(p, dim, at, /nether_enchanting_table$/)) return U.actionbar(p, "§cYou're too far from the table");
+  if (!near(p, dim, at, /enchanting_table$/)) return U.actionbar(p, "§cYou're too far from the table");
   if (!item || !same(item, t.item)) return U.actionbar(p, "§cYou don't have that there any more");
   const has = Enchants.read(item);
   const old = has[id] ?? 0;
@@ -337,7 +370,8 @@ export function onBookUsed(p, type) {
 // ---------------------------------------------------------------- what leaves one
 /** Something died: maybe it leaves a book. @param {Entity} dead @param {import("@minecraft/server").EntityDamageSource} source */
 export function onKilled(dead, source) {
-  const odds = CFG.drops[dead.typeId];
+  const slings = CFG.slings[dead.typeId];
+  const odds = slings ?? CFG.drops[dead.typeId];
   if (!odds) return;
   const by = source.damagingEntity;
   if (!by || !U.isValid(by) || (by.typeId !== "minecraft:player" && by.typeId !== "zt:player") || !U.chance(odds[0])) return;
@@ -352,7 +386,7 @@ export function onKilled(dead, source) {
   const ground = U.groundY(dim, at.x, at.z, at.y, 24);
   if (ground === undefined || Soul.lavaAt(dim, at.x, ground, at.z)) at = { ...by.location };
   try {
-    dim.spawnItem(Enchants.found(odds[1]), { x: at.x, y: at.y + 0.5, z: at.z });
+    dim.spawnItem(Enchants.found(odds[1], slings && Enchants.SLING), { x: at.x, y: at.y + 0.5, z: at.z });
   } catch {
     /* not loaded */
   }
@@ -439,5 +473,6 @@ export function tableTick(tick) {
 export function forget(id) {
   Pockets.forget(id);
   passing.delete(id);
+  passed.delete(id);
   hands.delete(id);
 }

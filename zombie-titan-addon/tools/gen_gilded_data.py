@@ -280,7 +280,7 @@ def particles():
 # =============================================================================
 # What a titan takes from it
 # =============================================================================
-GIANTS = ("zombie_titan", "skeleton_titan", "creeper_titan", "spider_titan", "omegafish", "ultima_iron_golem", "necromancer_titan", "osmatron")
+GIANTS = ("zombie_titan", "skeleton_titan", "creeper_titan", "spider_titan", "omegafish", "ultima_iron_golem", "necromancer_titan", "osmatron", "asmodeus")
 TIMES = 25.0
 
 

@@ -243,6 +243,21 @@
 	"zt:obsidian_brick": {
 		"sound": "deepslate_bricks"
 	},
+	"zt:asmodeus_keyhole": {
+		"sound": "heavy_core"
+	},
+	"zt:demonstone_tile": {
+		"sound": "deepslate_tiles"
+	},
+	"zt:demonstone_brick": {
+		"sound": "deepslate_bricks"
+	},
+	"zt:demon_crystal": {
+		"sound": "amethyst_block"
+	},
+	"zt:hellfire": {
+		"sound": "cloth"
+	},
 	"zt:block_extractor": {
 		"sound": "metal"
 	}

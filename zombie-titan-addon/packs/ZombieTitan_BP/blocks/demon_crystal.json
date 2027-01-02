@@ -1,0 +1,33 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:demon_crystal",
+			"menu_category": {
+				"category": "construction"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "minecraft:geometry.full_block",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_demon_crystal",
+					"render_method": "opaque"
+				}
+			},
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 25
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 3600
+			},
+			"minecraft:tags": [
+				"minecraft:is_pickaxe_item_destructible",
+				"minecraft:diamond_tier_destructible"
+			],
+			"minecraft:light_emission": 15,
+			"minecraft:map_color": "#6ee048",
+			"minecraft:loot": "loot_tables/blocks/demon_crystal.json"
+		}
+	}
+}

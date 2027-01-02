@@ -1,0 +1,200 @@
+{
+	"format_version": "1.21.90",
+	"minecraft:entity": {
+		"description": {
+			"identifier": "zt:trite",
+			"is_spawnable": true,
+			"is_summonable": true,
+			"spawn_category": "monster"
+		},
+		"component_groups": {
+			"zt:his": {
+				"minecraft:persistent": {}
+			}
+		},
+		"components": {
+			"minecraft:type_family": {
+				"family": [
+					"trite",
+					"asmodeus_brood",
+					"zt_ally",
+					"monster",
+					"mob"
+				]
+			},
+			"minecraft:health": {
+				"value": 20,
+				"max": 20
+			},
+			"minecraft:collision_box": {
+				"width": 1.3,
+				"height": 0.8
+			},
+			"minecraft:physics": {},
+			"minecraft:pushable": {
+				"is_pushable": true,
+				"is_pushable_by_piston": true
+			},
+			"minecraft:nameable": {},
+			"minecraft:breathable": {
+				"breathes_air": true,
+				"breathes_water": true,
+				"total_supply": 15,
+				"suffocate_time": 0
+			},
+			"minecraft:despawn": {
+				"despawn_from_distance": {}
+			},
+			"minecraft:experience_reward": {
+				"on_death": "query.last_hit_by_player ? 5 : 0"
+			},
+			"minecraft:loot": {
+				"table": "loot_tables/entities/trite.json"
+			},
+			"minecraft:conditional_bandwidth_optimization": {},
+			"minecraft:mob_effect_immunity": {
+				"mob_effects": [
+					"wither"
+				]
+			},
+			"minecraft:damage_sensor": {
+				"triggers": [
+					{
+						"on_damage": {
+							"filters": {
+								"test": "is_family",
+								"subject": "other",
+								"value": "zt_ally"
+							}
+						},
+						"deals_damage": "no"
+					},
+					{
+						"cause": "fall",
+						"deals_damage": "no"
+					},
+					{
+						"cause": "wither",
+						"deals_damage": "no"
+					}
+				]
+			},
+			"minecraft:behavior.hurt_by_target": {
+				"priority": 1,
+				"entity_types": [
+					{
+						"filters": {
+							"test": "is_family",
+							"subject": "other",
+							"operator": "!=",
+							"value": "zt_ally"
+						}
+					}
+				]
+			},
+			"minecraft:behavior.nearest_attackable_target": {
+				"priority": 2,
+				"must_see": false,
+				"reselect_targets": true,
+				"within_radius": 40,
+				"entity_types": [
+					{
+						"filters": {
+							"any_of": [
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "player"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "undead_ally"
+								}
+							]
+						},
+						"max_dist": 40
+					},
+					{
+						"filters": {
+							"any_of": [
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "villager"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "wandering_trader"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "irongolem"
+								},
+								{
+									"test": "is_family",
+									"subject": "other",
+									"value": "snowgolem"
+								}
+							]
+						},
+						"max_dist": 32
+					}
+				]
+			},
+			"minecraft:follow_range": {
+				"value": 40,
+				"max": 40
+			},
+			"minecraft:behavior.random_stroll": {
+				"priority": 7,
+				"speed_multiplier": 0.8
+			},
+			"minecraft:behavior.look_at_player": {
+				"priority": 8,
+				"look_distance": 8
+			},
+			"minecraft:behavior.random_look_around": {
+				"priority": 9
+			},
+			"minecraft:movement.basic": {},
+			"minecraft:jump.static": {},
+			"minecraft:behavior.float": {
+				"priority": 0
+			},
+			"minecraft:movement": {
+				"value": 0.32
+			},
+			"minecraft:can_climb": {},
+			"minecraft:navigation.climb": {
+				"can_path_over_water": true
+			},
+			"minecraft:attack": {
+				"damage": 6,
+				"effect_name": "wither",
+				"effect_duration": 3
+			},
+			"minecraft:behavior.leap_at_target": {
+				"priority": 4,
+				"yd": 0.4,
+				"must_be_on_ground": true
+			},
+			"minecraft:behavior.melee_box_attack": {
+				"priority": 5,
+				"speed_multiplier": 1.1,
+				"track_target": true
+			}
+		},
+		"events": {
+			"zt:his": {
+				"add": {
+					"component_groups": [
+						"zt:his"
+					]
+				}
+			}
+		}
+	}
+}

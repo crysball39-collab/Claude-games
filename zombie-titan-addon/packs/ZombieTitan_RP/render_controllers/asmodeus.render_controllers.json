@@ -1,0 +1,113 @@
+{
+	"format_version": "1.8.0",
+	"render_controllers": {
+		"controller.render.zt.asmodeus": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"flash": "Material.halo"
+				},
+				{
+					"glow": "Material.halo"
+				}
+			],
+			"textures": [
+				"Array.skins[v.phase]"
+			],
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.default",
+						"Texture.second",
+						"Texture.third"
+					]
+				}
+			},
+			"part_visibility": [
+				{
+					"*": "v.act != 13 || q.life_time > 0.25"
+				},
+				{
+					"flash": "v.act == 1"
+				},
+				{
+					"glow": "v.act == 7"
+				}
+			]
+		},
+		"controller.render.zt.hellshield": {
+			"geometry": "Geometry.shield",
+			"materials": [
+				{
+					"*": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.shield"
+			],
+			"part_visibility": [
+				{
+					"*": "v.shield > 0.02"
+				}
+			]
+		},
+		"controller.render.zt.asmodeus_corpse": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Array.skins[q.life_time > 9.5]"
+			],
+			"arrays": {
+				"textures": {
+					"Array.skins": [
+						"Texture.default",
+						"Texture.burnt"
+					]
+				}
+			},
+			"part_visibility": [
+				{
+					"*": true
+				},
+				{
+					"flash": false
+				},
+				{
+					"glow": false
+				}
+			]
+		},
+		"controller.render.zt.chaos_orb": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				},
+				{
+					"halo": "Material.halo"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		},
+		"controller.render.zt.asmodeus_plain": {
+			"geometry": "Geometry.default",
+			"materials": [
+				{
+					"*": "Material.default"
+				}
+			],
+			"textures": [
+				"Texture.default"
+			]
+		}
+	}
+}

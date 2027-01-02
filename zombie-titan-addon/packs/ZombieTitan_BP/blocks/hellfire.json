@@ -1,0 +1,51 @@
+{
+	"format_version": "1.26.20",
+	"minecraft:block": {
+		"description": {
+			"identifier": "zt:hellfire",
+			"menu_category": {
+				"category": "nature"
+			}
+		},
+		"components": {
+			"minecraft:geometry": "geometry.zt.hellfire",
+			"minecraft:material_instances": {
+				"*": {
+					"texture": "zt_hellfire",
+					"render_method": "alpha_test",
+					"ambient_occlusion": 0,
+					"face_dimming": false
+				},
+				"fire": {
+					"texture": "zt_hellfire",
+					"render_method": "alpha_test",
+					"ambient_occlusion": 0,
+					"face_dimming": false
+				}
+			},
+			"minecraft:collision_box": false,
+			"minecraft:selection_box": {
+				"origin": [
+					-7,
+					0,
+					-7
+				],
+				"size": [
+					14,
+					12,
+					14
+				]
+			},
+			"minecraft:light_emission": 15,
+			"minecraft:light_dampening": 0,
+			"minecraft:map_color": "#7cf448",
+			"minecraft:destructible_by_mining": {
+				"seconds_to_destroy": 0.2
+			},
+			"minecraft:destructible_by_explosion": {
+				"explosion_resistance": 3600
+			},
+			"minecraft:loot": "loot_tables/blocks/hellfire.json"
+		}
+	}
+}
